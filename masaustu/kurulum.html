@@ -46,7 +46,7 @@
       <fieldset>
         <legend>PostgreSQL veritabanı</legend>
         <div class="izgara">
-          <label class="alan"><span>Sunucu</span><input type="text" name="sunucuAdi" value="localhost" /></label>
+          <label class="alan"><span>Sunucu</span><input type="text" name="sunucuAdi" value="127.0.0.1" /></label>
           <label class="alan"><span>Port</span><input type="number" name="port" value="5432" /></label>
           <label class="alan"><span>Kullanıcı</span><input type="text" name="kullanici" value="postgres" /></label>
           <label class="alan"><span>Şifre</span><input type="password" name="sifre" placeholder="PostgreSQL kurulumunda belirlenen" /></label>
@@ -103,7 +103,7 @@
         mod: "sunucu",
         uygulamaPortu: Number(f.uygulamaPortu.value) || 3000,
         agaAcik: f.agaAcik.checked,
-        veritabani: { sunucu: f.sunucuAdi.value.trim() || "localhost", port: Number(f.port.value) || 5432, kullanici: f.kullanici.value.trim(), sifre: f.sifre.value, veritabani: f.veritabani.value.trim() || "kartepe_erp" },
+        veritabani: { sunucu: f.sunucuAdi.value.trim() || "127.0.0.1", port: Number(f.port.value) || 5432, kullanici: f.kullanici.value.trim(), sifre: f.sifre.value, veritabani: f.veritabani.value.trim() || "kartepe_erp" },
         ...(!$("yonetici").hidden ? { yonetici: { kullanici: f.yKullanici.value.trim().toLowerCase(), ad: f.yAd.value.trim(), sifre: f.ySifre.value } } : {}),
       };
   async function sina() {
@@ -133,7 +133,7 @@
     else {
       f.uygulamaPortu.value = ayar.uygulamaPortu || 3000; f.agaAcik.checked = !!ayar.agaAcik;
       const d = ayar.veritabani || {};
-      f.sunucuAdi.value = d.sunucu || "localhost"; f.port.value = d.port || 5432; f.kullanici.value = d.kullanici || "postgres"; f.veritabani.value = d.veritabani || "kartepe_erp";
+      f.sunucuAdi.value = d.sunucu || "127.0.0.1"; f.port.value = d.port || 5432; f.kullanici.value = d.kullanici || "postgres"; f.veritabani.value = d.veritabani || "kartepe_erp";
       f.sifre.placeholder = "Değiştirmeyecekseniz boş bırakın";
     }
     goster();
