@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { BIRIMLER } from "@/lib/dogrulama/urun";
@@ -31,12 +32,13 @@ export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoste
   vergiTanimlari: VergiSecenek[];
   seciliVergiler?: { vergiId: number; deger: number }[];
 }) {
-  const [durum, gonder, bekliyor] = useActionState(eylem, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={durum?.genel} />
       {yeni && <input type="hidden" name="yeni" value="1" />}
+      <div className="grid items-start gap-4 xl:grid-cols-2">
       <Kart baslik="Ürün">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Ürün adı" hata={h.ad} className="md:col-span-2"><Girdi name="ad" defaultValue={v.ad} required className="uppercase" autoFocus={yeni} /></Alan>
@@ -65,6 +67,7 @@ export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoste
           Grup ve marka listesi Ayarlar&apos;dan yönetilir{yonetici ? <> (<a href="/ayarlar" className="underline" target="_blank">listeyi aç</a>)</> : ", yöneticiye eklettirin"}.
         </p>
       </Kart>
+      <div className="space-y-4">
       <Kart baslik="Fiyat ve vergiler">
         <FiyatAlanlari v={v} h={h} maliyetGoster={maliyetGoster} bazMaliyet={bazMaliyet} kdvOranlari={kdvOranlari} otvOranlari={otvOranlari} vergiTanimlari={vergiTanimlari} seciliVergiler={seciliVergiler} />
       </Kart>
@@ -76,7 +79,9 @@ export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoste
           </label>
         )}
       </Kart>
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton>
+      </div>
+      </div>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt>
     </form>
   );
 }
@@ -124,7 +129,7 @@ function FiyatAlanlari({ v, h, maliyetGoster, bazMaliyet, kdvOranlari, otvOranla
           ))}
         </div>
       )}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3">
         {maliyetGoster && (
           <Alan etiket="Son alış fiyatı (KDV hariç)" hata={h.alisFiyati}>
             <Girdi name="alisFiyati" inputMode="decimal" value={alis} onChange={(e) => setAlis(e.target.value)} placeholder={bazMaliyet ? `ort. maliyet ${bazMaliyet.toLocaleString("tr-TR")}` : ""} />

@@ -111,11 +111,12 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             <Gosterge ad="Teklif dönüşümü" deger={yuzde(o.teklifDonusum)} alt={`Dönemde ${sayi(o.teklifDonem)} teklif · sonuçlananlar içinde`} />
           </div>
 
-          <Kart baslik="Ciro" className="mt-4" sag={<span className="text-xs text-zinc-500">{gunSayisi <= 62 ? "Günlük" : "Aylık"} · üzerine gelince ayrıntı</span>}>
+          <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
+          <Kart baslik="Ciro" sag={<span className="text-xs text-zinc-500">{gunSayisi <= 62 ? "Günlük" : "Aylık"} · üzerine gelince ayrıntı</span>}>
             {o.ciro ? <Trend kovalar={kovalar} /> : <p className="py-8 text-center text-sm text-zinc-500">Bu dönemde satış yok.</p>}
           </Kart>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-1">
             <Kart baslik="Bu ayın hedefleri" sag={k.rol === "YONETICI" ? <Link href="/ayarlar/hedefler" className="text-xs text-zinc-600 hover:underline">Hedefleri düzenle</Link> : <span className="text-xs text-zinc-500">Kayıtlı hedef yoksa son 3 tam ay × 1,10</span>}>
               {v.hedefler.length ? (
                 <div className="space-y-3">
@@ -138,7 +139,10 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
               ) : <p className="text-sm text-zinc-500">{oluEsik} günü geçen stok yok; öneri üretilmedi.</p>}
             </Kart>
           </div>
+          </div>
 
+          <div className="grid items-start gap-x-6 2xl:grid-cols-2">
+          <div className="min-w-0">
           <h2 className="mb-2 mt-6 text-sm font-semibold">Model bazında araç satışı</h2>
           <Tablo basliklar={["Model", "Adet", "Ciro", ...(maliyet ? ["Kâr", "Kârlılık"] : []), "Ort. satış süresi"]} bos={!v.markalar.length}>
             {v.markalar.map((m) => (
@@ -149,9 +153,10 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
               </tr>
             ))}
           </Tablo>
+          </div>
 
           {!satisRolu && (
-            <>
+            <div className="min-w-0">
               <h2 className="mb-2 mt-6 text-sm font-semibold">Personel</h2>
               <Tablo basliklar={["Satıcı", "Araç", "Ciro", "Hızlı satış", ...(maliyet ? ["Kâr"] : []), "Ort. satış süresi"]} bos={!v.personel.length}>
                 {v.personel.map((x) => (
@@ -162,8 +167,9 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
                   </tr>
                 ))}
               </Tablo>
-            </>
+            </div>
           )}
+          </div>
 
           {maliyet && v.dusukMarjlar.length > 0 && (
             <>

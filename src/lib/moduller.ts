@@ -1,12 +1,12 @@
 import type { Rol } from "@prisma/client";
 
 /**
- * Modül haritası: soldaki menü ve ana ekrandaki modül kartları buradan üretilir.
+ * Modül haritası: üst menü ve ana ekrandaki modül kartları buradan üretilir.
  * Yeni modül eklenince yalnızca bu listeye eklenir. roller boşsa herkes görür (yönetici her zaman görür);
  * sayfaların kendi yetki kontrolü ayrıca geçerlidir, buradaki roller onunla aynı tutulur.
  */
 export type Baglanti = { href: string; ad: string; roller?: Rol[] };
-export type Modul = { ad: string; aciklama: string; ana: Baglanti; islemler: Baglanti[]; yakinda?: boolean };
+export type Modul = { ad: string; aciklama: string; ana: Baglanti; islemler: Baglanti[]; yakinda?: boolean; menuAd?: string /* üst menüde kısa ad */ };
 
 const SATIS_ROLLERI: Rol[] = ["SATIS", "MUHASEBE", "SERVIS"];
 const STOK_ROLLERI: Rol[] = ["DEPO", "MUHASEBE"];
@@ -24,6 +24,7 @@ export const MODULLER: Modul[] = [
   },
   {
     ad: "Teknik servis",
+    menuAd: "Servis",
     aciklama: "Servis kabul, iş emri, parça ve işçilik, teslim",
     ana: { href: "/servis", ad: "Teknik servis", roller: SERVIS_ROLLERI },
     islemler: [
@@ -39,6 +40,7 @@ export const MODULLER: Modul[] = [
   },
   {
     ad: "Tahsilat ve cari",
+    menuAd: "Tahsilat",
     aciklama: "Tahsilat, senet/çek, açık alacaklar",
     ana: { href: "/tahsilat", ad: "Tahsilat", roller: SATIS_ROLLERI },
     islemler: [{ href: "/tahsilat/yeni", ad: "Tahsilat al", roller: SATIS_ROLLERI }],
@@ -107,10 +109,9 @@ export function modulleri(rol: Rol) {
   return MODULLER.filter((m) => m.yakinda || gorur(rol, m.ana)).map((m) => ({ ...m, islemler: m.islemler.filter((i) => gorur(rol, i)) }));
 }
 
-/** Soldaki menü: ana sayfa + modüllerin ana sayfaları, hızlı satış ayrıca */
-export function menuOgeleri(rol: Rol): Baglanti[] {
-  const hizli = { href: "/satislar/hizli", ad: "Hızlı satış", roller: SATIS_ROLLERI };
-  const liste = modulleri(rol).filter((m) => !m.yakinda).map((m) => m.ana);
-  if (gorur(rol, hizli)) liste.splice(1, 0, hizli);
-  return [{ href: "/", ad: "Ana ekran" }, ...liste];
+export const HIZLI_SATIS: Baglanti = { href: "/satislar/hizli", ad: "Hızlı satış", roller: SATIS_ROLLERI };
+
+/** Üst menü: ana ekran + modüller; her modülün işlemleri açılan listede */
+export function menuOgeleri(rol: Rol) {
+  return [{ ad: "Ana ekran", href: "/", islemler: [] as Baglanti[] }, ...modulleri(rol).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, href: m.ana.href, islemler: m.islemler }))];
 }

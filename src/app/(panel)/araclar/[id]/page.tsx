@@ -60,8 +60,9 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
           </div>
         }
       />
-      <div className="grid gap-4 md:grid-cols-3">
-        <Kart baslik="Bilgiler" className="md:col-span-2">
+      <div className="grid items-start gap-4 xl:grid-cols-[28rem_1fr]">
+      <div className="space-y-4">
+        <Kart baslik="Bilgiler">
           <dl className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
             {bilgi.map(([x, y]) => <div key={x}><dt className="text-xs text-zinc-500">{x}</dt><dd>{y}</dd></div>)}
           </dl>
@@ -81,15 +82,16 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
           </ul>
         </Kart>
       </div>
+      <div className="min-w-0">
       {maliyet && (
-        <Kart baslik="Maliyet" className="mt-4" sag={<span className="text-sm font-semibold">{tl(toplamMaliyet)}</span>}>
+        <Kart baslik="Maliyet" className="mb-6" sag={<span className="text-sm font-semibold">{tl(toplamMaliyet)}</span>}>
           <dl className="grid gap-3 text-sm md:grid-cols-4">
             {a.maliyetler.map((m) => <div key={m.id}><dt className="text-xs text-zinc-500">{MALIYET_AD[m.tur]}</dt><dd>{tl(m.tutar)}</dd></div>)}
           </dl>
           {!a.maliyetler.length && <p className="text-sm text-zinc-500">Maliyet girilmemiş.</p>}
         </Kart>
       )}
-      <h2 className="mb-2 mt-6 text-sm font-semibold">Satış geçmişi</h2>
+      <h2 className="mb-2 text-sm font-semibold">Satış geçmişi</h2>
       <Tablo basliklar={["Form no", "Tarih", "Müşteri", "Tutar", "Durum", ...(maliyet ? ["Kâr"] : [])]} bos={!a.kalemler.length}>
         {a.kalemler.map(({ satis: s, tutar }) => (
           <tr key={s.id}>
@@ -103,6 +105,8 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
         ))}
       </Tablo>
       <ServisGecmisi aracId={a.id} seriNo={a.sase} />
+      </div>
+      </div>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SilButonu } from "@/components/SilButonu";
+import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -31,6 +32,14 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
         aciklama={`${HESAP_TUR_AD[h.tur]}${h.banka ? ` · ${h.banka}` : ""}${h.iban ? ` · ${h.iban}` : ""}${h.aktif ? "" : " · pasif"}`}
         sag={
           <div className="flex gap-2">
+            <AcilirPencere dugme="Düzenle" tur="ikincil" baslik="Hesap bilgileri">
+              <HesapFormu
+                eylem={hesapKaydet.bind(null, h.id)}
+                firmalar={firmalar}
+                bugun={bugun}
+                hesap={{ ...h, acilisBakiye: Number(h.acilisBakiye), acilisTarihi: h.acilisTarihi.toISOString().slice(0, 10) }}
+              />
+            </AcilirPencere>
             <SilButonu tur="finansHesabi" id={h.id} ad={h.ad} />
             {h.aktif && <BaglantiButon href={`/finans/hareket?hesap=${h.id}`}>Hareket gir</BaglantiButon>}
           </div>
@@ -74,14 +83,6 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
           );
         })}
       </Tablo>
-      <Kart baslik="Hesap bilgileri" className="mt-6">
-        <HesapFormu
-          eylem={hesapKaydet.bind(null, h.id)}
-          firmalar={firmalar}
-          bugun={bugun}
-          hesap={{ ...h, acilisBakiye: Number(h.acilisBakiye), acilisTarihi: h.acilisTarihi.toISOString().slice(0, 10) }}
-        />
-      </Kart>
     </>
   );
 }

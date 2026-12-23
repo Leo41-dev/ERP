@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useEffect, useRef, useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
@@ -7,7 +8,7 @@ import { servisKabulKaydet } from "../eylem";
 import type { ServisAraci } from "../arac/route";
 
 export function KabulFormu({ cihazlar, teknisyenler, firmalar, sozOnerisi }: { cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
-  const [d, gonder, bekliyor] = useActionState(servisKabulKaydet, undefined);
+  const [d, gonder, bekliyor] = useFormEylemi(servisKabulKaydet);
   const h = d?.hatalar ?? {};
   const [arama, setArama] = useState("");
   const [adaylar, setAdaylar] = useState<ServisAraci[]>([]);
@@ -42,6 +43,8 @@ export function KabulFormu({ cihazlar, teknisyenler, firmalar, sozOnerisi }: { c
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={d?.genel} />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="space-y-4">
       <Kart baslik="Araç / cihaz">
         <div className="grid gap-3 md:grid-cols-3">
           <Alan etiket="Bizden alınan araç mı? Şase ya da plaka ile bul" className="relative md:col-span-3">
@@ -97,6 +100,7 @@ export function KabulFormu({ cihazlar, teknisyenler, firmalar, sozOnerisi }: { c
         </div>
       </Kart>
 
+      </div>
       <Kart baslik="Arıza ve kabul">
         <div className="grid gap-3 md:grid-cols-2">
           <Alan etiket="Müşterinin bildirdiği arıza / istek" hata={h.sikayet} className="md:col-span-2"><MetinAlani name="sikayet" rows={3} placeholder="Ör. Soğukta geç çalışıyor, 4x4 devreye girmiyor. Periyodik bakım." /></Alan>
@@ -118,7 +122,8 @@ export function KabulFormu({ cihazlar, teknisyenler, firmalar, sozOnerisi }: { c
           )}
         </div>
       </Kart>
-      <Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Servis kaydını aç"}</Buton>
+      </div>
+      <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Servis kaydını aç"}</Buton></FormAlt>
     </form>
   );
 }

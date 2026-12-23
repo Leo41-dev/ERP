@@ -63,6 +63,7 @@ export function HizliSatisFormu({ firmalar, teklif, kdvOranlari, hesaplar }: { h
         </p>
       )}
 
+      <div className="grid items-start gap-4 xl:grid-cols-[1fr_27rem]">
       <Kart baslik="Ürün ve hizmetler" sag={<span className="text-sm font-semibold">{tl(hesap.genelToplam)}</span>}>
         <div className="space-y-2">
           <div className="hidden grid-cols-[1fr_5rem_9rem_6rem_8rem_auto] gap-2 text-xs text-zinc-500 md:grid">
@@ -116,6 +117,7 @@ export function HizliSatisFormu({ firmalar, teklif, kdvOranlari, hesaplar }: { h
         </div>
       </Kart>
 
+      <div className="space-y-4">
       <Kart baslik="Ödeme" sag={<span className={`text-sm ${Math.abs(beklenen - odemeToplam) >= 0.01 ? "text-amber-600" : "text-zinc-600"}`}>{tl(odemeToplam)} / {tl(beklenen)}</span>}>
         <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeListesi} guncelle={odemeGuncelle} sil={(a) => setOdemeler(odemeListesi.filter((x) => x.anahtar !== a))} />
         {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
@@ -133,7 +135,7 @@ export function HizliSatisFormu({ firmalar, teklif, kdvOranlari, hesaplar }: { h
       </Kart>
 
       <Kart baslik="Müşteri (isteğe bağlı)">
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-4 xl:grid-cols-2">
           <Alan etiket="Ad soyad / unvan" hata={h.unvan}><Girdi name="unvan" defaultValue={teklif?.unvan} className="uppercase" /></Alan>
           <Alan etiket="Telefon" hata={h.telefon}><Girdi name="telefon" defaultValue={teklif?.telefon} inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
           <Alan etiket="TCKN / VKN (fatura için)" hata={h.kimlikNo}><Girdi name="kimlikNo" defaultValue={teklif?.kimlikNo} inputMode="numeric" /></Alan>
@@ -146,7 +148,7 @@ export function HizliSatisFormu({ firmalar, teklif, kdvOranlari, hesaplar }: { h
           ) : (
             <Alan etiket="Not"><Girdi name="not" /></Alan>
           )}
-          {firmalar.length > 1 && <Alan etiket="Not" className="md:col-span-4"><Girdi name="not" /></Alan>}
+          {firmalar.length > 1 && <Alan etiket="Not" className="md:col-span-4 xl:col-span-2"><Girdi name="not" /></Alan>}
         </div>
         <p className="mt-2 text-xs text-zinc-500">Boş bırakılırsa perakende müşteri olarak kaydedilir. Telefon ya da kimlik no kayıtlıysa o müşteriye bağlanır.</p>
       </Kart>
@@ -155,7 +157,9 @@ export function HizliSatisFormu({ firmalar, teklif, kdvOranlari, hesaplar }: { h
       {durum?.onayIste && <input type="hidden" name="farkOnay" value="1" />}
       {durum?.eksiUyari && <p className="whitespace-pre-line rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.eksiUyari}</p>}
       {durum?.eksiOnay && <input type="hidden" name="eksiOnay" value="1" />}
-      <Buton type="submit" disabled={bekliyor} className="w-full py-3 text-base md:w-auto">{bekliyor ? "Kaydediliyor..." : `Kaydet ve fiş hazırla · ${tl(hesap.genelToplam)}`}</Buton>
+      <Buton type="submit" disabled={bekliyor} className="w-full py-3 text-base">{bekliyor ? "Kaydediliyor..." : `Kaydet ve fiş hazırla · ${tl(hesap.genelToplam)}`}</Buton>
+      </div>
+      </div>
     </form>
   );
 }

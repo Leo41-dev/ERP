@@ -1,7 +1,6 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { urunDogrula } from "@/lib/dogrulama/urun";
@@ -10,8 +9,9 @@ import { yetkiIste } from "@/lib/oturum";
 import { stokHareketYaz, yeniUrunKodu } from "@/lib/stok";
 import { marjliFiyat } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi, formVergileri } from "@/lib/urunVergi";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type UrunDurum = { hatalar?: Hatalar; genel?: string; tamam?: string } | undefined;
+export type UrunDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string } | undefined;
 
 const dec = (n: number | null) => (n === null ? null : new Prisma.Decimal(n));
 
@@ -70,7 +70,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
     return u;
   });
   revalidatePath("/stok");
-  redirect(`/stok/${u.id}?kayit=1`);
+  return tamamla(form, `/stok/${u.id}?kayit=1`, { mesaj: `${u.kod} · ${u.ad} kaydedildi.`, baglantilar: id ? undefined : [{ ad: "Ürün kartını aç", href: `/stok/${u.id}` }] });
 }
 
 /** Elle stok hareketi: çıkış (fire, kayıp, iç kullanım) ya da açılış girişi */

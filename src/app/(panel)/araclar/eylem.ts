@@ -1,13 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { aracDogrula } from "@/lib/dogrulama/arac";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type AracDurum = { hatalar?: Hatalar; genel?: string } | undefined;
+export type AracDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 const dec = (n: number | null) => (n === null ? null : new Prisma.Decimal(n));
 
@@ -39,7 +39,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
     return a;
   });
   revalidatePath("/araclar");
-  redirect(`/araclar/${arac.id}`);
+  return tamamla(form, `/araclar/${arac.id}`, { mesaj: `${arac.sase} kaydedildi.`, baglantilar: id ? undefined : [{ ad: "Aracı aç", href: `/araclar/${arac.id}` }] });
 }
 
 export async function konumDegistir(aracId: number, form: FormData) {

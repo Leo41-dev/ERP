@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { FormAlt } from "@/components/Pencere";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
@@ -145,7 +146,7 @@ export function TeslimFormu({ id, tutar, hesaplar, musteri }: { id: number; tuta
         <p className="text-sm text-zinc-600">Ücretli kalem yok; satış ve tahsilat oluşmaz.</p>
       )}
       {d?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{d.uyari}</p>}
-      <Buton disabled={bekliyor}>{d?.onayIste ? "Onaylıyorum, teslim et" : "Teslim et"}</Buton>
+      <FormAlt><Buton disabled={bekliyor}>{d?.onayIste ? "Onaylıyorum, teslim et" : "Teslim et"}</Buton></FormAlt>
     </form>
   );
 }

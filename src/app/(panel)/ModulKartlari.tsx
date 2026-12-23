@@ -5,7 +5,7 @@ import { modulleri } from "@/lib/moduller";
 /** Ana ekran: kullanıcının erişebildiği bütün modüller ve sık kullanılan işlemleri */
 export function ModulKartlari({ rol }: { rol: Rol }) {
   return (
-    <section aria-label="Modüller" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+    <section aria-label="Modüller" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
       {modulleri(rol).map((m) =>
         m.yakinda ? (
           <div key={m.ad} className="rounded-lg border border-dashed border-zinc-300 p-3 text-zinc-400">

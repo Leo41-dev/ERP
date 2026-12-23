@@ -1,35 +1,41 @@
+import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { BildirimSaglayici } from "@/components/Pencere";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { ROL_AD } from "@/lib/bicim";
-import { menuOgeleri } from "@/lib/moduller";
+import { HIZLI_SATIS, gorur, menuOgeleri } from "@/lib/moduller";
 import { yetkiIste } from "@/lib/oturum";
 import { cikisEylemi } from "./eylem";
 import { Menu } from "./Menu";
 import { SilindiBildirimi } from "./SilindiBildirimi";
 
-export default async function PanelDuzeni({ children }: { children: ReactNode }) {
+/** pencere: @pencere yuvası; form sayfaları uygulama içinden açılınca burada, alttaki ekranın üstünde görünür */
+export default async function PanelDuzeni({ children, pencere }: { children: ReactNode; pencere: ReactNode }) {
   const k = await yetkiIste();
-  const ogeler = menuOgeleri(k.rol);
   return (
-    <div className="min-h-screen bg-zinc-50 md:flex">
-      <aside className="border-b border-zinc-200 bg-white p-3 md:min-h-screen md:w-56 md:border-b-0 md:border-r">
-        <div className="mb-3 flex items-center justify-between md:block">
-          <p className="px-3 text-sm font-semibold">{await uygulamaAdi()}</p>
-          <div className="px-3 text-xs text-zinc-500 md:mt-1">
-            {k.adSoyad} · {ROL_AD[k.rol]}
+    <BildirimSaglayici>
+      <div className="min-h-screen bg-zinc-50">
+        <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
+          <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 lg:flex-nowrap lg:px-6">
+            <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-semibold">{await uygulamaAdi()}</Link>
+            <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k.rol)} /></div>
+            <div className="ml-auto flex shrink-0 items-center gap-3">
+              {gorur(k.rol, HIZLI_SATIS) && <Link href={HIZLI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{HIZLI_SATIS.ad}</Link>}
+              <div className="text-right text-xs leading-tight">
+                <p className="whitespace-nowrap text-zinc-700" title={ROL_AD[k.rol]}>{k.adSoyad}</p>
+                <form action={cikisEylemi}><button className="text-zinc-500 hover:text-zinc-900">Çıkış yap</button></form>
+              </div>
+            </div>
           </div>
-        </div>
-        <Menu ogeler={ogeler} />
-        <form action={cikisEylemi} className="mt-3 px-3">
-          <button className="text-xs text-zinc-500 hover:text-zinc-900">Çıkış yap</button>
-        </form>
-      </aside>
-      <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-8">
-        <Suspense>
-          <SilindiBildirimi />
-        </Suspense>
-        {children}
-      </main>
-    </div>
+        </header>
+        <main className="mx-auto w-full max-w-[120rem] p-4 lg:px-6 lg:py-5">
+          <Suspense>
+            <SilindiBildirimi />
+          </Suspense>
+          {children}
+        </main>
+      </div>
+      {pencere}
+    </BildirimSaglayici>
   );
 }

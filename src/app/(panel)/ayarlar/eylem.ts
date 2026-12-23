@@ -1,7 +1,6 @@
 "use server";
 import { Prisma, type KategoriTur, type OdemeYontem, type Rol } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { BELGE_AYARLARI, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
@@ -10,8 +9,9 @@ import { sifreKurali, sifreOzetle } from "@/lib/sifre";
 import { vergiDegerOku, type VergiHesapTuru } from "@/lib/vergiHesap";
 import type { BelgeTur } from "@prisma/client";
 import { belgeNoBicimle, seriDogrula } from "@/lib/belgeSeriHesap";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type AyarDurum = { hata?: string; tamam?: string } | undefined;
+export type AyarDurum = { bitti?: Bitti; hata?: string; tamam?: string } | undefined;
 
 const ROLLER: Rol[] = ["YONETICI", "SATIS", "DEPO", "SERVIS", "MUHASEBE"];
 const yazi = (f: FormData, ad: string) => String(f.get(ad) ?? "").replace(/\s+/g, " ").trim();
@@ -60,7 +60,7 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
   if (id && (sifre || !aktif)) await db.oturum.deleteMany({ where: { kullaniciId: id } });
   await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Kullanici", kayitId);
   revalidatePath("/ayarlar/kullanicilar");
-  redirect("/ayarlar/kullanicilar");
+  return tamamla(f, "/ayarlar/kullanicilar", { mesaj: `${adSoyad} kaydedildi.` });
 }
 
 /* ---------- firma ---------- */

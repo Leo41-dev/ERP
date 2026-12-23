@@ -59,6 +59,7 @@ PostgreSQL ana bilgisayarda ayrıca kurulur (ör. `winget install PostgreSQL.Pos
 
 ## Modüller
 
+- **Ekran düzeni ve pencereler:** geniş ekrana göre yatay düzen: üstte modül menüsü (üzerine gelince sık işlemler), ayrıntı sayfalarında solda özet, sağda hareketler. Kayıt, düzenleme, tahsilat, ödeme, iade ve servis kabul/teslim formları bulunulan ekranın üstünde pencerede açılır; tahsilat, ödeme, iade ve teslimde carinin bakiyesi, kalan satışları ve son hareketleri formun yanında durur. Kaydedince pencere kapanır, alttaki ekran yenilenir, makbuz/fiş bağlantısı köşede görünür. Yeni bir form sayfası pencereye `src/app/(panel)/@pencere/(.)yol/page.tsx` dosyasında `pencereli(Sayfa)` ile bağlanır; formda `useFormEylemi` ve `FormAlt` (components/Pencere.tsx), sunucu işleminde `redirect` yerine `tamamla` (lib/pencere.ts) kullanılır. Aynı adres doğrudan açılırsa tam sayfa gelir.
 - **Giriş ve roller:** Yönetici, Satış, Depo, Servis, Muhasebe. Satış personeli maliyet ve kâr görmez, yalnızca kendi satışlarını görür.
 - **Müşteriler:** aynı TCKN/VKN ile ikinci kayıt açılmaz.
 - **Araçlar:** şase bazlı stok, konum (Başiskele, Acısu, Atölye) ve transfer geçmişi, maliyet kalemleri, tescil bilgisi.

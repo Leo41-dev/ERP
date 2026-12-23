@@ -71,7 +71,8 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           </div>
         </Kart>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-[24rem_1fr]">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
         <Kart baslik="Müşteri">
           <p className="text-sm font-medium"><Link href={`/musteriler/${s.cari.id}`} className="hover:underline">{s.cari.unvan}</Link></p>
           <p className="mt-1 text-sm text-zinc-600">{s.cari.tckn ?? s.cari.vkn ?? "-"} · {telefonGoster(s.cari.telefon)}</p>
@@ -90,9 +91,16 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           </dl>
           {s.faturaNo && <p className="mt-2 text-xs text-zinc-500">Fatura {s.faturaNo} · {tarih(s.faturaTarihi)}</p>}
         </Kart>
+        {kayitli && (
+          <>
+            {(k.rol === "YONETICI" || k.rol === "MUHASEBE") && <Kart baslik="Fatura"><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></Kart>}
+            {(k.rol === "YONETICI" || k.rol === "SATIS") && !s.iadeler.length && <Kart baslik="İptal"><IptalFormu eylem={satisIptal.bind(null, s.id)} /></Kart>}
+          </>
+        )}
       </div>
 
-      <h2 className="mb-2 mt-6 text-sm font-semibold">Kalemler</h2>
+      <div className="min-w-0">
+      <h2 className="mb-2 text-sm font-semibold">Kalemler</h2>
       <Tablo basliklar={s.tur !== "ARAC" ? ["Açıklama", "Adet", "KDV", "Tutar"] : ["Açıklama", "Şase", "ÖTV", "KDV", "Tutar"]}>
         {s.kalemler.map((x) => (
           <tr key={x.id}>
@@ -173,15 +181,11 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         </Kart>
       )}
 
-      {kayitli && (
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {(k.rol === "YONETICI" || k.rol === "MUHASEBE") && <Kart baslik="Fatura"><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></Kart>}
-          {(k.rol === "YONETICI" || k.rol === "SATIS") && !s.iadeler.length && <Kart baslik="İptal"><IptalFormu eylem={satisIptal.bind(null, s.id)} /></Kart>}
-        </div>
-      )}
       {s.durum === "IPTAL" && (
         <Kart baslik="İptal" className="mt-6"><p className="text-sm">{s.iptalNedeni} · {s.iptalEden} · {tarihSaat(s.iptalZamani)}</p></Kart>
       )}
+      </div>
+      </div>
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
@@ -12,7 +13,7 @@ type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: nu
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
 export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { hesaplar?: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
-  const [durum, gonder, bekliyor] = useActionState(tahsilatKaydet, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(tahsilatKaydet);
   const h = durum?.hatalar ?? {};
   const ilk = satislar.find((s) => s.id === secili);
   const [satisId, setSatisId] = useState(ilk ? String(ilk.id) : "");
@@ -52,7 +53,7 @@ export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { h
         <Buton type="button" tur="ikincil" className="mt-3" onClick={() => setOdemeler((l) => [...l, yeniOdeme("NAKIT")])}>Ödeme satırı ekle</Buton>
         <Alan etiket="Açıklama" className="mt-4"><Girdi name="aciklama" placeholder="Kapora, kalan ödeme, taksit..." /></Alan>
       </Kart>
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Tahsilatı kaydet · ${tl(toplam)}`}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Tahsilatı kaydet · ${tl(toplam)}`}</Buton></FormAlt>
     </form>
   );
 }

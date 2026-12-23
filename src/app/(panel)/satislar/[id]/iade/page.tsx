@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { CariOzet } from "@/components/CariOzet";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -25,6 +26,8 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
   return (
     <>
       <SayfaBaslik baslik={`Satış ${belgeNoGoster(s.belgeNo, s.formNo)} · iade`} aciklama={`${s.cari.unvan} · kayıt silinmez; iade cariye alacak, geri ödeme borç olarak yazılır.`} />
+      <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+      <CariOzet cariId={s.cariId} satisId={s.id} />
       <IadeFormu hesaplar={await odemeHesapSecenekleri()}
         eylem={iadeKaydet.bind(null, s.id)}
         alinan={Math.round((tahsil - geri) * 100) / 100}
@@ -43,6 +46,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
           };
         })}
       />
+      </div>
     </>
   );
 }

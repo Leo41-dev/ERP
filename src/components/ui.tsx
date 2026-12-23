@@ -67,7 +67,7 @@ export function Kart({ baslik, children, sag, className }: { baslik?: string; ch
 
 export function SayfaBaslik({ baslik, aciklama, sag }: { baslik: string; aciklama?: ReactNode; sag?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="sayfa-baslik mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-xl font-semibold">{baslik}</h1>
         {aciklama && <p className="mt-1 text-sm text-zinc-500">{aciklama}</p>}

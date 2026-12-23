@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CariOzet } from "@/components/CariOzet";
+import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
@@ -62,7 +64,16 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
             <Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket>
             {s.garanti && <Etiket renk="yesil">Garanti</Etiket>}
             {wa && <a href={wa} target="_blank" rel="noreferrer" className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">WhatsApp ile bildir</a>}
-            <BaglantiButon href={`/yazdir/servis/${s.id}`} target="_blank">Kabul fişi</BaglantiButon>
+            <BaglantiButon href={`/yazdir/servis/${s.id}`} target="_blank" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Kabul fişi</BaglantiButon>
+            {acik && (
+              <AcilirPencere dugme="Teslim et" baslik={`Servis ${belgeNoGoster(s.belgeNo, s.servisNo)} · teslim`} genislik="islem">
+                {s.durum !== "HAZIR" && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Kayıt henüz &quot;Teslime hazır&quot; değil.</p>}
+                <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+                  <CariOzet cariId={s.cariId} />
+                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={t.ucretli} id={s.id} tutar={t.ucretli} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
+                </div>
+              </AcilirPencere>
+            )}
             {s.durum === "TESLIM" && <BaglantiButon href={`/yazdir/servis/${s.id}?tip=teslim`} target="_blank">Teslim fişi</BaglantiButon>}
           </div>
         }
@@ -163,12 +174,6 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         <Kart baslik="Teknik bilgiler" className="mt-4">
           {s.onTespit && <p className="whitespace-pre-line text-sm"><b>Tespit:</b> {s.onTespit}</p>}
           {s.yapilanIslem && <p className="mt-1 whitespace-pre-line text-sm"><b>Yapılan işlem:</b> {s.yapilanIslem}</p>}
-        </Kart>
-      )}
-
-      {acik && (
-        <Kart baslik="Teslim" className="mt-4" sag={s.durum !== "HAZIR" ? <span className="text-xs text-amber-700">Kayıt henüz &quot;Teslime hazır&quot; değil</span> : undefined}>
-          <TeslimFormu key={t.ucretli} id={s.id} tutar={t.ucretli} hesaplar={hesaplar} musteri={s.cari.unvan} />
         </Kart>
       )}
 

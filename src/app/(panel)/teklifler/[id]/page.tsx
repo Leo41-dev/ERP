@@ -53,7 +53,8 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
           </div>
         }
       />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-[24rem_1fr]">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
         <Kart baslik="Müşteri">
           <p className="text-sm font-medium">{t.cari ? <Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.musteriAd}</Link> : t.musteriAd}</p>
           <p className="mt-1 text-sm text-zinc-600">{[t.telefon && telefonGoster(t.telefon), t.eposta, t.kimlikNo].filter(Boolean).join(" · ") || "-"}</p>
@@ -70,7 +71,8 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
         </Kart>
       </div>
 
-      <h2 className="mb-2 mt-6 text-sm font-semibold">Kalemler</h2>
+      <div className="min-w-0">
+      <h2 className="mb-2 text-sm font-semibold">Kalemler</h2>
       <Tablo basliklar={["Açıklama", "Adet", "Birim fiyat", "ÖTV", "KDV", "Tutar"]}>
         {t.kalemler.map((x) => (
           <tr key={x.id}>
@@ -107,6 +109,8 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
           <YenidenAcButonu eylem={teklifYenidenAc.bind(null, t.id)} />
         </Kart>
       )}
+      </div>
+      </div>
     </>
   );
 }

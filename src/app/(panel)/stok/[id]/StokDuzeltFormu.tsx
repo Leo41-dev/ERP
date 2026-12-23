@@ -12,7 +12,7 @@ export function StokDuzeltFormu({ eylem, birim }: { eylem: (d: UrunDurum, f: For
     <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
       <HataKutusu mesaj={durum?.genel} />
       {durum?.tamam && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{durum.tamam}</p>}
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-4 xl:grid-cols-2">
         <Alan etiket="İşlem">
           <Secim name="tur" value={tur} onChange={(e) => setTur(e.target.value)}>
             <option value="CIKIS">Çıkış (fire, kayıp, kullanım)</option>

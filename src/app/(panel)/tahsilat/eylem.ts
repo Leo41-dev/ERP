@@ -1,7 +1,7 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
@@ -9,8 +9,9 @@ import { yetkiIste } from "@/lib/oturum";
 import { YONTEM_AD_KISA } from "./ortak";
 import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type TahsilatDurum = { hatalar?: Hatalar; genel?: string } | undefined;
+export type TahsilatDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 
@@ -50,7 +51,11 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   revalidatePath("/tahsilat");
   revalidatePath(`/musteriler/${cariId}`);
   if (satis) revalidatePath(`/satislar/${satis.id}`);
-  redirect(`/tahsilat?makbuz=${idler.join(",")}`);
+  const toplam = odemeler.reduce((t, o) => t + o.tutar, 0);
+  return tamamla(f, `/tahsilat?makbuz=${idler.join(",")}`, {
+    mesaj: `${cari.unvan}: ${tl(toplam)} tahsilat kaydedildi.`,
+    baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/makbuz?id=${idler.join(",")}`, yeniSekme: true }],
+  });
 }
 
 /** Tahsilat silinmez: iptal edilir ve cariye ters kayıt atılır. */

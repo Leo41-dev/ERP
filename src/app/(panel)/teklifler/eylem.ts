@@ -1,15 +1,15 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { teklifDogrula } from "@/lib/dogrulama/teklif";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { teklifHesapla } from "@/lib/satis/hesap";
 import { belgeNoAl } from "@/lib/belgeSeri";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type TeklifDurumu = { hatalar?: Hatalar; genel?: string } | undefined;
+export type TeklifDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 const ROLLER = ["SATIS", "MUHASEBE", "SERVIS"] as const;
@@ -80,7 +80,10 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
     return id;
   });
   revalidatePath("/teklifler");
-  redirect(`/teklifler/${id}`);
+  return tamamla(form, `/teklifler/${id}`, {
+    mesaj: "Teklif kaydedildi.",
+    baglantilar: [{ ad: "Yazdır / PDF", href: `/yazdir/teklif/${id}`, yeniSekme: true }, ...(teklifId ? [] : [{ ad: "Teklifi aç", href: `/teklifler/${id}` }])],
+  });
 }
 
 export async function teklifReddet(id: number, _: TeklifDurumu, form: FormData): Promise<TeklifDurumu> {
