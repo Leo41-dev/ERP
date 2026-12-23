@@ -1,7 +1,6 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
@@ -11,8 +10,9 @@ import { iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type IadeDurumu = { hatalar?: Hatalar; genel?: string } | undefined;
+export type IadeDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 
@@ -98,5 +98,5 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   revalidatePath("/satislar");
   revalidatePath("/araclar");
   revalidatePath("/stok");
-  redirect(`/satislar/${satisId}?iade=${iadeId}`);
+  return tamamla(form, `/satislar/${satisId}?iade=${iadeId}`, { mesaj: "İade kaydedildi.", baglantilar: [{ ad: "İade belgesini yazdır", href: `/yazdir/iade/${iadeId}`, yeniSekme: true }] });
 }

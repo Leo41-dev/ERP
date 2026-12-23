@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
@@ -18,7 +19,7 @@ const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currenc
 const ESLESME: Record<string, string> = { kayitli: "önceki eşleme", barkod: "barkoddan", kod: "koddan", ad: "addan" };
 
 export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[] }) {
-  const [durum, gonder, bekliyor] = useActionState(girisKaydet, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(girisKaydet);
   const [okunuyor, baslat] = useTransition();
   const [xmlHata, setXmlHata] = useState<string | null>(null);
   const [uyarilar, setUyarilar] = useState<string[]>([]);
@@ -61,6 +62,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={durum?.genel} />
+      <div className="grid items-start gap-4 xl:grid-cols-[1fr_2fr]">
       <Kart baslik="E-fatura ile doldur (isteğe bağlı)">
         <div className="flex flex-wrap items-center gap-3">
           <input type="file" accept=".xml,text/xml" onChange={(e) => e.target.files?.[0] && xmlYukle(e.target.files[0])} className="text-sm" disabled={okunuyor} />
@@ -93,6 +95,8 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
           <button type="button" onClick={() => setTedarikciId("yeni")} className="mt-2 text-xs text-zinc-600 hover:underline">Listede yok, yeni tedarikçi ekle</button>
         )}
       </Kart>
+
+      </div>
 
       <Kart baslik="Ürünler" sag={<span className="text-sm font-semibold">{tl(ara + kdv)}</span>}>
         <div className="space-y-3">
@@ -154,7 +158,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
       <Kart><Alan etiket="Not"><Girdi name="not" /></Alan></Kart>
       {durum?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.uyari}</p>}
       {durum?.onayIste && <input type="hidden" name="tekrarOnay" value="1" />}
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Girişi kaydet"}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Girişi kaydet"}</Buton></FormAlt>
     </form>
   );
 }

@@ -35,7 +35,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   ]);
   const m = Number(u.miktar);
   const d = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
-  const aylikSatis = -Number(satis90._sum.miktar ?? 0) / 3;
+  const aylikSatis = -Number(satis90._sum.miktar ?? 0) / 3 || 0;
   const marj = u.satisFiyati ? fiyattanKarOrani(Number(u.satisFiyati), u.ortMaliyet === null ? null : Number(u.ortMaliyet), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi)) : null;
 
   const belge = (h: (typeof hareketler)[number]) => {
@@ -63,8 +63,10 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         {maliyet && <Bilgi ad="Ortalama maliyet (KDV hariç)" deger={tl(u.ortMaliyet)} ek={marj !== null && <span className="text-xs text-zinc-500">Maliyet üzerine kâr {yuzde(marj)}</span>} />}
         <Bilgi ad="Aylık ortalama satış" deger={`${miktar(Math.round(aylikSatis * 10) / 10)} ${u.birim}`} ek={<span className="text-xs text-zinc-500">son 90 gün</span>} />
       </div>
+      <div className="grid items-start gap-4 xl:grid-cols-[26rem_1fr]">
+      <div>
       <Kart baslik="Kart bilgileri" className="mb-4">
-        <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3">
+        <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3 xl:grid-cols-2">
           <Satir ad="Barkod" deger={u.barkod ? <span className="font-mono">{u.barkod}</span> : "-"} />
           <Satir ad="Raf / yer" deger={u.raf ?? "-"} />
           <Satir ad="Kritik seviye" deger={u.kritikStok === null ? "-" : `${miktar(u.kritikStok)} ${u.birim}`} />
@@ -73,11 +75,13 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         </dl>
       </Kart>
       {yonetebilir && u.tur !== "HIZMET" && (
-        <Kart baslik="Stok çıkışı / elle giriş" className="mb-4">
+        <Kart baslik="Stok çıkışı / elle giriş">
           <StokDuzeltFormu eylem={stokDuzelt.bind(null, u.id)} birim={u.birim} />
         </Kart>
       )}
-      <h2 className="mb-2 mt-6 text-sm font-semibold">Stok hareketleri</h2>
+      </div>
+      <div className="min-w-0">
+      <h2 className="mb-2 text-sm font-semibold">Stok hareketleri</h2>
       <Tablo basliklar={["Tarih", "İşlem", "Belge / açıklama", "Giriş", "Çıkış", "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
         {hareketler.map((h) => {
           const x = Number(h.miktar);
@@ -96,6 +100,8 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         })}
       </Tablo>
       {sinir && adet > sinir && <Link href={`/stok/${u.id}?tum=1`} className="mt-2 inline-block text-sm text-zinc-600 hover:underline">Tüm {adet} hareketi göster</Link>}
+      </div>
+      </div>
     </>
   );
 }

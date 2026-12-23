@@ -1,6 +1,5 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { cariDogrula, formNesne, type Hatalar } from "@/lib/dogrulama/cari";
@@ -10,8 +9,9 @@ import { odemeFarki, vergiKirilimi } from "@/lib/satis/hesap";
 import { satisStoguGeriAl } from "@/lib/stok";
 import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type SatisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean } | undefined;
+export type SatisDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 
@@ -46,7 +46,10 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
     revalidatePath("/satislar");
     revalidatePath("/araclar");
     revalidatePath("/teklifler");
-    redirect(`/satislar/${id}`);
+    return tamamla(form, `/satislar/${id}`, {
+      mesaj: "Satış kaydedildi, araç rezerve edildi.",
+      baglantilar: [{ ad: "Satış formunu yazdır", href: `/yazdir/satis/${id}`, yeniSekme: true }, { ad: "Satışı aç", href: `/satislar/${id}` }],
+    });
   } catch (e) {
     if (e instanceof Error && e.message.startsWith("ARAC:")) return { genel: e.message.slice(5) };
     throw e;

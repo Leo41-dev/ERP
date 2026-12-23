@@ -1,7 +1,6 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { girisDogrula, girisToplam } from "@/lib/dogrulama/stokGiris";
@@ -13,8 +12,9 @@ import { stokHareketYaz, yeniUrunKodu } from "@/lib/stok";
 import { marjliFiyat } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import type { UrunBulunan } from "../ara/route";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type GirisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean } | undefined;
+export type GirisDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean } | undefined;
 
 export type XmlSatir = FaturaUrun & { anahtar: string; urun: UrunBulunan | null; eslesme: "kayitli" | "barkod" | "kod" | "ad" | "yok" };
 export type XmlSonuc =
@@ -142,5 +142,5 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
     return g.id;
   }, { timeout: 60_000 });
   revalidatePath("/stok");
-  redirect(`/stok/giris/${id}?kayit=1`);
+  return tamamla(form, `/stok/giris/${id}?kayit=1`, { mesaj: "Stok girişi kaydedildi, stok güncellendi.", baglantilar: [{ ad: "Girişi aç", href: `/stok/giris/${id}` }] });
 }

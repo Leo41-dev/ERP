@@ -1,6 +1,7 @@
 "use client";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { sifirlamadan } from "@/components/form";
-import { useActionState, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
@@ -18,7 +19,7 @@ const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currenc
 const yuzde = (o: number) => `%${(o * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
 
 export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, hesaplar }: { hesaplar?: OdemeHesaplari; araclar: Arac[]; secili?: number; otvOranlari: number[]; kdvOranlari: string[]; teklif?: TekliftenSatis }) {
-  const [durum, gonder, bekliyor] = useActionState(satisKaydet, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(satisKaydet);
   const h = durum?.hatalar ?? {};
   const ilk = araclar.find((a) => a.id === secili);
   const [aracId, setAracId] = useState(ilk ? String(ilk.id) : "");
@@ -69,6 +70,8 @@ export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, 
           {teklif.digerler && ` Diğer kalemler aksesuar alanına yazıldı${teklif.digerTutar ? `; fiyatlı olanlar (${teklif.digerTutar.toLocaleString("tr-TR", { style: "currency", currency: "TRY" })}) satış tutarına dahil değil, ayrıca hızlı satışla girilebilir` : ""}.`}
         </div>
       )}
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="space-y-4">
       <Kart baslik="Araç">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Stoktaki araç" hata={h.aracId} className="md:col-span-3">
@@ -115,6 +118,8 @@ export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, 
         </div>
       </Kart>
 
+      </div>
+      <div className="space-y-4">
       <Kart baslik="Fiyat">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Satış tutarı (KDV dahil, faturaya yazılır)" hata={h.genelToplam}>
@@ -156,9 +161,12 @@ export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, 
         </div>
       </Kart>
 
+      </div>
+      </div>
+
       {durum?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.uyari}</p>}
       {durum?.onayIste && <input type="hidden" name="farkOnay" value="1" />}
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Satışı kaydet"}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Satışı kaydet"}</Buton></FormAlt>
     </form>
   );
 }

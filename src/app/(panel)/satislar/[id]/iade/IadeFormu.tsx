@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
@@ -13,7 +14,7 @@ const virgul = (n: number) => String(Math.round(n * 100) / 100).replace(".", ","
 
 /** alinan: müşteriden net alınan para (tahsilat − önceki geri ödemeler); acik: iade öncesi kalan alacak */
 export function IadeFormu({ eylem, kalemler, alinan, acik, tescilli, hesaplar }: { hesaplar?: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; acik: number; tescilli: boolean }) {
-  const [durum, gonder, bekliyor] = useActionState(eylem, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const tekAracli = kalemler.length === 1 && kalemler[0].arac;
   const [secim, setSecim] = useState<Record<number, string>>(() => Object.fromEntries(kalemler.map((k) => [k.id, tekAracli ? "1" : ""])));
@@ -87,7 +88,7 @@ export function IadeFormu({ eylem, kalemler, alinan, acik, tescilli, hesaplar }:
         </div>
       </Kart>
 
-      <Buton type="submit" tur="tehlike" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `İadeyi kaydet · ${tl(tutar)}`}</Buton>
+      <FormAlt><Buton type="submit" tur="tehlike" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `İadeyi kaydet · ${tl(tutar)}`}</Buton></FormAlt>
     </form>
   );
 }

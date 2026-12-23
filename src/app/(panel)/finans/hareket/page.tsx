@@ -1,3 +1,4 @@
+import { CariOzet } from "@/components/CariOzet";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -17,7 +18,9 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
   const tutar = /^\d+([.,]\d{1,2})?$/.test(p.tutar ?? "") ? p.tutar : undefined;
   return (
     <>
-      <SayfaBaslik baslik="Hesap hareketi" aciklama="Masraf, diğer gelir, tedarikçi ödemesi ya da hesaplar arası virman." />
+      <SayfaBaslik baslik={cari && p.tur === "CIKIS" ? "Ödeme yap" : "Hesap hareketi"} aciklama={cari ? cari.unvan : "Masraf, diğer gelir, tedarikçi ödemesi ya da hesaplar arası virman."} />
+      <div className={cari ? "grid items-start gap-4 lg:grid-cols-[22rem_1fr]" : ""}>
+      {cari && <CariOzet cariId={cari.id} />}
       <Kart>
         {hesaplar.length ? (
           <HareketFormu hesaplar={hesaplar} kategoriler={kategoriler} hesapId={Number(p.hesap) || undefined} tur={p.tur} cari={cari} tutar={tutar} bugun={new Date().toISOString().slice(0, 10)} />
@@ -25,6 +28,7 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
           <p className="text-sm text-zinc-600">Önce Banka ve kasa sayfasından bir hesap açın.</p>
         )}
       </Kart>
+      </div>
     </>
   );
 }

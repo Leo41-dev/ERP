@@ -14,8 +14,9 @@ import { ACIK_DURUMLAR, SERVIS_DURUM_AD, gecilebilir, servisToplam } from "@/lib
 import { stokHareketYaz } from "@/lib/stok";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { belgeNoAl } from "@/lib/belgeSeri";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type ServisDurumu = { hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean } | undefined;
+export type ServisDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 /** Servis kaydına erişen roller: servis personeli, satış (kabul eden tezgâh), muhasebe */
@@ -67,7 +68,10 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
     return s.id;
   });
   revalidatePath("/servis");
-  redirect(`/servis/${id}?kabul=1`);
+  return tamamla(f, `/servis/${id}?kabul=1`, {
+    mesaj: "Servis kaydı açıldı. Kabul fişini müşteriye imzalatın.",
+    baglantilar: [{ ad: "Kabul fişini yazdır", href: `/yazdir/servis/${id}`, yeniSekme: true }, { ad: "Kaydı aç", href: `/servis/${id}` }],
+  });
 }
 
 export async function servisDurumDegistir(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {

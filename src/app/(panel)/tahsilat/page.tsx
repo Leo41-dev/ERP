@@ -50,7 +50,24 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         <Kart><p className="text-xs text-zinc-500">Vadesi geçen</p><p className={`mt-1 text-xl font-semibold ${vadesiGecen.length ? "text-red-600" : ""}`}>{vadesiGecen.length} · {tl(vadesiGecen.reduce((t, s) => t + Number(s.tutar), 0))}</p></Kart>
       </div>
 
-      <h2 className="mb-2 text-sm font-semibold">Senet ve çek portföyü</h2>
+      <div className="grid items-start gap-x-6 2xl:grid-cols-2">
+      <div className="min-w-0">
+      <h2 className="mb-2 text-sm font-semibold">Ödemesi kalan satışlar</h2>
+      <Tablo basliklar={["Satış", "Tarih", "Müşteri", "Tutar", "Tahsil edilen", "Kalan", ""]} bos={!acik.length}>
+        {acik.map((s) => (
+          <tr key={s.id}>
+            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
+            <Hucre>{tarih(s.tarih)}</Hucre>
+            <Hucre><Link href={`/musteriler/${s.cariId}`} className="hover:underline">{s.unvan}</Link></Hucre>
+            <Hucre>{tl(s.genelToplam)}</Hucre>
+            <Hucre>{tl(s.tahsil)}</Hucre>
+            <Hucre className="font-medium">{tl(s.kalan)}</Hucre>
+            <Hucre><Link href={`/tahsilat/yeni?satis=${s.id}`} className="text-xs text-zinc-600 hover:underline">Tahsilat al</Link></Hucre>
+          </tr>
+        ))}
+      </Tablo>
+
+      <h2 className="mb-2 mt-6 text-sm font-semibold">Senet ve çek portföyü</h2>
       <Tablo basliklar={["Vade", "Tür", "Müşteri", "Telefon", "Tutar", "Satış", "Açıklama", ""]} bos={!portfoy.length}>
         {portfoy.map((t) => (
           <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
@@ -66,24 +83,11 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         ))}
       </Tablo>
 
-      <h2 className="mb-2 mt-8 text-sm font-semibold">Ödemesi kalan satışlar</h2>
-      <Tablo basliklar={["Satış", "Tarih", "Müşteri", "Tutar", "Tahsil edilen", "Kalan", ""]} bos={!acik.length}>
-        {acik.map((s) => (
-          <tr key={s.id}>
-            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
-            <Hucre>{tarih(s.tarih)}</Hucre>
-            <Hucre><Link href={`/musteriler/${s.cariId}`} className="hover:underline">{s.unvan}</Link></Hucre>
-            <Hucre>{tl(s.genelToplam)}</Hucre>
-            <Hucre>{tl(s.tahsil)}</Hucre>
-            <Hucre className="font-medium">{tl(s.kalan)}</Hucre>
-            <Hucre><Link href={`/tahsilat/yeni?satis=${s.id}`} className="text-xs text-zinc-600 hover:underline">Tahsilat al</Link></Hucre>
-          </tr>
-        ))}
-      </Tablo>
-
+      </div>
+      <div className="min-w-0 max-2xl:mt-6">
       {muhasebe && (
         <>
-          <h2 className="mb-2 mt-8 text-sm font-semibold">Borçlu müşteriler (cari bakiye)</h2>
+          <h2 className="mb-2 text-sm font-semibold">Borçlu müşteriler (cari bakiye)</h2>
           <Tablo basliklar={["Müşteri", "Telefon", "Bakiye", "Son hareket"]} bos={!borclu.length}>
             {borclu.map((c) => (
               <tr key={c.id}>
@@ -97,7 +101,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         </>
       )}
 
-      <h2 className="mb-2 mt-8 text-sm font-semibold">Son tahsilatlar</h2>
+      <h2 className={`mb-2 text-sm font-semibold ${muhasebe ? "mt-6" : ""}`}>Son tahsilatlar</h2>
       <Tablo basliklar={["Zaman", "Müşteri", "Yöntem", "Tutar", "Satış", "Kaydeden", ""]} bos={!son.length}>
         {son.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
@@ -119,6 +123,8 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           </tr>
         ))}
       </Tablo>
+      </div>
+      </div>
     </>
   );
 }

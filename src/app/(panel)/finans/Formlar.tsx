@@ -1,5 +1,7 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useState } from "react";
+import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { sifirlamadan } from "@/components/form";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
@@ -13,7 +15,7 @@ export type HesapVerisi = {
 };
 
 export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: FinansDurum, f: FormData) => Promise<FinansDurum>; hesap?: HesapVerisi; firmalar: { id: number; unvan: string }[]; bugun: string }) {
-  const [d, gonder, bekliyor] = useActionState(eylem, undefined);
+  const [d, gonder, bekliyor] = useFormEylemi(eylem);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(hesap?.tur ?? "BANKA");
   const banka = tur !== "KASA";
@@ -49,9 +51,11 @@ export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: Finan
       <Alan etiket="Açılış tarihi"><Girdi name="acilisTarihi" type="date" defaultValue={hesap?.acilisTarihi ?? bugun} /></Alan>
       <Alan etiket="Not" className="md:col-span-3"><MetinAlani name="aciklama" rows={2} defaultValue={hesap?.aciklama ?? ""} /></Alan>
       {hesap && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="aktif" defaultChecked={hesap.aktif} /> Aktif (pasif hesap ödeme ekranlarında görünmez)</label>}
-      <div className="flex items-center gap-3 md:col-span-3">
-        <Buton disabled={bekliyor}>{hesap ? "Kaydet" : "Hesabı aç"}</Buton>
-        {d?.tamam && <span className="text-sm text-green-700">{d.tamam}</span>}
+      <div className="md:col-span-3">
+        <FormAlt>
+          <Buton disabled={bekliyor}>{hesap ? "Kaydet" : "Hesabı aç"}</Buton>
+          {d?.tamam && <span className="text-sm text-green-700">{d.tamam}</span>}
+        </FormAlt>
       </div>
     </form>
   );
@@ -60,7 +64,7 @@ export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: Finan
 type Secenek = { id: number; ad: string };
 type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
 export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugun, cari, tutar }: { hesaplar: Secenek[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
-  const [d, gonder, bekliyor] = useActionState(hareketKaydet, undefined);
+  const [d, gonder, bekliyor] = useFormEylemi(hareketKaydet);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(ilkTur && ["GIRIS", "CIKIS", "VIRMAN"].includes(ilkTur) ? ilkTur : "CIKIS");
   const kats = kategoriler.filter((k) => k.tur === (tur === "GIRIS" ? "GELIR" : "GIDER"));
@@ -103,27 +107,11 @@ export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugu
       <p className="text-xs text-zinc-500 md:col-span-3">
         Cari seçilirse cari hesaba da işlenir: giriş cariyi alacaklandırır, çıkış borçlandırır (ör. tedarikçiye ödeme). Müşteriden satış tahsilatı için Tahsilat ekranını kullanın.
       </p>
-      <div className="md:col-span-3"><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></div>
+      <div className="md:col-span-3"><FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt></div>
     </form>
   );
 }
 
 export function HareketIptalButonu({ id }: { id: number }) {
-  const [bekliyor, basla] = useTransition();
-  const [hata, setHata] = useState("");
-  return (
-    <>
-      <button
-        disabled={bekliyor}
-        className="text-xs text-red-600 hover:underline disabled:opacity-50"
-        onClick={() => {
-          const neden = prompt("İptal nedeni (hareket silinmez, bakiyeden düşülür):");
-          if (neden) basla(async () => setHata((await hareketIptal(id, neden)).hata ?? ""));
-        }}
-      >
-        İptal
-      </button>
-      {hata && <span className="ml-1 text-xs text-red-600">{hata}</span>}
-    </>
-  );
+  return <NedenPenceresi baslik="Hareketi iptal et" aciklama="Hareket silinmez; iptal işaretlenir ve bakiyeden düşülür. Cariye bağlıysa ters kayıt atılır." eylem={(n) => hareketIptal(id, n)} bitti="Hareket iptal edildi." />;
 }

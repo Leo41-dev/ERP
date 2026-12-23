@@ -1,6 +1,7 @@
 "use client";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { sifirlamadan } from "@/components/form";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
 import type { AracDurum } from "./eylem";
@@ -13,7 +14,7 @@ export type AracVarsayilan = Partial<Record<string, string>>;
 const yuzdeYaz = (o: number) => `%${(o * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
 
 export function AracFormu({ eylem, listeler, v = {}, maliyetGoster }: { eylem: Eylem; listeler: AracFormListeleri; v?: AracVarsayilan; maliyetGoster: boolean }) {
-  const [durum, gonder, bekliyor] = useActionState(eylem, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const [otv, setOtv] = useState(v.otvOrani ?? "");
   const [tescil, setTescil] = useState(v.tescilDurum ?? "TESCILSIZ");
   const h = durum?.hatalar ?? {};
@@ -28,6 +29,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster }: { eylem: E
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={durum?.genel} />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
       <Kart baslik="Araç">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Şase no" hata={h.sase}><Girdi name="sase" defaultValue={v.sase} required className="font-mono uppercase" /></Alan>
@@ -111,8 +113,9 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster }: { eylem: E
           <Alan etiket="Tescil tarihi" hata={h.tescilTarihi}><Girdi name="tescilTarihi" type="date" defaultValue={v.tescilTarihi} /></Alan>
         </div>
       </Kart>
+      </div>
       <Kart baslik="Not"><MetinAlani name="not" defaultValue={v.not} /></Kart>
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt>
     </form>
   );
 }

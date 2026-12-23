@@ -12,15 +12,36 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* açılır pencere (components/Pencere.tsx): başlık üstte, kaydet düğmeleri altta sabit; arkadaki sayfa kaymaz */
+html:has(dialog.pencere[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+dialog.pencere .sayfa-baslik {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 -1.25rem 1rem;
+  padding: 0.875rem 4rem 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--color-zinc-200);
+  background: var(--color-white);
+}
+dialog.pencere .form-alt {
+  position: sticky;
+  bottom: -1.25rem;
+  z-index: 10;
+  margin-top: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--color-zinc-200);
+  background: var(--color-zinc-50);
+}
+dialog.pencere section .form-alt {
+  padding-bottom: 0;
+  background: var(--color-white);
 }

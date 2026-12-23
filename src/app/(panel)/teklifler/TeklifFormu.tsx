@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { sayi } from "@/lib/normalize";
@@ -29,7 +30,7 @@ export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, onerile
   baslangic: TeklifBaslangic;
   dugme: string;
 }) {
-  const [durum, gonder, bekliyor] = useActionState(eylem, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const [kalemler, setKalemler] = useState<Kalem[]>(() => (baslangic.kalemler.length ? baslangic.kalemler.map((x) => ({ ...x, anahtar: anahtarUret() })) : [bosKalem()]));
   const otvSecenek = [...new Set([0, ...otvOranlari])].sort((a, b) => a - b);
@@ -123,7 +124,7 @@ export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, onerile
         </div>
       </Kart>
 
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `${dugme} · ${tl(hesap.genelToplam)}`}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `${dugme} · ${tl(hesap.genelToplam)}`}</Buton></FormAlt>
     </form>
   );
 }
