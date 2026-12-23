@@ -18,7 +18,10 @@ async function sina(a) {
   try {
     await c.connect();
     const r = await c.query(`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'Kullanici'`);
-    return { ok: true, bos: r.rows[0].n === 0 };
+    if (r.rows[0].n === 0) return { ok: true, bos: true };
+    // şema kurulu ama yönetici yoksa (ör. ilk kurulum yarıda kaldıysa) kurulum yöneticiyi yeniden sorar
+    const y = await c.query(`SELECT count(*)::int AS n FROM "Kullanici" WHERE rol = 'YONETICI'`);
+    return { ok: true, bos: false, yoneticiYok: y.rows[0].n === 0 };
   } catch (e) {
     if (e.code === "3D000") return { ok: true, yok: true }; // veritabanı yok
     return { ok: false, hata: hataMetni(e) };

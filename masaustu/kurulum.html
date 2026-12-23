@@ -67,7 +67,7 @@
         <div class="izgara">
           <label class="alan"><span>Kullanıcı adı</span><input type="text" name="yKullanici" placeholder="ör. leo" /></label>
           <label class="alan"><span>Ad soyad</span><input type="text" name="yAd" /></label>
-          <label class="alan tam"><span>Şifre (en az 8 karakter)</span><input type="password" name="ySifre" /></label>
+          <label class="alan tam"><span>Şifre (en az 8 karakter, harf ve rakam)</span><input type="password" name="ySifre" /></label>
         </div>
       </fieldset>
     </div>
@@ -120,7 +120,8 @@
     e.preventDefault();
     if (!(await sina())) return;
     const a = topla();
-    if (a.yonetici && (!a.yonetici.kullanici || a.yonetici.sifre.length < 8)) return yaz("Veritabanı boş: ilk yöneticinin kullanıcı adını ve en az 8 karakterlik şifresini yazın.", false);
+    if (a.yonetici && (!a.yonetici.kullanici || a.yonetici.sifre.length < 8)) return yaz("İlk yöneticinin kullanıcı adını ve en az 8 karakterlik şifresini yazın.", false);
+    if (a.yonetici && (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(a.yonetici.sifre) || !/\d/.test(a.yonetici.sifre))) return yaz("Yönetici şifresi harf ve rakam içermeli.", false);
     $("kaydet").disabled = true;
     yaz("Başlatılıyor... İlk kurulum bir dakika kadar sürebilir.", true);
     await window.kurulum.kaydet(a);

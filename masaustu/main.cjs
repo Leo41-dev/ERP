@@ -64,7 +64,7 @@ async function sunucuyuBaslat(a) {
     DATABASE_URL: vt.baglantiAdresi(db),
     ERP_MASAUSTU: "1",
   };
-  if (durum.yok || durum.bos || yeni.length) {
+  if (durum.yok || durum.bos || durum.yoneticiYok || yeni.length || a.yonetici) {
     // başlangıç tanımları (konum, ÖTV oranları, PDI listesi) ve ilk yönetici; tekrar çalışması güvenli
     await new Promise((coz, red) => {
       const s = spawn(process.execPath, [path.join(SUNUCU, "kurulum-seed.cjs")], {
@@ -78,6 +78,9 @@ async function sunucuyuBaslat(a) {
     });
     // yönetici şifresi dosyada tutulmaz
     if (a.yonetici) { delete a.yonetici; ayarYaz(a); }
+  }
+  if ((await vt.sina(db)).yoneticiYok) {
+    throw new Error("Veritabanında yönetici kullanıcı yok. Bağlantı ayarlarında \"Bağlantıyı sına\"ya basıp ilk yöneticiyi oluşturun.");
   }
   const port = Number(a.uygulamaPortu) || 3000;
   sunucu = spawn(process.execPath, [path.join(SUNUCU, "server.js")], {
@@ -222,7 +225,7 @@ ipcMain.handle("ayar:sina", async (_e, a) => {
   const db = { ...a.veritabani, sifre: a.veritabani.sifre || eski?.veritabani?.sifre || "" };
   const r = await vt.sina(db);
   if (!r.ok) return { ok: false, mesaj: r.hata };
-  return { ok: true, mesaj: r.yok ? "PostgreSQL'e bağlanıldı. Veritabanı yok, kaydedince açılacak." : r.bos ? "Bağlanıldı. Veritabanı boş, kaydedince kurulacak." : "Bağlanıldı. Kayıtlı veritabanı bulundu.", bos: !!(r.yok || r.bos) };
+  return { ok: true, mesaj: r.yok ? "PostgreSQL'e bağlanıldı. Veritabanı yok, kaydedince açılacak." : r.bos ? "Bağlanıldı. Veritabanı boş, kaydedince kurulacak." : r.yoneticiYok ? "Bağlanıldı. Veritabanında yönetici yok: aşağıda oluşturun." : "Bağlanıldı. Kayıtlı veritabanı bulundu.", bos: !!(r.yok || r.bos || r.yoneticiYok) };
 });
 ipcMain.handle("ayar:kaydet", async (_e, a) => {
   const eski = ayarOku();
