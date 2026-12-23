@@ -175,7 +175,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
 
       {kayitli && (
         <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {(k.rol === "YONETICI" || k.rol === "MUHASEBE") && <Kart baslik="Fatura"><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></Kart>}
+          {(k.rol === "YONETICI" || k.rol === "MUHASEBE") && <Kart baslik="Fatura" sag={<Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></Kart>}
           {(k.rol === "YONETICI" || k.rol === "SATIS") && !s.iadeler.length && <Kart baslik="İptal"><IptalFormu eylem={satisIptal.bind(null, s.id)} /></Kart>}
         </div>
       )}
