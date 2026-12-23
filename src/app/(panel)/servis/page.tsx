@@ -79,7 +79,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         )}
         <button className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">Süz</button>
       </form>
-      <Tablo basliklar={["No", "Kabul", "Müşteri", "Araç / cihaz", "Durum", "Teknisyen", "Yasal süre"]} bos={!kayitlar.length}>
+      <Tablo basliklar={["No", "Kabul", "Müşteri", "Araç / cihaz", "Durum", "Teknisyen", "Yasal süre (iş günü)"]} bos={!kayitlar.length}>
         {kayitlar.map((s) => {
           const sure = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun);
           return (
@@ -87,13 +87,13 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
               <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{s.servisNo}</Link></Hucre>
               <Hucre>{tarih(s.kabulTarihi)}</Hucre>
               <Hucre><span className="font-medium" title={telefonGoster(s.cari.telefon)}>{s.cari.unvan}</span></Hucre>
-              <Hucre>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}{(s.plaka || s.seriNo) && <span className="ml-2 font-mono text-xs text-zinc-500">{s.plaka ?? s.seriNo}</span>}{s.garanti && <span className="ml-2"><Etiket renk="yesil">Garanti</Etiket></span>}</Hucre>
+              <Hucre>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}{s.garanti && <span className="ml-2"><Etiket renk="yesil">Garanti</Etiket></span>}{(s.plaka || s.seriNo) && <span className="block font-mono text-xs text-zinc-500">{s.plaka ?? s.seriNo}</span>}</Hucre>
               <Hucre><Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket></Hucre>
               <Hucre>{s.teknisyen?.adSoyad ?? <span className="text-zinc-400">-</span>}</Hucre>
               <Hucre>
                 {sure ? (
                   <span className={sure.seviye === "gecikti" ? "font-medium text-red-700" : sure.seviye === "yakin" ? "font-medium text-amber-700" : "text-zinc-600"}>
-                    {sure.kalan < 0 ? `${-sure.kalan} iş günü aşıldı` : `${sure.kalan} iş günü kaldı`}
+                    {sure.kalan < 0 ? `${-sure.kalan} gün aşıldı` : `${sure.kalan} gün kaldı`}
                   </span>
                 ) : <span className="text-zinc-400">-</span>}
               </Hucre>
