@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
-import { CariSecici } from "@/components/CariSecici";
+import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
 import { hareketIptal, hareketKaydet, type FinansDurum } from "./eylem";
 
@@ -59,7 +59,7 @@ export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: Finan
 
 type Secenek = { id: number; ad: string };
 type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
-export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugun }: { hesaplar: Secenek[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string }) {
+export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugun, cari, tutar }: { hesaplar: Secenek[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
   const [d, gonder, bekliyor] = useActionState(hareketKaydet, undefined);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(ilkTur && ["GIRIS", "CIKIS", "VIRMAN"].includes(ilkTur) ? ilkTur : "CIKIS");
@@ -95,10 +95,10 @@ export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugu
           </Secim>
         </Alan>
       )}
-      <Alan etiket="Tutar" hata={h.tutar}><Girdi name="tutar" inputMode="decimal" required /></Alan>
+      <Alan etiket="Tutar" hata={h.tutar}><Girdi name="tutar" inputMode="decimal" defaultValue={tutar} required /></Alan>
       <Alan etiket="Tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
       <Alan etiket="Belge no (dekont, fatura)"><Girdi name="belgeNo" /></Alan>
-      {tur !== "VIRMAN" && <CariSecici placeholder="Tedarikçi, müşteri, personel..." hata={h.cariId} />}
+      {tur !== "VIRMAN" && <CariSecici placeholder="Tedarikçi, müşteri, personel..." hata={h.cariId} ilk={cari ?? null} />}
       <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-3">
         Cari seçilirse cari hesaba da işlenir: giriş cariyi alacaklandırır, çıkış borçlandırır (ör. tedarikçiye ödeme). Müşteriden satış tahsilatı için Tahsilat ekranını kullanın.

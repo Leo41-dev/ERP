@@ -36,28 +36,48 @@ export function gecilebilir(durum: ServisDurum): ServisDurum[] {
   return ACIK_DURUMLAR.filter((d) => d !== durum);
 }
 
-/** Tarihe hafta sonu hariç n iş günü ekler. Resmî tatiller dahil edilmez (Ayarlar'da süre buna göre seçilir). */
-export function isGunuEkle(bas: Date, gun: number): Date {
+/** Her yıl aynı güne düşen ulusal bayram ve genel tatiller (AA-GG). Dini bayramlar ayarlardan girilir. */
+export const SABIT_TATILLER = ["01-01", "04-23", "05-01", "05-19", "07-15", "08-30", "10-29"] as const;
+
+const gunAnahtari = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/**
+ * Ayarlardaki tatil listesi: her satırda bir tarih (YYYY-AA-GG), ardından isteğe bağlı açıklama.
+ * Arife gibi yarım günler iş günü sayılır, listeye yazılmaz. Sabit ulusal tatiller kendiliğinden eklenir.
+ */
+export function tatilKumesi(metin = "", yillar: number[] = []): Set<string> {
+  const k = new Set<string>();
+  for (const satir of metin.split(/\r?\n/)) {
+    const m = satir.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m && !Number.isNaN(Date.UTC(+m[1], +m[2] - 1, +m[3]))) k.add(`${m[1]}-${m[2]}-${m[3]}`);
+  }
+  for (const y of yillar) for (const g of SABIT_TATILLER) k.add(`${y}-${g}`);
+  return k;
+}
+
+const isGunu = (t: number, tatiller?: Set<string>) => {
+  const g = new Date(t).getUTCDay();
+  return g !== 0 && g !== 6 && !tatiller?.has(gunAnahtari(t));
+};
+
+/** Tarihe n iş günü ekler: hafta sonu ve verilen tatil günleri sayılmaz. */
+export function isGunuEkle(bas: Date, gun: number, tatiller?: Set<string>): Date {
   const d = new Date(Date.UTC(bas.getUTCFullYear(), bas.getUTCMonth(), bas.getUTCDate()));
   let kalan = gun;
   while (kalan > 0) {
     d.setUTCDate(d.getUTCDate() + 1);
-    const g = d.getUTCDay();
-    if (g !== 0 && g !== 6) kalan--;
+    if (isGunu(d.getTime(), tatiller)) kalan--;
   }
   return d;
 }
 
 /** İki tarih arasındaki iş günü (bas hariç, bit dahil) */
-export function isGunuFarki(bas: Date, bit: Date): number {
+export function isGunuFarki(bas: Date, bit: Date, tatiller?: Set<string>): number {
   const a = Date.UTC(bas.getUTCFullYear(), bas.getUTCMonth(), bas.getUTCDate());
   const b = Date.UTC(bit.getUTCFullYear(), bit.getUTCMonth(), bit.getUTCDate());
   if (b <= a) return 0;
   let n = 0;
-  for (let t = a + 86_400_000; t <= b; t += 86_400_000) {
-    const g = new Date(t).getUTCDay();
-    if (g !== 0 && g !== 6) n++;
-  }
+  for (let t = a + 86_400_000; t <= b; t += 86_400_000) if (isGunu(t, tatiller)) n++;
   return n;
 }
 
@@ -65,10 +85,10 @@ export function isGunuFarki(bas: Date, bit: Date): number {
  * Yasal süre takibi: kabulden itibaren azami iş günü. Kalan gün eksiye düştüyse gecikmiştir;
  * uyarı eşiğinin altına inince sarı gösterilir. Teslim edilen ve iptal edilen kayıtlarda takip yoktur.
  */
-export function sureDurumu(k: { durum: ServisDurum; kabulTarihi: Date }, bugun: Date, azamiGun: number, uyariGun = 3) {
+export function sureDurumu(k: { durum: ServisDurum; kabulTarihi: Date }, bugun: Date, azamiGun: number, uyariGun = 3, tatiller?: Set<string>) {
   if (!ACIK_DURUMLAR.includes(k.durum)) return null;
-  const son = isGunuEkle(k.kabulTarihi, azamiGun);
-  const gecen = isGunuFarki(k.kabulTarihi, bugun);
+  const son = isGunuEkle(k.kabulTarihi, azamiGun, tatiller);
+  const gecen = isGunuFarki(k.kabulTarihi, bugun, tatiller);
   const kalan = azamiGun - gecen;
   return { son, gecen, kalan, seviye: kalan < 0 ? ("gecikti" as const) : kalan <= uyariGun ? ("yakin" as const) : ("normal" as const) };
 }

@@ -45,7 +45,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
     }),
   ]);
   const acik = gecilebilir(s.durum).length > 0;
-  const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun);
+  const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
   const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: t.ucretli || null, tahmini: s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
   const wa = whatsappBaglanti(s.cari.telefon, mesaj);

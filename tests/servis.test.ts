@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
-import { durumMesaji, gecilebilir, isGunuEkle, isGunuFarki, servisToplam, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
+import { durumMesaji, gecilebilir, isGunuEkle, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -91,5 +91,33 @@ describe("kalem doğrulama", () => {
   });
   it("eksi miktar reddedilir", () => {
     expect(servisKalemDogrula(form({ aciklama: "x", miktar: "-1" })).hatalar.miktar).toBeTruthy();
+  });
+});
+
+describe("resmî tatiller", () => {
+  it("sabit tatilleri ve listedeki günleri sayar, açıklamayı ve bozuk satırı yok sayar", () => {
+    const k = tatilKumesi("2027-03-09 Ramazan Bayramı 1. gün\nbozuk satır\n2027-03-10", [2027]);
+    expect(k.has("2027-03-09")).toBe(true);
+    expect(k.has("2027-03-10")).toBe(true);
+    expect(k.has("2027-10-29")).toBe(true);
+    expect(k.has("2027-04-23")).toBe(true);
+    expect(k.size).toBe(2 + SABIT_TATILLER.length);
+  });
+
+  it("iş günü eklerken tatili atlar", () => {
+    // 8 Mart 2027 Pazartesi; 9-11 Mart bayram: 1 iş günü sonrası 12 Mart Cuma
+    const t = tatilKumesi("2027-03-09\n2027-03-10\n2027-03-11");
+    expect(isGunuEkle(new Date("2027-03-08T10:00:00Z"), 1, t).toISOString().slice(0, 10)).toBe("2027-03-12");
+    expect(isGunuEkle(new Date("2027-03-08T10:00:00Z"), 1).toISOString().slice(0, 10)).toBe("2027-03-09");
+  });
+
+  it("geçen iş gününde tatili saymaz, süreyi ona göre uzatır", () => {
+    const t = tatilKumesi("", [2027]);
+    // 28 Nisan 2027 Çarşamba'dan 3 Mayıs Pazartesi'ye: 29, 30 Nisan, 3 Mayıs (1 Mayıs Cumartesi zaten hafta sonu)
+    expect(isGunuFarki(new Date("2027-04-28T09:00:00Z"), new Date("2027-05-03T09:00:00Z"), t)).toBe(3);
+    // 18 Mayıs Salı'dan 20 Mayıs Perşembe'ye: 19 Mayıs tatil, yalnız 20 sayılır
+    expect(isGunuFarki(new Date("2027-05-18T09:00:00Z"), new Date("2027-05-20T09:00:00Z"), t)).toBe(1);
+    const k = { durum: "ONARIMDA" as const, kabulTarihi: new Date("2027-05-18T09:00:00Z") };
+    expect(sureDurumu(k, new Date("2027-05-20T09:00:00Z"), 20, 3, t)?.kalan).toBe(19);
   });
 });

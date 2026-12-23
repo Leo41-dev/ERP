@@ -26,6 +26,11 @@ export const BELGE_AYARLARI = {
   // teknik servis
   "belge.servisAzamiGun": { ad: "Azami tamir süresi (iş günü, yasal üst sınır 20)", varsayilan: "20", cokSatir: false },
   "belge.servisUyariGun": { ad: "Süre dolmadan kaç iş günü önce uyarılsın", varsayilan: "3", cokSatir: false },
+  "belge.servisTatiller": {
+    ad: "Resmî tatiller (her satıra YYYY-AA-GG; 1 Ocak, 23 Nisan, 1 ve 19 Mayıs, 15 Temmuz, 30 Ağustos, 29 Ekim kendiliğinden sayılır; arife yarım günü iş günüdür)",
+    varsayilan: "2027-03-09 Ramazan Bayramı 1. gün\n2027-03-10 Ramazan Bayramı 2. gün\n2027-03-11 Ramazan Bayramı 3. gün\n2027-05-16 Kurban Bayramı 1. gün\n2027-05-17 Kurban Bayramı 2. gün\n2027-05-18 Kurban Bayramı 3. gün\n2027-05-19 Kurban Bayramı 4. gün",
+    cokSatir: true,
+  },
   "belge.servisCihazlar": { ad: "Cihaz / araç türleri (virgülle)", varsayilan: "ATV, UTV, Motosiklet, Jet ski, Deniz motoru, Jeneratör, Diğer", cokSatir: false },
   "belge.servisKabulBaslik": { ad: "Servis kabul fişi başlığı", varsayilan: "SERVİS KABUL FİŞİ", cokSatir: false },
   "belge.servisTeslimBaslik": { ad: "Servis teslim fişi başlığı", varsayilan: "SERVİS TESLİM FİŞİ", cokSatir: false },

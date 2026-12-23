@@ -49,6 +49,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/finans", ad: "Banka ve kasa", roller: ["MUHASEBE"] },
     islemler: [
       { href: "/finans/hareket?tur=CIKIS", ad: "Masraf / ödeme gir", roller: ["MUHASEBE"] },
+      { href: "/finans/cariler", ad: "Cari bakiyeler", roller: ["MUHASEBE"] },
       { href: "/finans/hareket?tur=VIRMAN", ad: "Virman", roller: ["MUHASEBE"] },
     ],
   },

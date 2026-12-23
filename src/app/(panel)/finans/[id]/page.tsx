@@ -64,7 +64,12 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
               <Hucre className="text-right tabular-nums">{x.giris ? tl(x.giris) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x.cikis ? tl(x.cikis) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x.iptalZamani ? "" : tl(x.bakiye)}</Hucre>
-              <Hucre>{!x.iptalZamani && (x.kaynak === "MANUEL" || x.kaynak === "VIRMAN") && <HareketIptalButonu id={x.id} />}</Hucre>
+              <Hucre>
+                <div className="flex items-center gap-2">
+                  {x.cari && x.cikis > 0 && <Link href={`/yazdir/tediye?id=${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}
+                  {!x.iptalZamani && (x.kaynak === "MANUEL" || x.kaynak === "VIRMAN") && <HareketIptalButonu id={x.id} />}
+                </div>
+              </Hucre>
             </tr>
           );
         })}

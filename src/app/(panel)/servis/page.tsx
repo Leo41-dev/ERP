@@ -42,8 +42,8 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
   ]);
   const sayi = (d: ServisDurum) => gruplar.find((g) => g.durum === d)?._count ?? 0;
   const acikTum = await db.servisKaydi.findMany({ where: { durum: { in: ACIK_DURUMLAR } }, select: { durum: true, kabulTarihi: true } });
-  const geciken = acikTum.filter((x) => sureDurumu(x, bugun, ayar.azamiGun, ayar.uyariGun)?.seviye === "gecikti").length;
-  const yakin = acikTum.filter((x) => sureDurumu(x, bugun, ayar.azamiGun, ayar.uyariGun)?.seviye === "yakin").length;
+  const geciken = acikTum.filter((x) => sureDurumu(x, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller)?.seviye === "gecikti").length;
+  const yakin = acikTum.filter((x) => sureDurumu(x, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller)?.seviye === "yakin").length;
   const ozet: { ad: string; deger: number; href: string; renk?: string }[] = [
     { ad: "Atölyede", deger: acikTum.length, href: "/servis" },
     { ad: "Onay bekliyor", deger: sayi("ONAY_BEKLIYOR"), href: "/servis?durum=ONAY_BEKLIYOR" },
@@ -81,7 +81,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
       </form>
       <Tablo basliklar={["No", "Kabul", "Müşteri", "Araç / cihaz", "Durum", "Teknisyen", "Yasal süre (iş günü)"]} bos={!kayitlar.length}>
         {kayitlar.map((s) => {
-          const sure = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun);
+          const sure = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
           return (
             <tr key={s.id} className="hover:bg-zinc-50">
               <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{s.servisNo}</Link></Hucre>

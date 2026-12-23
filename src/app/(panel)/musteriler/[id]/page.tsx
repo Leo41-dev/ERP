@@ -39,6 +39,9 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
       <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={
           <div className="flex gap-2">
             {tahsilatYetki && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`}>Tahsilat al</BaglantiButon>}
+            {(k.rol === "YONETICI" || k.rol === "MUHASEBE") && (
+              <BaglantiButon href={`/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Ödeme yap</BaglantiButon>
+            )}
             {(k.rol === "YONETICI" || k.rol === "MUHASEBE") && <SilButonu tur="cari" id={c.id} ad={c.unvan} />}
             <BaglantiButon href={`/musteriler/${c.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Düzenle</BaglantiButon>
           </div>

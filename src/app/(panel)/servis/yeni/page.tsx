@@ -15,7 +15,7 @@ export default async function ServisKabul() {
     db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: [{ varsayilan: "desc" }, { id: "asc" }] }),
   ]);
   // söz verilen gün önerisi: yasal sürenin dörtte biri; müşteriye gerçekçi bir gün söylenir, yasal sınırın gerisinde kalınır
-  const soz = isGunuEkle(new Date(), Math.max(1, Math.ceil(ayar.azamiGun / 4))).toISOString().slice(0, 10);
+  const soz = isGunuEkle(new Date(), Math.max(1, Math.ceil(ayar.azamiGun / 4)), ayar.tatiller).toISOString().slice(0, 10);
   return (
     <>
       <SayfaBaslik baslik="Servis kabul" aciklama={`Araç ya da cihaz servise alınır, kabul fişi basılır. Yasal azami tamir süresi: ${ayar.azamiGun} iş günü.`} />

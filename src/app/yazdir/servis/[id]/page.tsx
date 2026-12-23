@@ -28,7 +28,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   const [ayar, varsayilan] = await Promise.all([servisAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
   const firma = s.firma ?? varsayilan;
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
-  const sonGun = isGunuEkle(s.kabulTarihi, ayar.azamiGun);
+  const sonGun = isGunuEkle(s.kabulTarihi, ayar.azamiGun, ayar.tatiller);
   const adres = [s.cari.acikAdres, s.cari.ilce, s.cari.il].filter(Boolean).join(", ");
 
   return (

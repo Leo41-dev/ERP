@@ -4,6 +4,7 @@ import { belgeAyarlari } from "./belgeAyarlari";
 import { db } from "./db";
 import { stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
+import { tatilKumesi } from "./servisHesap";
 
 type Tx = Prisma.TransactionClient;
 
@@ -14,6 +15,8 @@ export async function servisAyarlari() {
   return {
     azamiGun: Number.isInteger(azami) && azami > 0 ? azami : 20,
     uyariGun: Number.isInteger(uyari) && uyari >= 0 ? uyari : 3,
+    // bu yıl, geçen yıl ve gelecek yıl için sabit tatiller (açık kayıtlar yıl sınırını aşabilir)
+    tatiller: tatilKumesi(b["belge.servisTatiller"], [-1, 0, 1].map((d) => new Date().getFullYear() + d)),
     cihazlar: b["belge.servisCihazlar"].split(",").map((x) => x.trim()).filter(Boolean),
     kabulBaslik: b["belge.servisKabulBaslik"],
     teslimBaslik: b["belge.servisTeslimBaslik"],
