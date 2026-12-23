@@ -58,7 +58,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
   const markalar = new Map<string, Grup>();
   const personel = new Map<string, Grup & { id: number | null; hizliCiro: number }>();
   const gunluk = new Map<string, { ciro: number; adet: number }>();
-  const dusukMarjlar: { id: number; formNo: number; ad: string; ciro: number; kar: number; marj: number }[] = [];
+  const dusukMarjlar: { id: number; formNo: number; belgeNo: string | null; ad: string; ciro: number; kar: number; marj: number }[] = [];
   let ciro = 0, aracCiro = 0, hizliCiro = 0, aracAdet = 0, hizliAdet = 0, kar = 0, maliyetliCiro = 0;
 
   for (const s of satislar) {
@@ -83,7 +83,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
       if (mal > 0) {
         kar += k; maliyetliCiro += net; mg.kar += k; p.kar += k;
         const marj = (k / net) * 100;
-        if (marj < o.dusukMarj) dusukMarjlar.push({ id: s.id, formNo: s.formNo, ad: mg.ad, ciro: net, kar: k, marj });
+        if (marj < o.dusukMarj) dusukMarjlar.push({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, ad: mg.ad, ciro: net, kar: k, marj });
       }
       const gelis = a?.gelisTarihi ?? a?.olusturma;
       if (gelis) { const sure = gunFarki(gelis, s.tarih); mg.sureToplam += sure; mg.sureAdet++; p.sureToplam += sure; p.sureAdet++; }

@@ -6,6 +6,7 @@ import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { tutarYazi } from "@/lib/sayiYazi";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Tahsilat makbuzu" };
 
@@ -40,14 +41,14 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
               {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
             </td>
             <td className={`${kenar} w-[34%]`}>
-              <p><b>Makbuz No:</b> {liste[0].id}{liste.length > 1 ? `-${liste[liste.length - 1].id}` : ""}</p>
+              <p><b>Makbuz No:</b> {liste[0].belgeNo ?? liste[0].id}{liste.length > 1 ? ` – ${liste[liste.length - 1].belgeNo ?? liste[liste.length - 1].id}` : ""}</p>
               <p><b>Tarih:</b> {tarihSaat(liste[0].tarih)}</p>
             </td>
           </tr>
           <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>TAHSİLAT MAKBUZU{gecerli.length < liste.length ? " (İPTAL SATIR VAR)" : ""}</th></tr>
           <tr><td className={`${kenar} w-[28%] bg-zinc-50 font-semibold`}>ÖDEYEN</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar} colSpan={2}>{c.tckn ?? c.vkn ?? "-"}{c.telefon ? ` · ${telefonGoster(c.telefon)}` : ""}</td></tr>
-          {satis && <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {satis.formNo} · {tl(satis.genelToplam)}</td></tr>}
+          {satis && <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {belgeNoGoster(satis.belgeNo, satis.formNo)} · {tl(satis.genelToplam)}</td></tr>}
         </tbody>
       </table>
 

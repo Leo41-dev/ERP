@@ -55,7 +55,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
         cariId={cari.id}
         secili={satisId}
         bugun={new Date().toISOString().slice(0, 10)}
-        satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, kalan: s.kalan, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
+        satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, kalan: s.kalan, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
       />
     </>
   );

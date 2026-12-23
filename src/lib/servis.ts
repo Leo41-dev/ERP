@@ -55,5 +55,5 @@ export async function servisGecmisiBul(p: { aracId?: number; seriNo?: string | n
   if (p.seriNo) or.push({ seriNo: p.seriNo });
   if (p.cariId) or.push({ cariId: p.cariId });
   if (!or.length) return [];
-  return db.servisKaydi.findMany({ where: { OR: or }, orderBy: { kabulTarihi: "desc" }, take: 50, select: { id: true, servisNo: true, kabulTarihi: true, durum: true, sikayet: true, cihaz: true, marka: true, model: true, seriNo: true, garanti: true, satis: { select: { genelToplam: true } } } });
+  return db.servisKaydi.findMany({ where: { OR: or }, orderBy: { kabulTarihi: "desc" }, take: 50, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, durum: true, sikayet: true, cihaz: true, marka: true, model: true, seriNo: true, garanti: true, satis: { select: { genelToplam: true } } } });
 }

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type FinansDurum = { hatalar?: Hatalar; genel?: string; tamam?: string } | undefined;
 
@@ -93,7 +94,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
       await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(tutar!) } });
       await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(tutar!) } });
     } else {
-      const x = await tx.hesapHareketi.create({ data: { hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
+      const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
       if (cari) {
         await tx.cariHareket.create({
           data: { cariId: cari.id, tarih: t, [tur === "GIRIS" ? "alacak" : "borc"]: dec(tutar!), aciklama: `${tur === "GIRIS" ? "Hesaba giriş" : "Hesaptan ödeme"} (${hesap!.ad})${aciklama ? `: ${aciklama}` : ""}`, hesapHareketiId: x.id },

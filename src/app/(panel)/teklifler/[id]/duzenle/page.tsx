@@ -6,6 +6,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { teklifKaydet } from "../../eylem";
 import { TeklifFormu } from "../../TeklifFormu";
 import { baslangicYap, formVerisi } from "../../veri";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function TeklifDuzenle({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
@@ -17,7 +18,7 @@ export default async function TeklifDuzenle({ params }: { params: Promise<{ id: 
   const gecerlilik = t.gecerlilik.toISOString().slice(0, 10);
   return (
     <>
-      <SayfaBaslik baslik={`Teklif ${t.teklifNo} düzenle`} />
+      <SayfaBaslik baslik={`Teklif ${belgeNoGoster(t.belgeNo, t.teklifNo)} düzenle`} />
       <TeklifFormu eylem={teklifKaydet.bind(null, t.id)} {...v} baslangic={baslangicYap(t, gecerlilik < bugunTr() ? v.gecerlilik : gecerlilik)} dugme="Değişiklikleri kaydet" />
     </>
   );

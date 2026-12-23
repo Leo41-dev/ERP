@@ -6,6 +6,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { HizliSatisFormu } from "./HizliSatisFormu";
 import { kdvOranlari } from "@/lib/vergi";
 import { odemeHesapSecenekleri } from "@/lib/finans";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function HizliSatis({ searchParams }: { searchParams: Promise<{ kayit?: string; teklif?: string }> }) {
   const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
@@ -45,7 +46,7 @@ export default async function HizliSatis({ searchParams }: { searchParams: Promi
       {kayit && (
         <Kart className="mb-4 border-green-300 bg-green-50">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-green-800">Satış {kayit.formNo} kaydedildi · {tl(kayit.genelToplam)}</p>
+            <p className="text-sm font-medium text-green-800">Satış {belgeNoGoster(kayit.belgeNo, kayit.formNo)} kaydedildi · {tl(kayit.genelToplam)}</p>
             <div className="flex gap-2">
               <BaglantiButon href={`/yazdir/fis/${kayit.id}`} target="_blank">Fişi yazdır</BaglantiButon>
               <Link href={`/satislar/${kayit.id}`} className="rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm">Satışı aç</Link>
@@ -59,7 +60,7 @@ export default async function HizliSatis({ searchParams }: { searchParams: Promi
       <Tablo basliklar={["No", "Saat", "Kalemler", "Ödeme", "Tutar", ""]} bos={!bugun.length}>
         {bugun.map((s) => (
           <tr key={s.id} className={s.durum === "IPTAL" ? "text-zinc-400 line-through" : ""}>
-            <Hucre><Link href={`/satislar/${s.id}`} className="hover:underline">{s.formNo}</Link></Hucre>
+            <Hucre><Link href={`/satislar/${s.id}`} className="hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarihSaat(s.tarih).split(" ").pop()}</Hucre>
             <Hucre className="max-w-80 truncate">{s.kalemler.map((x) => x.aciklama).join(", ")}</Hucre>
             <Hucre>{[...new Set(s.tahsilatlar.map((t) => ODEME_AD[t.yontem]))].join(", ")}</Hucre>

@@ -8,6 +8,7 @@ import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { yetkiIste } from "@/lib/oturum";
 import { YONTEM_AD_KISA } from "./ortak";
 import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type TahsilatDurum = { hatalar?: Hatalar; genel?: string } | undefined;
 
@@ -36,9 +37,9 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
     const idler: number[] = [];
     for (const o of odemeler) {
       const t = await tx.tahsilat.create({
-        data: { cariId, satisId: satis?.id ?? null, tarih, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad },
       });
-      const metin = `Tahsilat (${YONTEM_AD_KISA[o.yontem]})${satis ? `, satış ${satis.formNo}` : ""}`;
+      const metin = `Tahsilat (${YONTEM_AD_KISA[o.yontem]})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
       await tx.cariHareket.create({ data: { cariId, tarih, alacak: dec(o.tutar), aciklama: metin, satisId: satis?.id ?? null, tahsilatId: t.id } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `${metin} · ${cari.unvan}`);
       idler.push(t.id);

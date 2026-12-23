@@ -107,7 +107,7 @@ export function servisToplam(kalemler: ServisKalemTutar[]) {
 }
 
 /** Müşteriye gönderilecek durum mesajı (WhatsApp) */
-export function durumMesaji(p: { firma: string; servisNo: number; cihaz: string; durum: ServisDurum; tutar?: number | null; tahmini?: number | null }) {
+export function durumMesaji(p: { firma: string; servisNo: number | string; cihaz: string; durum: ServisDurum; tutar?: number | null; tahmini?: number | null }) {
   const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
   const bas = `Merhaba, ${p.firma} teknik servis. ${p.servisNo} numaralı kaydınız (${p.cihaz})`;
   switch (p.durum) {

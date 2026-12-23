@@ -10,6 +10,7 @@ import { servisAyarlari } from "@/lib/servis";
 import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, durumMesaji, gecilebilir, servisToplam, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
 import { DurumFormu, IptalFormu, IslemFormu, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Servis kaydı" };
 
@@ -28,7 +29,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           teknisyen: { select: { adSoyad: true } },
           kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } } } },
           gecmis: { orderBy: { zaman: "desc" } },
-          satis: { select: { id: true, formNo: true, genelToplam: true, durum: true, faturaNo: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
+          satis: { select: { id: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
         },
       })
     : null;
@@ -41,20 +42,20 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
     uygulamaAdi(),
     db.servisKaydi.findMany({
       where: { id: { not: s.id }, OR: [...(s.aracId ? [{ aracId: s.aracId }] : []), ...(s.seriNo ? [{ seriNo: s.seriNo }] : []), ...(s.plaka ? [{ plaka: s.plaka }] : [])] },
-      orderBy: { kabulTarihi: "desc" }, take: 10, select: { id: true, servisNo: true, kabulTarihi: true, sikayet: true, durum: true },
+      orderBy: { kabulTarihi: "desc" }, take: 10, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, sikayet: true, durum: true },
     }),
   ]);
   const acik = gecilebilir(s.durum).length > 0;
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
-  const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: t.ucretli || null, tahmini: s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
+  const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.belgeNo ?? s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: t.ucretli || null, tahmini: s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
   const wa = whatsappBaglanti(s.cari.telefon, mesaj);
   const tahsil = s.satis?.tahsilatlar.reduce((a, x) => a + Number(x.tutar), 0) ?? 0;
 
   return (
     <>
       <SayfaBaslik
-        baslik={`Servis ${s.servisNo}`}
+        baslik={`Servis ${belgeNoGoster(s.belgeNo, s.servisNo)}`}
         aciklama={<>Kabul {tarihSaat(s.kabulTarihi)} · {s.kabulEden}{s.teknisyen && <> · Teknisyen: {s.teknisyen.adSoyad}</>}</>}
         sag={
           <div className="flex flex-wrap items-center gap-2">
@@ -122,7 +123,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               <div className="space-y-1 text-sm">
                 <p>{tarihSaat(s.teslimTarihi)} · teslim alan {s.teslimAlan}</p>
                 {s.satis ? (
-                  <p>Satış: <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{s.satis.formNo}</Link> · {tl(s.satis.genelToplam)} · tahsil edilen {tl(tahsil)}{s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
+                  <p>Satış: <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> · {tl(s.satis.genelToplam)} · tahsil edilen {tl(tahsil)}{s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
                 ) : <p className="text-zinc-600">Ücretsiz / garanti kapsamında teslim.</p>}
                 {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</p>}
               </div>
@@ -186,7 +187,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           {oncekiler.length ? (
             <ul className="divide-y divide-zinc-100 text-sm">
               {oncekiler.map((o) => (
-                <li key={o.id} className="flex justify-between gap-2 py-1.5"><Link href={`/servis/${o.id}`} className="hover:underline">{o.servisNo} · {tarih(o.kabulTarihi)}</Link><span className="truncate text-zinc-600">{o.sikayet}</span></li>
+                <li key={o.id} className="flex justify-between gap-2 py-1.5"><Link href={`/servis/${o.id}`} className="hover:underline">{belgeNoGoster(o.belgeNo, o.servisNo)} · {tarih(o.kabulTarihi)}</Link><span className="truncate text-zinc-600">{o.sikayet}</span></li>
               ))}
             </ul>
           ) : <p className="text-sm text-zinc-500">Önceki kayıt yok.</p>}

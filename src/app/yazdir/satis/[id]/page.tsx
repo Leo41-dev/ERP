@@ -36,7 +36,7 @@ function Tablo({ children }: { children: ReactNode }) {
   return <table className="mb-2 w-full table-fixed border-collapse"><tbody>{children}</tbody></table>;
 }
 
-function UstBilgi({ baslik, firma, belgeBaslik, formNo, tarihMetni }: { baslik: string; firma: { unvan: string; adres: string | null; vergiDairesi: string | null; vkn: string } | null; belgeBaslik: string; formNo: number; tarihMetni: string }) {
+function UstBilgi({ baslik, firma, belgeBaslik, formNo, tarihMetni }: { baslik: string; firma: { unvan: string; adres: string | null; vergiDairesi: string | null; vkn: string } | null; belgeBaslik: string; formNo: number | string; tarihMetni: string }) {
   return (
     <Tablo>
       <tr>
@@ -104,7 +104,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
   const kontrolEden = s.teslimKontrol?.kontrolEden || ayar["belge.kontrolEden"];
   const satisFormu = secim !== "pdi";
   const pdi = secim !== "satis";
-  const ust = { baslik: ayar["belge.baslik"], firma, formNo: s.formNo, tarihMetni: tarih(s.tarih) };
+  const ust = { baslik: ayar["belge.baslik"], firma, formNo: s.belgeNo ?? s.formNo, tarihMetni: tarih(s.tarih) };
   const sekme = (deger: string | undefined, ad: string) => (
     <Link href={deger ? `?belge=${deger}` : "?"} className={`rounded px-2 py-1 ${secim === deger ? "bg-zinc-900 text-white" : "border border-zinc-300"}`}>{ad}</Link>
   );

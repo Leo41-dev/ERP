@@ -3,6 +3,7 @@ import { Etiket, Hucre, Tablo } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
 import { servisGecmisiBul } from "@/lib/servis";
 import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK } from "@/lib/servisHesap";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 /** Araç ya da müşteri kartında servis geçmişi; kayıt yoksa hiçbir şey göstermez */
 export async function ServisGecmisi(p: { aracId?: number; seriNo?: string | null; cariId?: number }) {
@@ -14,7 +15,7 @@ export async function ServisGecmisi(p: { aracId?: number; seriNo?: string | null
       <Tablo basliklar={["Servis no", "Kabul", "Araç / cihaz", "Arıza", "Ücret", "Durum"]}>
         {liste.map((s) => (
           <tr key={s.id}>
-            <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{s.servisNo}</Link></Hucre>
+            <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.servisNo)}</Link></Hucre>
             <Hucre>{tarih(s.kabulTarihi)}</Hucre>
             <Hucre>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}</Hucre>
             <Hucre className="max-w-72 truncate">{s.sikayet}</Hucre>

@@ -10,6 +10,7 @@ import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
 import { stokDuzelt } from "../eylem";
 import { StokDuzeltFormu } from "./StokDuzeltFormu";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 const DURUM = { eksi: ["kirmizi", "Eksi stok"], yok: ["gri", "Stokta yok"], kritik: ["sari", "Kritik seviyede"], normal: ["yesil", "Stokta"] } as const;
 
@@ -27,7 +28,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       where: { urunId: id },
       orderBy: { id: "desc" },
       take: sinir,
-      include: { satis: { select: { id: true, formNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true } } },
+      include: { satis: { select: { id: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true, belgeNo: true } } },
     }),
     db.stokHareketi.count({ where: { urunId: id } }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
@@ -38,7 +39,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const marj = u.satisFiyati ? fiyattanKarOrani(Number(u.satisFiyati), u.ortMaliyet === null ? null : Number(u.ortMaliyet), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi)) : null;
 
   const belge = (h: (typeof hareketler)[number]) => {
-    if (h.satis) return <Link href={`/satislar/${h.satis.id}`} className="hover:underline">Satış {h.satis.formNo}{h.iade ? ` · iade ${h.iade.iadeNo}` : ""} · {h.satis.cari.unvan}</Link>;
+    if (h.satis) return <Link href={`/satislar/${h.satis.id}`} className="hover:underline">Satış {belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}{h.iade ? ` · iade ${belgeNoGoster(h.iade.belgeNo, h.iade.iadeNo)}` : ""} · {h.satis.cari.unvan}</Link>;
     if (h.stokGiris) return <Link href={`/stok/giris/${h.stokGiris.id}`} className="hover:underline">Giriş {h.stokGiris.girisNo}{h.stokGiris.faturaNo ? ` · fatura ${h.stokGiris.faturaNo}` : ""}{h.stokGiris.tedarikci ? ` · ${h.stokGiris.tedarikci.unvan}` : ""}</Link>;
     if (h.sayim) return <Link href={`/stok/sayim/${h.sayim.id}`} className="hover:underline">Sayım {h.sayim.sayimNo}</Link>;
     return h.aciklama ?? "-";

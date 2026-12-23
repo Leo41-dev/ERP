@@ -6,6 +6,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { servisAyarlari } from "@/lib/servis";
 import { isGunuEkle, servisToplam } from "@/lib/servisHesap";
 import { tutarYazi } from "@/lib/sayiYazi";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Servis fişi" };
 
@@ -44,7 +45,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
               {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, firma.telefon && `Tel: ${firma.telefon}`, firma.eposta, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
             </td>
             <td className={kenar}>
-              <p><b>Servis No:</b> {s.servisNo}</p>
+              <p><b>Servis No:</b> {belgeNoGoster(s.belgeNo, s.servisNo)}</p>
               <p><b>Kabul:</b> {tarihSaat(s.kabulTarihi)}</p>
               {teslim ? <p><b>Teslim:</b> {tarihSaat(s.teslimTarihi)}</p> : <p><b>Söz verilen:</b> {tarih(s.sozTarihi)}</p>}
             </td>

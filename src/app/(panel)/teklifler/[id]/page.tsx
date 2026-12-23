@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { teklifReddet, teklifYenidenAc } from "../eylem";
 import { RetFormu, YenidenAcButonu } from "./Islemler";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
 
@@ -25,7 +26,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
 
   const mesaj = [
     `Sayın ${t.musteriAd},`,
-    `${t.firma?.unvan ?? ayar["belge.baslik"]} fiyat teklifimiz (No ${t.teklifNo}, ${tarih(t.gecerlilik)} tarihine kadar geçerlidir):`,
+    `${t.firma?.unvan ?? ayar["belge.baslik"]} fiyat teklifimiz (No ${belgeNoGoster(t.belgeNo, t.teklifNo)}, ${tarih(t.gecerlilik)} tarihine kadar geçerlidir):`,
     ...t.kalemler.map((x) => `- ${x.aciklama}${Number(x.miktar) !== 1 ? ` x${Number(x.miktar).toLocaleString("tr-TR")}` : ""}: ${tl(x.tutar)}`),
     `Toplam: ${tl(t.genelToplam)} (KDV ve ÖTV dahil)`,
     t.odemeKosullari ? `Ödeme: ${t.odemeKosullari}` : null,
@@ -36,7 +37,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
   return (
     <>
       <SayfaBaslik
-        baslik={`Teklif ${t.teklifNo}`}
+        baslik={`Teklif ${belgeNoGoster(t.belgeNo, t.teklifNo)}`}
         aciklama={`${tarihSaat(t.tarih)} · ${t.satici?.adSoyad ?? "-"}`}
         sag={
           <div className="flex flex-wrap items-center gap-2">
@@ -44,7 +45,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
             <BaglantiButon href={`/yazdir/teklif/${t.id}`} target="_blank" className={ikincil}>Yazdır / PDF</BaglantiButon>
             {whatsapp && <BaglantiButon href={whatsapp} target="_blank" className={ikincil}>WhatsApp ile gönder</BaglantiButon>}
             <BaglantiButon href={`/teklifler/yeni?kopya=${t.id}`} className={ikincil}>Kopyala</BaglantiButon>
-            {!t.satisId && k.rol !== "SERVIS" && k.rol !== "DEPO" && <SilButonu tur="teklif" id={t.id} ad={`Teklif ${t.teklifNo}`} />}
+            {!t.satisId && k.rol !== "SERVIS" && k.rol !== "DEPO" && <SilButonu tur="teklif" id={t.id} ad={`Teklif ${belgeNoGoster(t.belgeNo, t.teklifNo)}`} />}
             {acik && <BaglantiButon href={`/teklifler/${t.id}/duzenle`} className={ikincil}>Düzenle</BaglantiButon>}
             {acik && k.rol !== "SERVIS" && (
               <BaglantiButon href={aracli ? `/satislar/yeni?teklif=${t.id}` : `/satislar/hizli?teklif=${t.id}`}>Satışa dönüştür</BaglantiButon>
@@ -95,7 +96,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
       {t.satis && (
         <Kart baslik="Satış" className="mt-6">
           <p className="text-sm">
-            Bu teklif <Link href={`/satislar/${t.satis.id}`} className="font-medium hover:underline">{t.satis.formNo} numaralı satışa</Link> dönüştü · {tarih(t.satis.tarih)} · {tl(t.satis.genelToplam)}
+            Bu teklif <Link href={`/satislar/${t.satis.id}`} className="font-medium hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)} numaralı satışa</Link> dönüştü · {tarih(t.satis.tarih)} · {tl(t.satis.genelToplam)}
           </p>
         </Kart>
       )}

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { servisAyarlari } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, sureDurumu } from "@/lib/servisHesap";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Teknik servis" };
 
@@ -23,6 +24,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
       ? {
           OR: [
             ...(rakam && rakam === q ? [{ servisNo: Number(rakam) }] : []),
+            { belgeNo: { contains: q.toLocaleUpperCase("tr-TR") } },
             { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } },
             ...(rakam.length >= 4 ? [{ cari: { telefon: { contains: rakam.replace(/^0/, "") } } }] : []),
             { seriNo: { contains: q.toLocaleUpperCase("tr-TR") } },
@@ -84,7 +86,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
           const sure = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
           return (
             <tr key={s.id} className="hover:bg-zinc-50">
-              <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{s.servisNo}</Link></Hucre>
+              <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.servisNo)}</Link></Hucre>
               <Hucre>{tarih(s.kabulTarihi)}</Hucre>
               <Hucre><span className="font-medium" title={telefonGoster(s.cari.telefon)}>{s.cari.unvan}</span></Hucre>
               <Hucre>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}{s.garanti && <span className="ml-2"><Etiket renk="yesil">Garanti</Etiket></span>}{(s.plaka || s.seriNo) && <span className="block font-mono text-xs text-zinc-500">{s.plaka ?? s.seriNo}</span>}</Hucre>

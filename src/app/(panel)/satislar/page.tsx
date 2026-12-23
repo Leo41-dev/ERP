@@ -4,6 +4,7 @@ import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "
 import { SATIS_DURUM_AD, SATIS_DURUM_RENK, tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 
 export default async function Satislar({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string; tur?: string }> }) {
@@ -18,6 +19,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
       ? {
           OR: [
             ...(/^\d+$/.test(q) ? [{ formNo: Number(q) }] : []),
+            { belgeNo: { contains: q.toLocaleUpperCase("tr-TR") } },
             { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } },
             { kalemler: { some: { arac: { sase: { contains: q.toUpperCase() } } } } },
             { faturaNo: { contains: q.toUpperCase() } },
@@ -60,7 +62,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
       <Tablo basliklar={["Form no", "Tarih", "Tür", "Müşteri", "Araç / kalemler", "Tutar", "Durum", "Satıcı"]} bos={!satislar.length}>
         {satislar.map((s) => (
           <tr key={s.id} className="hover:bg-zinc-50">
-            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{s.formNo}</Link></Hucre>
+            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Hızlı</Etiket> : s.tur === "SERVIS" ? <Etiket renk="sari">Servis</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
             <Hucre>{s.cari.unvan}</Hucre>

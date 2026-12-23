@@ -8,6 +8,8 @@ import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { sifreKurali, sifreOzetle } from "@/lib/sifre";
 import { vergiDegerOku, type VergiHesapTuru } from "@/lib/vergiHesap";
+import type { BelgeTur } from "@prisma/client";
+import { belgeNoBicimle, seriDogrula } from "@/lib/belgeSeriHesap";
 
 export type AyarDurum = { hata?: string; tamam?: string } | undefined;
 
@@ -358,4 +360,29 @@ export async function finansKategoriEkle(tur: KategoriTur, _: AyarDurum, f: Form
   }
   revalidatePath("/ayarlar", "layout");
   return { tamam: "Eklendi." };
+}
+
+/**
+ * Belge serisi: önek, yıllık sıfırlama, basamak ve son kullanılan numara (eski programdan devam için).
+ * Kaydedilen ayarla üretilecek sıradaki numara zaten kullanılıyorsa reddedilir.
+ */
+export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData): Promise<AyarDurum> {
+  const k = await yetkiIste("YONETICI");
+  const v = { onEk: yazi(f, "onEk").toLocaleUpperCase("tr-TR"), yilli: f.get("yilli") === "on", basamak: Number(f.get("basamak")), sonNo: Number(f.get("sonNo")) };
+  const h = seriDogrula(v);
+  if (Object.keys(h).length) return { hata: Object.values(h).join(" ") };
+  const yil = new Date().getFullYear();
+  const sonraki = belgeNoBicimle(v, yil, v.sonNo + 1);
+  const kullanilmis =
+    tur === "SATIS" ? await db.satis.count({ where: { belgeNo: sonraki } })
+    : tur === "TEKLIF" ? await db.teklif.count({ where: { belgeNo: sonraki } })
+    : tur === "TAHSILAT" ? await db.tahsilat.count({ where: { belgeNo: sonraki } })
+    : tur === "IADE" ? await db.iade.count({ where: { belgeNo: sonraki } })
+    : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
+    : await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } });
+  if (kullanilmis) return { hata: `${sonraki} numarası zaten kullanılmış. Son numarayı büyütün ya da öneki değiştirin.` };
+  await db.belgeSerisi.upsert({ where: { tur }, create: { tur, ...v, yil }, update: { ...v, yil } });
+  await denetim(k.kullaniciAdi, "GUNCELLE", "BelgeSerisi", tur);
+  revalidatePath("/ayarlar", "layout");
+  return { tamam: `Kaydedildi. Sıradaki numara: ${sonraki}` };
 }

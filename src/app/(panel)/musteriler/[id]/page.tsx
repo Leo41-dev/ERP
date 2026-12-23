@@ -7,6 +7,7 @@ import { SATIS_DURUM_AD, tarih, teklifDurum, telefonGoster, tl } from "@/lib/bic
 import { cariEkstre } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function MusteriDetay({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste();
@@ -69,7 +70,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
       <Tablo basliklar={["Form no", "Tarih", "Araç / ürün", "Tutar", "Durum", "Satıcı"]} bos={!c.satislar.length}>
         {c.satislar.map((s) => (
           <tr key={s.id} className="hover:bg-zinc-50">
-            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{s.formNo}</Link></Hucre>
+            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.kalemler.map((k) => (k.arac ? `${k.aciklama} (${k.arac.sase})` : k.aciklama)).join(", ")}</Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>
@@ -87,7 +88,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
               const d = teklifDurum(t);
               return (
                 <tr key={t.id}>
-                  <Hucre><Link href={`/teklifler/${t.id}`} className="font-medium hover:underline">{t.teklifNo}</Link></Hucre>
+                  <Hucre><Link href={`/teklifler/${t.id}`} className="font-medium hover:underline">{belgeNoGoster(t.belgeNo, t.teklifNo)}</Link></Hucre>
                   <Hucre>{tarih(t.tarih)}</Hucre>
                   <Hucre className="max-w-72 truncate">{t.kalemler.map((x) => x.aciklama).join(", ")}</Hucre>
                   <Hucre>{tl(t.genelToplam)}</Hucre>

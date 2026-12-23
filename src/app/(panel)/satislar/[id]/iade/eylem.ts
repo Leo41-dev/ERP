@@ -10,6 +10,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz } from "@/lib/finans";
+import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type IadeDurumu = { hatalar?: Hatalar; genel?: string } | undefined;
 
@@ -56,7 +57,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
 
   const iadeId = await db.$transaction(async (tx) => {
     const iade = await tx.iade.create({
-      data: {
+      data: { belgeNo: await belgeNoAl(tx, "IADE"),
         satisId,
         tutar: dec(tutar),
         otvToplam: dec(para(Number(s.otvToplam ?? 0) * oran)),
@@ -67,11 +68,11 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
         kalemler: { create: kalem.satirlar.map((x) => ({ satisKalemiId: x.satisKalemiId, miktar: dec(x.miktar), tutar: dec(x.tutar) })) },
       },
     });
-    await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, alacak: dec(iadeCariTutari(tutar, Number(s.genelToplam), Number(s.kesintiToplam))), aciklama: `İade ${iade.iadeNo} (satış ${s.formNo})`, satisId, iadeId: iade.id } });
+    await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, alacak: dec(iadeCariTutari(tutar, Number(s.genelToplam), Number(s.kesintiToplam))), aciklama: `İade ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id } });
     for (const g of geriOdemeler) {
       const go = await tx.geriOdeme.create({ data: { iadeId: iade.id, yontem: g.yontem, tutar: dec(g.tutar), aciklama: g.aciklama } });
-      await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, borc: dec(g.tutar), aciklama: `İade ödemesi ${iade.iadeNo} (satış ${s.formNo})`, satisId, iadeId: iade.id, geriOdemeId: go.id } });
-      await geriOdemeHesabaYaz(tx, { ...go, tutar: g.tutar, cariId: s.cariId, tarih: iade.tarih }, g.hesapId, k.adSoyad, `İade ödemesi ${iade.iadeNo}, satış ${s.formNo}`);
+      await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, borc: dec(g.tutar), aciklama: `İade ödemesi ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id, geriOdemeId: go.id } });
+      await geriOdemeHesabaYaz(tx, { ...go, tutar: g.tutar, cariId: s.cariId, tarih: iade.tarih }, g.hesapId, k.adSoyad, `İade ödemesi ${iade.belgeNo ?? iade.iadeNo}, satış ${s.belgeNo ?? s.formNo}`);
     }
     // iade edilen araç stoğa döner; tescilli/kullanılmış araç 2. el olarak alınabilir
     if (aracIdler.length) {

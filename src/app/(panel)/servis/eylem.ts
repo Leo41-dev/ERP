@@ -13,6 +13,7 @@ import { servisKalemStokGeriAl } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, gecilebilir, servisToplam } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
+import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type ServisDurumu = { hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean } | undefined;
 
@@ -26,7 +27,7 @@ const yenile = (id: number) => {
 };
 
 async function acikKayit(id: number) {
-  const s = await db.servisKaydi.findUnique({ where: { id }, select: { id: true, servisNo: true, durum: true, cariId: true } });
+  const s = await db.servisKaydi.findUnique({ where: { id }, select: { id: true, servisNo: true, belgeNo: true, durum: true, cariId: true } });
   if (!s) return { hata: "Servis kaydı bulunamadı." } as const;
   if (!ACIK_DURUMLAR.includes(s.durum)) return { hata: `Kayıt ${SERVIS_DURUM_AD[s.durum].toLocaleLowerCase("tr-TR")}, değiştirilemez.` } as const;
   return { s } as const;
@@ -55,7 +56,7 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
     if (!aracId && v.seriNo) aracId = (await tx.arac.findUnique({ where: { sase: v.seriNo }, select: { id: true } }))?.id ?? null;
     const firmaId = v.firmaId ?? (await tx.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } }))?.id ?? null;
     const s = await tx.servisKaydi.create({
-      data: {
+      data: { belgeNo: await belgeNoAl(tx, "SERVIS"),
         firmaId, cariId: cariId!, aracId, cihaz: v.cihaz, marka: v.marka, model: v.model, seriNo: v.seriNo, plaka: v.plaka, sayac: v.sayac, sayacBirim: v.sayacBirim,
         sikayet: v.sikayet, teslimAlinanlar: v.teslimAlinanlar, gorselDurum: v.gorselDurum, garanti: v.garanti,
         tahminiTutar: v.tahminiTutar === null ? null : dec(v.tahminiTutar), sozTarihi: v.sozTarihi, teknisyenId: v.teknisyenId, kabulEden: k.adSoyad,
@@ -137,7 +138,7 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
     const kalem = await tx.servisKalemi.create({
       data: { servisId: id, urunId: urun?.id ?? null, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), garanti: v.garanti, tutar: dec(tutar), ekleyen: k.adSoyad },
     });
-    if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, aciklama: `Servis ${r.s.servisNo}`, kaydeden: k.adSoyad });
+    if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad });
   });
   yenile(id);
   return { tamam: `${v.aciklama} eklendi.` };
@@ -150,7 +151,7 @@ export async function servisKalemSil(id: number, kalemId: number) {
   await db.$transaction(async (tx) => {
     const kalem = await tx.servisKalemi.findFirst({ where: { id: kalemId, servisId: id } });
     if (!kalem) return;
-    await servisKalemStokGeriAl(tx, id, kalemId, k.adSoyad, `Servis ${r.s.servisNo} parça çıkarıldı`);
+    await servisKalemStokGeriAl(tx, id, kalemId, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} parça çıkarıldı`);
     await tx.servisKalemi.delete({ where: { id: kalemId } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_KALEM_SIL", tablo: "ServisKalemi", kayitId: String(kalemId), detay: { servisId: id, aciklama: kalem.aciklama, miktar: Number(kalem.miktar), tutar: Number(kalem.tutar) } } });
   });
@@ -195,10 +196,10 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     let satisId: number | null = null;
     if (hesap) {
       const s = await tx.satis.create({
-        data: {
+        data: { belgeNo: await belgeNoAl(tx, "SATIS"),
           tur: "SERVIS", firmaId: kayit.firmaId, cariId: kayit.cariId, saticiId: k.id, tarih: new Date(), durum: "KAYITLI",
           araToplam: dec(hesap.matrah), otvToplam: dec(hesap.otv), kdvToplam: dec(hesap.kdv), ekVergiToplam: dec(hesap.ekVergi), kesintiToplam: dec(hesap.kesinti), genelToplam: dec(hesap.genelToplam),
-          teslimTarihi: new Date(), not: `Servis ${kayit.servisNo}`,
+          teslimTarihi: new Date(), not: `Servis ${kayit.belgeNo ?? kayit.servisNo}`,
           kalemler: {
             create: hesap.satirlar.map((x) => ({
               urunId: x.urunId ?? null, aciklama: x.aciklama, miktar: dec(x.miktar), birimFiyat: dec(x.birimMatrah), otvOrani: dec(x.otvOrani), kdvOrani: dec(x.kdvOrani), tutar: dec(x.tutar),
@@ -208,11 +209,11 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         },
       });
       satisId = s.id;
-      await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: s.tarih, borc: dec(hesap.tahsilEdilecek), aciklama: `Servis ${kayit.servisNo} (satış ${s.formNo})`, satisId: s.id } });
+      await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: s.tarih, borc: dec(hesap.tahsilEdilecek), aciklama: `Servis ${kayit.belgeNo ?? kayit.servisNo} (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id } });
       for (const o of odemeler) {
-        const t = await tx.tahsilat.create({ data: { cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
-        await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
-        await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.servisNo}`);
+        const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
+        await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.belgeNo ?? kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
+        await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.belgeNo ?? kayit.servisNo}`);
       }
     }
     // aynı anda iki teslim denemesinde yalnızca biri geçer
@@ -236,7 +237,7 @@ export async function servisIptal(id: number, _: ServisDurumu, f: FormData): Pro
   if (!neden) return { hatalar: { neden: "İptal nedeni yazılmalı." } };
   await db.$transaction(async (tx) => {
     const kalemler = await tx.servisKalemi.findMany({ where: { servisId: id }, select: { id: true } });
-    for (const x of kalemler) await servisKalemStokGeriAl(tx, id, x.id, k.adSoyad, `Servis ${r.s.servisNo} iptali`);
+    for (const x of kalemler) await servisKalemStokGeriAl(tx, id, x.id, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} iptali`);
     await tx.servisKaydi.update({ where: { id }, data: { durum: "IPTAL", iptalNedeni: neden } });
     await tx.servisGecmisi.create({ data: { servisId: id, durum: "IPTAL", aciklama: neden, kullanici: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_IPTAL", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: r.s.servisNo, neden } } });

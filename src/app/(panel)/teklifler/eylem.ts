@@ -7,6 +7,7 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { teklifDogrula } from "@/lib/dogrulama/teklif";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { teklifHesapla } from "@/lib/satis/hesap";
+import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type TeklifDurumu = { hatalar?: Hatalar; genel?: string } | undefined;
 
@@ -73,7 +74,7 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
       await tx.teklifKalemi.deleteMany({ where: { teklifId } });
       id = (await tx.teklif.update({ where: { id: teklifId }, data: { ...veri, kalemler: { create: kalemler } } })).id;
     } else {
-      id = (await tx.teklif.create({ data: { ...veri, saticiId: k.id, kalemler: { create: kalemler } } })).id;
+      id = (await tx.teklif.create({ data: { belgeNo: await belgeNoAl(tx, "TEKLIF"), ...veri, saticiId: k.id, kalemler: { create: kalemler } } })).id;
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: teklifId ? "GUNCELLE" : "TEKLIF", tablo: "Teklif", kayitId: String(id), detay: { tutar: hs.genelToplam } } });
     return id;

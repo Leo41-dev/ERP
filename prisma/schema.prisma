@@ -600,6 +600,7 @@ model KonumTransferi {
 model Satis {
   id              Int            @id @default(autoincrement())
   formNo          Int            @unique @default(autoincrement()) // iptal edilen numara yeniden kullanılmaz
+  belgeNo         String?        @unique // seri numarası (Ayarlar → Belge serileri); yoksa formNo gösterilir
   tur             SatisTur       @default(ARAC)
   firmaId         Int?
   firma           Firma?         @relation(fields: [firmaId], references: [id])
@@ -668,6 +669,7 @@ model SatisKalemi {
 model Iade {
   id              Int            @id @default(autoincrement())
   iadeNo          Int            @unique @default(autoincrement())
+  belgeNo         String?        @unique
   satisId         Int
   satis           Satis          @relation(fields: [satisId], references: [id])
   tarih           DateTime       @default(now())
@@ -711,6 +713,7 @@ model GeriOdeme {
 
 model Tahsilat {
   id            Int            @id @default(autoincrement())
+  belgeNo       String?        @unique // makbuz numarası
   cariId        Int
   cari          Cari           @relation(fields: [cariId], references: [id])
   satisId       Int?
@@ -738,6 +741,7 @@ model Tahsilat {
 model Teklif {
   id             Int            @id @default(autoincrement())
   teklifNo       Int            @unique @default(autoincrement())
+  belgeNo        String?        @unique
   firmaId        Int?
   firma          Firma?         @relation(fields: [firmaId], references: [id])
   cariId         Int?
@@ -878,6 +882,7 @@ model FinansKategori {
 // Hesap hareketi silinmez, iptal edilir. Entegrasyonla gelen satırlar disReferans ile tekilleşir.
 model HesapHareketi {
   id          Int             @id @default(autoincrement())
+  belgeSeriNo String?         @unique // cariye ödemede tediye makbuzu numarası (belgeNo dekont no içindir)
   hesapId     Int
   hesap       FinansHesabi    @relation(fields: [hesapId], references: [id])
   tarih       DateTime
@@ -915,6 +920,7 @@ model HesapHareketi {
 model ServisKaydi {
   id                 Int             @id @default(autoincrement())
   servisNo           Int             @unique @default(autoincrement())
+  belgeNo            String?         @unique
   firmaId            Int?
   firma              Firma?          @relation(fields: [firmaId], references: [id])
   cariId             Int
@@ -991,4 +997,26 @@ model ServisGecmisi {
   kullanici String
 
   @@index([servisId, zaman])
+}
+
+// ---------------------------------------------------------------- belge serileri
+
+enum BelgeTur {
+  SATIS
+  TEKLIF
+  TAHSILAT
+  IADE
+  SERVIS
+  TEDIYE
+}
+
+/// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.
+model BelgeSerisi {
+  tur        BelgeTur @id
+  onEk       String
+  yilli      Boolean  @default(true)
+  basamak    Int      @default(6)
+  sonNo      Int      @default(0)
+  yil        Int?
+  guncelleme DateTime @updatedAt
 }

@@ -4,6 +4,7 @@ import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { FisSecenek } from "./FisSecenek";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Satış fişi" };
 
@@ -52,7 +53,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
         </div>
         <div className={cizgi} />
         <p className="text-center font-bold">{ayar["belge.fisBaslik"]}{s.durum === "IPTAL" ? " · İPTAL" : ""}</p>
-        <div className="flex justify-between"><span>No: {s.formNo}</span><span>{tarihSaat(s.tarih)}</span></div>
+        <div className="flex justify-between"><span>No: {belgeNoGoster(s.belgeNo, s.formNo)}</span><span>{tarihSaat(s.tarih)}</span></div>
         {!perakende && (
           <>
             <p>Müşteri: {s.cari.unvan}</p>

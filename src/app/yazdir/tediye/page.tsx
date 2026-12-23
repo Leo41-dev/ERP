@@ -33,7 +33,7 @@ export default async function Tediye({ searchParams }: { searchParams: Promise<{
               {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
             </td>
             <td className={`${kenar} w-[34%]`}>
-              <p><b>Makbuz No:</b> T-{x.id}</p>
+              <p><b>Makbuz No:</b> {x.belgeSeriNo ?? `T-${x.id}`}</p>
               <p><b>Tarih:</b> {tarihSaat(x.tarih)}</p>
             </td>
           </tr>

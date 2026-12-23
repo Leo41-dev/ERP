@@ -5,6 +5,7 @@ import { tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { yetkiIste } from "@/lib/oturum";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function Teklifler({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string }> }) {
   const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
@@ -23,6 +24,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
       ? {
           OR: [
             ...(/^\d+$/.test(q) && q.length < 7 ? [{ teklifNo: Number(q) }] : []),
+            { belgeNo: { contains: q.toLocaleUpperCase("tr-TR") } },
             { musteriAd: { contains: q.toLocaleUpperCase("tr-TR") } },
             { telefon: { contains: q.replace(/\D/g, "").replace(/^0/, "") || q } },
             { kalemler: { some: { aciklama: { contains: q.toLocaleUpperCase("tr-TR") } } } },
@@ -31,7 +33,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
       : {}),
   };
   const [teklifler, ozet] = await Promise.all([
-    db.teklif.findMany({ where, orderBy: { teklifNo: "desc" }, take: 100, include: { satici: true, kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } }, satis: { select: { id: true, formNo: true } } } }),
+    db.teklif.findMany({ where, orderBy: { teklifNo: "desc" }, take: 100, include: { satici: true, kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } } }),
     db.teklif.groupBy({ by: ["durum"], where: { ...(k.rol === "SATIS" ? { saticiId: k.id } : {}), tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _count: true }),
   ]);
   const sayi = (d: string) => ozet.find((o) => o.durum === d)?._count ?? 0;
@@ -59,7 +61,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
           const d = teklifDurum(t);
           return (
             <tr key={t.id} className="hover:bg-zinc-50">
-              <Hucre><Link href={`/teklifler/${t.id}`} className="font-medium hover:underline">{t.teklifNo}</Link></Hucre>
+              <Hucre><Link href={`/teklifler/${t.id}`} className="font-medium hover:underline">{belgeNoGoster(t.belgeNo, t.teklifNo)}</Link></Hucre>
               <Hucre>{tarih(t.tarih)}</Hucre>
               <Hucre>{t.musteriAd}{t.telefon && <span className="block text-xs text-zinc-500">{telefonGoster(t.telefon)}</span>}</Hucre>
               <Hucre className="max-w-72 truncate">{t.kalemler.map((x) => x.aciklama).join(", ")}</Hucre>
@@ -67,7 +69,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
               <Hucre>{tarih(t.gecerlilik)}</Hucre>
               <Hucre>
                 <Etiket renk={d.renk}>{d.ad}</Etiket>
-                {t.satis && <Link href={`/satislar/${t.satis.id}`} className="ml-1 text-xs text-zinc-600 hover:underline">#{t.satis.formNo}</Link>}
+                {t.satis && <Link href={`/satislar/${t.satis.id}`} className="ml-1 text-xs text-zinc-600 hover:underline">#{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link>}
               </Hucre>
               <Hucre>{t.satici?.adSoyad ?? "-"}</Hucre>
             </tr>

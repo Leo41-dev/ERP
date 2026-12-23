@@ -8,6 +8,8 @@ import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { iadeCariTutari, satisKalani } from "@/lib/satis/iade";
 import { faturaIsle, satisIptal, teslimKontrolKaydet } from "../eylem";
 import { FaturaFormu, IptalFormu, TeslimKontrolFormu } from "./Islemler";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+import { BelgeZinciri } from "@/components/BelgeZinciri";
 
 export default async function SatisDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ iade?: string }> }) {
   const k = await yetkiIste();
@@ -16,7 +18,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, satici: true, kalemler: { include: { arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" } }, teslimKontrol: true, teklif: { select: { id: true, teklifNo: true } }, servis: { select: { id: true, servisNo: true } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: true, kalemler: { include: { satisKalemi: true } } } } },
+        include: { cari: true, satici: true, kalemler: { include: { arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" } }, teslimKontrol: true, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: true, kalemler: { include: { satisKalemi: true } } } } },
       })
     : null;
   if (!s || (k.rol === "SATIS" && s.saticiId !== k.id)) notFound();
@@ -36,8 +38,8 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   return (
     <>
       <SayfaBaslik
-        baslik={`${s.tur === "HIZLI" ? "Hızlı satış" : s.tur === "SERVIS" ? "Servis satışı" : "Satış"} ${s.formNo}`}
-        aciklama={<>{tarihSaat(s.tarih)} · {s.satici?.adSoyad ?? "-"}{s.teklif && <> · <Link href={`/teklifler/${s.teklif.id}`} className="hover:underline">{s.teklif.teklifNo} numaralı tekliften</Link></>}{s.servis && <> · <Link href={`/servis/${s.servis.id}`} className="hover:underline">{s.servis.servisNo} numaralı servis kaydından</Link></>}</>}
+        baslik={`${s.tur === "HIZLI" ? "Hızlı satış" : s.tur === "SERVIS" ? "Servis satışı" : "Satış"} ${belgeNoGoster(s.belgeNo, s.formNo)}`}
+        aciklama={<>{tarihSaat(s.tarih)} · {s.satici?.adSoyad ?? "-"}{s.teklif && <> · <Link href={`/teklifler/${s.teklif.id}`} className="hover:underline">{belgeNoGoster(s.teklif.belgeNo, s.teklif.teklifNo)} numaralı tekliften</Link></>}{s.servis && <> · <Link href={`/servis/${s.servis.id}`} className="hover:underline">{belgeNoGoster(s.servis.belgeNo, s.servis.servisNo)} numaralı servis kaydından</Link></>}</>}
         sag={
           <div className="flex items-center gap-2">
             <Etiket renk={SATIS_DURUM_RENK[s.durum]}>{SATIS_DURUM_AD[s.durum]}</Etiket>
@@ -47,10 +49,24 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           </div>
         }
       />
+      <BelgeZinciri
+        adimlar={[
+          ...(s.servis ? [{ ad: "Servis", deger: belgeNoGoster(s.servis.belgeNo, s.servis.servisNo), href: `/servis/${s.servis.id}` }] : []),
+          ...(s.tur === "ARAC" || s.teklif ? [{ ad: "Teklif", deger: s.teklif ? belgeNoGoster(s.teklif.belgeNo, s.teklif.teklifNo) : "yok", href: s.teklif ? `/teklifler/${s.teklif.id}` : undefined, bos: !s.teklif }] : []),
+          { ad: "Satış", deger: belgeNoGoster(s.belgeNo, s.formNo) },
+          { ad: "Fatura", deger: s.faturaNo ?? (s.durum === "FATURALANDI" ? "kesildi" : "kesilmedi"), bos: !s.faturaNo && s.durum !== "FATURALANDI" },
+          (() => {
+            const g = s.tahsilatlar.filter((x) => !x.iptalZamani);
+            return { ad: "Tahsilat", deger: g.length ? `${g.length} makbuz · ${tl(tahsil)}` : "yok", href: g.length ? `/yazdir/makbuz?id=${g.map((x) => x.id).join(",")}` : undefined, bos: !g.length, yeniSekme: true };
+          })(),
+          ...(s.iadeler.length ? [{ ad: "İade", deger: `${s.iadeler.map((x) => belgeNoGoster(x.belgeNo, x.iadeNo)).join(", ")} · ${tl(iadeToplam)}`, href: `/yazdir/iade/${s.iadeler[s.iadeler.length - 1].id}`, yeniSekme: true }] : []),
+          { ad: "Kalan", deger: tl(kalan), bos: kalan < 0.01 },
+        ]}
+      />
       {sonIade && (
         <Kart className="mb-4 border-green-300 bg-green-50">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-green-800">İade {sonIade.iadeNo} kaydedildi · {tl(sonIade.tutar)}</p>
+            <p className="text-sm font-medium text-green-800">İade {belgeNoGoster(sonIade.belgeNo, sonIade.iadeNo)} kaydedildi · {tl(sonIade.tutar)}</p>
             <BaglantiButon href={`/yazdir/iade/${sonIade.id}`} target="_blank">İade belgesini yazdır</BaglantiButon>
           </div>
         </Kart>
@@ -122,7 +138,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           <Tablo basliklar={["No", "Tarih", "Kalemler", "Neden", "Tutar", "Geri ödeme", "Kaydeden", ""]}>
             {s.iadeler.map((x) => (
               <tr key={x.id}>
-                <Hucre>{x.iadeNo}</Hucre>
+                <Hucre>{belgeNoGoster(x.belgeNo, x.iadeNo)}</Hucre>
                 <Hucre>{tarih(x.tarih)}</Hucre>
                 <Hucre className="max-w-64 truncate">{x.kalemler.map((y) => `${y.satisKalemi.aciklama}${Number(y.miktar) !== 1 ? ` x${Number(y.miktar).toLocaleString("tr-TR")}` : ""}`).join(", ")}</Hucre>
                 <Hucre className="max-w-48 truncate">{x.neden}</Hucre>

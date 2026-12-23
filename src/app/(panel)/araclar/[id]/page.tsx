@@ -8,6 +8,7 @@ import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { konumDegistir } from "../eylem";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 const MALIYET_AD = Object.fromEntries(MALIYET_TURLERI);
 
@@ -92,7 +93,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
       <Tablo basliklar={["Form no", "Tarih", "Müşteri", "Tutar", "Durum", ...(maliyet ? ["Kâr"] : [])]} bos={!a.kalemler.length}>
         {a.kalemler.map(({ satis: s, tutar }) => (
           <tr key={s.id}>
-            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{s.formNo}</Link></Hucre>
+            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.cari.unvan}</Hucre>
             <Hucre>{tl(tutar)}</Hucre>

@@ -5,6 +5,7 @@ import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { SenetTahsilButonu, TahsilatIptalButonu } from "./Islemler";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function Tahsilat({ searchParams }: { searchParams: Promise<{ makbuz?: string }> }) {
   const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
@@ -16,7 +17,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
     db.tahsilat.findMany({
       where: { yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null },
       orderBy: { vade: "asc" },
-      include: { cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true } } },
+      include: { cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
     acikSatislar(kendi),
     muhasebe ? borcluCariler() : Promise.resolve([]),
@@ -24,7 +25,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       where: k.rol === "SATIS" ? { kaydeden: k.adSoyad } : {},
       orderBy: { id: "desc" },
       take: 30,
-      include: { cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true } } },
+      include: { cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
   ]);
   const vadesiGecen = portfoy.filter((t) => t.vade && t.vade < bugun);
@@ -58,7 +59,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
             <Hucre>{telefonGoster(t.cari.telefon)}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
-            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{t.satis.formNo}</Link> : "-"}</Hucre>
+            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
             <Hucre className="max-w-48 truncate">{t.aciklama ?? "-"}</Hucre>
             <Hucre>{muhasebe && <SenetTahsilButonu id={t.id} />}</Hucre>
           </tr>
@@ -69,7 +70,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       <Tablo basliklar={["Satış", "Tarih", "Müşteri", "Tutar", "Tahsil edilen", "Kalan", ""]} bos={!acik.length}>
         {acik.map((s) => (
           <tr key={s.id}>
-            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{s.formNo}</Link></Hucre>
+            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre><Link href={`/musteriler/${s.cariId}`} className="hover:underline">{s.unvan}</Link></Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>
@@ -104,7 +105,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
             <Hucre>{ODEME_AD[t.yontem]}{t.taksit ? ` · ${t.taksit} taksit` : ""}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
-            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{t.satis.formNo}</Link> : "-"}</Hucre>
+            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
             <Hucre>{t.kaydeden ?? "-"}</Hucre>
             <Hucre>
               {!t.iptalZamani && (

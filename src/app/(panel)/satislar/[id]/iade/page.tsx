@@ -6,6 +6,7 @@ import { satisKalani } from "@/lib/satis/iade";
 import { iadeKaydet } from "./eylem";
 import { IadeFormu } from "./IadeFormu";
 import { odemeHesapSecenekleri } from "@/lib/finans";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function IadeAl({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("SATIS", "MUHASEBE");
@@ -23,7 +24,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
   const iade = s.iadeler.reduce((a, i) => a + Number(i.tutar), 0);
   return (
     <>
-      <SayfaBaslik baslik={`Satış ${s.formNo} · iade`} aciklama={`${s.cari.unvan} · kayıt silinmez; iade cariye alacak, geri ödeme borç olarak yazılır.`} />
+      <SayfaBaslik baslik={`Satış ${belgeNoGoster(s.belgeNo, s.formNo)} · iade`} aciklama={`${s.cari.unvan} · kayıt silinmez; iade cariye alacak, geri ödeme borç olarak yazılır.`} />
       <IadeFormu hesaplar={await odemeHesapSecenekleri()}
         eylem={iadeKaydet.bind(null, s.id)}
         alinan={Math.round((tahsil - geri) * 100) / 100}

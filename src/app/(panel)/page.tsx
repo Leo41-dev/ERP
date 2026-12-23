@@ -9,6 +9,7 @@ import { kritikStoklar } from "@/lib/stok";
 import { DONEM_AD, donemAraligi, trKunye, type Donem } from "@/lib/panoHesap";
 import { ModulKartlari } from "./ModulKartlari";
 import { Trend } from "./Trend";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 const AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 const sayi = (n: number) => n.toLocaleString("tr-TR");
@@ -170,7 +171,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
               <Tablo basliklar={["Form no", "Model", "Ciro", "Kâr", "Kârlılık"]}>
                 {v.dusukMarjlar.map((x) => (
                   <tr key={x.id}>
-                    <Hucre><Link href={`/satislar/${x.id}`} className="hover:underline">{x.formNo}</Link></Hucre><Hucre>{x.ad}</Hucre><Hucre>{tl(x.ciro)}</Hucre>
+                    <Hucre><Link href={`/satislar/${x.id}`} className="hover:underline">{belgeNoGoster(x.belgeNo, x.formNo)}</Link></Hucre><Hucre>{x.ad}</Hucre><Hucre>{tl(x.ciro)}</Hucre>
                     <Hucre className={x.kar < 0 ? "text-red-700" : ""}>{tl(x.kar)}</Hucre><Hucre>{yuzde(x.marj)}</Hucre>
                   </tr>
                 ))}

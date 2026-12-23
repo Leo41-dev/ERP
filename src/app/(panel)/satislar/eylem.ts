@@ -9,6 +9,7 @@ import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { odemeFarki, vergiKirilimi } from "@/lib/satis/hesap";
 import { satisStoguGeriAl } from "@/lib/stok";
 import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type SatisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean } | undefined;
 
@@ -77,7 +78,7 @@ async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula
     const aciklama = arac.model ? `${arac.model.marka.ad} ${[arac.model.model, arac.model.altModel].filter(Boolean).join(" ")}` : "Araç";
     const firma = await tx.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } });
     const s = await tx.satis.create({
-      data: {
+      data: { belgeNo: await belgeNoAl(tx, "SATIS"),
         firmaId: firma?.id,
         cariId,
         saticiId: k.id,
@@ -103,7 +104,7 @@ async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula
         },
       },
     });
-    await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(v.genelToplam), aciklama: `Satış ${s.formNo}`, satisId: s.id } });
+    await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(v.genelToplam), aciklama: `Satış ${s.belgeNo ?? s.formNo}`, satisId: s.id } });
     if (teklifId) {
       const t = await tx.teklif.updateMany({
         where: { id: teklifId, durum: "ACIK", satisId: null, ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) },
@@ -113,10 +114,10 @@ async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula
     }
     for (const o of v.odemeler) {
       const t = await tx.tahsilat.create({
-        data: { cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad },
       });
-      await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${s.formNo})`, satisId: s.id, tahsilatId: t.id } });
-      await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${s.formNo}`);
+      await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id, tahsilatId: t.id } });
+      await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${s.belgeNo ?? s.formNo}`);
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SATIS", tablo: "Satis", kayitId: String(s.id), detay: { formNo: s.formNo, sase: arac.sase, tutar: v.genelToplam } } });
     return s.id;
@@ -144,12 +145,12 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     await satisStoguGeriAl(tx, id, k.adSoyad);
     // alınan ödemeler müşteriye döner: hesap hareketleri iptal edilir
     const tahsilatlar = await tx.tahsilat.findMany({ where: { satisId: id }, select: { id: true } });
-    await tahsilatHareketleriniIptalEt(tx, tahsilatlar.map((x) => x.id), k.adSoyad, `Satış ${s.formNo} iptali: ${neden}`);
+    await tahsilatHareketleriniIptalEt(tx, tahsilatlar.map((x) => x.id), k.adSoyad, `Satış ${s.belgeNo ?? s.formNo} iptali: ${neden}`);
     // cari hareketleri silinmez; ters kayıtla kapatılır
     const hareketler = await tx.cariHareket.findMany({ where: { satisId: id } });
     const borc = hareketler.reduce((t, h) => t + Number(h.borc), 0);
     const alacak = hareketler.reduce((t, h) => t + Number(h.alacak), 0);
-    await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: new Date(), borc: dec(alacak), alacak: dec(borc), aciklama: `Satış ${s.formNo} iptali: ${neden}`, satisId: id } });
+    await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: new Date(), borc: dec(alacak), alacak: dec(borc), aciklama: `Satış ${s.belgeNo ?? s.formNo} iptali: ${neden}`, satisId: id } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Satis", kayitId: String(id), detay: { neden } } });
   });
   revalidatePath(`/satislar/${id}`);

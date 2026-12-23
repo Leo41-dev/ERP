@@ -5,6 +5,7 @@ import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { tutarYazi } from "@/lib/sayiYazi";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Fiyat teklifi" };
 
@@ -32,7 +33,7 @@ export default async function TeklifYazdir({ params }: { params: Promise<{ id: s
               {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
             </td>
             <td className={kenar}>
-              <p><b>Teklif No:</b> {t.teklifNo}</p>
+              <p><b>Teklif No:</b> {belgeNoGoster(t.belgeNo, t.teklifNo)}</p>
               <p><b>Tarih:</b> {tarih(t.tarih)}</p>
               <p><b>Geçerlilik:</b> {tarih(t.gecerlilik)}</p>
             </td>

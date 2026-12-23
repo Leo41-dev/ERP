@@ -11,6 +11,7 @@ import { stokHareketYaz } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { tahsilatHesabaYaz } from "@/lib/finans";
+import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type HizliSatisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean; eksiUyari?: string; eksiOnay?: boolean } | undefined;
 
@@ -72,7 +73,7 @@ export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Prom
 
     const firmaId = v.firmaId ?? (await tx.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } }))?.id ?? null;
     const s = await tx.satis.create({
-      data: {
+      data: { belgeNo: await belgeNoAl(tx, "SATIS"),
         tur: "HIZLI",
         firmaId,
         cariId: cari.id,
@@ -100,7 +101,7 @@ export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Prom
       const u = urunler.find((y) => y.id === x.urunId);
       if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, tarih: s.tarih, kaydeden: k.adSoyad });
     }
-    await tx.cariHareket.create({ data: { cariId: cari.id, tarih: s.tarih, borc: dec(h.tahsilEdilecek), aciklama: `Hızlı satış ${s.formNo}`, satisId: s.id } });
+    await tx.cariHareket.create({ data: { cariId: cari.id, tarih: s.tarih, borc: dec(h.tahsilEdilecek), aciklama: `Hızlı satış ${s.belgeNo ?? s.formNo}`, satisId: s.id } });
     const teklifId = Number(form.get("teklifId")) || null;
     if (teklifId) {
       await tx.teklif.updateMany({
@@ -109,9 +110,9 @@ export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Prom
       });
     }
     for (const o of v.odemeler) {
-      const t = await tx.tahsilat.create({ data: { cariId: cari.id, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
-      await tx.cariHareket.create({ data: { cariId: cari.id, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${s.formNo})`, satisId: s.id, tahsilatId: t.id } });
-      await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Hızlı satış ${s.formNo}`);
+      const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: cari.id, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
+      await tx.cariHareket.create({ data: { cariId: cari.id, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id, tahsilatId: t.id } });
+      await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Hızlı satış ${s.belgeNo ?? s.formNo}`);
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "HIZLI_SATIS", tablo: "Satis", kayitId: String(s.id), detay: { formNo: s.formNo, tutar: h.genelToplam } } });
     return s.id;
