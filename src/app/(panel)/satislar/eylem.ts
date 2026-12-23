@@ -161,7 +161,7 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   return undefined;
 }
 
-/** Uyumsoft entegrasyonu gelene kadar fatura numarası elle girilir. */
+/** Canlı e-fatura gönderimi açılana kadar fatura numarası elle girilir. */
 export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Promise<SatisDurum> {
   const k = await yetkiIste("MUHASEBE");
   const faturaNo = String(form.get("faturaNo") ?? "").trim().toUpperCase();

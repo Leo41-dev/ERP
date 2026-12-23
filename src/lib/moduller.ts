@@ -81,6 +81,12 @@ export const MODULLER: Modul[] = [
     ],
   },
   {
+    ad: "E-fatura",
+    aciklama: "Gelen faturalar, stok ve araç girişine aktarma",
+    ana: { href: "/efatura", ad: "Gelen e-faturalar", roller: STOK_ROLLERI },
+    islemler: [{ href: "/ayarlar/efatura", ad: "E-fatura ayarları", roller: ["YONETICI"] }],
+  },
+  {
     ad: "Analiz",
     aciklama: "Stok yaşlandırma, kârlılık, ABC, teklif hunisi",
     ana: { href: "/analiz", ad: "Analiz", roller: ["MUHASEBE"] },
@@ -98,8 +104,6 @@ export const MODULLER: Modul[] = [
       { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", roller: ["YONETICI"] },
     ],
   },
-
-  { ad: "E-fatura", aciklama: "Uyumsoft ile e-fatura / e-arşiv", ana: { href: "#", ad: "E-fatura" }, islemler: [], yakinda: true },
 ];
 
 export const gorur = (rol: Rol, b: Baglanti) => rol === "YONETICI" || !b.roller?.length || b.roller.includes(rol);
