@@ -71,7 +71,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     const p = personel.get(String(s.saticiId)) ?? { ad: s.satici?.adSoyad ?? "-", id: s.saticiId, adet: 0, ciro: 0, kar: 0, sureToplam: 0, sureAdet: 0, hizliCiro: 0 };
     personel.set(String(s.saticiId), p);
     p.ciro += net;
-    if (s.tur === "HIZLI") {
+    if (s.tur !== "ARAC") { // hızlı satış ve servis
       hizliCiro += net; hizliAdet++; p.hizliCiro += net;
     } else {
       aracCiro += net; aracAdet++; g.adet++; p.adet++;

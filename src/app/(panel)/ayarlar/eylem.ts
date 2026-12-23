@@ -70,7 +70,7 @@ export async function firmaKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum>
   const vkn = yazi(f, "vkn").replace(/\D/g, "");
   if (!unvan) return { hata: "Unvan gerekli." };
   if (!/^\d{10,11}$/.test(vkn)) return { hata: "VKN 10, TCKN 11 haneli olmalı." };
-  const veri = { unvan, vkn, vergiDairesi: yazi(f, "vergiDairesi") || null, adres: yazi(f, "adres") || null, varsayilan: f.get("varsayilan") === "on" };
+  const veri = { unvan, vkn, vergiDairesi: yazi(f, "vergiDairesi") || null, adres: yazi(f, "adres") || null, telefon: yazi(f, "telefon") || null, eposta: yazi(f, "eposta") || null, varsayilan: f.get("varsayilan") === "on" };
   try {
     const kayit = await db.$transaction(async (tx) => {
       if (veri.varsayilan) await tx.firma.updateMany({ where: { varsayilan: true }, data: { varsayilan: false } });

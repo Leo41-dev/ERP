@@ -16,7 +16,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, satici: true, kalemler: { include: { arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" } }, teslimKontrol: true, teklif: { select: { id: true, teklifNo: true } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: true, kalemler: { include: { satisKalemi: true } } } } },
+        include: { cari: true, satici: true, kalemler: { include: { arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" } }, teslimKontrol: true, teklif: { select: { id: true, teklifNo: true } }, servis: { select: { id: true, servisNo: true } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: true, kalemler: { include: { satisKalemi: true } } } } },
       })
     : null;
   if (!s || (k.rol === "SATIS" && s.saticiId !== k.id)) notFound();
@@ -29,19 +29,19 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const iadeToplam = s.iadeler.reduce((t, x) => t + Number(x.tutar), 0);
   const geriOdeme = s.iadeler.reduce((t, x) => t + x.geriOdemeler.reduce((a, g) => a + Number(g.tutar), 0), 0);
   const kalan = satisKalani({ genelToplam: Number(s.genelToplam), iade: iadeToplam, tahsil, geriOdeme, kesinti: Number(s.kesintiToplam) });
-  const iadeAlinir = k.rol !== "DEPO" && k.rol !== "SERVIS" && (s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur === "HIZLI"));
+  const iadeAlinir = k.rol !== "DEPO" && k.rol !== "SERVIS" && (s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"));
   const sonIade = s.iadeler.find((x) => x.id === yeniIade);
   const maliyet = s.kalemler.reduce((t, x) => t + (x.arac?.maliyetler.reduce((a, m) => a + Number(m.tutar), 0) ?? 0), 0);
   const kayitli = s.durum === "KAYITLI";
   return (
     <>
       <SayfaBaslik
-        baslik={`${s.tur === "HIZLI" ? "Hızlı satış" : "Satış"} ${s.formNo}`}
-        aciklama={<>{tarihSaat(s.tarih)} · {s.satici?.adSoyad ?? "-"}{s.teklif && <> · <Link href={`/teklifler/${s.teklif.id}`} className="hover:underline">{s.teklif.teklifNo} numaralı tekliften</Link></>}</>}
+        baslik={`${s.tur === "HIZLI" ? "Hızlı satış" : s.tur === "SERVIS" ? "Servis satışı" : "Satış"} ${s.formNo}`}
+        aciklama={<>{tarihSaat(s.tarih)} · {s.satici?.adSoyad ?? "-"}{s.teklif && <> · <Link href={`/teklifler/${s.teklif.id}`} className="hover:underline">{s.teklif.teklifNo} numaralı tekliften</Link></>}{s.servis && <> · <Link href={`/servis/${s.servis.id}`} className="hover:underline">{s.servis.servisNo} numaralı servis kaydından</Link></>}</>}
         sag={
           <div className="flex items-center gap-2">
             <Etiket renk={SATIS_DURUM_RENK[s.durum]}>{SATIS_DURUM_AD[s.durum]}</Etiket>
-            {s.tur === "HIZLI"
+            {s.tur !== "ARAC"
               ? <BaglantiButon href={`/yazdir/fis/${s.id}`} target="_blank">Fişi yazdır</BaglantiButon>
               : <BaglantiButon href={`/yazdir/satis/${s.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
           </div>
@@ -77,11 +77,11 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       </div>
 
       <h2 className="mb-2 mt-6 text-sm font-semibold">Kalemler</h2>
-      <Tablo basliklar={s.tur === "HIZLI" ? ["Açıklama", "Adet", "KDV", "Tutar"] : ["Açıklama", "Şase", "ÖTV", "KDV", "Tutar"]}>
+      <Tablo basliklar={s.tur !== "ARAC" ? ["Açıklama", "Adet", "KDV", "Tutar"] : ["Açıklama", "Şase", "ÖTV", "KDV", "Tutar"]}>
         {s.kalemler.map((x) => (
           <tr key={x.id}>
             <Hucre>{x.aciklama}</Hucre>
-            {s.tur === "HIZLI" ? (
+            {s.tur !== "ARAC" ? (
               <Hucre>{Number(x.miktar).toLocaleString("tr-TR")}</Hucre>
             ) : (
               <>

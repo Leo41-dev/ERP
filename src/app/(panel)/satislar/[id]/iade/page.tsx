@@ -17,7 +17,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
       })
     : null;
   if (!s || (k.rol === "SATIS" && s.saticiId !== k.id)) notFound();
-  if (!(s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur === "HIZLI"))) redirect(`/satislar/${id}`);
+  if (!(s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"))) redirect(`/satislar/${id}`);
   const tahsil = s.tahsilatlar.filter((t) => !t.iptalZamani).reduce((a, t) => a + Number(t.tutar), 0);
   const geri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const iade = s.iadeler.reduce((a, i) => a + Number(i.tutar), 0);

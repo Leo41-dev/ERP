@@ -23,6 +23,18 @@ export const BELGE_AYARLARI = {
   },
   "belge.teklifGun": { ad: "Teklif geçerlilik süresi (gün)", varsayilan: "7", cokSatir: false },
   "belge.kontrolEden": { ad: "Varsayılan kontrol eden", varsayilan: "", cokSatir: false },
+  // teknik servis
+  "belge.servisAzamiGun": { ad: "Azami tamir süresi (iş günü, yasal üst sınır 20)", varsayilan: "20", cokSatir: false },
+  "belge.servisUyariGun": { ad: "Süre dolmadan kaç iş günü önce uyarılsın", varsayilan: "3", cokSatir: false },
+  "belge.servisCihazlar": { ad: "Cihaz / araç türleri (virgülle)", varsayilan: "ATV, UTV, Motosiklet, Jet ski, Deniz motoru, Jeneratör, Diğer", cokSatir: false },
+  "belge.servisKabulBaslik": { ad: "Servis kabul fişi başlığı", varsayilan: "SERVİS KABUL FİŞİ", cokSatir: false },
+  "belge.servisTeslimBaslik": { ad: "Servis teslim fişi başlığı", varsayilan: "SERVİS TESLİM FİŞİ", cokSatir: false },
+  "belge.servisSorumluluk": {
+    ad: "Servis fişi yükümlülük metni (Satış Sonrası Hizmetler Yönetmeliği m.10-11)",
+    varsayilan:
+      "Ürününüz kabul tarihinden itibaren en geç yasal azami tamir süresi içinde onarılarak teslim edilir. Garanti süresi içindeki onarımlarda işçilik ve parça ücreti alınmaz. Garanti dışı işlemlerde ücret, onayınız alınmadan işleme başlanmaz. Teslim alınmayan ürünler için sorumluluk kabul edilmez. Bu fiş ve işlem kayıtları üç yıl saklanır.",
+    cokSatir: true,
+  },
 } as const;
 
 export type BelgeAyarAnahtari = keyof typeof BELGE_AYARLARI;

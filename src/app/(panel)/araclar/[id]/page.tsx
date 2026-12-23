@@ -1,3 +1,4 @@
+import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -100,6 +101,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
           </tr>
         ))}
       </Tablo>
+      <ServisGecmisi aracId={a.id} seriNo={a.sase} />
     </>
   );
 }

@@ -13,7 +13,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
   const where: Prisma.SatisWhereInput = {
     ...(k.rol === "SATIS" ? { saticiId: k.id } : {}),
     ...(p.durum ? { durum: p.durum as SatisDurum } : {}),
-    ...(p.tur === "ARAC" || p.tur === "HIZLI" ? { tur: p.tur as SatisTur } : {}),
+    ...(p.tur === "ARAC" || p.tur === "HIZLI" || p.tur === "SERVIS" ? { tur: p.tur as SatisTur } : {}),
     ...(q
       ? {
           OR: [
@@ -49,6 +49,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
           <option value="">Tüm satışlar</option>
           <option value="ARAC">Araç satışları</option>
           <option value="HIZLI">Hızlı satışlar</option>
+          <option value="SERVIS">Servis</option>
         </Secim>
         <Secim name="durum" defaultValue={p.durum ?? ""}>
           <option value="">Tüm durumlar</option>
@@ -61,7 +62,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
           <tr key={s.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{s.formNo}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
-            <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Hızlı</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
+            <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Hızlı</Etiket> : s.tur === "SERVIS" ? <Etiket renk="sari">Servis</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
             <Hucre>{s.cari.unvan}</Hucre>
             <Hucre className="max-w-72 truncate">{s.kalemler.map((x) => x.arac?.sase ?? x.aciklama).join(", ")}</Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>

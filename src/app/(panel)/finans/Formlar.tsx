@@ -1,6 +1,7 @@
 "use client";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
+import { CariSecici } from "@/components/CariSecici";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
 import { hareketIptal, hareketKaydet, type FinansDurum } from "./eylem";
 
@@ -58,39 +59,6 @@ export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: Finan
 
 type Secenek = { id: number; ad: string };
 type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
-type CariBulunan = { id: number; unvan: string; telefon: string | null };
-
-/** Cari arayıp seçen kutu (/musteriler/ara) */
-function CariSecici({ hata }: { hata?: string }) {
-  const [yazi, setYazi] = useState("");
-  const [secili, setSecili] = useState<CariBulunan | null>(null);
-  const [liste, setListe] = useState<CariBulunan[]>([]);
-  const sira = useRef(0);
-  useEffect(() => {
-    if (secili || yazi.trim().length < 2) return setListe([]);
-    const no = ++sira.current;
-    const t = setTimeout(async () => {
-      const r = await fetch(`/musteriler/ara?q=${encodeURIComponent(yazi.trim())}`).catch(() => null);
-      const l: CariBulunan[] = r?.ok ? await r.json() : [];
-      if (no === sira.current) setListe(l);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [yazi, secili]);
-  return (
-    <Alan etiket="Cari (isteğe bağlı)" hata={hata} className="relative">
-      <input type="hidden" name="cariId" value={secili?.id ?? ""} />
-      <Girdi value={secili ? secili.unvan : yazi} onChange={(e) => { setSecili(null); setYazi(e.target.value); }} placeholder="Tedarikçi, müşteri, personel..." autoComplete="off" />
-      {liste.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full rounded-md border border-zinc-200 bg-white text-sm shadow">
-          {liste.map((c) => (
-            <li key={c.id}><button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-zinc-50" onClick={() => { setSecili(c); setListe([]); }}>{c.unvan}{c.telefon ? <span className="ml-2 text-xs text-zinc-500">{c.telefon}</span> : null}</button></li>
-          ))}
-        </ul>
-      )}
-    </Alan>
-  );
-}
-
 export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugun }: { hesaplar: Secenek[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string }) {
   const [d, gonder, bekliyor] = useActionState(hareketKaydet, undefined);
   const h = d?.hatalar ?? {};
@@ -130,7 +98,7 @@ export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugu
       <Alan etiket="Tutar" hata={h.tutar}><Girdi name="tutar" inputMode="decimal" required /></Alan>
       <Alan etiket="Tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
       <Alan etiket="Belge no (dekont, fatura)"><Girdi name="belgeNo" /></Alan>
-      {tur !== "VIRMAN" && <CariSecici hata={h.cariId} />}
+      {tur !== "VIRMAN" && <CariSecici placeholder="Tedarikçi, müşteri, personel..." hata={h.cariId} />}
       <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-3">
         Cari seçilirse cari hesaba da işlenir: giriş cariyi alacaklandırır, çıkış borçlandırır (ör. tedarikçiye ödeme). Müşteriden satış tahsilatı için Tahsilat ekranını kullanın.

@@ -1,0 +1,198 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
+import { uygulamaAdi } from "@/lib/belgeAyarlari";
+import { db } from "@/lib/db";
+import { odemeHesapSecenekleri } from "@/lib/finans";
+import { yetkiIste } from "@/lib/oturum";
+import { servisAyarlari } from "@/lib/servis";
+import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, durumMesaji, gecilebilir, servisToplam, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { kdvOranlari } from "@/lib/vergi";
+import { DurumFormu, IptalFormu, IslemFormu, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
+
+export const metadata = { title: "Servis kaydı" };
+
+const gun = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
+
+export default async function ServisKaydi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kabul?: string; teslim?: string }> }) {
+  await yetkiIste("SERVIS", "SATIS", "MUHASEBE");
+  const id = Number((await params).id);
+  const p = await searchParams;
+  const s = Number.isInteger(id)
+    ? await db.servisKaydi.findUnique({
+        where: { id },
+        include: {
+          cari: true,
+          arac: { include: { garanti: true } },
+          teknisyen: { select: { adSoyad: true } },
+          kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } } } },
+          gecmis: { orderBy: { zaman: "desc" } },
+          satis: { select: { id: true, formNo: true, genelToplam: true, durum: true, faturaNo: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
+        },
+      })
+    : null;
+  if (!s) notFound();
+  const [ayar, teknisyenler, kdv, hesaplar, firmaAdi, oncekiler] = await Promise.all([
+    servisAyarlari(),
+    db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
+    kdvOranlari(db),
+    odemeHesapSecenekleri(),
+    uygulamaAdi(),
+    db.servisKaydi.findMany({
+      where: { id: { not: s.id }, OR: [...(s.aracId ? [{ aracId: s.aracId }] : []), ...(s.seriNo ? [{ seriNo: s.seriNo }] : []), ...(s.plaka ? [{ plaka: s.plaka }] : [])] },
+      orderBy: { kabulTarihi: "desc" }, take: 10, select: { id: true, servisNo: true, kabulTarihi: true, sikayet: true, durum: true },
+    }),
+  ]);
+  const acik = gecilebilir(s.durum).length > 0;
+  const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun);
+  const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
+  const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: t.ucretli || null, tahmini: s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
+  const wa = whatsappBaglanti(s.cari.telefon, mesaj);
+  const tahsil = s.satis?.tahsilatlar.reduce((a, x) => a + Number(x.tutar), 0) ?? 0;
+
+  return (
+    <>
+      <SayfaBaslik
+        baslik={`Servis ${s.servisNo}`}
+        aciklama={<>Kabul {tarihSaat(s.kabulTarihi)} · {s.kabulEden}{s.teknisyen && <> · Teknisyen: {s.teknisyen.adSoyad}</>}</>}
+        sag={
+          <div className="flex flex-wrap items-center gap-2">
+            <Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket>
+            {s.garanti && <Etiket renk="yesil">Garanti</Etiket>}
+            {wa && <a href={wa} target="_blank" rel="noreferrer" className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">WhatsApp ile bildir</a>}
+            <BaglantiButon href={`/yazdir/servis/${s.id}`} target="_blank">Kabul fişi</BaglantiButon>
+            {s.durum === "TESLIM" && <BaglantiButon href={`/yazdir/servis/${s.id}?tip=teslim`} target="_blank">Teslim fişi</BaglantiButon>}
+          </div>
+        }
+      />
+      {(p.kabul || p.teslim) && (
+        <Kart className="mb-4 border-green-300 bg-green-50">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-green-800">{p.kabul ? "Servis kaydı açıldı. Kabul fişini yazdırıp müşteriye imzalatın." : "Teslim edildi."}</p>
+            <BaglantiButon href={`/yazdir/servis/${s.id}${p.teslim ? "?tip=teslim" : ""}`} target="_blank">{p.kabul ? "Kabul fişini yazdır" : "Teslim fişini yazdır"}</BaglantiButon>
+          </div>
+        </Kart>
+      )}
+      {sure && sure.seviye !== "normal" && (
+        <p className={`mb-4 rounded-md px-3 py-2 text-sm ${sure.seviye === "gecikti" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>
+          Yasal azami tamir süresi ({ayar.azamiGun} iş günü) {sure.seviye === "gecikti" ? `${-sure.kalan} iş günü aşıldı` : `dolmak üzere: ${sure.kalan} iş günü kaldı`}; son gün {tarih(sure.son)}.
+        </p>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Kart baslik="Müşteri">
+          <p className="text-sm font-medium"><Link href={`/musteriler/${s.cari.id}`} className="hover:underline">{s.cari.unvan}</Link></p>
+          <p className="text-sm text-zinc-600">{telefonGoster(s.cari.telefon)}</p>
+          {s.cari.acikAdres && <p className="text-xs text-zinc-500">{[s.cari.acikAdres, s.cari.ilce, s.cari.il].filter(Boolean).join(", ")}</p>}
+        </Kart>
+        <Kart baslik="Araç / cihaz">
+          <p className="text-sm font-medium">{[s.cihaz, s.marka, s.model].filter(Boolean).join(" · ")}</p>
+          <p className="font-mono text-xs text-zinc-600">{[s.seriNo, s.plaka].filter(Boolean).join(" · ") || "-"}</p>
+          {s.sayac !== null && <p className="text-xs text-zinc-500">{s.sayac.toLocaleString("tr-TR")} {s.sayacBirim}</p>}
+          {s.arac && <p className="mt-1 text-xs"><Link href={`/araclar/${s.arac.id}`} className="text-blue-700 hover:underline">Bizden satılan araç</Link>{s.arac.garanti && <> · garanti {tarih(s.arac.garanti.bitis)}</>}</p>}
+        </Kart>
+        <Kart baslik="Süre ve ücret">
+          <dl className="grid grid-cols-2 gap-y-1 text-sm">
+            <dt className="text-zinc-500">Söz verilen</dt><dd>{tarih(s.sozTarihi)}</dd>
+            <dt className="text-zinc-500">Yasal son gün</dt><dd>{sure ? tarih(sure.son) : "-"}</dd>
+            <dt className="text-zinc-500">Tahmini</dt><dd>{s.tahminiTutar === null ? "-" : tl(s.tahminiTutar)}</dd>
+            <dt className="text-zinc-500">Müşteri onayı</dt><dd>{s.onayZamani ? tarihSaat(s.onayZamani) : "-"}</dd>
+            <dt className="text-zinc-500">Ücretli toplam</dt><dd className="font-semibold">{tl(t.ucretli)}</dd>
+            {t.garanti > 0 && <><dt className="text-zinc-500">Garantiden</dt><dd>{tl(t.garanti)}</dd></>}
+          </dl>
+        </Kart>
+      </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <Kart baslik="Müşterinin bildirdiği">
+          <p className="whitespace-pre-line text-sm">{s.sikayet}</p>
+          {s.teslimAlinanlar && <p className="mt-2 text-xs text-zinc-600"><b>Teslim alınanlar:</b> {s.teslimAlinanlar}</p>}
+          {s.gorselDurum && <p className="mt-1 text-xs text-zinc-600"><b>Kabuldeki durum:</b> {s.gorselDurum}</p>}
+          {s.onayNotu && <p className="mt-1 text-xs text-zinc-600"><b>Onay:</b> {s.onayNotu}</p>}
+        </Kart>
+        {acik ? (
+          <Kart baslik="Durum">
+            <DurumFormu id={s.id} secenekler={gecilebilir(s.durum).map((d) => ({ kod: d, ad: SERVIS_DURUM_AD[d] }))} />
+            {!s.onayZamani && !s.garanti && <div className="mt-4 border-t border-zinc-100 pt-3"><OnayFormu id={s.id} /></div>}
+          </Kart>
+        ) : (
+          <Kart baslik={s.durum === "TESLIM" ? "Teslim" : "İptal"}>
+            {s.durum === "TESLIM" ? (
+              <div className="space-y-1 text-sm">
+                <p>{tarihSaat(s.teslimTarihi)} · teslim alan {s.teslimAlan}</p>
+                {s.satis ? (
+                  <p>Satış: <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{s.satis.formNo}</Link> · {tl(s.satis.genelToplam)} · tahsil edilen {tl(tahsil)}{s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
+                ) : <p className="text-zinc-600">Ücretsiz / garanti kapsamında teslim.</p>}
+                {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</p>}
+              </div>
+            ) : <p className="text-sm text-red-700">{s.iptalNedeni}</p>}
+          </Kart>
+        )}
+      </div>
+
+      <Kart baslik="Parça ve işçilik" className="mt-4">
+        <Tablo basliklar={["Açıklama", "Miktar", "Birim fiyat", "KDV", "Tutar", "", ""]} bos={!s.kalemler.length}>
+          {s.kalemler.map((x) => (
+            <tr key={x.id}>
+              <Hucre>{x.aciklama}{x.urun && <span className="ml-2 font-mono text-xs text-zinc-500">{x.urun.kod}</span>}</Hucre>
+              <Hucre className="text-right tabular-nums">{miktar(x.miktar)}</Hucre>
+              <Hucre className="text-right tabular-nums">{tl(x.birimFiyat)}</Hucre>
+              <Hucre>{yuzde(x.kdvOrani)}</Hucre>
+              <Hucre className={`text-right tabular-nums ${x.garanti ? "text-zinc-400 line-through" : ""}`}>{tl(x.tutar)}</Hucre>
+              <Hucre>{x.garanti ? <Etiket renk="yesil">Garanti</Etiket> : null}</Hucre>
+              <Hucre>{acik && <KalemSilButonu id={s.id} kalemId={x.id} />}</Hucre>
+            </tr>
+          ))}
+        </Tablo>
+        {s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
+        {acik && <div className="mt-4 border-t border-zinc-100 pt-3"><KalemFormu id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
+      </Kart>
+
+      {acik && (
+        <Kart baslik="Teknik bilgiler" className="mt-4">
+          <IslemFormu
+            id={s.id}
+            teknisyenler={teknisyenler}
+            v={{ onTespit: s.onTespit ?? "", yapilanIslem: s.yapilanIslem ?? "", teknisyenId: String(s.teknisyenId ?? ""), tahminiTutar: s.tahminiTutar === null ? "" : String(Number(s.tahminiTutar)).replace(".", ","), sozTarihi: gun(s.sozTarihi), garanti: s.garanti, sonrakiBakimTarihi: gun(s.sonrakiBakimTarihi), sonrakiBakimSayac: s.sonrakiBakimSayac === null ? "" : String(s.sonrakiBakimSayac), sayacBirim: s.sayacBirim }}
+          />
+        </Kart>
+      )}
+      {!acik && (s.onTespit || s.yapilanIslem) && (
+        <Kart baslik="Teknik bilgiler" className="mt-4">
+          {s.onTespit && <p className="whitespace-pre-line text-sm"><b>Tespit:</b> {s.onTespit}</p>}
+          {s.yapilanIslem && <p className="mt-1 whitespace-pre-line text-sm"><b>Yapılan işlem:</b> {s.yapilanIslem}</p>}
+        </Kart>
+      )}
+
+      {acik && (
+        <Kart baslik="Teslim" className="mt-4" sag={s.durum !== "HAZIR" ? <span className="text-xs text-amber-700">Kayıt henüz &quot;Teslime hazır&quot; değil</span> : undefined}>
+          <TeslimFormu key={t.ucretli} id={s.id} tutar={t.ucretli} hesaplar={hesaplar} musteri={s.cari.unvan} />
+        </Kart>
+      )}
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <Kart baslik="Geçmiş">
+          <ol className="space-y-2 text-sm">
+            {s.gecmis.map((g) => (
+              <li key={g.id} className="flex gap-3">
+                <span className="w-28 shrink-0 text-xs text-zinc-500">{tarihSaat(g.zaman)}</span>
+                <span><Etiket renk={SERVIS_DURUM_RENK[g.durum]}>{SERVIS_DURUM_AD[g.durum]}</Etiket>{g.aciklama && <span className="ml-2">{g.aciklama}</span>}<span className="ml-2 text-xs text-zinc-500">{g.kullanici}</span></span>
+              </li>
+            ))}
+          </ol>
+        </Kart>
+        <Kart baslik="Bu aracın önceki servisleri">
+          {oncekiler.length ? (
+            <ul className="divide-y divide-zinc-100 text-sm">
+              {oncekiler.map((o) => (
+                <li key={o.id} className="flex justify-between gap-2 py-1.5"><Link href={`/servis/${o.id}`} className="hover:underline">{o.servisNo} · {tarih(o.kabulTarihi)}</Link><span className="truncate text-zinc-600">{o.sikayet}</span></li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-zinc-500">Önceki kayıt yok.</p>}
+        </Kart>
+      </div>
+      {acik && <div className="mt-6"><IptalFormu id={s.id} /></div>}
+    </>
+  );
+}

@@ -1,0 +1,165 @@
+"use client";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
+import { sifirlamadan } from "@/components/form";
+import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
+import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
+import { yuzde } from "@/lib/bicim";
+import type { OdemeHesaplari } from "@/lib/finans";
+import { sayi } from "@/lib/normalize";
+import { secenekli } from "@/lib/vergi";
+import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemEkle, servisKalemSil, servisOnayKaydet, servisTeslimEt, type ServisDurumu } from "../eylem";
+
+type Eylem = (d: ServisDurumu, f: FormData) => Promise<ServisDurumu>;
+const Sonuc = ({ d }: { d: ServisDurumu }) => (
+  <>
+    <HataKutusu mesaj={d?.genel} />
+    {d?.uyari && <p className="whitespace-pre-line rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{d.uyari}</p>}
+    {d?.tamam && <p className="text-sm text-green-700">{d.tamam}</p>}
+  </>
+);
+const virgul = (n: number) => String(n).replace(".", ",");
+const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
+
+export function DurumFormu({ id, secenekler }: { id: number; secenekler: { kod: string; ad: string }[] }) {
+  const [d, gonder, bekliyor] = useActionState(servisDurumDegistir.bind(null, id) as Eylem, undefined);
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Secim name="durum" className="w-auto flex-1" defaultValue={secenekler[0]?.kod}>{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.ad}</option>)}</Secim>
+        <Buton disabled={bekliyor}>Durumu değiştir</Buton>
+      </div>
+      <Girdi name="aciklama" placeholder="Not (isteğe bağlı): ör. parça siparişi verildi" />
+      <Sonuc d={d} />
+    </form>
+  );
+}
+
+export type IslemVerisi = { onTespit: string; yapilanIslem: string; teknisyenId: string; tahminiTutar: string; sozTarihi: string; garanti: boolean; sonrakiBakimTarihi: string; sonrakiBakimSayac: string; sayacBirim: string };
+
+export function IslemFormu({ id, v, teknisyenler }: { id: number; v: IslemVerisi; teknisyenler: { id: number; adSoyad: string }[] }) {
+  const [d, gonder, bekliyor] = useActionState(servisIslemKaydet.bind(null, id) as Eylem, undefined);
+  const h = d?.hatalar ?? {};
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-2">
+      <Alan etiket="Teknisyen tespiti"><MetinAlani name="onTespit" rows={3} defaultValue={v.onTespit} placeholder="Arızanın nedeni, değişmesi gerekenler" /></Alan>
+      <Alan etiket="Yapılan işlem (teslim fişine basılır)"><MetinAlani name="yapilanIslem" rows={3} defaultValue={v.yapilanIslem} /></Alan>
+      <Alan etiket="Teknisyen">
+        <Secim name="teknisyenId" defaultValue={v.teknisyenId}><option value="">Atanmadı</option>{teknisyenler.map((t) => <option key={t.id} value={t.id}>{t.adSoyad}</option>)}</Secim>
+      </Alan>
+      <Alan etiket="Tahmini ücret (vergiler dahil)" hata={h.tahminiTutar}><Girdi name="tahminiTutar" inputMode="decimal" defaultValue={v.tahminiTutar} /></Alan>
+      <Alan etiket="Müşteriye söylenen teslim günü"><Girdi name="sozTarihi" type="date" defaultValue={v.sozTarihi} /></Alan>
+      <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="garanti" defaultChecked={v.garanti} /> Garanti kapsamında</label>
+      <Alan etiket="Sonraki bakım tarihi"><Girdi name="sonrakiBakimTarihi" type="date" defaultValue={v.sonrakiBakimTarihi} /></Alan>
+      <Alan etiket={`Sonraki bakım (${v.sayacBirim})`} hata={h.sonrakiBakimSayac}><Girdi name="sonrakiBakimSayac" inputMode="numeric" defaultValue={v.sonrakiBakimSayac} /></Alan>
+      <div className="flex items-center gap-3 md:col-span-2"><Buton disabled={bekliyor}>Kaydet</Buton><Sonuc d={d} /></div>
+    </form>
+  );
+}
+
+export function OnayFormu({ id }: { id: number }) {
+  const [d, gonder, bekliyor] = useActionState(servisOnayKaydet.bind(null, id) as Eylem, undefined);
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
+      <Alan etiket="Müşteri onayı nasıl alındı?" hata={d?.hatalar?.onayNotu}><Girdi name="onayNotu" placeholder="Ör. Telefonla aradım, 2.400 TL'ye onay verdi" /></Alan>
+      <div className="flex items-center gap-3"><Buton disabled={bekliyor}>Onayı kaydet</Buton><Sonuc d={d} /></div>
+    </form>
+  );
+}
+
+/** Parça / işçilik ekleme: stok kartı seçilirse ad, fiyat ve KDV karttan gelir; garantili satır müşteriye yansımaz */
+export function KalemFormu({ id, kdvOranlari, garantiVarsayilan }: { id: number; kdvOranlari: string[]; garantiVarsayilan: boolean }) {
+  const [d, gonder, bekliyor] = useActionState(servisKalemEkle.bind(null, id) as Eylem, undefined);
+  const h = d?.hatalar ?? {};
+  const [ad, setAd] = useState("");
+  const [urun, setUrun] = useState<UrunBulunan | null>(null);
+  const [fiyat, setFiyat] = useState("");
+  const [miktar, setMiktar] = useState("1");
+  const [kdv, setKdv] = useState("0.2");
+  const [garanti, setGaranti] = useState(garantiVarsayilan);
+  const tutar = (sayi(miktar) ?? 0) * (sayi(fiyat) ?? 0);
+  // eklenen satırdan sonra form boşalır; hata ya da onay isteğinde yazılanlar kalır
+  useEffect(() => {
+    if (d?.tamam) { setAd(""); setUrun(null); setFiyat(""); setMiktar("1"); setKdv("0.2"); setGaranti(garantiVarsayilan); }
+  }, [d, garantiVarsayilan]);
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
+      <input type="hidden" name="urunId" value={urun?.id ?? ""} />
+      {d?.onayIste && <input type="hidden" name="eksiOnay" value="1" />}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_5rem_8rem_6rem_auto]">
+        <UrunSecici
+          name="aciklama"
+          className="col-span-2 md:col-span-1"
+          deger={ad}
+          secili={!!urun}
+          placeholder="Parça, yağ, işçilik ya da barkod..."
+          onYazi={(s) => { setAd(s); setUrun(null); }}
+          onSec={(u) => { setUrun(u); setAd(u.ad); setFiyat(u.satisFiyati ? virgul(u.satisFiyati) : ""); setKdv(String(u.kdvOrani)); }}
+        />
+        <Girdi name="miktar" inputMode="decimal" value={miktar} onChange={(e) => setMiktar(e.target.value)} aria-label="Miktar" />
+        <Girdi name="birimFiyat" inputMode="decimal" placeholder="Birim fiyat" value={fiyat} onChange={(e) => setFiyat(e.target.value)} aria-label="Birim fiyat (vergiler dahil)" />
+        <Secim name="kdvOrani" value={kdv} onChange={(e) => setKdv(e.target.value)} aria-label="KDV">
+          {secenekli(kdvOranlari, kdv).map((o) => <option key={o} value={o}>{yuzde(Number(o))}</option>)}
+        </Secim>
+        <Buton disabled={bekliyor}>{d?.onayIste ? "Onayla ve ekle" : "Ekle"}</Buton>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında (müşteriye ücret yansımaz)</label>
+        {urun && urun.tur !== "HIZMET" && <span className={urun.miktar < (sayi(miktar) ?? 0) ? "text-red-600" : "text-zinc-500"}>Stokta {urun.miktar.toLocaleString("tr-TR")} {urun.birim} · eklenince stoktan düşer</span>}
+        {tutar > 0 && <span className="text-zinc-600">Satır: {tl(tutar)}{garanti ? " (garanti)" : ""}</span>}
+      </div>
+      {(h.aciklama || h.miktar || h.birimFiyat || h.kdvOrani) && <p className="text-xs text-red-600">{h.aciklama ?? h.miktar ?? h.birimFiyat ?? h.kdvOrani}</p>}
+      <Sonuc d={d} />
+    </form>
+  );
+}
+
+export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number }) {
+  const [bekliyor, baslat] = useTransition();
+  return (
+    <button type="button" disabled={bekliyor} onClick={() => confirm("Satır silinsin mi? Parça stoğa geri girer.") && baslat(() => servisKalemSil(id, kalemId))} className="text-xs text-red-600 hover:underline disabled:opacity-50">
+      Sil
+    </button>
+  );
+}
+
+/** Teslim: ödeme alınır (bölünebilir); tahsil edilmeyen kısım müşterinin hesabına yazılır */
+export function TeslimFormu({ id, tutar, hesaplar, musteri }: { id: number; tutar: number; hesaplar: OdemeHesaplari; musteri: string }) {
+  const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
+  const h = d?.hatalar ?? {};
+  const [odemeler, setOdemeler] = useState<Odeme[]>(tutar > 0 ? [yeniOdeme("NAKIT", virgul(tutar))] : []);
+  const toplam = odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
+      <HataKutusu mesaj={d?.genel} />
+      {d?.onayIste && <input type="hidden" name="acikOnay" value="1" />}
+      <Alan etiket="Teslim alan" hata={h.teslimAlan} className="max-w-sm"><Girdi name="teslimAlan" defaultValue={musteri} /></Alan>
+      {tutar > 0 ? (
+        <>
+          <p className="text-sm">Müşteriden alınacak: <b>{tl(tutar)}</b>{Math.abs(toplam - tutar) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
+          <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} guncelle={(a, alan, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, [alan]: v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
+          <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme("KART")])}>Ödeme satırı ekle</Buton>
+          {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}
+        </>
+      ) : (
+        <p className="text-sm text-zinc-600">Ücretli kalem yok; satış ve tahsilat oluşmaz.</p>
+      )}
+      {d?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{d.uyari}</p>}
+      <Buton disabled={bekliyor}>{d?.onayIste ? "Onaylıyorum, teslim et" : "Teslim et"}</Buton>
+    </form>
+  );
+}
+
+export function IptalFormu({ id }: { id: number }) {
+  const [d, gonder, bekliyor] = useActionState(servisIptal.bind(null, id) as Eylem, undefined);
+  const [acik, setAcik] = useState(false);
+  if (!acik) return <button type="button" onClick={() => setAcik(true)} className="text-sm text-red-600 hover:underline">Kaydı iptal et</button>;
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
+      <Alan etiket="İptal nedeni" hata={d?.hatalar?.neden}><Girdi name="neden" placeholder="Ör. Müşteri onarımı istemedi, cihazı geri aldı" /></Alan>
+      <p className="text-xs text-zinc-500">Kullanılan parçalar stoğa geri girer. Kayıt silinmez.</p>
+      <div className="flex gap-2"><Buton tur="tehlike" disabled={bekliyor}>İptal et</Buton><Buton type="button" tur="ikincil" onClick={() => setAcik(false)}>Vazgeç</Buton></div>
+      <Sonuc d={d} />
+    </form>
+  );
+}

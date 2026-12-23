@@ -10,6 +10,7 @@ export type Modul = { ad: string; aciklama: string; ana: Baglanti; islemler: Bag
 
 const SATIS_ROLLERI: Rol[] = ["SATIS", "MUHASEBE", "SERVIS"];
 const STOK_ROLLERI: Rol[] = ["DEPO", "MUHASEBE"];
+const SERVIS_ROLLERI: Rol[] = ["SERVIS", "SATIS", "MUHASEBE"];
 
 export const MODULLER: Modul[] = [
   {
@@ -19,6 +20,15 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/satislar/yeni", ad: "Araç satışı", roller: ["SATIS"] },
       { href: "/satislar/hizli", ad: "Hızlı satış", roller: SATIS_ROLLERI },
+    ],
+  },
+  {
+    ad: "Teknik servis",
+    aciklama: "Servis kabul, iş emri, parça ve işçilik, teslim",
+    ana: { href: "/servis", ad: "Teknik servis", roller: SERVIS_ROLLERI },
+    islemler: [
+      { href: "/servis/yeni", ad: "Servis kabul", roller: SERVIS_ROLLERI },
+      { href: "/servis?durum=HAZIR", ad: "Teslime hazırlar", roller: SERVIS_ROLLERI },
     ],
   },
   {
@@ -81,10 +91,11 @@ export const MODULLER: Modul[] = [
       { href: "/ayarlar/satis", ad: "Satış ayarları", roller: ["YONETICI"] },
       { href: "/ayarlar/stok", ad: "Stok ayarları", roller: ["YONETICI"] },
       { href: "/ayarlar/finans", ad: "Finans ayarları", roller: ["YONETICI"] },
+      { href: "/ayarlar/servis", ad: "Servis ayarları", roller: ["YONETICI"] },
       { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", roller: ["YONETICI"] },
     ],
   },
-  { ad: "Teknik servis", aciklama: "Servis kabul, iş emri, parça kullanımı", ana: { href: "#", ad: "Teknik servis" }, islemler: [], yakinda: true },
+
   { ad: "E-fatura", aciklama: "Uyumsoft ile e-fatura / e-arşiv", ana: { href: "#", ad: "E-fatura" }, islemler: [], yakinda: true },
 ];
 

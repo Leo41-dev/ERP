@@ -1,3 +1,4 @@
+import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -94,6 +95,8 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
           </Tablo>
         </>
       )}
+
+      <ServisGecmisi cariId={c.id} />
 
       <div className="mb-2 mt-6 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Cari ekstre</h2>

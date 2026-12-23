@@ -99,6 +99,10 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
     const g = await tx.stokGiris.create({
       data: { tedarikciId, faturaNo: v.faturaNo, tarih: v.tarih, araToplam: dec(t.araToplam), kdvToplam: dec(t.kdvToplam), genelToplam: dec(t.genelToplam), kaynak: v.kaynak, not: v.not, kaydeden: k.adSoyad },
     });
+    // alış faturası tedarikçinin carisine alacak yazılır: ödeme banka/kasa ekranından cariye bağlı çıkışla kapanır
+    if (tedarikciId && t.genelToplam > 0) {
+      await tx.cariHareket.create({ data: { cariId: tedarikciId, tarih: v.tarih, alacak: dec(t.genelToplam), aciklama: `Alış faturası ${v.faturaNo ?? `giriş ${g.girisNo}`}`, stokGirisId: g.id } });
+    }
     // aynı belgede aynı yeni ürün iki satırda geçerse tek kart açılır
     const yeniKartlar = new Map<string, number>();
     for (const [i, x] of v.satirlar.entries()) {
