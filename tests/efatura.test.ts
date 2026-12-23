@@ -166,6 +166,15 @@ describe("Uyumsoft bağlantısı", () => {
     expect(await s.dogrula(xml)).toEqual(["Geçersiz vergi kodu."]);
   });
 
+  it("gelen faturalar tüm sayfalardan okunur; numara ve ETTN karışmaz", async () => {
+    const sayfa = (n: number) => `IsSucceded="true"><Value PageIndex="${n}" PageSize="100" TotalCount="2" TotalPages="2"><Items><InvoiceId>ABC202600000000${n}</InvoiceId><DocumentId>${UUID}</DocumentId><TargetTcknVkn>0123456789</TargetTcknVkn><TargetTitle>TEDARİKÇİ A.Ş.</TargetTitle><ExecutionDate>2026-12-1${n}T00:00:00</ExecutionDate><PayableAmount>330.50</PayableAmount><DocumentCurrencyCode>TRY</DocumentCurrencyCode></Items></Value>`;
+    let n = 0;
+    const f = (async () => new Response(yanit("GetInboxInvoiceList", sayfa(n++)))) as unknown as typeof fetch;
+    const l = await ac(f).gelenFaturalar(new Date("2026-12-01"), new Date("2026-12-20"));
+    expect(l.map((x) => x.belgeNo)).toEqual(["ABC2026000000000", "ABC2026000000001"]);
+    expect(l[0]).toEqual({ uuid: UUID, belgeNo: "ABC2026000000000", gonderenVkn: "0123456789", gonderenUnvan: "TEDARİKÇİ A.Ş.", tarih: "2026-12-10", tutar: 330.5, paraBirimi: "TRY" });
+  });
+
   it("test belgesinde kişisel veri kalmaz, tutarlar değişmez", () => {
     const { girdi } = satistanFatura(aracSatisi(), ayar, { uuid: UUID, aliciMukellef: false });
     const m = testIcinMaskele(girdi, { unvan: "TEST HESABI", vkn: "9000068418", vergiDairesi: null });

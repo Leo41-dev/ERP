@@ -1,9 +1,10 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { BIRIMLER } from "@/lib/dogrulama/urun";
+import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
 import { sayi } from "@/lib/normalize";
 import { girisKaydet, xmlOku, type XmlSatir } from "./eylem";
 import { yuzde } from "@/lib/bicim";
@@ -17,7 +18,7 @@ const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits:
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 const ESLESME: Record<string, string> = { kayitli: "önceki eşleme", barkod: "barkoddan", kod: "koddan", ad: "addan" };
 
-export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[] }) {
+export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[]; efatura?: string }) {
   const [durum, gonder, bekliyor] = useActionState(girisKaydet, undefined);
   const [okunuyor, baslat] = useTransition();
   const [xmlHata, setXmlHata] = useState<string | null>(null);
@@ -32,9 +33,15 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
   const hesap = satirlar.map((x) => { const t = (sayi(x.miktar) ?? 0) * (sayi(x.fiyat) ?? 0); return { t, kdv: t * Number(x.kdv) }; });
   const ara = hesap.reduce((t, x) => t + x.t, 0), kdv = hesap.reduce((t, x) => t + x.kdv, 0);
 
-  const xmlYukle = (f: File) =>
+  const xmlYukle = (kaynak: File | string) =>
     baslat(async () => {
       setXmlHata(null);
+      let f: File;
+      try {
+        f = typeof kaynak === "string" ? await gelenFaturaDosyasi(kaynak) : kaynak;
+      } catch (e) {
+        return setXmlHata((e as Error).message);
+      }
       const fd = new FormData();
       fd.set("dosya", f);
       const r = await xmlOku(fd);
@@ -57,6 +64,12 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
         kdv: x.kdvOrani === null ? "0.2" : String(x.kdvOrani),
       })));
     });
+
+  // Gelen e-faturalar listesinden gelindiyse fatura kendiliğinden yüklenir
+  useEffect(() => {
+    if (efatura) xmlYukle(efatura);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [efatura]);
 
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
