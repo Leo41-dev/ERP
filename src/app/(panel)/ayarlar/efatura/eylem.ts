@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { AYAR_ANAHTARLARI, efaturaAyarlari, saglayiciAc, SAGLAYICILAR } from "@/lib/efatura/ayar";
+import { gizle } from "@/lib/gizli";
 import { yetkiIste } from "@/lib/oturum";
 import type { AyarDurum } from "../eylem";
 
@@ -25,7 +26,7 @@ export async function efaturaBaglantiKaydet(_: AyarDurum, f: FormData): Promise<
   const ayni = eski.saglayici === saglayici && eski.ortam === ortam && eski.kullanici === kullanici;
   const yeniSifre = sifre || (ayni ? eski.sifre : "");
   if (saglayici !== "YOK" && (ortam === "CANLI" || kullanici) && (!kullanici || !yeniSifre)) return { hata: "Web servis kullanıcı adı ve şifresi yazılmalı." };
-  await yaz(k.kullaniciAdi, { saglayici, ortam, kullanici, sifre: yeniSifre });
+  await yaz(k.kullaniciAdi, { saglayici, ortam, kullanici, sifre: gizle(yeniSifre) });
   return { tamam: "Kaydedildi." };
 }
 

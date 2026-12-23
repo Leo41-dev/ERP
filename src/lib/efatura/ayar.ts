@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "../db";
+import { coz } from "../gizli";
 import type { EBelgeSaglayici } from "./saglayici";
 import { UYUMSOFT_TEST_KULLANICI, UyumsoftSaglayici } from "./uyumsoft";
 import { EFATURA_AYAR_VARSAYILAN, type EfaturaAyarlari } from "./satistan";
@@ -36,7 +37,7 @@ export async function efaturaAyarlari(): Promise<{ ayar: EfaturaAyarlari; baglan
     saglayici: s && s in SAGLAYICILAR ? (s as SaglayiciKodu) : "YOK",
     ortam: m.get("ortam") === "CANLI" ? "CANLI" : "TEST",
     kullanici: m.get("kullanici") ?? "",
-    sifre: m.get("sifre") ?? "",
+    sifre: coz(m.get("sifre") ?? ""),
   };
   return { ayar, baglanti };
 }

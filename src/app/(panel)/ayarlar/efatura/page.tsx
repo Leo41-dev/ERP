@@ -21,7 +21,7 @@ export default async function EfaturaAyarlari() {
               <Secim name="ortam" defaultValue={b.ortam}><option value="TEST">Test (gerçek belge oluşmaz)</option><option value="CANLI">Canlı (yalnız bağlantı ve mükellef sorgusu)</option></Secim>
             </Alan>
             <Alan etiket="Web servis kullanıcı adı"><Girdi name="kullanici" defaultValue={b.kullanici} autoComplete="off" placeholder="Testte boş bırakılırsa Uyumsoft'un ortak deneme kullanıcısı" /></Alan>
-            <Alan etiket="Web servis şifresi"><Girdi name="sifre" type="password" autoComplete="new-password" placeholder={b.sifre ? "Kayıtlı; değiştirmek için yazın" : ""} /></Alan>
+            <Alan etiket="Web servis şifresi"><Girdi name="sifre" type="password" autoComplete="new-password" placeholder={b.sifre ? "Kayıtlı; değiştirmek için yazın" : b.kullanici ? "Şifre yok; yazın" : ""} /></Alan>
           </AyarFormu>
           <div className="mt-4 border-t border-zinc-100 pt-4"><AyarFormu eylem={efaturaBaglantiDene} buton="Kayıtlı bağlantıyı dene">{null}</AyarFormu></div>
         </Kart>
