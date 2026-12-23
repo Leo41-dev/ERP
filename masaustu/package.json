@@ -1,0 +1,12 @@
+{
+  "name": "kartepe-erp-masaustu",
+  "productName": "Kartepe ERP",
+  "version": "0.2.0",
+  "description": "Ön muhasebe, satış, stok ve teknik servis (masaüstü)",
+  "author": "Kartepe ATV",
+  "main": "main.cjs",
+  "private": true,
+  "dependencies": {
+    "pg": "^8.16.3"
+  }
+}

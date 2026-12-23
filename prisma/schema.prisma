@@ -2,7 +2,9 @@
 // Tutarlar Decimal(14,2), oranlar kesir olarak Decimal(6,4) tutulur (0.25 = %25).
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // masaüstü paketi Windows'ta çalışır; Linux/macOS'ta derlenen pakete Windows motoru da girer
+  binaryTargets = ["native", "windows"]
 }
 
 datasource db {

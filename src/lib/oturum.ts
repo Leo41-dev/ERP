@@ -41,7 +41,8 @@ export async function girisYap(kullaniciAdi: string, sifre: string): Promise<{ h
   (await cookies()).set(CEREZ, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // masaüstü sürümü yerel ağda http ile çalışır; orada çerez "secure" olursa diğer bilgisayarlar giriş yapamaz
+    secure: process.env.NODE_ENV === "production" && process.env.ERP_MASAUSTU !== "1",
     path: "/",
     expires: bitis,
   });

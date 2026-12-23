@@ -1,0 +1,60 @@
+{
+  "appId": "tr.kartepe.erp",
+  "productName": "Kartepe ERP",
+  "electronVersion": "45.8.2",
+  "directories": {
+    "output": "../dist-masaustu",
+    "buildResources": "kaynak"
+  },
+  "files": [
+    "main.cjs",
+    "preload.cjs",
+    "veritabani.cjs",
+    "kurulum.html",
+    "package.json",
+    "node_modules/**"
+  ],
+  "extraResources": [
+    {
+      "from": "sunucu",
+      "to": "sunucu",
+      "filter": [
+        "**/*"
+      ]
+    },
+    {
+      "from": "sunucu/node_modules",
+      "to": "sunucu/node_modules",
+      "filter": [
+        "**/*"
+      ]
+    }
+  ],
+  "asar": true,
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "signAndEditExecutable": false
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "perMachine": false,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Kartepe ERP",
+    "language": "1055"
+  },
+  "linux": {
+    "target": [
+      "dir"
+    ],
+    "category": "Office"
+  }
+}

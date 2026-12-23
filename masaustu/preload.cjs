@@ -1,0 +1,7 @@
+// Kurulum ekranının ana sürece eriştiği tek kapı
+const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("kurulum", {
+  oku: () => ipcRenderer.invoke("ayar:oku"),
+  sina: (a) => ipcRenderer.invoke("ayar:sina", a),
+  kaydet: (a) => ipcRenderer.invoke("ayar:kaydet", a),
+});

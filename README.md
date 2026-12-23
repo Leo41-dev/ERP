@@ -29,6 +29,24 @@ npm run demo
 npm run build && npm start      # http://localhost:3000
 ```
 
+## Masaüstü uygulaması (Windows)
+
+Aynı uygulama Electron kabuğuyla masaüstü programı olarak da çalışır (`masaustu/`). İlk açılışta bağlantı ekranı gelir:
+
+- **Ana bilgisayar (sunucu):** PostgreSQL bağlantısı girilir. Veritabanı yoksa açılır, şema kendiliğinden kurulur ve her yeni sürümde güncellenir; boşsa ilk yönetici sorulur. "Ağdaki diğer bilgisayarlar bağlanabilsin" seçilirse iş yerindeki diğer bilgisayarlar bu bilgisayara bağlanır (Yardım → Hakkında adresi gösterir).
+- **Ağdaki bilgisayar (istemci):** ana bilgisayarın adresi girilir; kendisinde veritabanı gerekmez.
+
+Menüde yazdırma (Ctrl+P), veritabanı yedeği (pg_dump), bağlantı ayarları ve günlük dosyası var. Yazdırılan belgeler ayrı pencerede açılır, WhatsApp ve e-posta bağlantıları varsayılan tarayıcıda.
+
+```bash
+npm run masaustu:derle     # bağımsız sunucuyu derler, masaustu/sunucu'ya hazırlar
+npm run masaustu           # geliştirme ortamında masaüstü kabuğunu açar
+npm run masaustu:paket     # Windows kurulum dosyası (dist-masaustu/); Windows'ta ya da wine kurulu Linux'ta
+npx electron-builder --projectDir masaustu --config electron-builder.json --win portable   # kurulumsuz tek exe
+```
+
+PostgreSQL ana bilgisayarda ayrıca kurulur (ör. `winget install PostgreSQL.PostgreSQL.16`). Prisma şemasında Windows motoru da üretilir (`binaryTargets`), paket Linux'ta derlenebilir.
+
 ## Komutlar
 
 | Komut | Ne yapar |
@@ -57,5 +75,7 @@ npm run build && npm start      # http://localhost:3000
 - **Analiz merkezi** (yönetici, muhasebe): stok yaşlandırma, model bazında bekleme, konum × marka, fiyat bandı, satış süresi, ABC analizi, mevsimsellik (son 24 ay), ÖTV yükü, kârlılık dağılımı, tedarikçi performansı, teklif hunisi ve ret nedenleri. Her analiz etkileşimli grafikle gösterilir (üzerine gelince ayrıntı, lejanttan seri gizleme); tablo grafiğin altında açılır ve Excel için CSV olarak indirilir.
 - **Diğer vergiler:** Ayarlar → Satış'ta tanımlanır, ürün kartında seçilir (ürüne özel oran yazılabilir). Hesap şekli: matrahın yüzdesi (ÖİV, konaklama, damga), miktar başına tutar (maktu), satır başına sabit tutar, KDV tevkifatı. KDV matrahına girip girmeyeceği ve kesinti olup olmadığı (stopaj, tevkifat) seçilir; kesintiler toplamı değiştirmez, tahsil edilecekten düşer, cari bakiye ve iade buna göre hesaplanır. Hızlı satışta, satış kaydında ve fişte ayrı satırda görünür.
 - **Banka ve kasa:** kasa, banka hesabı, POS ve kredi kartı hesapları; açılış bakiyesi, yürüyen bakiyeli döküm. Tahsilat (senet/çek tahsil edilince) ve iade ödemeleri seçilen ya da yöntemin varsayılan hesabına (Ayarlar → Finans) kendiliğinden işlenir, iptalde hesap hareketi de iptal olur. Masraf, diğer gelir (kategorili, isteğe bağlı cariye bağlı) ve hesaplar arası virman elle girilir; hareketler silinmez, iptal edilir. Banka entegrasyonu için hareketlerde kaynak ve dış referans alanı hazır. Demo için `npm run demo:finans`.
+- **Teknik servis:** servis kabulü (şase/plaka ile bizden satılan araç bulunur; sahibi, garanti bitişi ve önceki servisleri gelir; dışarıdan gelen araç ya da cihaz elle girilir), müşterinin bildirdiği arıza, teslim alınanlar, kabuldeki görünür hasar, tahmini ücret ve söz verilen gün. İş akışı: kabul → inceleme → müşteri onayı / parça bekleniyor → onarım → teslime hazır → teslim; her geçiş geçmişte kullanıcı ve notla durur. Parça ve işçilik stok kartından (barkodla) ya da serbest eklenir; parça eklendiği anda stoktan düşer (SERVIS hareketi), satır silinince ya da kayıt iptal edilince geri girer; stok yetmezse yalnızca yönetici onayıyla eksiye düşer. Garantili satır müşteriye yansımaz, garanti kapsamındaki tutar ayrıca görünür. Teslimde ücretli kalemlerden "Servis" türünde satış oluşur: cariye borç, bölünebilir ödeme (kart, nakit, senet, çek), kasa/banka hesabına işleme, fatura ve iade mevcut satış akışından yürür; ödenmeyen kısım açık hesaba yazılır. Yasal azami tamir süresi (varsayılan 20 iş günü) takip edilir, süresi yaklaşan ve aşan kayıtlar listede işaretlenir. Satış Sonrası Hizmetler Yönetmeliği m.11'deki alanlarla A4 kabul ve teslim fişi, WhatsApp durum mesajı, sonraki bakım tarihi/km ve önümüzdeki 30 günün bakım listesi. Araç ve müşteri kartında servis geçmişi. Ayarlar → Teknik servis: süre, cihaz türleri, fiş başlıkları ve yükümlülük metni. Demo için `npm run demo:servis` (teknisyen: `mehmet` / `servis12345`).
+- **Alış faturası ve tedarikçi carisi:** stok girişi (alış faturası) tedarikçinin carisine alacak yazılır; tedarikçiye ödeme Banka ve kasa'dan cariye bağlı çıkışla girilir, cari ekstrede borç/alacak birlikte izlenir.
 - **Ana ekran ve silme:** ana ekranda kullanıcının yetkili olduğu bütün modüller ve sık işlemleri (menü ve kartlar src/lib/moduller.ts'den üretilir). Ürün, hizmet, müşteri, araç, teklif, kullanıcı ve tüm tanımlar silinebilir; hiçbir hareket ya da belgede kullanılmıyorsa silinir, kullanılıyorsa nerede kullanıldığı söylenir ve pasif yapılması önerilir (ilişkiler şemadan otomatik bulunur, src/lib/silme.ts). Silinen kaydın son hali denetim kaydında saklanır. Satış, tahsilat, iade gibi mali belgeler silinmez, iptal edilir.
 - **Ayarlar:** modül bazında sekmeler. Genel: firma bilgileri, ortak belge başlığı. Satış: KDV ve ÖTV oranları, diğer vergiler, satış hedefleri, PDI maddeleri, satış/fiş/teklif belge metinleri. Stok: ürün grupları ve markaları. Araçlar: konumlar, araç tipleri, marka ve modeller. Kullanıcılar. Kullanılmayan tanım silinir, kullanılan pasif yapılır; yeni modül kendi sekmesiyle eklenir.
