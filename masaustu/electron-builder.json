@@ -9,6 +9,7 @@
   "files": [
     "main.cjs",
     "preload.cjs",
+    "onay.cjs",
     "veritabani.cjs",
     "kurulum.html",
     "package.json",

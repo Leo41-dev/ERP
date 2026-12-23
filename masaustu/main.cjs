@@ -173,7 +173,7 @@ async function yedekAl() {
 
 function anaPencere(url) {
   adres = url;
-  pencere = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: "Kartepe ERP", show: false, autoHideMenuBar: false, webPreferences: { contextIsolation: true, sandbox: true } });
+  pencere = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: "Kartepe ERP", show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true } });
   pencere.once("ready-to-show", () => { pencere.maximize(); pencere.show(); });
   const koken = new URL(url).origin;
   // aynı uygulamanın sayfaları (yazdırma, belge) yeni pencerede; dış bağlantılar (WhatsApp, e-posta) varsayılan tarayıcıda
@@ -182,6 +182,8 @@ function anaPencere(url) {
     if (/^(https?|mailto|tel):/.test(u)) shell.openExternal(u);
     return { action: "deny" };
   });
+  // tarayıcının onay kutusu Windows'ta kapanınca metin alanları odak almıyor (Electron hatası); yerine sistem iletişim kutusu
+  pencere.webContents.on("dom-ready", () => { pencere?.webContents.executeJavaScript("window.masaustu && (window.confirm = (m) => window.masaustu.onay(String(m ?? '')))").catch(() => {}); });
   pencere.webContents.on("will-navigate", (e, u) => {
     if (!u.startsWith(koken)) { e.preventDefault(); if (/^(https?|mailto|tel):/.test(u)) shell.openExternal(u); }
   });
@@ -210,6 +212,12 @@ async function basla() {
     if (r.response === 0) kurulumAc(); else app.quit();
   }
 }
+
+// uygulamadaki confirm() çağrıları (onay.cjs)
+ipcMain.on("onay", (e, mesaj) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  e.returnValue = dialog.showMessageBoxSync(w, { type: "question", title: "Kartepe ERP", message: String(mesaj), buttons: ["Tamam", "Vazgeç"], defaultId: 0, cancelId: 1, noLink: true }) === 0;
+});
 
 // kurulum ekranından gelen istekler
 ipcMain.handle("ayar:oku", () => {

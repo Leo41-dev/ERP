@@ -19,7 +19,7 @@ export function AyarSekmeleri() {
   const yol = usePathname();
   const aktif = AYAR_BOLUMLERI.find((b) => b.yollar.some((y) => (y === "/ayarlar" ? yol === y : yol.startsWith(y))))?.href;
   return (
-    <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-zinc-200">
+    <nav className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-zinc-200">
       {AYAR_BOLUMLERI.map((b) => (
         <Link
           key={b.href}
