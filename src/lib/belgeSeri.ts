@@ -2,7 +2,7 @@ import "server-only";
 import type { BelgeTur, Prisma } from "@prisma/client";
 import { belgeNoBicimle, siradakiNo } from "./belgeSeriHesap";
 
-const VARSAYILAN: Record<BelgeTur, string> = { SATIS: "SAT", TEKLIF: "TKL", TAHSILAT: "THS", IADE: "IAD", SERVIS: "SRV", TEDIYE: "TDY", MAL_KABUL: "MKB" };
+const VARSAYILAN: Record<BelgeTur, string> = { SATIS: "SAT", TEKLIF: "TKL", TAHSILAT: "THS", IADE: "IAD", SERVIS: "SRV", TEDIYE: "TDY", MAL_KABUL: "MKB", ALIS_IADE: "AIA" };
 
 /**
  * Seriden sıradaki numarayı alır; belgeyi yazan işlemin (transaction) içinde çağrılır.

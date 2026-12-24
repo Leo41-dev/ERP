@@ -23,6 +23,26 @@ export async function kartAc(tx: Tx, x: YeniKart): Promise<number> {
   return u.id;
 }
 
+/** Son alış fiyatını yazar, öncekini döndürür; kâr oranıyla fiyatlanan üründe satış fiyatını da günceller */
+async function alisFiyatiYaz(tx: Tx, urunId: number, fiyat: number): Promise<Prisma.Decimal | null> {
+  const u = await tx.urun.findUnique({ where: { id: urunId }, select: { alisFiyati: true, fiyatTipi: true, karOrani: true, kdvOrani: true, otvOrani: true, ...URUN_VERGILERI } });
+  const satis = u?.fiyatTipi === "MARJ" && u.karOrani !== null ? { satisFiyati: dec(marjliFiyat(fiyat, Number(u.karOrani), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi))) } : {};
+  await tx.urun.update({ where: { id: urunId }, data: { alisFiyati: dec(fiyat), ...satis } });
+  return u?.alisFiyati ?? null;
+}
+
+/**
+ * İptal edilen faturanın yazdığı alış fiyatını, iptal edilmemiş son faturanınkine, yoksa faturadan önceki
+ * fiyata döndürür. Fiyat o arada elle değiştirildiyse dokunmaz.
+ */
+export async function alisFiyatiGeriAl(tx: Tx, urunId: number, iptalFiyati: number, onceki: number | null) {
+  const u = await tx.urun.findUniqueOrThrow({ where: { id: urunId }, select: { alisFiyati: true } });
+  if (u.alisFiyati === null || Number(u.alisFiyati) !== Math.round(iptalFiyati * 100) / 100) return;
+  const son = await tx.stokGirisKalemi.findFirst({ where: { urunId, giris: { iptalZamani: null } }, orderBy: { id: "desc" }, select: { birimFiyat: true } });
+  const fiyat = son ? Number(son.birimFiyat) : onceki;
+  if (fiyat !== null) await alisFiyatiYaz(tx, urunId, fiyat);
+}
+
 /** Tedarikçi, listeden seçilen ya da kimlik/ünvanla yazılan. Yeni yazılan ve kimliği kayıtlı olmayan tedarikçiye cari açılır. */
 export async function tedarikciBul(tx: Tx, v: { tedarikciId: number | null; tedarikciUnvan: string; tedarikciVkn: string }): Promise<number | null> {
   let id = v.tedarikciId;
@@ -55,15 +75,11 @@ export async function alisFaturasiYaz(
   const kalemler: { urunId: number; miktar: number; birimFiyat: number }[] = [];
   for (const [i, x] of v.satirlar.entries()) {
     let urunId = x.urunId;
+    let onceki: Prisma.Decimal | null = null;
     if (!urunId) urunId = await kartAc(tx, x);
-    else {
-      // kâr oranıyla fiyatlanan üründe yeni alış fiyatı satış fiyatını da günceller
-      const u = await tx.urun.findUnique({ where: { id: urunId }, select: { fiyatTipi: true, karOrani: true, kdvOrani: true, otvOrani: true, ...URUN_VERGILERI } });
-      const satis = u?.fiyatTipi === "MARJ" && u.karOrani !== null ? { satisFiyati: dec(marjliFiyat(x.birimFiyat, Number(u.karOrani), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi))) } : {};
-      await tx.urun.update({ where: { id: urunId }, data: { alisFiyati: dec(x.birimFiyat), ...satis } });
-    }
+    else onceki = await alisFiyatiYaz(tx, urunId, x.birimFiyat);
     await tx.stokGirisKalemi.create({
-      data: { girisId: g.id, sira: i + 1, urunId, faturaAdi: x.faturaAdi, miktar: dec(x.miktar), birimFiyat: dec(x.birimFiyat), kdvOrani: dec(x.kdvOrani), tutar: dec(t.satirlar[i].tutar) },
+      data: { girisId: g.id, sira: i + 1, urunId, faturaAdi: x.faturaAdi, miktar: dec(x.miktar), birimFiyat: dec(x.birimFiyat), kdvOrani: dec(x.kdvOrani), tutar: dec(t.satirlar[i].tutar), oncekiAlisFiyati: onceki },
     });
     if (x.anahtar) await tx.urunEsleme.upsert({ where: { anahtar: x.anahtar }, create: { anahtar: x.anahtar, urunId }, update: { urunId } });
     kalemler.push({ urunId, miktar: x.miktar, birimFiyat: x.birimFiyat });

@@ -1,0 +1,191 @@
+import "server-only";
+import { YAS_KOVALARI } from "../../analizHesap";
+import { ODEME_AD, telefonGoster } from "../../bicim";
+import { belgeNoGoster } from "../../belgeSeriHesap";
+import { acikSatislar, cariBakiyeleri } from "../../cari";
+import { db } from "../../db";
+import { gunFarki, trKunye } from "../../panoHesap";
+import { yalnizKendi, yetkiVar } from "../../yetki";
+import type { Rapor, Satir } from "../tur";
+import { SATIS_TUR_AD, evet, s0 } from "./ortak";
+
+const tel = (t: string | null) => (t ? telefonGoster(t) : null);
+const kova = (gun: number) => YAS_KOVALARI.find(([a, b]) => gun >= a && gun <= b)?.[2] ?? null;
+
+const tahsilatlar: Rapor = {
+  a: "tahsilatlar", modul: "tahsilat", ad: "Tahsilat raporu", yetki: ["tahsilat.al"], donem: { ad: "Tahsilat tarihi", varsayilan: "ay" }, sirala: "-tarih", olcu: "tutar",
+  aciklama: "Müşterilerden alınan ödemeler. İptal edilen tahsilatlar girmez; müşteriye yapılan iade ödemeleri düşülmez (İade raporunda).",
+  kolonlar: [
+    { a: "belge", ad: "Makbuz no", tur: "metin" },
+    { a: "tarih", ad: "Tarih", tur: "tarih" },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "yontem", ad: "Ödeme yöntemi", tur: "metin", suz: true, grup: true },
+    { a: "taksit", ad: "Taksit", tur: "adet", gizli: true },
+    { a: "hesap", ad: "Kasa / banka hesabı", tur: "metin", suz: true, grup: true },
+    { a: "vade", ad: "Vade", tur: "tarih", gizli: true },
+    { a: "satis", ad: "Satış", tur: "metin" },
+    { a: "satisTuru", ad: "Satış türü", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "kaydeden", ad: "Kaydeden", tur: "metin", suz: true, grup: true },
+    { a: "aciklama", ad: "Açıklama", tur: "metin", gizli: true },
+    { a: "tutar", ad: "Tutar", tur: "tl", top: "toplam" },
+  ],
+  hazir: [
+    { ad: "Tahsilat listesi", sorgu: "" },
+    { ad: "Ödeme yöntemine göre", sorgu: "g1=yontem&gor=ozet" },
+    { ad: "Gün gün, yönteme göre", sorgu: "g1=tarih@gun&g2=yontem&gor=ozet" },
+    { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=tarih@ay&gor=ozet" },
+    { ad: "Tahsil edene göre", sorgu: "g1=kaydeden&gor=ozet" },
+  ],
+  veri: async (b) =>
+    (await db.tahsilat.findMany({
+      // tahsilat ekranındaki kural: herkesinkini görme yetkisi yoksa yalnız kendi aldıkları
+      where: { iptalZamani: null, tarih: { gte: b.bas, lt: b.bit }, ...(yetkiVar(b.k, "satis.tumu") ? {} : { kaydeden: b.k.adSoyad }) },
+      include: { cari: { select: { unvan: true } }, hesap: { select: { ad: true } }, satis: { select: { id: true, belgeNo: true, formNo: true, tur: true } } },
+    })).map((t): Satir => ({
+      _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, belge: t.belgeNo ?? String(t.id), tarih: t.tarih, musteri: t.cari.unvan, yontem: ODEME_AD[t.yontem], taksit: t.taksit, hesap: t.hesap?.ad ?? null, vade: t.vade,
+      satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, satisTuru: t.satis ? SATIS_TUR_AD[t.satis.tur] : null, kaydeden: t.kaydeden, aciklama: t.aciklama, tutar: s0(t.tutar),
+    })),
+};
+
+const senetCek: Rapor = {
+  a: "senet-cek", modul: "tahsilat", ad: "Senet ve çek vade raporu", yetki: ["tahsilat.al"], donem: { ad: "Vade", varsayilan: "tumu" }, sirala: "vade", olcu: "tutar",
+  aciklama: "Alınan senet ve çekler vadesine göre: portföyde bekleyen, vadesi geçen ve tahsil edilen. Vadesi yazılmamış olanlar yalnız “Tüm zamanlar”da görünür.",
+  kolonlar: [
+    { a: "vade", ad: "Vade", tur: "tarih" },
+    { a: "yontem", ad: "Tür", tur: "metin", suz: true, grup: true },
+    { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "telefon", ad: "Telefon", tur: "metin" },
+    { a: "alindi", ad: "Alındığı tarih", tur: "tarih" },
+    { a: "tahsil", ad: "Tahsil tarihi", tur: "tarih" },
+    { a: "gecikme", ad: "Gecikme", tur: "gun", top: "ort" },
+    { a: "satis", ad: "Satış", tur: "metin" },
+    { a: "kaydeden", ad: "Kaydeden", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "aciklama", ad: "Açıklama", tur: "metin", gizli: true },
+    { a: "tutar", ad: "Tutar", tur: "tl", top: "toplam" },
+  ],
+  hazir: [
+    { ad: "Vadesi geçenler", sorgu: "s_durum=Vadesi geçti" },
+    { ad: "Aylık vade takvimi", sorgu: "s_durum=Portföyde&s_durum=Vadesi geçti&g1=vade@ay&g2=yontem&gor=ozet" },
+    { ad: "Bütün senet ve çekler", sorgu: "" },
+  ],
+  veri: async (b) => {
+    const bugun = trKunye(new Date());
+    const tumu = b.bas.getUTCFullYear() === 1900;
+    return (await db.tahsilat.findMany({
+      where: { iptalZamani: null, yontem: { in: ["SENET", "CEK"] }, ...(tumu ? {} : { vade: { gte: b.bas, lt: b.bit } }), ...(yetkiVar(b.k, "tahsilat.yonet") ? {} : { kaydeden: b.k.adSoyad }) },
+      include: { cari: { select: { unvan: true, telefon: true } }, satis: { select: { id: true, belgeNo: true, formNo: true } } },
+    })).map((t): Satir => {
+      const gecti = !t.tahsilTarihi && !!t.vade && t.vade < bugun;
+      return {
+        _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, vade: t.vade, yontem: ODEME_AD[t.yontem], durum: t.tahsilTarihi ? "Tahsil edildi" : gecti ? "Vadesi geçti" : "Portföyde", musteri: t.cari.unvan, telefon: tel(t.cari.telefon),
+        alindi: t.tarih, tahsil: t.tahsilTarihi, gecikme: gecti ? gunFarki(t.vade!, new Date()) : null, satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, kaydeden: t.kaydeden, aciklama: t.aciklama, tutar: s0(t.tutar),
+      };
+    });
+  },
+};
+
+const acikAlacaklar: Rapor = {
+  a: "acik-alacaklar", modul: "tahsilat", ad: "Açık alacak ve yaşlandırma", yetki: ["tahsilat.al"], sirala: "-gun", olcu: "kalan",
+  aciklama: "Bugün itibarıyla ödemesi tamamlanmamış satışlar, satış gününden bu yana geçen süreye göre. Vadesini bekleyen senet ve çek tahsil edilmiş sayılır.",
+  kolonlar: [
+    { a: "belge", ad: "Satış", tur: "metin" },
+    { a: "tarih", ad: "Tarih", tur: "tarih" },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "telefon", ad: "Telefon", tur: "metin" },
+    { a: "tur", ad: "Satış türü", tur: "metin", suz: true, grup: true },
+    { a: "satici", ad: "Satıcı", tur: "metin", suz: true, grup: true },
+    { a: "gun", ad: "Geçen süre", tur: "gun", top: "ort" },
+    { a: "yas", ad: "Yaş aralığı", tur: "metin", suz: true, grup: true },
+    { a: "tutar", ad: "Satış tutarı", tur: "tl", top: "toplam" },
+    { a: "tahsil", ad: "Tahsil edilen", tur: "tl", top: "toplam" },
+    { a: "kalan", ad: "Kalan", tur: "tl", top: "toplam" },
+  ],
+  hazir: [{ ad: "Yaşlandırma özeti", sorgu: "g1=yas&gor=ozet" }, { ad: "Müşteriye göre", sorgu: "g1=musteri&gor=ozet" }, { ad: "Satıcıya göre", sorgu: "g1=satici&gor=ozet" }, { ad: "Açık satış listesi", sorgu: "" }],
+  veri: async (b) => {
+    const l = await acikSatislar(yalnizKendi(b.k));
+    const ek = new Map((await db.satis.findMany({ where: { id: { in: l.map((s) => s.id) } }, select: { id: true, tur: true, satici: { select: { adSoyad: true } }, cari: { select: { telefon: true } } } })).map((s) => [s.id, s]));
+    return l.map((s): Satir => {
+      const gun = gunFarki(s.tarih, new Date()), x = ek.get(s.id);
+      return { _yol: `/satislar/${s.id}`, belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, musteri: s.unvan, telefon: tel(x?.cari.telefon ?? null), tur: x ? SATIS_TUR_AD[x.tur] : null, satici: x?.satici?.adSoyad ?? null, gun, yas: kova(gun), tutar: s.genelToplam, tahsil: s.tahsil, kalan: s.kalan };
+    });
+  },
+};
+
+const cariler: Rapor = {
+  a: "cariler", modul: "cari", ad: "Müşteri ve cari listesi", yetki: ["cari.gor"], sirala: "unvan", olcu: "net",
+  aciklama: "Kayıtlı bütün müşteri ve tedarikçiler: iletişim bilgisi, satış sayısı, toplam alışverişi, son satış tarihi ve bakiyesi. Artı bakiye müşterinin bize borcu, eksi bakiye bizim borcumuzdur.",
+  kolonlar: [
+    { a: "unvan", ad: "Ad soyad / ünvan", tur: "metin" },
+    { a: "rol", ad: "Cari türü", tur: "metin", suz: true, grup: true },
+    { a: "tip", ad: "Kişi / kurum", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "kimlik", ad: "TCKN / VKN", tur: "metin", gizli: true },
+    { a: "vergiDairesi", ad: "Vergi dairesi", tur: "metin", gizli: true },
+    { a: "telefon", ad: "Telefon", tur: "metin" },
+    { a: "eposta", ad: "E-posta", tur: "metin", gizli: true },
+    { a: "il", ad: "İl", tur: "metin", suz: true, grup: true },
+    { a: "ilce", ad: "İlçe", tur: "metin", grup: true },
+    { a: "adres", ad: "Adres", tur: "metin", gizli: true },
+    { a: "kvkk", ad: "KVKK onayı", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "kayit", ad: "Kayıt tarihi", tur: "tarih", gizli: true },
+    { a: "adet", ad: "Satış sayısı", tur: "adet", top: "toplam", yetki: "satis.tumu" },
+    { a: "net", ad: "Toplam alışveriş", tur: "tl", top: "toplam", yetki: "satis.tumu" },
+    { a: "sonSatis", ad: "Son satış", tur: "tarih", yetki: "satis.tumu" },
+    { a: "borc", ad: "Borç", tur: "tl", top: "toplam", yetki: "cari.bakiye", gizli: true },
+    { a: "alacak", ad: "Alacak", tur: "tl", top: "toplam", yetki: "cari.bakiye", gizli: true },
+    { a: "bakiye", ad: "Bakiye", tur: "tl", top: "toplam", yetki: "cari.bakiye" },
+    { a: "bakiyeDurumu", ad: "Bakiye durumu", tur: "metin", suz: true, grup: true, yetki: "cari.bakiye" },
+  ],
+  hazir: [
+    { ad: "Bütün cariler", sorgu: "" },
+    { ad: "Borçlular", sorgu: "s_bakiyeDurumu=Bize borçlu&sirala=-bakiye" },
+    { ad: "Borçlu olduklarımız", sorgu: "s_bakiyeDurumu=Biz borçluyuz&sirala=bakiye" },
+    { ad: "En çok alışveriş yapanlar", sorgu: "sirala=-net" },
+    { ad: "İl ve ilçeye göre", sorgu: "g1=il&g2=ilce&gor=ozet" },
+  ],
+  veri: async (b) => {
+    const [l, bakiye, satis] = await Promise.all([
+      db.cari.findMany(),
+      yetkiVar(b.k, "cari.bakiye") ? cariBakiyeleri() : null,
+      yetkiVar(b.k, "satis.tumu")
+        ? db.$queryRaw<{ cariId: number; adet: number; net: number; son: Date }[]>`
+            SELECT s."cariId", count(*)::int AS adet, max(s.tarih) AS son,
+                   sum(s."genelToplam" - coalesce((SELECT sum(i.tutar) FROM "Iade" i WHERE i."satisId" = s.id), 0))::float AS net
+            FROM "Satis" s WHERE s.durum IN ('KAYITLI', 'FATURALANDI', 'IADE') GROUP BY s."cariId"`
+        : [],
+    ]);
+    const satislar = new Map(satis.map((s) => [s.cariId, s]));
+    return l.map((c): Satir => {
+      const x = bakiye?.get(c.id), s = satislar.get(c.id), t = x?.bakiye ?? 0;
+      return {
+        _yol: `/musteriler/${c.id}`, unvan: c.unvan, rol: { MUSTERI: "Müşteri", TEDARIKCI: "Tedarikçi", MUSTERI_TEDARIKCI: "Müşteri ve tedarikçi" }[c.rol], tip: c.tip === "KURUMSAL" ? "Kurum" : "Kişi", kimlik: c.tckn ?? c.vkn, vergiDairesi: c.vergiDairesi, telefon: tel(c.telefon), eposta: c.eposta,
+        il: c.il, ilce: c.ilce, adres: c.acikAdres, kvkk: evet(c.kvkkOnay), kayit: c.olusturma, adet: s?.adet ?? 0, net: s?.net ?? 0, sonSatis: s?.son ?? null, borc: x?.borc ?? 0, alacak: x?.alacak ?? 0, bakiye: t,
+        bakiyeDurumu: t > 0.004 ? "Bize borçlu" : t < -0.004 ? "Biz borçluyuz" : "Kapalı",
+      };
+    });
+  },
+};
+
+const cariHareketleri: Rapor = {
+  a: "cari-hareketleri", modul: "cari", ad: "Cari hareket raporu", yetki: ["cari.bakiye"], donem: { ad: "Tarih", varsayilan: "ay" }, sirala: "-tarih",
+  aciklama: "Bütün carilerin borç ve alacak kayıtları. Tek carinin yürüyen bakiyeli ekstresi müşteri kartından yazdırılır.",
+  kolonlar: [
+    { a: "tarih", ad: "Tarih", tur: "tarih" },
+    { a: "cari", ad: "Cari", tur: "metin", grup: true },
+    { a: "rol", ad: "Cari türü", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "islem", ad: "İşlem", tur: "metin", suz: true, grup: true },
+    { a: "aciklama", ad: "Açıklama", tur: "metin" },
+    { a: "borc", ad: "Borç", tur: "tl", top: "toplam" },
+    { a: "alacak", ad: "Alacak", tur: "tl", top: "toplam" },
+    { a: "fark", ad: "Fark", tur: "tl", top: "toplam" },
+  ],
+  hazir: [{ ad: "Hareket listesi", sorgu: "" }, { ad: "Cariye göre", sorgu: "g1=cari&gor=ozet" }, { ad: "İşlem türüne göre", sorgu: "g1=islem&gor=ozet" }, { ad: "Cari cari dökümlü", sorgu: "g1=cari&sirala=tarih" }],
+  veri: async (b) =>
+    (await db.cariHareket.findMany({ where: { tarih: { gte: b.bas, lt: b.bit } }, include: { cari: { select: { unvan: true, rol: true } } } })).map((h): Satir => {
+      const borc = s0(h.borc), alacak = s0(h.alacak);
+      const islem = /iptal[iı]\b|^İptal/.test(h.aciklama ?? "") ? "İptal kaydı" : h.geriOdemeId ? "İade ödemesi" : h.iadeId ? "İade" : h.tahsilatId ? "Tahsilat" : h.alisIadeId ? "Alış iadesi" : h.stokGirisId ? "Alış faturası" : h.hesapHareketiId ? "Banka / kasa" : h.satisId && borc > 0 ? "Satış" : "Diğer";
+      return { _yol: `/musteriler/${h.cariId}`, tarih: h.tarih, cari: h.cari.unvan, rol: h.cari.rol === "MUSTERI" ? "Müşteri" : h.cari.rol === "TEDARIKCI" ? "Tedarikçi" : "Müşteri ve tedarikçi", islem, aciklama: h.aciklama, borc, alacak, fark: borc - alacak };
+    }),
+};
+
+export const CARI_RAPORLARI = [tahsilatlar, senetCek, acikAlacaklar, cariler, cariHareketleri];

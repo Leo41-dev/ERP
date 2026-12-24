@@ -40,7 +40,7 @@ export async function faturaBekleyenUyarisi(tedarikciId: number): Promise<string
 
 /** Aynı fatura daha önce işlendiyse nerede olduğunu söyler */
 export async function faturaIslenmis(tx: Tx, tedarikciId: number, faturaNo: string): Promise<string | null> {
-  const g = await tx.stokGiris.findFirst({ where: { tedarikciId, faturaNo }, select: { girisNo: true, malKabuller: { select: { belgeNo: true } } } });
+  const g = await tx.stokGiris.findFirst({ where: { tedarikciId, faturaNo, iptalZamani: null }, select: { girisNo: true, malKabuller: { select: { belgeNo: true } } } });
   if (!g) return null;
   return g.malKabuller.length
     ? `${faturaNo} numaralı fatura ${g.malKabuller.map((x) => x.belgeNo).join(", ")} ile işlenmiş. Eksik kalan mal sonradan geldiyse o kabulün ekranındaki "Eksikler geldi" düğmesini kullanın.`
@@ -117,7 +117,7 @@ export async function kabulIptalEt(tx: Tx, id: number, neden: string, k: { kulla
   const kabul = await tx.malKabul.findUniqueOrThrow({ where: { id }, include: { hareketler: true, sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { belgeNo: true } } } });
   if (kabul.durum === "TAMAMLANDI") {
     if (!tamamlananOlur) throw new KabulHatasi("Stoğa işlenmiş kabulü iptal etme yetkiniz yok.");
-    if (kabul.stokGirisId) throw new KabulHatasi("Faturası işlenmiş kabul iptal edilemez. Yanlış sayılan ürünü stok kartından düzeltin.");
+    if (kabul.stokGirisId) throw new KabulHatasi("Faturası işlenmiş kabul iptal edilemez. Önce alış faturasını iptal edin; yalnız sayım yanlışsa ürünü stok kartından düzeltin.");
     if (kabul.sonrakiler.length) throw new KabulHatasi(`Önce eksikleri için açılan ${kabul.sonrakiler.map((x) => x.belgeNo).join(", ")} iptal edilmeli.`);
     for (const h of kabul.hareketler) {
       const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;

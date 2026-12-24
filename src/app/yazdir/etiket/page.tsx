@@ -1,7 +1,10 @@
 import { headers } from "next/headers";
-import QRCode from "qrcode";
+import { EtiketBaski } from "@/components/EtiketBaski";
+import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { etiketSablonlari } from "@/lib/etiket";
+import { aracEtiketi, sayfadaki, yerlestir } from "@/lib/etiketHesap";
 import { EtiketPano } from "./EtiketPano";
 
 export const metadata = { title: "QR etiket" };
@@ -18,30 +21,11 @@ function etiketAdi(s: string): string {
   return k.join(" ");
 }
 
-const CSS = `
-.etiket { width: 58mm; height: 40mm; position: relative; overflow: hidden; background: #fff; color: #000; margin: 0 auto 12px; box-shadow: 0 1px 6px rgba(0,0,0,.2); break-after: page; }
-.etiket:last-child { break-after: auto; }
-.etiket .ic { position: absolute; inset: 0; transform: translate(var(--dx, 0mm), var(--dy, 0mm)); font-family: Arial, Helvetica, sans-serif; }
-.etiket .ad { font-weight: 800; line-height: 1.08; text-transform: uppercase; word-break: break-word; }
-.etiket .qr svg { display: block; width: 100%; height: 100%; }
-.etiket .ss { font-family: "Courier New", monospace; font-weight: 800; font-size: 8pt; line-height: 1.15; }
-.etiketler.y .ic { padding: 2.5mm; display: grid; grid-template-columns: 32mm 1fr; grid-template-rows: 1fr auto; grid-template-areas: "qr ad" "qr ss"; column-gap: 2.5mm; }
-.etiketler.y .qr { grid-area: qr; width: 32mm; height: 32mm; align-self: center; }
-.etiketler.y .ad { grid-area: ad; font-size: var(--pl); }
-.etiketler.y .ss { grid-area: ss; align-self: end; }
-.etiketler.y .ss span { display: block; }
-.etiketler.d .etiket { width: 40mm; height: 58mm; }
-.etiketler.d .ic { padding: 1.5mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5mm; text-align: center; }
-.etiketler.d .ad { width: 100%; min-height: 9mm; display: flex; align-items: center; justify-content: center; font-size: var(--pd); }
-.etiketler.d .qr { width: 34mm; height: 34mm; flex: none; }
-.etiketler.d .ss { font-size: 9pt; white-space: nowrap; }
-@media print { .etiket { box-shadow: none; margin: 0; } }
-`;
-
-export default async function EtiketYazdir({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
+export default async function EtiketYazdir({ searchParams }: { searchParams: Promise<{ id?: string | string[]; s?: string; bos?: string }> }) {
   await yetkiIste("arac.gor");
+  const p = await searchParams;
   // ?id=1,2,3 ya da listeden işaretlenenler: ?id=1&id=2
-  const idler = [(await searchParams).id ?? []]
+  const idler = [p.id ?? []]
     .flat()
     .join(",")
     .split(",")
@@ -53,30 +37,16 @@ export default async function EtiketYazdir({ searchParams }: { searchParams: Pro
   // QR, aracın ERP sayfasını açar (konum değiştirme ve geçmiş oradan)
   const h = await headers();
   const kok = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-  const etiketler = await Promise.all(
-    araclar.map(async (a) => {
-      const svg = await QRCode.toString(`${kok}/araclar/${a.id}`, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
-      const ad = etiketAdi(a.model ? `${a.model.marka.ad} ${a.model.model} ${a.model.altModel}` : "");
-      const n = ad.length;
-      const pd = n <= 12 ? 13 : n <= 18 ? 11 : n <= 26 ? 9.5 : 8;
-      const pl = n <= 10 ? 10 : n <= 16 ? 9 : n <= 24 ? 8 : 7;
-      const yari = Math.ceil(a.sase.length / 2);
-      return (
-        <div key={a.id} className="etiket">
-          <div className="ic" style={{ ["--pd" as string]: `${pd}pt`, ["--pl" as string]: `${pl}pt` }}>
-            <div className="ad">{ad}</div>
-            <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />
-            <div className="ss"><span>{a.sase.slice(0, yari)}</span><span>{a.sase.slice(yari)}</span></div>
-          </div>
-        </div>
-      );
-    }),
-  );
-
+  const [sablonlar, firma] = await Promise.all([etiketSablonlari(), uygulamaAdi()]);
+  const s = sablonlar.find((x) => x.id === Number(p.s)) ?? sablonlar.find((x) => x.aracVarsayilan) ?? sablonlar[0];
+  if (!s || !araclar.length) return <main className="p-8 text-sm text-zinc-600">{s ? "Yazdırılacak araç seçilmedi." : "Etiket şablonu tanımlı değil; Ayarlar → Stok'tan eklenir."}</main>;
+  const etiketler = araclar.map((a) => aracEtiketi({ id: a.id, sase: a.sase, adres: `${kok}/araclar/${a.id}`, ad: etiketAdi(a.model ? `${a.model.marka.ad} ${a.model.model} ${a.model.altModel}` : "") }));
+  const uyari = etiketler.map((u) => yerlestir(s, u).uyari).find(Boolean);
+  const bos = Math.min(sayfadaki(s) - 1, Math.max(0, Math.floor(Number(p.bos)) || 0));
   return (
-    <main className="min-h-screen bg-white">
-      <style>{CSS}</style>
-      {araclar.length ? <EtiketPano adet={araclar.length}>{etiketler}</EtiketPano> : <p className="p-8 text-sm text-zinc-600">Yazdırılacak araç seçilmedi.</p>}
-    </main>
+    <EtiketBaski s={s} etiketler={etiketler} bos={bos} firma={firma}>
+      <EtiketPano sablonlar={sablonlar} s={s} bos={bos} />
+      {uyari && <span className="text-red-700">{uyari}</span>}
+    </EtiketBaski>
   );
 }

@@ -21,7 +21,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
     ? await db.malKabul.findUnique({
         where: { id },
         include: {
-          tedarikci: { select: { id: true, unvan: true } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true } }, onceki: { select: { id: true, belgeNo: true, durum: true, stokGirisId: true, bedelsiz: true } },
+          tedarikci: { select: { id: true, unvan: true } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, iadeler: { where: { iptalZamani: null }, select: { id: true, belgeNo: true, kalemler: { select: { alinmayan: true } } } } } }, onceki: { select: { id: true, belgeNo: true, durum: true, stokGirisId: true, bedelsiz: true } },
           sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { id: true, belgeNo: true, durum: true, stokGirisId: true } },
           satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { id: true, kod: true, ad: true, birim: true, tur: true, raf: true, barkod: true } } } },
         },
@@ -40,6 +40,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
   const hasarli = satirlar.filter((y) => y.hasarli > 0).length;
   const alinmayan = satirlar.filter((y) => y.alinmayan > 0);
   const farkTutari = alinmayan.reduce((t, y) => t + y.alinmayan * Number(y.s.birimFiyat ?? 0) * (1 + Number(y.s.kdvOrani ?? 0.2)), 0);
+  const eksikIade = x.stokGiris?.iadeler.filter((y) => y.kalemler.some((z) => Number(z.alinmayan) > 0)) ?? [];
   const faturaBekliyor = x.durum === "TAMAMLANDI" && !x.stokGirisId && !x.bedelsiz;
   // eksikleri ayrı kabulle gelen malın faturası tektir: zincirdeki faturasız kabuller birlikte işlenir
   const zincir = [x.onceki && x.onceki.durum === "TAMAMLANDI" && !x.onceki.stokGirisId ? x.onceki.id : null, x.id, ...x.sonrakiler.filter((y) => y.durum === "TAMAMLANDI" && !y.stokGirisId).map((y) => y.id)].filter((y) => y !== null);
@@ -98,9 +99,10 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <span>
             {alinmayan.length} kalemde mal eksik ya da hasarlı geldi{maliyet && farkTutari > 0 ? `; KDV dahil karşılığı ${tl(farkTutari)}` : ""}.
-            {x.sonrakiler.length ? <> Eksikler için <Link href={`/stok/kabul/${x.sonrakiler[0].id}`} className="underline">{x.sonrakiler[0].belgeNo}</Link> açıldı.</> : x.stokGirisId ? " Mal gelmeyecekse tedarikçiden iade ya da fiyat farkı faturası isteyin." : ""}
+            {x.sonrakiler.length ? <> Eksikler için <Link href={`/stok/kabul/${x.sonrakiler[0].id}`} className="underline">{x.sonrakiler[0].belgeNo}</Link> açıldı.</> : x.stokGirisId ? (eksikIade.length ? <> Tedarikçiye iade yapıldı: {eksikIade.map((y) => y.belgeNo).join(", ")}.</> : " Mal gelmeyecekse tedarikçiye iade edin, borcumuzdan düşülür.") : ""}
           </span>
-          {!x.sonrakiler.length && <EksikKabulButonu eylem={eksikKabulAc.bind(null, x.id)} />}
+          {!x.sonrakiler.length && !eksikIade.length && x.stokGirisId && yetkiVar(k, "alis.iade") && <BaglantiButon href={`/stok/giris/${x.stokGirisId}/iade?eksik=1`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Tedarikçiye iade et</BaglantiButon>}
+          {!x.sonrakiler.length && !eksikIade.length && <EksikKabulButonu eylem={eksikKabulAc.bind(null, x.id)} />}
         </div>
       )}
 

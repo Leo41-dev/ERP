@@ -5,11 +5,12 @@ import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { EtiketSayfasi, UrunEtiketi } from "@/components/UrunEtiketi";
 import { sablonFormdan } from "@/lib/dogrulama/etiket";
-import { ETIKET_ALANLARI, sablonHatasi, sayfadaki, sayfaOlcusu, yerlestir, type EtiketAlani, type EtiketUrun, type Sablon } from "@/lib/etiketHesap";
+import { ETIKET_ALANLARI, aracEtiketi, sablonHatasi, sayfadaki, sayfaOlcusu, yerlestir, type EtiketAlani, type EtiketUrun, type Sablon } from "@/lib/etiketHesap";
 import type { AyarDurum } from "../../eylem";
 
-const YENI: Sablon = { id: 0, ad: "", kagit: "RULO", en: 50, boy: 30, sutun: 1, satir: 1, boslukX: 0, boslukY: 0, kenarSol: 0, kenarUst: 0, sayfaEn: 210, sayfaBoy: 297, dondur: false, kaymaX: 0, kaymaY: 0, dpi: 203, qr: false, yaziOlcek: 100, alanlar: ["AD", "KOD", "BARKODNO", "FIYAT"], serbestYazi: null, varsayilan: false };
+const YENI: Sablon = { id: 0, ad: "", kagit: "RULO", en: 50, boy: 30, sutun: 1, satir: 1, boslukX: 0, boslukY: 0, kenarSol: 0, kenarUst: 0, sayfaEn: 210, sayfaBoy: 297, dondur: false, kaymaX: 0, kaymaY: 0, dpi: 203, qr: false, yaziOlcek: 100, alanlar: ["AD", "KOD", "BARKODNO", "FIYAT"], serbestYazi: null, varsayilan: false, aracVarsayilan: false };
 const ORNEK: EtiketUrun = { id: 0, kod: "YP-00012", ad: "ÖRNEK ÜRÜN YAĞ FİLTRESİ 500CC", barkod: "2000000000121", marka: "MARKA", raf: "A-3", fiyat: 1249.9, birim: "Adet", miktar: 1, hizmet: false };
+const ORNEK_ARAC = aracEtiketi({ id: 0, ad: "ÖRNEK MARKA ATV 625", sase: "LCELDTZ30P6000123", adres: "http://192.168.1.100:3100/araclar/12345" });
 
 export function SablonFormu({ eylem, s = YENI, firma }: { eylem: (d: AyarDurum, f: FormData) => Promise<AyarDurum>; s?: Sablon; firma: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(eylem);
@@ -77,7 +78,8 @@ export function SablonFormu({ eylem, s = YENI, firma }: { eylem: (d: AyarDurum, 
           </div>
           <p className="mt-2 text-xs text-zinc-500">Etiket yazıcılarının çoğu 203 dpi&apos;dir; doğru değer çubukların net çıkmasını sağlar.</p>
         </Kart>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="varsayilan" defaultChecked={s.varsayilan} /> Varsayılan şablon</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="varsayilan" defaultChecked={s.varsayilan} /> Ürün etiketinde varsayılan</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="aracVarsayilan" defaultChecked={s.aracVarsayilan} /> Araç QR etiketinde varsayılan</label>
         <FormAlt><Buton disabled={bekliyor}>Kaydet</Buton></FormAlt>
       </div>
       <Kart baslik="Önizleme" className="lg:sticky lg:top-20">
@@ -85,6 +87,11 @@ export function SablonFormu({ eylem, s = YENI, firma }: { eylem: (d: AyarDurum, 
           <div className="shadow" style={{ zoom: Math.min(2.6, 370 / (o.en * 3.78), 260 / (o.boy * 3.78)) }}><UrunEtiketi s={o} u={ORNEK} firma={firma} tarih="24.12.2026" /></div>
         </div>
         {uyari && <p className="mt-2 text-xs text-red-700">{uyari}</p>}
+        <p className="mb-1 mt-4 text-xs text-zinc-500">Araç QR etiketi olarak</p>
+        <div className="flex justify-center overflow-hidden rounded-md bg-zinc-100 p-3">
+          <div className="shadow" style={{ zoom: Math.min(2, 260 / (o.en * 3.78), 180 / (o.boy * 3.78)) }}><UrunEtiketi s={o} u={ORNEK_ARAC} firma={firma} tarih="24.12.2026" /></div>
+        </div>
+        {!hata && yerlestir(o, ORNEK_ARAC).uyari && <p className="mt-2 text-xs text-red-700">{yerlestir(o, ORNEK_ARAC).uyari}</p>}
         {sayfadaki(o) > 1 && (
           <>
             <p className="mb-1 mt-4 text-xs text-zinc-500">Sayfa dizilimi: {sayfadaki(o)} etiket</p>

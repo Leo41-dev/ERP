@@ -391,6 +391,7 @@ export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData):
     : tur === "TAHSILAT" ? await db.tahsilat.count({ where: { belgeNo: sonraki } })
     : tur === "IADE" ? await db.iade.count({ where: { belgeNo: sonraki } })
     : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
+    : tur === "ALIS_IADE" ? await db.alisIade.count({ where: { belgeNo: sonraki } })
     : tur === "MAL_KABUL" ? await db.malKabul.count({ where: { belgeNo: sonraki } })
     : await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } });
   if (kullanilmis) return { hata: `${sonraki} numarası zaten kullanılmış. Son numarayı büyütün ya da öneki değiştirin.` };

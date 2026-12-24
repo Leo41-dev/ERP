@@ -8,6 +8,7 @@ export const BELGE_TUR_AD: Record<BelgeTur, string> = {
   SERVIS: "Servis kaydı",
   TEDIYE: "Tediye makbuzu",
   MAL_KABUL: "Mal kabul",
+  ALIS_IADE: "Alış iadesi",
 };
 
 export type SeriBicimi = { onEk: string; yilli: boolean; basamak: number };
