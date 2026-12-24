@@ -4,7 +4,9 @@ import { ODEME_AD, tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { tutarYazi } from "@/lib/sayiYazi";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "İade belgesi" };
 
@@ -12,7 +14,7 @@ const kenar = "border border-zinc-800 px-2 py-1";
 const etiket = `${kenar} w-[28%] bg-zinc-50 font-semibold`;
 
 export default async function IadeBelgesi({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const x = Number.isInteger(id)
     ? await db.iade.findUnique({
@@ -20,7 +22,7 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
         include: { satis: { include: { cari: true, firma: true } }, kalemler: { include: { satisKalemi: { include: { arac: true } } } }, geriOdemeler: true },
       })
     : null;
-  if (!x || (k.rol === "SATIS" && x.satis.saticiId !== k.id)) notFound();
+  if (!x || (kendiDisi(k, x.satis.saticiId))) notFound();
   const s = x.satis;
   const c = s.cari;
   const [ayar, firma] = await Promise.all([belgeAyarlari(), s.firma ? Promise.resolve(s.firma) : db.firma.findFirst({ where: { varsayilan: true } })]);
@@ -38,14 +40,14 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
               {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
             </td>
             <td className={`${kenar} w-[34%]`}>
-              <p><b>İade No:</b> {x.iadeNo}</p>
+              <p><b>İade No:</b> {belgeNoGoster(x.belgeNo, x.iadeNo)}</p>
               <p><b>Tarih:</b> {tarihSaat(x.tarih)}</p>
             </td>
           </tr>
           <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>İADE BELGESİ</th></tr>
           <tr><td className={etiket}>MÜŞTERİ</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
           <tr><td className={etiket}>TCKN / VKN</td><td className={kenar} colSpan={2}>{c.tckn ?? c.vkn ?? "-"}{c.telefon ? ` · ${telefonGoster(c.telefon)}` : ""}</td></tr>
-          <tr><td className={etiket}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {s.formNo} · {tarih(s.tarih)}{s.faturaNo ? ` · fatura ${s.faturaNo}` : ""}</td></tr>
+          <tr><td className={etiket}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {belgeNoGoster(s.belgeNo, s.formNo)} · {tarih(s.tarih)}{s.faturaNo ? ` · fatura ${s.faturaNo}` : s.fisTarihi ? ` · KDV'li fiş, ${tarih(s.fisTarihi)}` : ""}</td></tr>
           {x.faturaNo && <tr><td className={etiket}>İADE FATURASI</td><td className={kenar} colSpan={2}>{x.faturaNo}</td></tr>}
           <tr><td className={etiket}>İADE NEDENİ</td><td className={kenar} colSpan={2}>{x.neden}</td></tr>
         </tbody>

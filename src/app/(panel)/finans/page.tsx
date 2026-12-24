@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { HESAP_TUR_AD, hesapBakiyeleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { hesapKaydet } from "./eylem";
 import { HesapFormu } from "./Formlar";
 
@@ -13,7 +15,7 @@ const PARA = { TRY: "₺", EUR: "€", USD: "$" } as const;
 const tutar = (n: number, p: keyof typeof PARA) => (p === "TRY" ? tl(n) : `${n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${PARA[p]}`);
 
 export default async function Finans() {
-  await yetkiIste("MUHASEBE");
+  const islem = yetkiVar(await yetkiIste("finans.gor"), "finans.islem");
   const [hesaplar, firmalar] = await Promise.all([hesapBakiyeleri(), db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } })]);
   const aktif = hesaplar.filter((h) => h.aktif);
   // türe göre TL toplamları
@@ -25,7 +27,14 @@ export default async function Finans() {
       <SayfaBaslik
         baslik="Banka ve kasa"
         aciklama="Kasa, banka, POS ve kredi kartı hesapları. Tahsilatlar ve iade ödemeleri hesaplara kendiliğinden işlenir; masraf, gelir ve virman elle girilir."
-        sag={aktif.length > 0 && <BaglantiButon href="/finans/hareket">Hareket gir</BaglantiButon>}
+        sag={islem &&
+          <div className="flex gap-2">
+            <AcilirPencere dugme="Yeni hesap" tur="ikincil" baslik="Yeni hesap">
+              <HesapFormu eylem={hesapKaydet.bind(null, null)} firmalar={firmalar} bugun={new Date().toISOString().slice(0, 10)} />
+            </AcilirPencere>
+            {aktif.length > 0 && <BaglantiButon href="/finans/hareket">Hareket gir</BaglantiButon>}
+          </div>
+        }
       />
       {ozet.length > 0 && (
         <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -45,9 +54,6 @@ export default async function Finans() {
           </tr>
         ))}
       </Tablo>
-      <Kart baslik="Yeni hesap" className="mt-6">
-        <HesapFormu eylem={hesapKaydet.bind(null, null)} firmalar={firmalar} bugun={new Date().toISOString().slice(0, 10)} />
-      </Kart>
       <p className="mt-3 text-xs text-zinc-500">Ödeme yöntemine göre paranın gireceği varsayılan hesap ve gelir/gider kategorileri Ayarlar → Finans&apos;ta seçilir.</p>
     </>
   );

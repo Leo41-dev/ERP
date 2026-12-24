@@ -13,8 +13,10 @@ export const BELGE_AYARLARI = {
       "Yukarıda şase ve model bilgileri yazılı aracı; görsel, mekanik ve donanım olarak eksiksiz, hasarsız ve çalışır durumda, yedek anahtarı ve kitapçıklarıyla birlikte teslim aldım.",
     cokSatir: true,
   },
-  "belge.fisBaslik": { ad: "Hızlı satış fişi başlığı", varsayilan: "SATIŞ FİŞİ", cokSatir: false },
-  "belge.fisNotu": { ad: "Hızlı satış fişi alt metni", varsayilan: "Bu fiş bilgi amaçlıdır; faturanız ayrıca düzenlenir. Teşekkür ederiz.", cokSatir: true },
+  "belge.fisBaslik": { ad: "Satış fişi başlığı", varsayilan: "SATIŞ FİŞİ", cokSatir: false },
+  "belge.fisNotu": { ad: "Satış fişi alt metni", varsayilan: "Bu fiş bilgi amaçlıdır; faturanız ayrıca düzenlenir. Teşekkür ederiz.", cokSatir: true },
+  "belge.fisliNotu": { ad: "Satış fişi alt metni (KDV'li fişi verilmiş satışta)", varsayilan: "Bu belge bilgi amaçlıdır; mali belgeniz size verilen KDV'li fiştir. Teşekkür ederiz.", cokSatir: true },
+  "belge.fisSiniri": { ad: "KDV'li fişle kapatılabilecek en yüksek tutar (KDV dahil ₺). Fatura düzenleme sınırı her yıl değişir; 0 yazılırsa sınır uygulanmaz", varsayilan: "12000", cokSatir: false },
   "belge.teklifBaslik": { ad: "Teklif başlığı", varsayilan: "FİYAT TEKLİFİ", cokSatir: false },
   "belge.teklifNotu": {
     ad: "Teklif alt metni",
@@ -23,6 +25,28 @@ export const BELGE_AYARLARI = {
   },
   "belge.teklifGun": { ad: "Teklif geçerlilik süresi (gün)", varsayilan: "7", cokSatir: false },
   "belge.kontrolEden": { ad: "Varsayılan kontrol eden", varsayilan: "", cokSatir: false },
+  // satış iş akışı
+  "belge.akisKaynaklar": { ad: "Müşteri bizi nereden buldu (virgülle)", varsayilan: "Mağaza ziyareti, Telefon, WhatsApp, Instagram, İnternet sitesi, Tavsiye, Eski müşteri", cokSatir: false },
+  "belge.akisKayipNedenleri": { ad: "Satış neden olmadı (virgülle)", varsayilan: "Fiyat yüksek, Başka bayiden aldı, Kredi çıkmadı, İstediği model yok, Vazgeçti, Ulaşılamadı", cokSatir: false },
+  "belge.akisHareketsizGun": { ad: "Kaç gün işlem yapılmayan süreç hatırlatılsın", varsayilan: "7", cokSatir: false },
+  "belge.akisOtomatik": { ad: "Akış dışından yapılan araç satışına kendiliğinden süreç açılsın mı (evet / hayır)", varsayilan: "evet", cokSatir: false },
+  // teknik servis
+  "belge.servisAzamiGun": { ad: "Azami tamir süresi (iş günü, yasal üst sınır 20)", varsayilan: "20", cokSatir: false },
+  "belge.servisUyariGun": { ad: "Süre dolmadan kaç iş günü önce uyarılsın", varsayilan: "3", cokSatir: false },
+  "belge.servisTatiller": {
+    ad: "Resmî tatiller (her satıra YYYY-AA-GG; 1 Ocak, 23 Nisan, 1 ve 19 Mayıs, 15 Temmuz, 30 Ağustos, 29 Ekim kendiliğinden sayılır; arife yarım günü iş günüdür)",
+    varsayilan: "2027-03-09 Ramazan Bayramı 1. gün\n2027-03-10 Ramazan Bayramı 2. gün\n2027-03-11 Ramazan Bayramı 3. gün\n2027-05-16 Kurban Bayramı 1. gün\n2027-05-17 Kurban Bayramı 2. gün\n2027-05-18 Kurban Bayramı 3. gün\n2027-05-19 Kurban Bayramı 4. gün",
+    cokSatir: true,
+  },
+  "belge.servisCihazlar": { ad: "Cihaz / araç türleri (virgülle)", varsayilan: "ATV, UTV, Motosiklet, Jet ski, Deniz motoru, Jeneratör, Diğer", cokSatir: false },
+  "belge.servisKabulBaslik": { ad: "Servis kabul fişi başlığı", varsayilan: "SERVİS KABUL FİŞİ", cokSatir: false },
+  "belge.servisTeslimBaslik": { ad: "Servis teslim fişi başlığı", varsayilan: "SERVİS TESLİM FİŞİ", cokSatir: false },
+  "belge.servisSorumluluk": {
+    ad: "Servis fişi yükümlülük metni (Satış Sonrası Hizmetler Yönetmeliği m.10-11)",
+    varsayilan:
+      "Ürününüz kabul tarihinden itibaren en geç yasal azami tamir süresi içinde onarılarak teslim edilir. Garanti süresi içindeki onarımlarda işçilik ve parça ücreti alınmaz. Garanti dışı işlemlerde ücret, onayınız alınmadan işleme başlanmaz. Teslim alınmayan ürünler için sorumluluk kabul edilmez. Bu fiş ve işlem kayıtları üç yıl saklanır.",
+    cokSatir: true,
+  },
 } as const;
 
 export type BelgeAyarAnahtari = keyof typeof BELGE_AYARLARI;

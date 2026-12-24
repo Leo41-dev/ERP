@@ -1,28 +1,30 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz } from "@/lib/finans";
+import { belgeNoAl } from "@/lib/belgeSeri";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type IadeDurumu = { hatalar?: Hatalar; genel?: string } | undefined;
+export type IadeDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 
 export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData): Promise<IadeDurumu> {
-  const k = await yetkiIste("SATIS", "MUHASEBE");
+  const k = await yetkiIste("satis.iade");
   const s = await db.satis.findUnique({
     where: { id: satisId },
     include: { kalemler: { include: { iadeler: true, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true },
   });
   if (!s) return { genel: "Satış bulunamadı." };
-  if (k.rol === "SATIS" && s.saticiId !== k.id) return { genel: "Bu satış üzerinde yetkiniz yok." };
+  if (kendiDisi(k, s.saticiId)) return { genel: "Bu satış üzerinde yetkiniz yok." };
   if (s.durum !== "KAYITLI" && s.durum !== "FATURALANDI") return { genel: "Bu satıştan iade alınamaz." };
   if (s.tur === "ARAC" && s.durum === "KAYITLI") return { genel: "Faturası kesilmemiş araç satışı iade yerine iptal edilir." };
 
@@ -56,7 +58,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
 
   const iadeId = await db.$transaction(async (tx) => {
     const iade = await tx.iade.create({
-      data: {
+      data: { belgeNo: await belgeNoAl(tx, "IADE"),
         satisId,
         tutar: dec(tutar),
         otvToplam: dec(para(Number(s.otvToplam ?? 0) * oran)),
@@ -67,11 +69,11 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
         kalemler: { create: kalem.satirlar.map((x) => ({ satisKalemiId: x.satisKalemiId, miktar: dec(x.miktar), tutar: dec(x.tutar) })) },
       },
     });
-    await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, alacak: dec(iadeCariTutari(tutar, Number(s.genelToplam), Number(s.kesintiToplam))), aciklama: `İade ${iade.iadeNo} (satış ${s.formNo})`, satisId, iadeId: iade.id } });
+    await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, alacak: dec(iadeCariTutari(tutar, Number(s.genelToplam), Number(s.kesintiToplam))), aciklama: `İade ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id } });
     for (const g of geriOdemeler) {
       const go = await tx.geriOdeme.create({ data: { iadeId: iade.id, yontem: g.yontem, tutar: dec(g.tutar), aciklama: g.aciklama } });
-      await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, borc: dec(g.tutar), aciklama: `İade ödemesi ${iade.iadeNo} (satış ${s.formNo})`, satisId, iadeId: iade.id, geriOdemeId: go.id } });
-      await geriOdemeHesabaYaz(tx, { ...go, tutar: g.tutar, cariId: s.cariId, tarih: iade.tarih }, g.hesapId, k.adSoyad, `İade ödemesi ${iade.iadeNo}, satış ${s.formNo}`);
+      await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, borc: dec(g.tutar), aciklama: `İade ödemesi ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id, geriOdemeId: go.id } });
+      await geriOdemeHesabaYaz(tx, { ...go, tutar: g.tutar, cariId: s.cariId, tarih: iade.tarih }, g.hesapId, k.adSoyad, `İade ödemesi ${iade.belgeNo ?? iade.iadeNo}, satış ${s.belgeNo ?? s.formNo}`);
     }
     // iade edilen araç stoğa döner; tescilli/kullanılmış araç 2. el olarak alınabilir
     if (aracIdler.length) {
@@ -97,5 +99,5 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   revalidatePath("/satislar");
   revalidatePath("/araclar");
   revalidatePath("/stok");
-  redirect(`/satislar/${satisId}?iade=${iadeId}`);
+  return tamamla(form, `/satislar/${satisId}?iade=${iadeId}`, { mesaj: "İade kaydedildi.", baglantilar: [{ ad: "İade belgesini yazdır", href: `/yazdir/iade/${iadeId}`, yeniSekme: true }] });
 }

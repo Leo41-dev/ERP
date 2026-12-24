@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { okutulanKod } from "@/lib/okutma";
 import type { UrunBulunan } from "@/app/(panel)/stok/ara/route";
 
 export type { UrunBulunan };
@@ -9,11 +10,15 @@ export type { UrunBulunan };
  * tek ve tam eşleşen ürün doğrudan seçilir. Seçilmeden yazılan metin serbest satır olarak kalır.
  */
 export function UrunSecici({
-  deger, onYazi, onSec, secili, placeholder, autoFocus, name, className,
+  deger, onYazi, onSec, onKod, yerelAra, secili, placeholder, autoFocus, name, className,
 }: {
   deger: string;
   onYazi: (s: string) => void;
   onSec: (u: UrunBulunan) => void;
+  /** Seri okutma: barkod/kod görünümlü metin Enter ile aramadan doğrudan buraya verilir; aramada sonuç çıkmayan metin de buraya düşer */
+  onKod?: (kod: string) => void;
+  /** Sunucuya sormadan eklenen sonuçlar (satış ekranında stoktaki araçlar, tur "ARAC"); listede üstte durur */
+  yerelAra?: (q: string) => UrunBulunan[];
   secili: boolean;
   placeholder?: string;
   autoFocus?: boolean;
@@ -24,16 +29,21 @@ export function UrunSecici({
   const [acik, setAcik] = useState(false);
   const [imlec, setImlec] = useState(0);
   const sira = useRef(0);
+  const yerel = useRef(yerelAra);
+  useEffect(() => { yerel.current = yerelAra; });
+  const ara = async (q: string): Promise<UrunBulunan[]> => {
+    const r = await fetch(`/stok/ara?q=${encodeURIComponent(q)}`).catch(() => null);
+    return [...(yerel.current?.(q) ?? []), ...(r?.ok ? await r.json() : [])];
+  };
 
   useEffect(() => {
+    const no = ++sira.current; // kutu boşaltılınca da artar: yoldaki eski aramanın sonucu listeye düşmez
     if (secili || deger.trim().length < 2) {
       setListe([]);
       return;
     }
-    const no = ++sira.current;
     const t = setTimeout(async () => {
-      const r = await fetch(`/stok/ara?q=${encodeURIComponent(deger.trim())}`).catch(() => null);
-      const l: UrunBulunan[] = r?.ok ? await r.json() : [];
+      const l = await ara(deger.trim());
       if (no === sira.current) {
         setListe(l);
         setImlec(0);
@@ -69,11 +79,12 @@ export function UrunSecici({
           else if (e.key === "Enter" && !secili && deger.trim()) {
             e.preventDefault();
             if (acik && liste[imlec]) return sec(liste[imlec]);
+            if (onKod && /\d/.test(deger) && !/\s/.test(deger.trim())) return onKod(deger.trim());
             // barkod okuyucu metni yazıp hemen Enter gönderir; listeyi beklemeden tam eşleşme aranır
-            const r = await fetch(`/stok/ara?q=${encodeURIComponent(deger.trim())}`).catch(() => null);
-            const l: UrunBulunan[] = r?.ok ? await r.json() : [];
-            const tam = l.find((u) => u.barkod === deger.trim() || u.kod === deger.trim().toLocaleUpperCase("tr-TR"));
+            const l = await ara(deger.trim());
+            const tam = l.find((u) => u.barkod === deger.trim() || u.kod === deger.trim().toLocaleUpperCase("tr-TR") || u.kod === okutulanKod(deger));
             if (tam) sec(tam);
+            else if (!l.length && onKod) onKod(deger.trim());
             else { setListe(l); setAcik(true); }
           }
         }}
@@ -82,16 +93,16 @@ export function UrunSecici({
       {acik && liste.length > 0 && (
         <ul className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-auto rounded-md border border-zinc-200 bg-white py-1 text-sm shadow-lg">
           {liste.map((u, i) => (
-            <li key={u.id}>
+            <li key={`${u.tur}-${u.id}`}>
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => sec(u)}
                 className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left ${i === imlec ? "bg-zinc-100" : ""}`}
               >
-                <span className="min-w-0 truncate"><span className="font-mono text-xs text-zinc-500">{u.kod}</span> {u.ad}</span>
-                <span className={`shrink-0 text-xs tabular-nums ${u.tur === "HIZMET" ? "text-zinc-400" : u.miktar <= 0 ? "text-red-600" : "text-zinc-500"}`}>
-                  {u.tur === "HIZMET" ? "hizmet" : `${u.miktar.toLocaleString("tr-TR")} ${u.birim}`}
+                <span className="min-w-0 truncate"><span className="font-mono text-xs text-zinc-500">{u.kod}</span> {u.ad}{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-1.5 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}</span>
+                <span className={`shrink-0 text-xs tabular-nums ${u.tur === "ARAC" ? "font-medium text-blue-700" : u.tur === "HIZMET" ? "text-zinc-400" : u.miktar <= 0 ? "text-red-600" : "text-zinc-500"}`}>
+                  {u.tur === "ARAC" ? "araç" : u.tur === "HIZMET" ? "hizmet" : `${u.miktar.toLocaleString("tr-TR")} ${u.birim}`}
                 </span>
               </button>
             </li>

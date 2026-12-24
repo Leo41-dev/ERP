@@ -1,56 +1,132 @@
-import { SayfaBaslik } from "@/components/ui";
+import Link from "next/link";
+import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { surecSuzgeci } from "@/lib/akis";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+import { ODEME_AD, SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { yetkiIste } from "@/lib/oturum";
-import { SatisFormu } from "../SatisFormu";
-import { kdvOranlari } from "@/lib/vergi";
 import { odemeHesapSecenekleri } from "@/lib/finans";
+import { yetkiIste } from "@/lib/oturum";
+import { kdvOranlari, otvOranlariYazi } from "@/lib/vergi";
+import { fisSiniri } from "@/lib/satis/fatura";
+import { yalnizKendi, yetkiVar } from "@/lib/yetki";
+import { FaturaFormu } from "../[id]/Islemler";
+import { faturaIsle, musteriBul } from "../eylem";
+import { SatisFormu, type IlkKalem } from "../SatisFormu";
 
-export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string }> }) {
-  const k = await yetkiIste("SATIS");
+const virgul = (n: number, hane = 2) => n.toLocaleString("tr-TR", { maximumFractionDigits: hane, useGrouping: false });
+const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
+
+/** Tek satış ekranı: araç, parça ve hizmet aynı satışta. Kaydedince aynı ekranda belge bağlantıları ve yetkisi olana fatura adımı görünür. */
+export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string }> }) {
+  const k = await yetkiIste("satis.arac", "satis.hizli");
   const p = await searchParams;
-  const secili = Number(p.arac) || undefined;
-  const teklifId = Number(p.teklif) || null;
-  const [araclar, otvOranlari, t] = await Promise.all([
-    db.arac.findMany({ where: { durum: "STOKTA" }, include: { model: { include: { marka: true, tip: true } }, konum: true }, orderBy: { sase: "asc" } }),
-    db.otvOrani.findMany({ where: { aktif: true }, orderBy: { oran: "asc" } }),
-    teklifId
-      ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) }, include: { kalemler: { orderBy: { sira: "asc" }, include: { model: { include: { marka: true } } } } } })
-      : null,
+  const aracSatar = yetkiVar(k, "satis.arac"), urunSatar = yetkiVar(k, "satis.hizli");
+  const kayitId = Number(p.kayit) || null;
+  const [aracId, teklifId, surecId] = kayitId ? [null, null, null] : [Number(p.arac) || null, Number(p.teklif) || null, Number(p.surec) || null];
+  // Türkiye saatiyle bugünün başı (UTC+3, yaz saati yok)
+  const gunBasi = new Date(Math.floor((Date.now() + 3 * 3_600_000) / 86_400_000) * 86_400_000 - 3 * 3_600_000);
+  const [araclar, otvOranlari, firmalar, t, s, kayit, bugun] = await Promise.all([
+    aracSatar ? db.arac.findMany({ where: { durum: "STOKTA" }, include: { model: { include: { marka: true, tip: true } }, konum: true }, orderBy: { sase: "asc" } }) : [],
+    otvOranlariYazi(db),
+    db.firma.findMany({ where: { aktif: true }, orderBy: { id: "asc" }, select: { id: true, unvan: true, varsayilan: true } }),
+    teklifId ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...yalnizKendi(k) }, include: { kalemler: { orderBy: { sira: "asc" } } } }) : null,
+    surecId ? db.surec.findFirst({ where: { id: surecId, ...surecSuzgeci(k) } }) : null,
+    kayitId ? db.satis.findFirst({ where: { id: kayitId, ...yalnizKendi(k) }, include: { cari: { select: { unvan: true } } } }) : null,
+    db.satis.findMany({
+      where: { tarih: { gte: gunBasi }, ...yalnizKendi(k) },
+      orderBy: { tarih: "desc" },
+      include: { cari: { select: { unvan: true } }, kalemler: { orderBy: { id: "asc" }, select: { aciklama: true, arac: { select: { sase: true } } } }, tahsilatlar: { where: { iptalZamani: null }, select: { yontem: true } } },
+    }),
   ]);
-  // tekliften gelindiyse araç satırı forma aktarılır; diğer kalemler aksesuar/hizmet notuna yazılır
-  const aracSatiri = t?.kalemler.find((x) => x.modelId);
-  const teklif = t && aracSatiri
-    ? {
-        id: t.id,
-        no: t.teklifNo,
-        modelId: aracSatiri.modelId!,
-        modelAd: aracSatiri.aciklama,
-        musteri: { unvan: t.musteriAd, telefon: t.telefon ?? "", eposta: t.eposta ?? "", kimlikNo: t.kimlikNo ?? "" },
-        tutar: String(Number(aracSatiri.birimFiyat)).replace(".", ","),
-        kdv: String(Number(aracSatiri.kdvOrani)),
-        otv: String(Number(aracSatiri.otvOrani)),
-        digerler: t.kalemler.filter((x) => x !== aracSatiri).map((x) => `${x.aciklama}${Number(x.miktar) !== 1 ? ` x${Number(x.miktar).toLocaleString("tr-TR")}` : ""}`).join(", "),
-        digerTutar: t.kalemler.filter((x) => x !== aracSatiri).reduce((a, x) => a + Number(x.tutar), 0),
-        toplam: Number(t.genelToplam),
-        not: [t.odemeKosullari && `Ödeme koşulları: ${t.odemeKosullari}`, t.not].filter(Boolean).join("\n"),
-      }
-    : undefined;
+  const donus = kayit?.surecId && yetkiVar(k, "akis") ? await db.surec.findFirst({ where: { id: kayit.surecId, ...surecSuzgeci(k) }, select: { id: true } }) : null;
+  const formAraclari = araclar.map((a) => ({
+    id: a.id,
+    modelId: a.modelId,
+    sase: a.sase,
+    ad: [a.model ? [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" ") : null, a.renk, a.yil, a.konum?.ad].filter(Boolean).join(" · "),
+    kdv: String(a.kdvOrani ? Number(a.kdvOrani) : 0.2),
+    otv: a.otvOrani !== null ? String(Number(a.otvOrani)) : a.model?.tip?.varsayilanOtvOrani ? String(Number(a.model.tip.varsayilanOtvOrani)) : "",
+  }));
+
+  // teklifin bütün satırları gelir; araç satırında stoktaki araç seçilir. Fiyatsız satırlar ücretsiz verilenlere yazılır.
+  const secili = formAraclari.find((a) => a.id === aracId);
+  const ilkKalemler: IlkKalem[] = t
+    ? t.kalemler.flatMap((x): IlkKalem[] => {
+        const ortak = { fiyat: virgul(Number(x.birimFiyat)), kdv: String(Number(x.kdvOrani)), otv: String(Number(x.otvOrani)), tekliften: true };
+        if (x.modelId) return Array.from({ length: Math.max(1, Math.round(Number(x.miktar))) }, () => ({ ...ortak, tur: "ARAC" as const, modelId: x.modelId, modelAd: x.aciklama }));
+        return Number(x.birimFiyat) > 0 ? [{ ...ortak, tur: "URUN", aciklama: x.aciklama, miktar: virgul(Number(x.miktar), 3) }] : [];
+      })
+    : secili
+      ? [{ tur: "ARAC", aracId: String(secili.id), kdv: secili.kdv, otv: secili.otv }]
+      : [];
+  const teklifNo = t && belgeNoGoster(t.belgeNo, t.teklifNo);
+  const kaynak = t ?? s;
+  const ilkMusteri = kaynak?.cariId ? await musteriBul({ id: kaynak.cariId }) : null;
+  const ilkAlanlar: Record<string, string> = kaynak ? { unvan: kaynak.musteriAd, telefon: kaynak.telefon ?? "", eposta: kaynak.eposta ?? "", kimlikNo: t?.kimlikNo ?? "" } : {};
+  const faturaKeser = yetkiVar(k, "satis.fatura");
+  const gunToplam = bugun.filter((x) => x.durum !== "IPTAL").reduce((a, x) => a + Number(x.genelToplam), 0);
+
   return (
     <>
-      <SayfaBaslik baslik="Yeni satış" aciklama={teklif ? `${teklif.no} numaralı tekliften` : "Satış kaydedilince araç rezerve olur; fatura kesilince satıldıya geçer."} />
-      <SatisFormu hesaplar={await odemeHesapSecenekleri()}
-        secili={secili}
-        teklif={teklif}
-        otvOranlari={otvOranlari.map((o) => Number(o.oran))}
-        kdvOranlari={await kdvOranlari(db)}
-        araclar={araclar.map((a) => ({
-          id: a.id,
-          modelId: a.modelId,
-          etiket: [a.sase, a.model ? `${a.model.marka.ad} ${a.model.altModel || a.model.model}` : null, a.renk, a.yil, a.konum?.ad].filter(Boolean).join(" · "),
-          kdv: a.kdvOrani ? Number(a.kdvOrani) : null,
-          otv: a.otvOrani !== null ? Number(a.otvOrani) : a.model?.tip?.varsayilanOtvOrani ? Number(a.model.tip.varsayilanOtvOrani) : null,
-        }))}
+      <SayfaBaslik
+        baslik={faturaKeser ? "Satış / fatura" : "Yeni satış"}
+        aciklama={faturaKeser ? "Araç, parça ve hizmet aynı satışta. Kaydedince fatura adımı bu ekranda açılır." : "Araç, parça ve hizmet aynı satışta. Kaydettiğiniz satışın faturasını yetkili kişi keser."}
+        sag={faturaKeser && <BaglantiButon href="/satislar?durum=KAYITLI" className={ikincil}>Fatura kesilecekler</BaglantiButon>}
       />
+      {kayit && (
+        <Kart className="mb-4 border-green-300 !bg-green-50">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="font-medium text-green-900">Satış {belgeNoGoster(kayit.belgeNo, kayit.formNo)} kaydedildi · {kayit.cari.unvan} · {tl(kayit.genelToplam)}</p>
+              <p className="mt-1 text-sm text-green-800">
+                {kayit.fisTarihi ? "Fişli satış olarak kaydedildi, fatura kesilmeyecek." : kayit.durum === "FATURALANDI" ? `Fatura ${kayit.faturaNo} işlendi.` : kayit.durum !== "KAYITLI" ? SATIS_DURUM_AD[kayit.durum] : faturaKeser ? "Faturası kesilmedi. Kestiğiniz faturanın numarasını yazın ya da sonra \"Fatura kesilecekler\" listesinden işleyin." : "Muhasebeden fatura bekleniyor. Kesilince İş takibi listenizde haber verilir."}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {kayit.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${kayit.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
+                <BaglantiButon href={`/yazdir/fis/${kayit.id}`} target="_blank" className={kayit.tur === "ARAC" ? ikincil : ""}>Fişi yazdır</BaglantiButon>
+                <BaglantiButon href={`/satislar/${kayit.id}`} className={ikincil}>Satışı aç</BaglantiButon>
+                {donus && <BaglantiButon href={`/akis/${donus.id}`} className={ikincil}>İş akışına dön</BaglantiButon>}
+              </div>
+            </div>
+            {faturaKeser && kayit.durum === "KAYITLI" && (
+              <div className="w-full max-w-sm rounded-md border border-green-200 bg-white p-3">
+                <FaturaFormu eylem={faturaIsle.bind(null, kayit.id)} />
+                <Link href={`/satislar/${kayit.id}/efatura`} className="mt-2 inline-block text-sm text-zinc-600 underline">E-fatura önizleme</Link>
+              </div>
+            )}
+          </div>
+        </Kart>
+      )}
+      {!!t?.kalemler.some((x) => x.modelId) && !aracSatar
+        ? <Kart><p className="text-sm">Bu teklifte araç var; satışa dönüştürmek için araç satma yetkisi gerekir.</p></Kart>
+        : (
+          <SatisFormu
+            key={[kayitId, teklifId, surecId, aracId].join("-")}
+            araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
+            otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
+            ilkKalemler={ilkKalemler} ilkMusteri={ilkMusteri} ilkAlanlar={ilkAlanlar}
+            teklif={t ? { id: t.id, no: teklifNo! } : undefined}
+            surec={s ? { id: s.id, ad: s.musteriAd } : undefined}
+            ilkNot={t ? [t.odemeKosullari && `Ödeme koşulları: ${t.odemeKosullari}`, t.not].filter(Boolean).join("\n") : undefined}
+            ilkAksesuar={t?.kalemler.filter((x) => !x.modelId && !(Number(x.birimFiyat) > 0)).map((x) => `${x.aciklama}${Number(x.miktar) !== 1 ? ` x${virgul(Number(x.miktar), 3)}` : ""}`).join(", ")}
+          />
+        )}
+
+      <h2 className="mb-2 mt-8 text-sm font-semibold">{yetkiVar(k, "satis.tumu") ? "Bugünkü satışlar" : "Bugünkü satışlarım"} · {tl(gunToplam)}</h2>
+      <Tablo basliklar={["No", "Saat", "Müşteri", "Araç / kalemler", "Ödeme", "Tutar", "Durum", ""]} bos={!bugun.length}>
+        {bugun.map((x) => (
+          <tr key={x.id} className={x.durum === "IPTAL" ? "text-zinc-400 line-through" : ""}>
+            <Hucre><Link href={`/satislar/${x.id}`} className="hover:underline">{belgeNoGoster(x.belgeNo, x.formNo)}</Link></Hucre>
+            <Hucre>{tarihSaat(x.tarih).split(" ").pop()}</Hucre>
+            <Hucre className="max-w-56 truncate">{x.cari.unvan}</Hucre>
+            <Hucre className="max-w-80 truncate">{x.kalemler.map((y) => (y.arac ? `${y.aciklama} ${y.arac.sase}` : y.aciklama)).join(", ")}</Hucre>
+            <Hucre>{[...new Set(x.tahsilatlar.map((y) => ODEME_AD[y.yontem]))].join(", ") || "-"}</Hucre>
+            <Hucre>{tl(x.genelToplam)}</Hucre>
+            <Hucre><Etiket renk={SATIS_DURUM_RENK[x.durum]}>{satisDurumAd(x)}</Etiket></Hucre>
+            <Hucre><Link href={`/yazdir/fis/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Fiş</Link></Hucre>
+          </tr>
+        ))}
+      </Tablo>
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { sayi } from "@/lib/normalize";
@@ -19,7 +20,7 @@ const yuzde = (o: number) => `%${(o * 100).toLocaleString("tr-TR", { maximumFrac
 const anahtarUret = () => Date.now() + Math.random();
 const bosKalem = (): Kalem => ({ anahtar: anahtarUret(), aciklama: "", modelId: null, miktar: "1", fiyat: "", kdv: "0.2", otv: "0" });
 
-export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, oneriler, firmalar, baslangic, dugme }: {
+export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, oneriler, firmalar, baslangic, dugme, surecId }: {
   kdvOranlari: string[];
   eylem: (d: TeklifDurumu, f: FormData) => Promise<TeklifDurumu>;
   modeller: ModelSecenek[];
@@ -28,8 +29,9 @@ export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, onerile
   firmalar: { id: number; unvan: string; varsayilan: boolean }[];
   baslangic: TeklifBaslangic;
   dugme: string;
+  surecId?: number;
 }) {
-  const [durum, gonder, bekliyor] = useActionState(eylem, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const [kalemler, setKalemler] = useState<Kalem[]>(() => (baslangic.kalemler.length ? baslangic.kalemler.map((x) => ({ ...x, anahtar: anahtarUret() })) : [bosKalem()]));
   const otvSecenek = [...new Set([0, ...otvOranlari])].sort((a, b) => a - b);
@@ -58,6 +60,7 @@ export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, onerile
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={durum?.genel} />
+      {surecId && <input type="hidden" name="surecId" value={surecId} />}
       <Kart baslik="Müşteri">
         <div className="grid gap-3 md:grid-cols-4">
           <Alan etiket="Ad soyad / ünvan" hata={h.musteriAd} className="md:col-span-2"><Girdi name="musteriAd" defaultValue={baslangic.musteriAd} required className="uppercase" /></Alan>
@@ -123,7 +126,7 @@ export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, onerile
         </div>
       </Kart>
 
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `${dugme} · ${tl(hesap.genelToplam)}`}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `${dugme} · ${tl(hesap.genelToplam)}`}</Buton></FormAlt>
     </form>
   );
 }

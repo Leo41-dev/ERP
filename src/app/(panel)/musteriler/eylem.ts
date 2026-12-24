@@ -1,14 +1,14 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { cariDogrula, formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { yetkiIste } from "@/lib/oturum";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type CariDurum = { hatalar?: Hatalar; genel?: string } | undefined;
+export type CariDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 export async function cariKaydet(id: number | null, _: CariDurum, form: FormData): Promise<CariDurum> {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("cari.duzenle");
   const { veri, hatalar } = cariDogrula(formNesne(form));
   if (Object.keys(hatalar).length) return { hatalar };
   // aynı kimlik numarasıyla ikinci kayıt açılmasın
@@ -20,5 +20,8 @@ export async function cariKaydet(id: number | null, _: CariDurum, form: FormData
   const kayit = id ? await db.cari.update({ where: { id }, data: veri }) : await db.cari.create({ data: veri });
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Cari", kayitId: String(kayit.id) } });
   revalidatePath("/musteriler");
-  redirect(`/musteriler/${kayit.id}`);
+  return tamamla(form, `/musteriler/${kayit.id}`, {
+    mesaj: `${kayit.unvan} kaydedildi.`,
+    baglantilar: id ? undefined : [{ ad: "Kartı aç", href: `/musteriler/${kayit.id}` }],
+  });
 }

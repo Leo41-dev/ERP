@@ -118,7 +118,10 @@ function ozellikler(item: unknown): Record<string, string> {
   return h;
 }
 
-/** Satırdaki vergi oranları: 0015 KDV, 0071 ÖTV (1. liste) */
+/** ÖTV vergi kodları: 0071 petrol, 0073-0077 tütün/alkol/dayanıklı tüketim, 4072 ve 9077 motorlu taşıt */
+const OTV_KODLARI = new Set(["0071", "0073", "0074", "0075", "0076", "0077", "4072", "9077"]);
+
+/** Satırdaki vergi oranları: 0015 KDV, ÖTV kodları yukarıda */
 export function vergiOranlari(satir: unknown) {
   let kdv: number | null = null;
   let otv: number | null = null;
@@ -127,15 +130,15 @@ export function vergiOranlari(satir: unknown) {
       const kod = yy(st, "TaxCategory/TaxScheme/TaxTypeCode");
       const yuzde = sayi(yy(st, "Percent"));
       if (yuzde === null) continue;
-      if (kod === "0071") otv = yuzde / 100;
+      if (OTV_KODLARI.has(kod)) otv = yuzde / 100;
       else if (kod === "0015" || (!kod && kdv === null)) kdv = yuzde / 100;
     }
   }
   return { kdv, otv };
 }
 
-export function saticiVknBul(kok: Dugum): string {
-  const parti = yol(kok, "AccountingSupplierParty/Party") as Dugum | undefined;
+export function saticiVknBul(kok: Dugum, taraf = "AccountingSupplierParty"): string {
+  const parti = yol(kok, `${taraf}/Party`) as Dugum | undefined;
   for (const pi of liste(parti?.PartyIdentification)) {
     const id = (pi as Dugum).ID as Dugum | string | undefined;
     const sema = typeof id === "object" && id ? String(id["@schemeID"] ?? "") : "";

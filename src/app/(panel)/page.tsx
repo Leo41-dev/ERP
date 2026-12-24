@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import { Hucre, Kart, SayfaBaslik, Secim, Girdi, Tablo } from "@/components/ui";
 import { KONDISYON_AD, tl } from "@/lib/bicim";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { db } from "@/lib/db";
 import { panoVerisi } from "@/lib/pano";
 import { kritikStoklar } from "@/lib/stok";
 import { DONEM_AD, donemAraligi, trKunye, type Donem } from "@/lib/panoHesap";
 import { ModulKartlari } from "./ModulKartlari";
 import { Trend } from "./Trend";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 const AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 const sayi = (n: number) => n.toLocaleString("tr-TR");
@@ -42,8 +44,12 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
   const { bas, bit } = donemAraligi(donem, new Date(), { bas: p.bas, bit: p.bit });
   const oluEsik = [60, 90, 120, 180].includes(Number(p.esik)) ? Number(p.esik) : 90;
   const maliyet = maliyetGorur(k);
-  const satisRolu = k.rol === "SATIS";
-  const satisGorur = k.rol !== "DEPO" && k.rol !== "SERVIS";
+  const satisRolu = !yetkiVar(k, "satis.tumu"); // yalnız kendi rakamları
+  const satisGorur = yetkiVar(k, "satis.gor");
+  const aracGorur = yetkiVar(k, "arac.gor");
+  const stokGorur = yetkiVar(k, "stok.gor");
+  const teklifGorur = yetkiVar(k, "teklif");
+  const tahsilatYol = yetkiVar(k, "tahsilat.al") ? "/tahsilat" : undefined;
   const [v, parca] = await Promise.all([panoVerisi({ bas, bit, saticiId: satisRolu ? k.id : undefined, maliyet, oluEsik, dusukMarj: 5 }), kritikStoklar(db, 10)]);
   const o = v.ozet;
 
@@ -71,10 +77,10 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
   return (
     <>
       <SayfaBaslik baslik={`Merhaba, ${k.adSoyad}`} aciklama="Modüller ve işletmenin özeti" />
-      <ModulKartlari rol={k.rol} />
-      <h2 className="mb-3 text-base font-semibold">{satisRolu ? "Kendi satışlarınız, hedefiniz ve alacaklarınız" : "Pano"}</h2>
+      <ModulKartlari k={k} />
+      {(satisGorur || aracGorur || stokGorur) && <h2 className="mb-3 text-base font-semibold">{satisGorur && satisRolu ? "Kendi satışlarınız, hedefiniz ve alacaklarınız" : "Pano"}</h2>}
 
-      <form className="mb-5 flex flex-wrap items-end gap-2">
+      {(satisGorur || aracGorur) && <form className="mb-5 flex flex-wrap items-end gap-2">
         <label className="text-xs text-zinc-500">
           Dönem
           <Secim name="donem" defaultValue={donem} className="mt-1 w-40">
@@ -91,31 +97,32 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
         </label>
         <button className="rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm hover:bg-zinc-50">Uygula</button>
         <span className="pb-2 text-xs text-zinc-500">{bas.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} – {new Date(bit.getTime() - 1).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} · Başlangıç/bitiş yalnızca &quot;Özel aralık&quot;ta kullanılır</span>
-      </form>
+      </form>}
 
       {satisGorur && (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Gosterge ad={satisRolu ? "Cirom" : "Ciro"} deger={kisa(o.ciro)} alt={`Araç ${kisa(o.aracCiro)} · hızlı ${kisa(o.hizliCiro)}`} href="/satislar" />
-            <Gosterge ad="Satılan araç" deger={sayi(o.aracAdet)} alt={`${sayi(o.hizliAdet)} hızlı satış`} />
+            <Gosterge ad={satisRolu ? "Cirom" : "Ciro"} deger={kisa(o.ciro)} alt={`Araç ${kisa(o.aracCiro)} · parça ve hizmet ${kisa(o.hizliCiro)}`} href="/satislar" />
+            <Gosterge ad="Satılan araç" deger={sayi(o.aracAdet)} alt={`${sayi(o.hizliAdet)} parça / hizmet satışı`} />
             {maliyet ? (
               <Gosterge ad="Kâr (araç)" deger={kisa(o.kar ?? 0)} alt={`Kârlılık ${yuzde(o.marj)} · maliyeti girilmiş araçlar`} />
-            ) : (
+            ) : teklifGorur && (
               <Gosterge ad="Açık teklif" deger={sayi(o.teklifAcikAdet)} alt={kisa(o.teklifAcikTutar)} href="/teklifler?durum=ACIK" />
             )}
-            <Gosterge ad="Tahsilat" deger={kisa(o.tahsilat)} alt="İade ödemeleri düşülmüş" href="/tahsilat" />
-            <Gosterge ad="Açık alacak" deger={kisa(o.acikAlacak)} alt={`${sayi(o.acikAlacakAdet)} satış · bugün itibarıyla`} href="/tahsilat" />
-            <Gosterge ad="Vadesi geçen senet/çek" deger={o.vadesiGecenAdet ? <span className="text-red-700">{kisa(o.vadesiGecen)}</span> : "-"} alt={`${sayi(o.vadesiGecenAdet)} adet`} href="/tahsilat" />
-            {maliyet && <Gosterge ad="Açık teklif" deger={sayi(o.teklifAcikAdet)} alt={kisa(o.teklifAcikTutar)} href="/teklifler?durum=ACIK" />}
-            <Gosterge ad="Teklif dönüşümü" deger={yuzde(o.teklifDonusum)} alt={`Dönemde ${sayi(o.teklifDonem)} teklif · sonuçlananlar içinde`} />
+            <Gosterge ad="Tahsilat" deger={kisa(o.tahsilat)} alt="İade ödemeleri düşülmüş" href={tahsilatYol} />
+            <Gosterge ad="Açık alacak" deger={kisa(o.acikAlacak)} alt={`${sayi(o.acikAlacakAdet)} satış · bugün itibarıyla`} href={tahsilatYol} />
+            <Gosterge ad="Vadesi geçen senet/çek" deger={o.vadesiGecenAdet ? <span className="text-red-700">{kisa(o.vadesiGecen)}</span> : "-"} alt={`${sayi(o.vadesiGecenAdet)} adet`} href={tahsilatYol} />
+            {maliyet && teklifGorur && <Gosterge ad="Açık teklif" deger={sayi(o.teklifAcikAdet)} alt={kisa(o.teklifAcikTutar)} href="/teklifler?durum=ACIK" />}
+            {teklifGorur && <Gosterge ad="Teklif dönüşümü" deger={yuzde(o.teklifDonusum)} alt={`Dönemde ${sayi(o.teklifDonem)} teklif · sonuçlananlar içinde`} />}
           </div>
 
-          <Kart baslik="Ciro" className="mt-4" sag={<span className="text-xs text-zinc-500">{gunSayisi <= 62 ? "Günlük" : "Aylık"} · üzerine gelince ayrıntı</span>}>
+          <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
+          <Kart baslik="Ciro" sag={<span className="text-xs text-zinc-500">{gunSayisi <= 62 ? "Günlük" : "Aylık"} · üzerine gelince ayrıntı</span>}>
             {o.ciro ? <Trend kovalar={kovalar} /> : <p className="py-8 text-center text-sm text-zinc-500">Bu dönemde satış yok.</p>}
           </Kart>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <Kart baslik="Bu ayın hedefleri" sag={k.rol === "YONETICI" ? <Link href="/ayarlar/hedefler" className="text-xs text-zinc-600 hover:underline">Hedefleri düzenle</Link> : <span className="text-xs text-zinc-500">Kayıtlı hedef yoksa son 3 tam ay × 1,10</span>}>
+          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-1">
+            <Kart baslik="Bu ayın hedefleri" sag={yetkiVar(k, "ayarlar") && !satisRolu ? <Link href="/ayarlar/hedefler" className="text-xs text-zinc-600 hover:underline">Hedefleri düzenle</Link> : <span className="text-xs text-zinc-500">Kayıtlı hedef yoksa son 3 tam ay × 1,10</span>}>
               {v.hedefler.length ? (
                 <div className="space-y-3">
                   {v.hedefler.map((h) => (
@@ -137,7 +144,10 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
               ) : <p className="text-sm text-zinc-500">{oluEsik} günü geçen stok yok; öneri üretilmedi.</p>}
             </Kart>
           </div>
+          </div>
 
+          <div className="grid items-start gap-x-6 2xl:grid-cols-2">
+          <div className="min-w-0">
           <h2 className="mb-2 mt-6 text-sm font-semibold">Model bazında araç satışı</h2>
           <Tablo basliklar={["Model", "Adet", "Ciro", ...(maliyet ? ["Kâr", "Kârlılık"] : []), "Ort. satış süresi"]} bos={!v.markalar.length}>
             {v.markalar.map((m) => (
@@ -148,11 +158,12 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
               </tr>
             ))}
           </Tablo>
+          </div>
 
           {!satisRolu && (
-            <>
+            <div className="min-w-0">
               <h2 className="mb-2 mt-6 text-sm font-semibold">Personel</h2>
-              <Tablo basliklar={["Satıcı", "Araç", "Ciro", "Hızlı satış", ...(maliyet ? ["Kâr"] : []), "Ort. satış süresi"]} bos={!v.personel.length}>
+              <Tablo basliklar={["Satıcı", "Araç", "Ciro", "Parça ve hizmet", ...(maliyet ? ["Kâr"] : []), "Ort. satış süresi"]} bos={!v.personel.length}>
                 {v.personel.map((x) => (
                   <tr key={x.ad}>
                     <Hucre>{x.ad}</Hucre><Hucre>{x.adet}</Hucre><Hucre>{tl(x.ciro)}</Hucre><Hucre>{tl(x.hizliCiro)}</Hucre>
@@ -161,8 +172,9 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
                   </tr>
                 ))}
               </Tablo>
-            </>
+            </div>
           )}
+          </div>
 
           {maliyet && v.dusukMarjlar.length > 0 && (
             <>
@@ -170,7 +182,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
               <Tablo basliklar={["Form no", "Model", "Ciro", "Kâr", "Kârlılık"]}>
                 {v.dusukMarjlar.map((x) => (
                   <tr key={x.id}>
-                    <Hucre><Link href={`/satislar/${x.id}`} className="hover:underline">{x.formNo}</Link></Hucre><Hucre>{x.ad}</Hucre><Hucre>{tl(x.ciro)}</Hucre>
+                    <Hucre><Link href={`/satislar/${x.id}`} className="hover:underline">{belgeNoGoster(x.belgeNo, x.formNo)}</Link></Hucre><Hucre>{x.ad}</Hucre><Hucre>{tl(x.ciro)}</Hucre>
                     <Hucre className={x.kar < 0 ? "text-red-700" : ""}>{tl(x.kar)}</Hucre><Hucre>{yuzde(x.marj)}</Hucre>
                   </tr>
                 ))}
@@ -180,6 +192,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
         </>
       )}
 
+      {aracGorur && <>
       <h2 className="mb-2 mt-6 text-sm font-semibold">Stok · bugün</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Gosterge ad="Stoktaki araç" deger={sayi(o.stokAdet)} alt={`${sayi(o.rezerveAdet)} rezerve`} href="/araclar" />
@@ -205,7 +218,9 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
         </Tablo>
       </div>
       {v.olu.length > 15 && <p className="mt-1 text-xs text-zinc-500">En uzun bekleyen 15 araç gösteriliyor.</p>}
+      </>}
 
+      {stokGorur && <>
       <h2 className="mb-2 mt-6 text-sm font-semibold">Parça ve aksesuar stoğu</h2>
       <div className="grid gap-4 xl:grid-cols-[1fr_2fr]">
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
@@ -224,6 +239,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
           ))}
         </Tablo>
       </div>
+      </>}
     </>
   );
 }

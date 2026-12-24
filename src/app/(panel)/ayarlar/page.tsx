@@ -4,10 +4,12 @@ import { db } from "@/lib/db";
 import { firmaKaydet } from "./eylem";
 import { AyarFormu } from "./Formlar";
 import { BelgeAyarKarti } from "./ortak";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Genel" };
 
 export default async function GenelAyarlar() {
+  await yetkiIste("ayarlar");
   const firmalar = await db.firma.findMany({ orderBy: { id: "asc" } });
   return (
     <>
@@ -22,6 +24,8 @@ export default async function GenelAyarlar() {
                 <Alan etiket="Unvan" className="md:col-span-2"><Girdi name="unvan" defaultValue={f?.unvan} required /></Alan>
                 <Alan etiket="VKN / TCKN"><Girdi name="vkn" defaultValue={f?.vkn} inputMode="numeric" required /></Alan>
                 <Alan etiket="Vergi dairesi"><Girdi name="vergiDairesi" defaultValue={f?.vergiDairesi ?? ""} /></Alan>
+                <Alan etiket="Telefon"><Girdi name="telefon" defaultValue={f?.telefon ?? ""} placeholder="0262 ..." /></Alan>
+                <Alan etiket="E-posta"><Girdi name="eposta" type="email" defaultValue={f?.eposta ?? ""} /></Alan>
                 <Alan etiket="Adres" className="md:col-span-2"><MetinAlani name="adres" rows={2} defaultValue={f?.adres ?? ""} /></Alan>
                 <label className="flex items-center gap-2 text-sm md:col-span-2">
                   <input type="checkbox" name="varsayilan" defaultChecked={f ? f.varsayilan : firmalar.length === 0} /> Satış formunda varsayılan firma

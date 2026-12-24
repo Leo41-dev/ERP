@@ -1,14 +1,17 @@
 import { notFound, redirect } from "next/navigation";
+import { CariOzet } from "@/components/CariOzet";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { satisKalani } from "@/lib/satis/iade";
 import { iadeKaydet } from "./eylem";
 import { IadeFormu } from "./IadeFormu";
 import { odemeHesapSecenekleri } from "@/lib/finans";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function IadeAl({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE");
+  const k = await yetkiIste("satis.iade");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
@@ -16,14 +19,16 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
         include: { cari: true, kalemler: { orderBy: { id: "asc" }, include: { iadeler: true, arac: true, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true },
       })
     : null;
-  if (!s || (k.rol === "SATIS" && s.saticiId !== k.id)) notFound();
-  if (!(s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur === "HIZLI"))) redirect(`/satislar/${id}`);
+  if (!s || (kendiDisi(k, s.saticiId))) notFound();
+  if (!(s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"))) redirect(`/satislar/${id}`);
   const tahsil = s.tahsilatlar.filter((t) => !t.iptalZamani).reduce((a, t) => a + Number(t.tutar), 0);
   const geri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const iade = s.iadeler.reduce((a, i) => a + Number(i.tutar), 0);
   return (
     <>
-      <SayfaBaslik baslik={`Satış ${s.formNo} · iade`} aciklama={`${s.cari.unvan} · kayıt silinmez; iade cariye alacak, geri ödeme borç olarak yazılır.`} />
+      <SayfaBaslik baslik={`Satış ${belgeNoGoster(s.belgeNo, s.formNo)} · iade`} aciklama={`${s.cari.unvan} · kayıt silinmez; iade cariye alacak, geri ödeme borç olarak yazılır.`} />
+      <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+      <CariOzet cariId={s.cariId} satisId={s.id} />
       <IadeFormu hesaplar={await odemeHesapSecenekleri()}
         eylem={iadeKaydet.bind(null, s.id)}
         alinan={Math.round((tahsil - geri) * 100) / 100}
@@ -42,6 +47,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
           };
         })}
       />
+      </div>
     </>
   );
 }

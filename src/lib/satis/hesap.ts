@@ -20,10 +20,10 @@ export function odemeFarki(genelToplam: number, odemeler: OdemeSatiri[]) {
   return { toplam, fark: para(genelToplam - toplam) };
 }
 
-export type KalemGirdisi = { aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani?: number; ekler?: EkVergi[]; urunId?: number | null }; // birim fiyat vergiler dahil; ÖTV ve ek vergiler ürün kartından
+export type KalemGirdisi = { aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani?: number; ekler?: EkVergi[]; urunId?: number | null }; // birim fiyat vergiler dahil; ek vergiler ürün kartından; ÖTV araçta elle, stok kartında karttan
 
-/** Hızlı satış kalemleri: KDV dahil birim fiyattan satır tutarı, KDV hariç birim fiyat ve KDV */
-export function kalemHesapla(kalemler: KalemGirdisi[]) {
+/** Satış kalemleri (araç, ürün, hizmet): KDV dahil birim fiyattan satır tutarı, KDV hariç birim fiyat ve KDV */
+export function kalemHesapla<K extends KalemGirdisi>(kalemler: K[]) {
   const satirlar = kalemler.map((k) => {
     const tutar = para(k.miktar * k.birimFiyat);
     const otvOrani = k.otvOrani ?? 0;

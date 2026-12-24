@@ -12,9 +12,14 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "postinstall": "prisma generate",
-    "demo": "prisma migrate deploy && tsx prisma/demo.ts --demo && tsx prisma/demoStok.ts && tsx prisma/demoFinans.ts",
+    "demo": "prisma migrate deploy && tsx prisma/demo.ts --demo && tsx prisma/demoStok.ts && tsx prisma/demoFinans.ts && tsx prisma/demoServis.ts && tsx prisma/demoAkis.ts",
     "demo:stok": "tsx prisma/demoStok.ts",
-    "demo:finans": "tsx prisma/demoFinans.ts"
+    "demo:finans": "tsx prisma/demoFinans.ts",
+    "demo:servis": "tsx prisma/demoServis.ts",
+    "demo:akis": "tsx prisma/demoAkis.ts",
+    "masaustu:derle": "node masaustu/hazirla.cjs && npm --prefix masaustu install --omit=dev --no-audit --no-fund",
+    "masaustu": "electron masaustu",
+    "masaustu:paket": "npm run masaustu:derle && electron-builder --projectDir masaustu --config electron-builder.json --win"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -33,6 +38,9 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "15.5.28",
     "prisma": "^6.19.3",

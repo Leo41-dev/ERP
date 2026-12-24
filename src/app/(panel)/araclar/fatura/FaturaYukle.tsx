@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
+import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
 import type { ModelSatiri } from "@/lib/fatura/esle";
 import { faturaOnizle, hizliModelEkle, stogaAl, type Onizleme, type StogaAlSonucu } from "./eylem";
 
@@ -15,7 +16,7 @@ const GUVEN = {
 const tl = (v: number) => v.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 const modelAdi = (m: ModelSatiri) => [m.model, m.alt].filter(Boolean).join(" · ");
 
-export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number; ad: string }[]; tipler: { id: number; ad: string }[]; maliyetGorur: boolean }) {
+export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number; ad: string }[]; tipler: { id: number; ad: string }[]; maliyetGorur: boolean; efatura?: string }) {
   const dosyaRef = useRef<HTMLInputElement>(null);
   const [dosyalar, setDosyalar] = useState<File[]>([]);
   const [onizleme, setOnizleme] = useState<Onizleme | null>(null);
@@ -55,6 +56,11 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
       setAlinacak(Object.fromEntries(o.satirlar.map((x) => [x.sase, !x.stoktaVar])));
     });
   };
+
+  // Gelen e-faturalar listesinden gelindiyse fatura kendiliğinden yüklenir
+  useEffect(() => {
+    if (p.efatura) gelenFaturaDosyasi(p.efatura).then((f) => oku([f]), (e: Error) => setHata(e.message));
+  }, [p.efatura]);
 
   const secilenler = onizleme?.satirlar.filter((x) => alinacak[x.sase] && !x.stoktaVar) ?? [];
   const modelsiz = secilenler.filter((x) => !secim[x.sase]);

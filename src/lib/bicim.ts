@@ -30,9 +30,11 @@ export const ROL_AD: Record<string, string> = { YONETICI: "Yönetici", SATIS: "S
 export const KONDISYON_AD: Record<string, string> = { SIFIR: "Sıfır", IKINCI_EL: "2. el", KONSINYE: "Konsinye" };
 export const ARAC_DURUM_AD: Record<string, string> = { STOKTA: "Stokta", REZERVE: "Rezerve", SATILDI: "Satıldı", IADE: "İade" };
 export const SATIS_DURUM_AD: Record<string, string> = { TASLAK: "Taslak", KAYITLI: "Kayıtlı", FATURALANDI: "Faturalandı", IPTAL: "İptal", IADE: "İade edildi" };
+/** Fişli satış da FATURALANDI durumundadır; ekranda fişi yazılır */
+export const satisDurumAd = (s: { durum: string; fisTarihi: Date | null }) => (s.durum === "FATURALANDI" && s.fisTarihi ? "Fiş verildi" : SATIS_DURUM_AD[s.durum]);
 export const ODEME_AD: Record<string, string> = { HAVALE: "Havale/EFT", KART: "Kredi kartı", NAKIT: "Nakit", SENET: "Senet", CEK: "Çek", DIGER: "Diğer" };
 export const URUN_TUR_AD: Record<string, string> = { YEDEK_PARCA: "Yedek parça", AKSESUAR: "Aksesuar", HIZMET: "Hizmet", DIGER: "Diğer", ARAC: "Araç" };
-export const STOK_HAREKET_AD: Record<string, string> = { ACILIS: "Açılış", ALIS: "Giriş", SATIS: "Satış", IADE: "İade", SAYIM: "Sayım farkı", CIKIS: "Çıkış", IPTAL: "Satış iptali" };
+export const STOK_HAREKET_AD: Record<string, string> = { ACILIS: "Açılış", ALIS: "Giriş", SATIS: "Satış", IADE: "İade", SAYIM: "Sayım farkı", CIKIS: "Çıkış", IPTAL: "İptal", SERVIS: "Servis", ALIS_IADE: "Tedarikçiye iade" };
 /** 1,5 · 12 · 0,125 gibi miktar yazımı */
 export const miktar = (v: Sayisal) => Number(v ?? 0).toLocaleString("tr-TR", { maximumFractionDigits: 3 });
 export const TESCIL_AD: Record<string, string> = { TESCILSIZ: "Tescilsiz", BASVURUDA: "Başvuruda", TESCILLI: "Tescilli" };

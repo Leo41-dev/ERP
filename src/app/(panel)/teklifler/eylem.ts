@@ -1,28 +1,30 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { teklifDogrula } from "@/lib/dogrulama/teklif";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { teklifHesapla } from "@/lib/satis/hesap";
+import { surecNotu, surecSuzgeci } from "@/lib/akis";
+import { belgeNoAl } from "@/lib/belgeSeri";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type TeklifDurumu = { hatalar?: Hatalar; genel?: string } | undefined;
+export type TeklifDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
-const ROLLER = ["SATIS", "MUHASEBE", "SERVIS"] as const;
 
 async function teklifGetir(k: OturumKullanici, id: number) {
   const t = await db.teklif.findUnique({ where: { id } });
   if (!t) throw new Error("Teklif bulunamadı.");
-  if (k.rol === "SATIS" && t.saticiId !== k.id) throw new Error("Bu teklif üzerinde yetkiniz yok.");
+  if (kendiDisi(k, t.saticiId)) throw new Error("Bu teklif üzerinde yetkiniz yok.");
   return t;
 }
 
 /** teklifId verilirse açık teklif güncellenir, yoksa yeni teklif açılır. */
 export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, form: FormData): Promise<TeklifDurumu> {
-  const k = await yetkiIste(...ROLLER);
+  const k = await yetkiIste("teklif");
   if (teklifId) {
     const t = await teklifGetir(k, teklifId);
     if (t.durum !== "ACIK") return { genel: "Yalnızca açık teklif düzenlenebilir." };
@@ -39,6 +41,9 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
     : v.telefon
       ? await db.cari.findFirst({ where: { telefon: v.telefon }, orderBy: { id: "asc" } })
       : null;
+  const istenen = teklifId ? null : Number(form.get("surecId")) || null;
+  const surec = istenen ? await db.surec.findFirst({ where: { id: istenen, durum: "ACIK", ...surecSuzgeci(k) }, select: { id: true } }) : null;
+  if (istenen && !surec) return { genel: "Bu teklifin bağlanacağı süreç kapalı ya da üzerinde yetkiniz yok." };
   const hs = teklifHesapla(v.kalemler);
   const firmaId = v.firmaId ?? (await db.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } }))?.id ?? null;
   const veri = {
@@ -73,17 +78,23 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
       await tx.teklifKalemi.deleteMany({ where: { teklifId } });
       id = (await tx.teklif.update({ where: { id: teklifId }, data: { ...veri, kalemler: { create: kalemler } } })).id;
     } else {
-      id = (await tx.teklif.create({ data: { ...veri, saticiId: k.id, kalemler: { create: kalemler } } })).id;
+      const y = await tx.teklif.create({ data: { belgeNo: await belgeNoAl(tx, "TEKLIF"), ...veri, surecId: surec?.id, saticiId: k.id, kalemler: { create: kalemler } } });
+      id = y.id;
+      if (surec) await surecNotu(tx, surec.id, k.adSoyad, `Teklif ${y.belgeNo ?? y.teklifNo} verildi`);
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: teklifId ? "GUNCELLE" : "TEKLIF", tablo: "Teklif", kayitId: String(id), detay: { tutar: hs.genelToplam } } });
     return id;
   });
   revalidatePath("/teklifler");
-  redirect(`/teklifler/${id}`);
+  revalidatePath("/akis", "layout");
+  return tamamla(form, `/teklifler/${id}`, {
+    mesaj: "Teklif kaydedildi.",
+    baglantilar: [{ ad: "Yazdır / PDF", href: `/yazdir/teklif/${id}`, yeniSekme: true }, ...(teklifId ? [] : [{ ad: "Teklifi aç", href: `/teklifler/${id}` }])],
+  });
 }
 
 export async function teklifReddet(id: number, _: TeklifDurumu, form: FormData): Promise<TeklifDurumu> {
-  const k = await yetkiIste(...ROLLER);
+  const k = await yetkiIste("teklif");
   const neden = String(form.get("neden") ?? "").trim();
   if (!neden) return { genel: "Ret nedeni yazılmalı (fiyat, başka bayi, vazgeçti...)." };
   const t = await teklifGetir(k, id);
@@ -95,7 +106,7 @@ export async function teklifReddet(id: number, _: TeklifDurumu, form: FormData):
 }
 
 export async function teklifYenidenAc(id: number) {
-  const k = await yetkiIste(...ROLLER);
+  const k = await yetkiIste("teklif");
   const t = await teklifGetir(k, id);
   if (t.durum !== "RET") return;
   await db.teklif.update({ where: { id }, data: { durum: "ACIK", retNedeni: null } });

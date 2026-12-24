@@ -2,13 +2,15 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type HesapTur, type ParaBirimi } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { belgeNoAl } from "@/lib/belgeSeri";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type FinansDurum = { hatalar?: Hatalar; genel?: string; tamam?: string } | undefined;
+export type FinansDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 const metin = (f: FormData, a: string) => String(f.get(a) ?? "").trim();
@@ -18,7 +20,7 @@ const gun = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00
 
 /** Kasa, banka hesabı, POS ya da kredi kartı tanımı */
 export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData): Promise<FinansDurum> {
-  const k = await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("finans.islem");
   const h: Hatalar = {};
   const ad = metin(f, "ad");
   const tur = TURLER.find((x) => x === metin(f, "tur"));
@@ -48,8 +50,8 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
   }
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "FinansHesabi", kayitId: String(yeniId) } });
   revalidatePath("/finans", "layout");
-  if (!id) redirect(`/finans/${yeniId}`);
-  return { tamam: "Kaydedildi." };
+  if (!id) return tamamla(f, `/finans/${yeniId}`, { mesaj: `${ad} hesabı açıldı.`, baglantilar: [{ ad: "Hesabı aç", href: `/finans/${yeniId}` }] });
+  return f.get("pencere") === "1" ? { bitti: { mesaj: `${ad} kaydedildi.` } } : { tamam: "Kaydedildi." };
 }
 
 /**
@@ -58,7 +60,7 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
  * Müşteriden satış tahsilatı için Tahsilat ekranı kullanılır (makbuz ve satış eşlemesi orada).
  */
 export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<FinansDurum> {
-  const k = await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("finans.islem");
   const h: Hatalar = {};
   const tur = metin(f, "tur");
   const hesapId = Number(f.get("hesapId"));
@@ -86,14 +88,16 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   if (Object.keys(h).length) return { hatalar: h };
 
   const t = tarih!.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10) ? new Date() : new Date(tarih!.getTime() + 12 * 3_600_000);
-  await db.$transaction(async (tx) => {
+  const hareketId = await db.$transaction(async (tx) => {
+    let hareketId: number | null = null;
     if (tur === "VIRMAN") {
       const virmanNo = randomUUID();
       const ortak = { tarih: t, aciklama: aciklama ?? "Virman", belgeNo, virmanNo, kaynak: "VIRMAN" as const, kaydeden: k.adSoyad };
       await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(tutar!) } });
       await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(tutar!) } });
     } else {
-      const x = await tx.hesapHareketi.create({ data: { hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
+      const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
+      hareketId = x.id;
       if (cari) {
         await tx.cariHareket.create({
           data: { cariId: cari.id, tarih: t, [tur === "GIRIS" ? "alacak" : "borc"]: dec(tutar!), aciklama: `${tur === "GIRIS" ? "Hesaba giriş" : "Hesaptan ödeme"} (${hesap!.ad})${aciklama ? `: ${aciklama}` : ""}`, hesapHareketiId: x.id },
@@ -101,10 +105,14 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
       }
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hesapId), detay: { tutar, hedefId, cariId, kategoriId } } });
+    return hareketId;
   });
   revalidatePath("/finans", "layout");
   if (cari) revalidatePath(`/musteriler/${cari.id}`);
-  redirect(`/finans/${hesapId}?kayit=1`);
+  return tamamla(f, `/finans/${hesapId}?kayit=1`, {
+    mesaj: `${tur === "VIRMAN" ? "Virman" : cari ? cari.unvan : tur === "GIRIS" ? "Giriş" : "Çıkış"}: ${tl(tutar)} kaydedildi.`,
+    baglantilar: cari && tur === "CIKIS" ? [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?id=${hareketId}`, yeniSekme: true }] : [{ ad: "Hesap dökümü", href: `/finans/${hesapId}` }],
+  });
 }
 
 /**
@@ -112,7 +120,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
  * Tahsilat ve iade ödemesinden gelen hareketler kendi ekranlarından iptal edilir.
  */
 export async function hareketIptal(id: number, neden: string): Promise<{ hata?: string }> {
-  const k = await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("finans.islem");
   neden = neden.trim();
   if (!neden) return { hata: "İptal nedeni yazılmalı." };
   const x = await db.hesapHareketi.findUnique({ where: { id }, include: { cariHareket: true, hesap: { select: { ad: true } } } });

@@ -1,15 +1,18 @@
 "use server";
 import { Prisma, type KategoriTur, type OdemeYontem, type Rol } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { BELGE_AYARLARI, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
 import { sifreKurali, sifreOzetle } from "@/lib/sifre";
 import { vergiDegerOku, type VergiHesapTuru } from "@/lib/vergiHesap";
+import type { BelgeTur } from "@prisma/client";
+import { belgeNoBicimle, seriDogrula } from "@/lib/belgeSeriHesap";
+import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type AyarDurum = { hata?: string; tamam?: string } | undefined;
+export type AyarDurum = { bitti?: Bitti; hata?: string; tamam?: string } | undefined;
 
 const ROLLER: Rol[] = ["YONETICI", "SATIS", "DEPO", "SERVIS", "MUHASEBE"];
 const yazi = (f: FormData, ad: string) => String(f.get(ad) ?? "").replace(/\s+/g, " ").trim();
@@ -27,7 +30,7 @@ function benzersiz(e: unknown, mesaj: string): AyarDurum {
 /* ---------- kullanıcılar ---------- */
 
 export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("kullanici.yonet");
   const kullaniciAdi = yazi(f, "kullaniciAdi").toLocaleLowerCase("tr-TR");
   const adSoyad = yazi(f, "adSoyad");
   const epostaHam = yazi(f, "eposta");
@@ -44,9 +47,16 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
     const h = sifreKurali(sifre);
     if (h) return { hata: h };
   }
+  const hedef = id ? await db.kullanici.findUnique({ where: { id } }) : null;
+  if (id && !hedef) return { hata: "Kullanıcı bulunamadı." };
+  // yönetici her şeye yetkili olduğundan ayrıca yetki tutulmaz; rolün varsayılanıyla aynıysa rol izlenir
+  const secilen = rol === "YONETICI" ? [] : yetkiTemizle(f.getAll("yetki").map(String));
+  const ozelYetki = rol !== "YONETICI" && !rolVarsayilani(rol, secilen);
+  const engel = (hedef && duzenlemeEngeli(k, hedef)) ?? vermeEngeli(k, rol, secilen);
+  if (engel) return { hata: engel };
   if (id === k.id && (rol !== "YONETICI" || !aktif)) return { hata: "Kendi yönetici yetkinizi kaldıramaz veya hesabınızı pasif yapamazsınız." };
 
-  const veri = { kullaniciAdi, adSoyad, eposta, rol, aktif, ...(sifre ? { sifreOzet: await sifreOzetle(sifre), hataliDeneme: 0, kilitBitis: null } : {}) };
+  const veri = { kullaniciAdi, adSoyad, eposta, rol, ozelYetki, yetkiler: ozelYetki ? secilen : [], aktif, ...(sifre ? { sifreOzet: await sifreOzetle(sifre), hataliDeneme: 0, kilitBitis: null } : {}) };
   let kayitId: number;
   try {
     const kayit = id ? await db.kullanici.update({ where: { id }, data: veri }) : await db.kullanici.create({ data: veri });
@@ -57,20 +67,24 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
   // şifre değiştiyse veya hesap pasif olduysa açık oturumlar kapanır
   if (id && (sifre || !aktif)) await db.oturum.deleteMany({ where: { kullaniciId: id } });
   await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Kullanici", kayitId);
-  revalidatePath("/ayarlar/kullanicilar");
-  redirect("/ayarlar/kullanicilar");
+  const once = hedef && hedef.rol !== "YONETICI" ? gecerliYetkiler(hedef) : [];
+  if ((hedef?.rol ?? null) !== rol || once.join() !== secilen.join()) {
+    await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "YETKI", tablo: "Kullanici", kayitId: String(kayitId), detay: { rol, oncekiRol: hedef?.rol ?? null, verilen: secilen.filter((y) => !once.includes(y)), alinan: once.filter((y) => !secilen.includes(y)) } } });
+  }
+  revalidatePath("/", "layout");
+  return tamamla(f, "/ayarlar/kullanicilar", { mesaj: `${adSoyad} kaydedildi.` });
 }
 
 /* ---------- firma ---------- */
 
 export async function firmaKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const id = Number(f.get("id")) || null;
   const unvan = yazi(f, "unvan");
   const vkn = yazi(f, "vkn").replace(/\D/g, "");
   if (!unvan) return { hata: "Unvan gerekli." };
   if (!/^\d{10,11}$/.test(vkn)) return { hata: "VKN 10, TCKN 11 haneli olmalı." };
-  const veri = { unvan, vkn, vergiDairesi: yazi(f, "vergiDairesi") || null, adres: yazi(f, "adres") || null, varsayilan: f.get("varsayilan") === "on" };
+  const veri = { unvan, vkn, vergiDairesi: yazi(f, "vergiDairesi") || null, adres: yazi(f, "adres") || null, telefon: yazi(f, "telefon") || null, eposta: yazi(f, "eposta") || null, varsayilan: f.get("varsayilan") === "on" };
   try {
     const kayit = await db.$transaction(async (tx) => {
       if (veri.varsayilan) await tx.firma.updateMany({ where: { varsayilan: true }, data: { varsayilan: false } });
@@ -87,7 +101,7 @@ export async function firmaKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum>
 /* ---------- basit tanımlar ---------- */
 
 export async function konumEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = yazi(f, "ad");
   if (!ad) return { hata: "Konum adı gerekli." };
   try {
@@ -101,7 +115,7 @@ export async function konumEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
 }
 
 export async function otvEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const n = sayi(f.get("oran"));
   if (n === null || n < 0 || n > 100) return { hata: "Oranı yüzde olarak girin (0-100)." };
   try {
@@ -115,7 +129,7 @@ export async function otvEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
 }
 
 export async function kdvEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const n = sayi(f.get("oran"));
   if (n === null || n < 0 || n > 100) return { hata: "Oranı yüzde olarak girin (0-100)." };
   try {
@@ -133,7 +147,7 @@ export async function kdvEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
 const HESAPLAR: VergiHesapTuru[] = ["YUZDE", "BIRIM_TUTAR", "SABIT_TUTAR", "KDV_TEVKIFAT"];
 
 export async function vergiTanimKaydet(id: number | null, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = yazi(f, "ad");
   const hesap = String(f.get("hesap")) as VergiHesapTuru;
   const yazilan = sayi(f.get("deger"));
@@ -163,7 +177,7 @@ export async function vergiTanimKaydet(id: number | null, _: AyarDurum, f: FormD
 }
 
 export async function maddeEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = yazi(f, "ad");
   if (!ad) return { hata: "Madde gerekli." };
   const son = await db.kontrolMaddesi.aggregate({ _max: { sira: true } });
@@ -178,7 +192,7 @@ export async function maddeEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
 }
 
 export async function tipEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = metin(f.get("ad"));
   if (!ad) return { hata: "Tip adı gerekli." };
   const otv = String(f.get("otv") ?? "");
@@ -193,7 +207,7 @@ export async function tipEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
 }
 
 export async function markaEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = metin(f.get("ad"));
   if (!ad) return { hata: "Marka adı gerekli." };
   try {
@@ -207,7 +221,7 @@ export async function markaEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
 }
 
 export async function modelEkle(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const markaId = Number(f.get("markaId"));
   const model = metin(f.get("model"));
   const altModel = metin(f.get("altModel"));
@@ -231,7 +245,7 @@ const TANIM_AD: Record<UrunTanim, { ad: string; tablo: string }> = { urunGrubu: 
 const tanimAdi = (f: FormData) => yazi(f, "ad").toLocaleUpperCase("tr-TR");
 
 export async function urunTanimEkle(tur: UrunTanim, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = tanimAdi(f);
   if (!ad) return { hata: `${TANIM_AD[tur].ad[0].toLocaleUpperCase("tr-TR")}${TANIM_AD[tur].ad.slice(1)} adı gerekli.` };
   try {
@@ -247,7 +261,7 @@ export async function urunTanimEkle(tur: UrunTanim, _: AyarDurum, f: FormData): 
 
 /** Ad değişikliği bağlı tüm ürünlerde görünür; ürünlerde ad değil tanım kaydı tutulur. */
 export async function urunTanimAdDegistir(tur: UrunTanim, id: number, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = tanimAdi(f);
   if (!ad) return { hata: "Ad boş olamaz." };
   try {
@@ -264,7 +278,7 @@ export async function urunTanimAdDegistir(tur: UrunTanim, id: number, _: AyarDur
 
 /** Konum, ÖTV oranı, kontrol maddesi, ürün grubu ve markası silinmez; pasif yapılır ki eski kayıtlar bozulmasın. */
 export async function aktiflikDegistir(tablo: "finansKategori" | "konum" | "otvOrani" | "kdvOrani" | "vergiTanimi" | "kontrolMaddesi" | UrunTanim, id: number) {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const where = { id };
   let aktif: boolean | undefined;
   if (tablo === "finansKategori") {
@@ -300,7 +314,7 @@ export async function aktiflikDegistir(tablo: "finansKategori" | "konum" | "otvO
 /* ---------- yazdırılan belgeler ---------- */
 
 export async function belgeAyarKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   // her bölüm yalnızca kendi alanlarını gönderir; formda olmayan anahtara dokunulmaz
   for (const anahtar of Object.keys(BELGE_AYARLARI).filter((x) => f.has(x))) {
     const deger = String(f.get(anahtar) ?? "").trim();
@@ -314,7 +328,7 @@ export async function belgeAyarKaydet(_: AyarDurum, f: FormData): Promise<AyarDu
 }
 
 export async function maddeGuncelle(id: number, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = yazi(f, "ad");
   const sira = Number(f.get("sira"));
   if (!ad) return { hata: "Madde boş olamaz." };
@@ -333,7 +347,7 @@ export async function maddeGuncelle(id: number, _: AyarDurum, f: FormData): Prom
 
 /** Ödeme yöntemine göre paranın gireceği varsayılan hesap (boş: hesaba işlenmez) */
 export async function finansVarsayilanKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const yontemler: OdemeYontem[] = ["NAKIT", "KART", "HAVALE", "CEK", "SENET", "DIGER"];
   await db.$transaction(
     yontemler.map((y) => {
@@ -347,7 +361,7 @@ export async function finansVarsayilanKaydet(_: AyarDurum, f: FormData): Promise
 }
 
 export async function finansKategoriEkle(tur: KategoriTur, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const ad = yazi(f, "ad");
   if (!ad) return { hata: "Ad boş olamaz." };
   try {
@@ -358,4 +372,31 @@ export async function finansKategoriEkle(tur: KategoriTur, _: AyarDurum, f: Form
   }
   revalidatePath("/ayarlar", "layout");
   return { tamam: "Eklendi." };
+}
+
+/**
+ * Belge serisi: önek, yıllık sıfırlama, basamak ve son kullanılan numara (eski programdan devam için).
+ * Kaydedilen ayarla üretilecek sıradaki numara zaten kullanılıyorsa reddedilir.
+ */
+export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData): Promise<AyarDurum> {
+  const k = await yetkiIste("ayarlar");
+  const v = { onEk: yazi(f, "onEk").toLocaleUpperCase("tr-TR"), yilli: f.get("yilli") === "on", basamak: Number(f.get("basamak")), sonNo: Number(f.get("sonNo")) };
+  const h = seriDogrula(v);
+  if (Object.keys(h).length) return { hata: Object.values(h).join(" ") };
+  const yil = new Date().getFullYear();
+  const sonraki = belgeNoBicimle(v, yil, v.sonNo + 1);
+  const kullanilmis =
+    tur === "SATIS" ? await db.satis.count({ where: { belgeNo: sonraki } })
+    : tur === "TEKLIF" ? await db.teklif.count({ where: { belgeNo: sonraki } })
+    : tur === "TAHSILAT" ? await db.tahsilat.count({ where: { belgeNo: sonraki } })
+    : tur === "IADE" ? await db.iade.count({ where: { belgeNo: sonraki } })
+    : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
+    : tur === "ALIS_IADE" ? await db.alisIade.count({ where: { belgeNo: sonraki } })
+    : tur === "MAL_KABUL" ? await db.malKabul.count({ where: { belgeNo: sonraki } })
+    : await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } });
+  if (kullanilmis) return { hata: `${sonraki} numarası zaten kullanılmış. Son numarayı büyütün ya da öneki değiştirin.` };
+  await db.belgeSerisi.upsert({ where: { tur }, create: { tur, ...v, yil }, update: { ...v, yil } });
+  await denetim(k.kullaniciAdi, "GUNCELLE", "BelgeSerisi", tur);
+  revalidatePath("/ayarlar", "layout");
+  return { tamam: `Kaydedildi. Sıradaki numara: ${sonraki}` };
 }

@@ -1,0 +1,55 @@
+import Link from "next/link";
+import { Prisma } from "@prisma/client";
+import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { tarih, telefonGoster, tl } from "@/lib/bicim";
+import { db } from "@/lib/db";
+import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
+
+export const metadata = { title: "Cari bakiyeler" };
+
+type Satir = { id: number; unvan: string; telefon: string | null; bakiye: Prisma.Decimal; son: Date };
+
+/** Bakiyesi kapanmamış cariler: bize borçlu olanlar (alacaklarımız) ve bizim borçlu olduklarımız (tedarikçi borçları) */
+export default async function CariBakiyeler({ searchParams }: { searchParams: Promise<{ yon?: string }> }) {
+  const k = await yetkiIste("cari.bakiye");
+  const yon = (await searchParams).yon === "borcumuz" ? "borcumuz" : "alacagimiz";
+  const satirlar = await db.$queryRaw<Satir[]>`
+    SELECT c.id, c.unvan, c.telefon, SUM(h.borc - h.alacak) AS bakiye, MAX(h.tarih) AS son
+    FROM "CariHareket" h JOIN "Cari" c ON c.id = h."cariId"
+    GROUP BY c.id HAVING ABS(SUM(h.borc - h.alacak)) >= 0.01
+    ORDER BY ABS(SUM(h.borc - h.alacak)) DESC`;
+  const liste = satirlar.map((s) => ({ ...s, bakiye: Number(s.bakiye) }));
+  const alacak = liste.filter((s) => s.bakiye > 0);
+  const borc = liste.filter((s) => s.bakiye < 0);
+  const gosterilen = yon === "borcumuz" ? borc : alacak;
+  const sekme = (y: string, ad: string, n: number) => (
+    <Link href={`/finans/cariler?yon=${y}`} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
+  );
+  return (
+    <>
+      <SayfaBaslik baslik="Cari bakiyeler" aciklama="Hesabı kapanmamış cariler. Alacaklarımız müşterilerden tahsil edilecek; borçlarımız tedarikçilere ödenecek (alış faturaları buraya alacak olarak düşer)." />
+      <div className="mb-4 grid grid-cols-3 gap-3">
+        <Kart><p className="text-xs text-zinc-500">Alacağımız (bize borçlu)</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{tl(alacak.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
+        <Kart><p className="text-xs text-zinc-500">Borcumuz (tedarikçilere)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{tl(-borc.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
+        <Kart><p className="text-xs text-zinc-500">Net</p><p className="mt-1 text-lg font-semibold tabular-nums">{tl(liste.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
+      </div>
+      <div className="mb-3 flex gap-2">{sekme("alacagimiz", "Bize borçlular", alacak.length)}{sekme("borcumuz", "Borçlu olduklarımız", borc.length)}</div>
+      <Tablo basliklar={["Cari", "Telefon", "Son hareket", "Bakiye", ""]} bos={!gosterilen.length}>
+        {gosterilen.map((s) => (
+          <tr key={s.id}>
+            <Hucre><Link href={`/musteriler/${s.id}`} className="font-medium hover:underline">{s.unvan}</Link></Hucre>
+            <Hucre>{s.telefon ? telefonGoster(s.telefon) : "-"}</Hucre>
+            <Hucre>{tarih(s.son)}</Hucre>
+            <Hucre className="text-right tabular-nums">{tl(Math.abs(s.bakiye))}</Hucre>
+            <Hucre>
+              {s.bakiye < 0
+                ? yetkiVar(k, "finans.islem") && <Link href={`/finans/hareket?tur=CIKIS&cari=${s.id}&tutar=${Math.abs(s.bakiye).toFixed(2)}`} className="text-sm text-zinc-700 hover:underline">Ödeme yap</Link>
+                : yetkiVar(k, "tahsilat.al") && <Link href={`/tahsilat/yeni?cari=${s.id}`} className="text-sm text-zinc-700 hover:underline">Tahsilat al</Link>}
+            </Hucre>
+          </tr>
+        ))}
+      </Tablo>
+    </>
+  );
+}

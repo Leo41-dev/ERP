@@ -1,0 +1,88 @@
+import ExcelJS from "exceljs";
+import { trKunye } from "../panoHesap";
+import { ozetKolonlari, sagaYasli, tabloSatirlari } from "./hesap";
+import type { Deger, Kolon } from "./tur";
+import type { CalisanRapor } from "./index";
+
+const BICIM: Record<Kolon["tur"], string> = { metin: "@", adet: "#,##0", miktar: "#,##0.###", tl: '#,##0.00 "₺"', tutar: "#,##0.00", yuzde: "0.0%", gun: "#,##0", tarih: "dd.mm.yyyy", zaman: "dd.mm.yyyy hh:mm" };
+const SAAT3 = 3 * 3_600_000;
+
+/** Excel'de saat dilimi yoktur: tarih Türkiye takvimiyle, yüzde kesir olarak yazılır */
+function hucre(d: Deger | undefined, k: Kolon): string | number | Date | null {
+  if (d === null || d === undefined || d === "") return null;
+  if (d instanceof Date) return k.tur === "zaman" ? new Date(d.getTime() + SAAT3) : trKunye(d);
+  if (typeof d === "number") return k.tur === "yuzde" ? d / 100 : d;
+  return d;
+}
+
+const harf = (n: number): string => (n > 26 ? harf(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(65 + ((n - 1) % 26));
+
+/**
+ * İki sayfa: gruplama varsa "Özet" (grup toplamları), her zaman "Veri" (gruplamasız düz liste).
+ * Veri sayfasında toplam satırı ALTTOPLAM formülüdür, Excel'de süzünce kendini yeniler.
+ */
+export async function raporExcel(v: CalisanRapor, kim: string, simdi = new Date()): Promise<Buffer> {
+  const { sonuc: s, rapor: r } = v;
+  const wb = new ExcelJS.Workbook();
+  wb.created = simdi;
+  const ustBilgi = (ws: ExcelJS.Worksheet) => {
+    ws.addRow([r.ad]).font = { bold: true, size: 14 };
+    ws.addRow([[...v.ozet, `${s.satirlar.length.toLocaleString("tr-TR")} kayıt`].join(" · ")]);
+    ws.addRow([`${simdi.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })} · ${kim}`]).font = { color: { argb: "FF71717A" } };
+    ws.addRow([]);
+  };
+  const baslikBicimi = (satir: ExcelJS.Row) => {
+    satir.font = { bold: true };
+    satir.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4E4E7" } }; c.border = { bottom: { style: "thin" } }; });
+  };
+  const sayfa = (ad: string) => wb.addWorksheet(ad, { pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+
+  if (s.gruplar.length) {
+    const ws = sayfa("Özet");
+    const kolonlar = ozetKolonlari(s);
+    ustBilgi(ws);
+    const adlar = v.grupAdlari;
+    const h = ws.addRow([...adlar, "Kayıt", ...kolonlar.map((k) => k.ad + (k.top === "ort" ? " (ort.)" : "")), "Pay"]);
+    baslikBicimi(h);
+    let ust = "";
+    for (const x of tabloSatirlari(s, true)) {
+      if (x.t !== "grup") continue;
+      if (x.duzey === 0) ust = x.g.ad;
+      const satir = ws.addRow([...(adlar.length === 2 ? [ust, x.duzey === 1 ? x.g.ad : "Toplam"] : [x.g.ad]), x.g.adet, ...kolonlar.map((k) => hucre(x.g.toplam[k.a], k)), x.g.pay === null ? null : x.g.pay / 100]);
+      if (adlar.length === 2 && x.duzey === 0) satir.font = { bold: true };
+    }
+    ws.addRow(["Genel toplam", ...(adlar.length === 2 ? [null] : []), s.satirlar.length, ...kolonlar.map((k) => hucre(s.toplam[k.a], k))]).font = { bold: true };
+    const n = adlar.length;
+    ws.columns.forEach((c, i) => {
+      c.width = i < n ? 30 : 17;
+      const k = kolonlar[i - n - 1];
+      if (i >= n) c.numFmt = i === n ? BICIM.adet : k ? BICIM[k.tur] : BICIM.yuzde;
+    });
+    ws.views = [{ state: "frozen", ySplit: 5 }];
+  }
+
+  const ws = sayfa("Veri");
+  ustBilgi(ws);
+  const kolonlar = s.gorunen;
+  const son = 6 + s.satirlar.length;
+  const toplamli = s.satirlar.length > 0 && !s.karisikPara && kolonlar.some((k) => k.top && !k.oran);
+  // toplam başlığın üstünde durur ki süzme ve sıralama ona dokunmasın
+  const toplamSatiri = ws.addRow(kolonlar.map((k, i) => {
+    if (!toplamli) return null;
+    if (k.top && !k.oran) return { formula: `SUBTOTAL(${k.top === "ort" ? 101 : 109},${harf(i + 1)}7:${harf(i + 1)}${son})`, result: s.toplam[k.a] ?? 0 };
+    return i === 0 ? "Toplam (süzülen)" : null;
+  }));
+  toplamSatiri.font = { bold: true };
+  baslikBicimi(ws.addRow(kolonlar.map((k) => k.ad)));
+  for (const x of s.satirlar) ws.addRow(kolonlar.map((k) => hucre(x[k.a], k)));
+  kolonlar.forEach((k, i) => {
+    const c = ws.getColumn(i + 1);
+    c.numFmt = BICIM[k.tur];
+    // genişlik içeriğe göre, ilk 200 satıra bakılarak
+    const enUzun = k.tur === "metin" ? Math.max(k.ad.length, ...s.satirlar.slice(0, 200).map((x) => String(x[k.a] ?? "").length)) : sagaYasli(k) ? 14 : k.tur === "zaman" ? 16 : 11;
+    c.width = Math.min(48, Math.max(enUzun, k.ad.length) + 3);
+  });
+  ws.views = [{ state: "frozen", ySplit: 6, xSplit: 1 }];
+  if (kolonlar.length) ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: Math.max(6, son), column: kolonlar.length } };
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}

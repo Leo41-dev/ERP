@@ -87,7 +87,7 @@ export async function hesapDokumu(hesapId: number, bas: Date | null, bit: Date |
   const hareketler = await db.hesapHareketi.findMany({
     where: { hesapId, tarih: { ...(bas ? { gte: bas } : {}), ...(bit ? { lt: bit } : {}) } },
     orderBy: [{ tarih: "asc" }, { id: "asc" }],
-    include: { kategori: true, cari: { select: { id: true, unvan: true } }, tahsilat: { select: { satisId: true, yontem: true } }, geriOdeme: { select: { iade: { select: { satisId: true, iadeNo: true } } } } },
+    include: { kategori: true, cari: { select: { id: true, unvan: true } }, tahsilat: { select: { satisId: true, yontem: true } }, geriOdeme: { select: { iade: { select: { satisId: true, iadeNo: true, belgeNo: true } } } } },
   });
   const satirlar = hareketler.map((x) => {
     if (!x.iptalZamani) bakiye += Number(x.giris) - Number(x.cikis);

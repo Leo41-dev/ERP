@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BaglantiButon, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
+import { BaglantiButon, Etiket, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
@@ -7,8 +7,8 @@ import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 export const metadata = { title: "Stok girişleri" };
 
 export default async function Girisler() {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
-  const maliyet = maliyetGorur(k) || k.rol === "DEPO";
+  const k = await yetkiIste("stok.giris");
+  const maliyet = maliyetGorur(k);
   const girisler = await db.stokGiris.findMany({ orderBy: { id: "desc" }, take: 200, include: { tedarikci: { select: { unvan: true } }, _count: { select: { kalemler: true } } } });
   return (
     <>
@@ -21,7 +21,7 @@ export default async function Girisler() {
             <Hucre>{g.tedarikci?.unvan ?? "-"}</Hucre>
             <Hucre>{g.faturaNo ?? "-"}</Hucre>
             <Hucre>{g._count.kalemler}</Hucre>
-            <Hucre>{g.kaynak === "XML" ? "E-fatura" : "Elle"}</Hucre>
+            <Hucre>{g.iptalZamani ? <Etiket renk="kirmizi">İptal</Etiket> : g.kaynak === "XML" ? "E-fatura" : "Elle"}</Hucre>
             {maliyet && <Hucre className="text-right tabular-nums">{tl(g.genelToplam)}</Hucre>}
             <Hucre className="text-zinc-500">{g.kaydeden}</Hucre>
           </tr>

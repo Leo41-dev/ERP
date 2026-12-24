@@ -1,6 +1,6 @@
 "use client";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { sifirlamadan } from "@/components/form";
-import { useActionState } from "react";
 import type { Cari } from "@prisma/client";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import type { CariDurum } from "./eylem";
@@ -8,12 +8,13 @@ import type { CariDurum } from "./eylem";
 type Eylem = (d: CariDurum, f: FormData) => Promise<CariDurum>;
 
 export function CariFormu({ eylem, cari }: { eylem: Eylem; cari?: Cari }) {
-  const [durum, gonder, bekliyor] = useActionState(eylem, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const tarih = cari?.dogumTarihi ? cari.dogumTarihi.toISOString().slice(0, 10) : "";
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={durum?.genel} />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
       <Kart baslik="Kimlik">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Ad soyad / ünvan" hata={h.unvan} className="md:col-span-2">
@@ -66,10 +67,11 @@ export function CariFormu({ eylem, cari }: { eylem: Eylem; cari?: Cari }) {
           <label className="flex items-center gap-2"><input type="checkbox" name="kvkkOnay" defaultChecked={cari?.kvkkOnay} /> KVKK aydınlatma onayı alındı</label>
         </div>
       </Kart>
+      </div>
       <Kart baslik="Not">
         <MetinAlani name="not" defaultValue={cari?.not ?? ""} />
       </Kart>
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt>
     </form>
   );
 }

@@ -16,6 +16,10 @@ export type HareketGirdisi = {
   iadeId?: number;
   stokGirisId?: number;
   sayimId?: number;
+  servisId?: number;
+  servisKalemiId?: number;
+  malKabulId?: number;
+  alisIadeId?: number;
   aciklama?: string | null;
   kaydeden?: string;
 };
@@ -49,6 +53,10 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
       iadeId: h.iadeId,
       stokGirisId: h.stokGirisId,
       sayimId: h.sayimId,
+      servisId: h.servisId,
+      servisKalemiId: h.servisKalemiId,
+      malKabulId: h.malKabulId,
+      alisIadeId: h.alisIadeId,
       aciklama: h.aciklama ?? null,
       kaydeden: h.kaydeden,
     },

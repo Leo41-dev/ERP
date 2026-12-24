@@ -3,28 +3,32 @@ import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/compon
 import { ODEME_AD, tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
-import { yetkiIste } from "@/lib/oturum";
+import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { SenetTahsilButonu, TahsilatIptalButonu } from "./Islemler";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function Tahsilat({ searchParams }: { searchParams: Promise<{ makbuz?: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("tahsilat.al");
   const makbuz = (await searchParams).makbuz;
-  const muhasebe = k.rol === "YONETICI" || k.rol === "MUHASEBE";
-  const kendi = k.rol === "SATIS" ? { saticiId: k.id } : {};
+  const yonet = yetkiVar(k, "tahsilat.yonet");
+  const bakiye = cariBakiyeGorur(k);
+  const kendi = yalnizKendi(k);
   const bugun = new Date(new Date().toISOString().slice(0, 10));
   const [portfoy, acik, borclu, son] = await Promise.all([
     db.tahsilat.findMany({
-      where: { yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null },
+      // portföyün tamamı yalnız yetkiliye; diğerleri kendi aldıkları senet ve çekleri görür
+      where: { yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null, ...(yonet ? {} : { kaydeden: k.adSoyad }) },
       orderBy: { vade: "asc" },
-      include: { cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true } } },
+      include: { cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
     acikSatislar(kendi),
-    muhasebe ? borcluCariler() : Promise.resolve([]),
+    bakiye ? borcluCariler() : Promise.resolve([]),
     db.tahsilat.findMany({
-      where: k.rol === "SATIS" ? { kaydeden: k.adSoyad } : {},
+      where: yetkiVar(k, "satis.tumu") ? {} : { kaydeden: k.adSoyad },
       orderBy: { id: "desc" },
       take: 30,
-      include: { cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true } } },
+      include: { cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
   ]);
   const vadesiGecen = portfoy.filter((t) => t.vade && t.vade < bugun);
@@ -49,27 +53,13 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         <Kart><p className="text-xs text-zinc-500">Vadesi geçen</p><p className={`mt-1 text-xl font-semibold ${vadesiGecen.length ? "text-red-600" : ""}`}>{vadesiGecen.length} · {tl(vadesiGecen.reduce((t, s) => t + Number(s.tutar), 0))}</p></Kart>
       </div>
 
-      <h2 className="mb-2 text-sm font-semibold">Senet ve çek portföyü</h2>
-      <Tablo basliklar={["Vade", "Tür", "Müşteri", "Telefon", "Tutar", "Satış", "Açıklama", ""]} bos={!portfoy.length}>
-        {portfoy.map((t) => (
-          <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
-            <Hucre>{tarih(t.vade)}{t.vade && t.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
-            <Hucre>{ODEME_AD[t.yontem]}</Hucre>
-            <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
-            <Hucre>{telefonGoster(t.cari.telefon)}</Hucre>
-            <Hucre>{tl(t.tutar)}</Hucre>
-            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{t.satis.formNo}</Link> : "-"}</Hucre>
-            <Hucre className="max-w-48 truncate">{t.aciklama ?? "-"}</Hucre>
-            <Hucre>{muhasebe && <SenetTahsilButonu id={t.id} />}</Hucre>
-          </tr>
-        ))}
-      </Tablo>
-
-      <h2 className="mb-2 mt-8 text-sm font-semibold">Ödemesi kalan satışlar</h2>
+      <div className="grid items-start gap-x-6 2xl:grid-cols-2">
+      <div className="min-w-0">
+      <h2 className="mb-2 text-sm font-semibold">Ödemesi kalan satışlar</h2>
       <Tablo basliklar={["Satış", "Tarih", "Müşteri", "Tutar", "Tahsil edilen", "Kalan", ""]} bos={!acik.length}>
         {acik.map((s) => (
           <tr key={s.id}>
-            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{s.formNo}</Link></Hucre>
+            <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre><Link href={`/musteriler/${s.cariId}`} className="hover:underline">{s.unvan}</Link></Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>
@@ -80,9 +70,27 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         ))}
       </Tablo>
 
-      {muhasebe && (
+      <h2 className="mb-2 mt-6 text-sm font-semibold">Senet ve çek portföyü</h2>
+      <Tablo basliklar={["Vade", "Tür", "Müşteri", "Telefon", "Tutar", "Satış", "Açıklama", ""]} bos={!portfoy.length}>
+        {portfoy.map((t) => (
+          <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
+            <Hucre>{tarih(t.vade)}{t.vade && t.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
+            <Hucre>{ODEME_AD[t.yontem]}</Hucre>
+            <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
+            <Hucre>{telefonGoster(t.cari.telefon)}</Hucre>
+            <Hucre>{tl(t.tutar)}</Hucre>
+            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
+            <Hucre className="max-w-48 truncate">{t.aciklama ?? "-"}</Hucre>
+            <Hucre>{yonet && <SenetTahsilButonu id={t.id} />}</Hucre>
+          </tr>
+        ))}
+      </Tablo>
+
+      </div>
+      <div className="min-w-0 max-2xl:mt-6">
+      {bakiye && (
         <>
-          <h2 className="mb-2 mt-8 text-sm font-semibold">Borçlu müşteriler (cari bakiye)</h2>
+          <h2 className="mb-2 text-sm font-semibold">Borçlu müşteriler (cari bakiye)</h2>
           <Tablo basliklar={["Müşteri", "Telefon", "Bakiye", "Son hareket"]} bos={!borclu.length}>
             {borclu.map((c) => (
               <tr key={c.id}>
@@ -96,7 +104,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         </>
       )}
 
-      <h2 className="mb-2 mt-8 text-sm font-semibold">Son tahsilatlar</h2>
+      <h2 className={`mb-2 text-sm font-semibold ${bakiye ? "mt-6" : ""}`}>Son tahsilatlar</h2>
       <Tablo basliklar={["Zaman", "Müşteri", "Yöntem", "Tutar", "Satış", "Kaydeden", ""]} bos={!son.length}>
         {son.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
@@ -104,13 +112,13 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
             <Hucre>{ODEME_AD[t.yontem]}{t.taksit ? ` · ${t.taksit} taksit` : ""}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
-            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{t.satis.formNo}</Link> : "-"}</Hucre>
+            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
             <Hucre>{t.kaydeden ?? "-"}</Hucre>
             <Hucre>
               {!t.iptalZamani && (
                 <span className="flex gap-3">
                   <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>
-                  {muhasebe && <TahsilatIptalButonu id={t.id} />}
+                  {yonet && <TahsilatIptalButonu id={t.id} />}
                 </span>
               )}
               {t.iptalZamani && <span className="text-xs no-underline">İptal: {t.iptalNedeni}</span>}
@@ -118,6 +126,8 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           </tr>
         ))}
       </Tablo>
+      </div>
+      </div>
     </>
   );
 }

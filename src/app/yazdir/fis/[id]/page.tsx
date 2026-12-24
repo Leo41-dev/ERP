@@ -3,19 +3,21 @@ import { ODEME_AD, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { FisSecenek } from "./FisSecenek";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Satış fişi" };
 
 const cizgi = "border-t border-dashed border-zinc-500 my-1.5";
 
 export default async function Fis({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
-    ? await db.satis.findUnique({ where: { id }, include: { firma: true, cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { orderBy: { tarih: "asc" } } } })
+    ? await db.satis.findUnique({ where: { id }, include: { firma: true, cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { orderBy: { tarih: "asc" } } } })
     : null;
-  if (!s || (k.rol === "SATIS" && s.saticiId !== k.id)) notFound();
+  if (!s || (kendiDisi(k, s.saticiId))) notFound();
   const [ayar, varsayilan] = await Promise.all([belgeAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
   const firma = s.firma ?? varsayilan;
   const perakende = !s.cari.tckn && !s.cari.vkn && !s.cari.telefon;
@@ -52,7 +54,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
         </div>
         <div className={cizgi} />
         <p className="text-center font-bold">{ayar["belge.fisBaslik"]}{s.durum === "IPTAL" ? " · İPTAL" : ""}</p>
-        <div className="flex justify-between"><span>No: {s.formNo}</span><span>{tarihSaat(s.tarih)}</span></div>
+        <div className="flex justify-between"><span>No: {belgeNoGoster(s.belgeNo, s.formNo)}</span><span>{tarihSaat(s.tarih)}</span></div>
         {!perakende && (
           <>
             <p>Müşteri: {s.cari.unvan}</p>
@@ -66,6 +68,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
               <tr key={x.id} className="align-top">
                 <td className="pb-1">
                   <div>{x.aciklama}</div>
+                  {x.arac && <div>Şase: {x.arac.sase}</div>}
                   <div className="text-zinc-600">{Number(x.miktar).toLocaleString("tr-TR")} x {tl(Number(x.tutar) / Number(x.miktar))} · KDV {yuzde(x.kdvOrani)}</div>
                 </td>
                 <td className="whitespace-nowrap pb-1 pl-2 text-right">{tl(x.tutar)}</td>
@@ -97,7 +100,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
         <div className={cizgi} />
         <p>Satış: {s.satici?.adSoyad ?? "-"}</p>
         {s.tahsilatlar.some((t) => t.yontem === "KART") && <p className="mt-6 border-t border-zinc-500 pt-0.5 text-center">Müşteri imzası</p>}
-        <p className="mt-2 whitespace-pre-line text-center text-[0.9em]">{ayar["belge.fisNotu"]}</p>
+        <p className="mt-2 whitespace-pre-line text-center text-[0.9em]">{ayar[s.fisTarihi ? "belge.fisliNotu" : "belge.fisNotu"]}</p>
       </FisSecenek>
     </main>
   );

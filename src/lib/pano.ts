@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { acikSatislar } from "./cari";
 import { para } from "./normalize";
+import { kalemIadeleri } from "./rapor/kaynak/ortak";
 import { donemAraligi, gunFarki, hedefHesapla, trKunye, type Donem } from "./panoHesap";
 
 export { donemAraligi, type Donem };
@@ -23,7 +24,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
       where: { durum: { in: [...GECERLI] }, tarih: { gte: o.bas, lt: o.bit }, ...kendi },
       include: {
         satici: { select: { id: true, adSoyad: true } },
-        iadeler: { select: { tutar: true } },
+        iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } },
         kalemler: { include: { arac: { include: { model: { include: { marka: true } }, maliyetler: { select: { tutar: true } } } } } },
       },
       orderBy: { tarih: "asc" },
@@ -41,14 +42,14 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     // hedef için son 3 tam ayın satışları
     db.satis.findMany({
       where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: ucAyOnce, lt: buAyBasi }, ...kendi },
-      select: { saticiId: true, tur: true, genelToplam: true, iadeler: { select: { tutar: true } } },
+      select: { saticiId: true, kalemler: { where: { aracId: { not: null } }, select: { id: true } }, genelToplam: true, iadeler: { select: { tutar: true } } },
     }),
     db.satisHedefi.findMany({ where: { ay: new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 7), ...(o.saticiId ? { kullaniciId: o.saticiId } : {}) } }),
     db.kullanici.findMany({ where: { aktif: true, rol: "SATIS", ...(o.saticiId ? { id: o.saticiId } : {}) }, select: { id: true, adSoyad: true } }),
     // hedef ilerlemesi dönem filtresinden bağımsız, bu ayın satışlarıyla
     db.satis.findMany({
       where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: buAyBasi }, ...kendi },
-      select: { saticiId: true, tur: true, genelToplam: true, iadeler: { select: { tutar: true } } },
+      select: { saticiId: true, kalemler: { where: { aracId: { not: null } }, select: { id: true } }, genelToplam: true, iadeler: { select: { tutar: true } } },
     }),
   ]);
 
@@ -58,7 +59,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
   const markalar = new Map<string, Grup>();
   const personel = new Map<string, Grup & { id: number | null; hizliCiro: number }>();
   const gunluk = new Map<string, { ciro: number; adet: number }>();
-  const dusukMarjlar: { id: number; formNo: number; ad: string; ciro: number; kar: number; marj: number }[] = [];
+  const dusukMarjlar: { id: number; formNo: number; belgeNo: string | null; ad: string; ciro: number; kar: number; marj: number }[] = [];
   let ciro = 0, aracCiro = 0, hizliCiro = 0, aracAdet = 0, hizliAdet = 0, kar = 0, maliyetliCiro = 0;
 
   for (const s of satislar) {
@@ -71,22 +72,27 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     const p = personel.get(String(s.saticiId)) ?? { ad: s.satici?.adSoyad ?? "-", id: s.saticiId, adet: 0, ciro: 0, kar: 0, sureToplam: 0, sureAdet: 0, hizliCiro: 0 };
     personel.set(String(s.saticiId), p);
     p.ciro += net;
-    if (s.tur === "HIZLI") {
-      hizliCiro += net; hizliAdet++; p.hizliCiro += net;
-    } else {
-      aracCiro += net; aracAdet++; g.adet++; p.adet++;
-      const a = s.kalemler.find((x) => x.arac)?.arac;
-      const mal = a?.maliyetler.reduce((t, m) => t + Number(m.tutar), 0) ?? 0;
-      const k = mal > 0 ? net - mal : 0;
-      const mg = grup(markalar, a?.model ? [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" ") : "Modelsiz");
-      mg.adet++; mg.ciro += net;
+    // aynı satışta araç ve parça olabilir: araç satırları araç cirosuna, kalanı araç dışı ciroya yazılır
+    const iadeler = kalemIadeleri(s.iadeler);
+    const araclar = s.kalemler.flatMap((x) => {
+      const n = para(Number(x.tutar) - (iadeler.get(x.id)?.tutar ?? 0));
+      return x.arac && n >= 0.01 ? [{ a: x.arac, n }] : [];
+    });
+    const digerNet = para(net - araclar.reduce((t, x) => t + x.n, 0));
+    if (digerNet >= 0.01) { hizliCiro += digerNet; hizliAdet++; p.hizliCiro += digerNet; }
+    for (const { a, n } of araclar) {
+      aracCiro += n; aracAdet++; g.adet++; p.adet++;
+      const mal = a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0);
+      const k = mal > 0 ? n - mal : 0;
+      const mg = grup(markalar, a.model ? [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" ") : "Modelsiz");
+      mg.adet++; mg.ciro += n;
       if (mal > 0) {
-        kar += k; maliyetliCiro += net; mg.kar += k; p.kar += k;
-        const marj = (k / net) * 100;
-        if (marj < o.dusukMarj) dusukMarjlar.push({ id: s.id, formNo: s.formNo, ad: mg.ad, ciro: net, kar: k, marj });
+        kar += k; maliyetliCiro += n; mg.kar += k; p.kar += k;
+        const marj = (k / n) * 100;
+        if (marj < o.dusukMarj) dusukMarjlar.push({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, ad: mg.ad, ciro: n, kar: k, marj });
       }
-      const gelis = a?.gelisTarihi ?? a?.olusturma;
-      if (gelis) { const sure = gunFarki(gelis, s.tarih); mg.sureToplam += sure; mg.sureAdet++; p.sureToplam += sure; p.sureAdet++; }
+      const sure = gunFarki(a.gelisTarihi ?? a.olusturma, s.tarih);
+      mg.sureToplam += sure; mg.sureAdet++; p.sureToplam += sure; p.sureAdet++;
     }
     gunluk.set(gun, g);
   }
@@ -113,10 +119,10 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
   // ---- hedefler: kayıtlı hedef yoksa son 3 tam ay ortalaması × 1,10
   const hedefler = kullanicilar.map((u) => {
     const kayit = hedefKayitlari.find((h) => h.kullaniciId === u.id);
-    const oneri = hedefHesapla(gecmis.filter((s) => s.saticiId === u.id).map((s) => ({ arac: s.tur === "ARAC", tutar: Number(s.genelToplam) - s.iadeler.reduce((t, i) => t + Number(i.tutar), 0) })));
+    const oneri = hedefHesapla(gecmis.filter((s) => s.saticiId === u.id).map((s) => ({ arac: s.kalemler.length, tutar: Number(s.genelToplam) - s.iadeler.reduce((t, i) => t + Number(i.tutar), 0) })));
     const ay = buAy.filter((s) => s.saticiId === u.id);
     const ciro = para(ay.reduce((t, s) => t + Number(s.genelToplam) - s.iadeler.reduce((a, i) => a + Number(i.tutar), 0), 0));
-    return { id: u.id, ad: u.adSoyad, hedefAdet: kayit?.hedefAdet ?? oneri.adet, hedefCiro: kayit ? Number(kayit.hedefCiro) : oneri.ciro, kayitli: !!kayit, adet: ay.filter((s) => s.tur === "ARAC").length, ciro };
+    return { id: u.id, ad: u.adSoyad, hedefAdet: kayit?.hedefAdet ?? oneri.adet, hedefCiro: kayit ? Number(kayit.hedefCiro) : oneri.ciro, kayitli: !!kayit, adet: ay.reduce((t, s) => t + s.kalemler.length, 0), ciro };
   });
 
   // ---- kampanya önerileri (eski panodaki kurallar sadeleştirildi)

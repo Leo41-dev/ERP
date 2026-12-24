@@ -1,9 +1,11 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useEffect, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { BIRIMLER } from "@/lib/dogrulama/urun";
+import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
 import { sayi } from "@/lib/normalize";
 import { girisKaydet, xmlOku, type XmlSatir } from "./eylem";
 import { yuzde } from "@/lib/bicim";
@@ -17,28 +19,41 @@ const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits:
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 const ESLESME: Record<string, string> = { kayitli: "önceki eşleme", barkod: "barkoddan", kod: "koddan", ad: "addan" };
 
-export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[] }) {
-  const [durum, gonder, bekliyor] = useActionState(girisKaydet, undefined);
+/** Faturası işlenecek mal kabuller: tedarikçi sabittir, satırlar kabul edilen miktarlarla dolu gelir */
+export type KabulFaturasi = { idler: number[]; belgeler: string; tedarikci: { id: number; unvan: string }; faturaNo: string; satirlar: { urun: UrunBulunan; miktar: number; fiyat: number | null }[] };
+
+export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[]; efatura?: string; kabul?: KabulFaturasi }) {
+  const [durum, gonder, bekliyor] = useFormEylemi(girisKaydet);
   const [okunuyor, baslat] = useTransition();
   const [xmlHata, setXmlHata] = useState<string | null>(null);
   const [uyarilar, setUyarilar] = useState<string[]>([]);
-  const [satirlar, setSatirlar] = useState<Satir[]>([bos()]);
+  const [satirlar, setSatirlar] = useState<Satir[]>(() => kabul?.satirlar.length
+    ? kabul.satirlar.map((x) => ({ ...bos(), urun: x.urun, yazi: `${x.urun.kod} · ${x.urun.ad}`, birim: x.urun.birim, miktar: virgul(x.miktar), fiyat: x.fiyat === null ? "" : virgul(x.fiyat), kdv: String(x.urun.kdvOrani) }))
+    : [bos()]);
   const [tedarikciId, setTedarikciId] = useState("");
   const [yeniTed, setYeniTed] = useState({ unvan: "", vkn: "" });
-  const [baslik, setBaslik] = useState({ faturaNo: "", tarih: bugun, kaynak: "ELLE", anahtar: 0 });
+  const [baslik, setBaslik] = useState({ faturaNo: kabul?.faturaNo ?? "", tarih: bugun, kaynak: "ELLE", anahtar: 0 });
   const h = durum?.hatalar ?? {};
 
   const guncelle = (a: number, d: Partial<Satir>) => setSatirlar((l) => l.map((x) => (x.anahtar === a ? { ...x, ...d } : x)));
   const hesap = satirlar.map((x) => { const t = (sayi(x.miktar) ?? 0) * (sayi(x.fiyat) ?? 0); return { t, kdv: t * Number(x.kdv) }; });
   const ara = hesap.reduce((t, x) => t + x.t, 0), kdv = hesap.reduce((t, x) => t + x.kdv, 0);
 
-  const xmlYukle = (f: File) =>
+  const xmlYukle = (kaynak: File | string) =>
     baslat(async () => {
       setXmlHata(null);
+      let f: File;
+      try {
+        f = typeof kaynak === "string" ? await gelenFaturaDosyasi(kaynak) : kaynak;
+      } catch (e) {
+        return setXmlHata((e as Error).message);
+      }
       const fd = new FormData();
       fd.set("dosya", f);
       const r = await xmlOku(fd);
       if ("hata" in r) return setXmlHata(r.hata);
+      if (r.tur === "IRSALIYE") return setXmlHata("Bu bir e-irsaliye; fiyat bilgisi yok. Malı Stok → Mal kabul ekranından teslim alın, faturası gelince işlersiniz.");
+      if (kabul && r.tedarikci.id !== kabul.tedarikci.id) return setXmlHata(`Bu fatura ${r.tedarikci.unvan} tarafından kesilmiş; mal kabul ${kabul.tedarikci.unvan} adına.`);
       setUyarilar(r.uyarilar);
       setBaslik({ faturaNo: r.faturaNo, tarih: r.tarih > bugun ? bugun : r.tarih, kaynak: "XML", anahtar: Date.now() });
       if (r.tedarikci.id) setTedarikciId(String(r.tedarikci.id));
@@ -58,9 +73,22 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
       })));
     });
 
+  // Gelen e-faturalar listesinden gelindiyse fatura kendiliğinden yüklenir
+  useEffect(() => {
+    if (efatura) xmlYukle(efatura);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [efatura]);
+
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={durum?.genel} />
+      {kabul && (
+        <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          {kabul.idler.map((id) => <input key={id} type="hidden" name="kabulId" value={id} />)}
+          {kabul.belgeler} için fatura işleniyor. Mal zaten stokta, stok miktarı değişmez; fiyatları faturadan kontrol edin. Maliyet ve tedarikçi carisi bu faturaya göre güncellenir.
+        </p>
+      )}
+      <div className="grid items-start gap-4 xl:grid-cols-[1fr_2fr]">
       <Kart baslik="E-fatura ile doldur (isteğe bağlı)">
         <div className="flex flex-wrap items-center gap-3">
           <input type="file" accept=".xml,text/xml" onChange={(e) => e.target.files?.[0] && xmlYukle(e.target.files[0])} className="text-sm" disabled={okunuyor} />
@@ -75,15 +103,16 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
         <input type="hidden" name="kaynak" value={baslik.kaynak} />
         <div className="grid gap-4 md:grid-cols-4" key={baslik.anahtar}>
           <Alan etiket="Tedarikçi" hata={h.tedarikci} className="md:col-span-2">
+            {kabul ? <Girdi value={kabul.tedarikci.unvan} readOnly disabled /> : (
             <Secim name="tedarikciId" value={tedarikciId === "yeni" ? "" : tedarikciId} onChange={(e) => setTedarikciId(e.target.value)} disabled={tedarikciId === "yeni"}>
               <option value="">Seçin (isteğe bağlı)</option>
               {tedarikciler.map((t) => <option key={t.id} value={t.id}>{t.unvan}</option>)}
-            </Secim>
+            </Secim>)}
           </Alan>
           <Alan etiket="Fatura / irsaliye no"><Girdi name="faturaNo" defaultValue={baslik.faturaNo} className="uppercase" /></Alan>
           <Alan etiket="Tarih" hata={h.tarih}><Girdi type="date" name="tarih" defaultValue={baslik.tarih} max={bugun} /></Alan>
         </div>
-        {tedarikciId === "yeni" ? (
+        {kabul ? null : tedarikciId === "yeni" ? (
           <div className="mt-3 grid gap-3 rounded-md bg-zinc-50 p-3 md:grid-cols-[1fr_12rem_auto]">
             <Alan etiket="Yeni tedarikçi ünvanı"><Girdi name="tedarikciUnvan" value={yeniTed.unvan} onChange={(e) => setYeniTed({ ...yeniTed, unvan: e.target.value })} className="uppercase" /></Alan>
             <Alan etiket="VKN"><Girdi name="tedarikciVkn" value={yeniTed.vkn} onChange={(e) => setYeniTed({ ...yeniTed, vkn: e.target.value })} inputMode="numeric" /></Alan>
@@ -93,6 +122,8 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
           <button type="button" onClick={() => setTedarikciId("yeni")} className="mt-2 text-xs text-zinc-600 hover:underline">Listede yok, yeni tedarikçi ekle</button>
         )}
       </Kart>
+
+      </div>
 
       <Kart baslik="Ürünler" sag={<span className="text-sm font-semibold">{tl(ara + kdv)}</span>}>
         <div className="space-y-3">
@@ -152,9 +183,9 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari }: { tedarikciler:
         </div>
       </Kart>
       <Kart><Alan etiket="Not"><Girdi name="not" /></Alan></Kart>
-      {durum?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.uyari}</p>}
+      {durum?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm whitespace-pre-line text-amber-800">{durum.uyari}</p>}
       {durum?.onayIste && <input type="hidden" name="tekrarOnay" value="1" />}
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Girişi kaydet"}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : kabul ? "Faturayı işle" : "Girişi kaydet"}</Buton></FormAlt>
     </form>
   );
 }

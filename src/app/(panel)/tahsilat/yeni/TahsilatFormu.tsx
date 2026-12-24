@@ -1,17 +1,19 @@
 "use client";
-import { useActionState, useState } from "react";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { sayi } from "@/lib/normalize";
 import { tahsilatKaydet } from "../eylem";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-type AcikSatis = { id: number; formNo: number; kalan: number; aciklama: string };
+type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string };
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
 export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { hesaplar?: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
-  const [durum, gonder, bekliyor] = useActionState(tahsilatKaydet, undefined);
+  const [durum, gonder, bekliyor] = useFormEylemi(tahsilatKaydet);
   const h = durum?.hatalar ?? {};
   const ilk = satislar.find((s) => s.id === secili);
   const [satisId, setSatisId] = useState(ilk ? String(ilk.id) : "");
@@ -35,7 +37,7 @@ export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { h
           <Alan etiket="Hangi satış için" className="md:col-span-2">
             <Secim name="satisId" value={satisId} onChange={(e) => satisSec(e.target.value)}>
               <option value="">Satışa bağlı değil (genel tahsilat, kapora, eski bakiye)</option>
-              {satislar.map((s) => <option key={s.id} value={s.id}>Satış {s.formNo} · {s.aciklama} · kalan {tl(s.kalan)}</option>)}
+              {satislar.map((s) => <option key={s.id} value={s.id}>Satış {belgeNoGoster(s.belgeNo, s.formNo)} · {s.aciklama} · kalan {tl(s.kalan)}</option>)}
             </Secim>
           </Alan>
           <Alan etiket="Tahsilat tarihi"><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
@@ -51,7 +53,7 @@ export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { h
         <Buton type="button" tur="ikincil" className="mt-3" onClick={() => setOdemeler((l) => [...l, yeniOdeme("NAKIT")])}>Ödeme satırı ekle</Buton>
         <Alan etiket="Açıklama" className="mt-4"><Girdi name="aciklama" placeholder="Kapora, kalan ödeme, taksit..." /></Alan>
       </Kart>
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Tahsilatı kaydet · ${tl(toplam)}`}</Buton>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Tahsilatı kaydet · ${tl(toplam)}`}</Buton></FormAlt>
     </form>
   );
 }

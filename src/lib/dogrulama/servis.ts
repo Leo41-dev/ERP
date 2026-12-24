@@ -1,0 +1,135 @@
+import { oran, sase as saseNormalize, sayi, telefon as telefonNormalize } from "../normalize";
+import type { Hatalar } from "./cari";
+
+const tarihAl = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null);
+const buyuk = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
+
+export type ServisKabulVeri = {
+  cariId: number | null;
+  yeniMusteri: { unvan: string; telefon: string | null; kimlikNo: string } | null;
+  aracId: number | null;
+  cihaz: string;
+  marka: string | null;
+  model: string | null;
+  seriNo: string | null;
+  plaka: string | null;
+  sayac: number | null;
+  sayacBirim: "km" | "saat";
+  sikayet: string;
+  teslimAlinanlar: string | null;
+  gorselDurum: string | null;
+  garanti: boolean;
+  tahminiTutar: number | null;
+  sozTarihi: Date | null;
+  teknisyenId: number | null;
+  firmaId: number | null;
+};
+
+/** Servis kabul formu. Müşteri ya kayıtlı cariden seçilir (cariId) ya da ad ve telefonla yeni açılır. */
+export function servisKabulDogrula(f: FormData): { veri: ServisKabulVeri; hatalar: Hatalar } {
+  const h: Hatalar = {};
+  const s = (k: string) => String(f.get(k) ?? "").trim();
+  const cariId = Number(s("cariId")) || null;
+  let yeniMusteri: ServisKabulVeri["yeniMusteri"] = null;
+  if (!cariId) {
+    const unvan = buyuk(s("musteriAd"));
+    const tel = s("musteriTelefon") ? telefonNormalize(s("musteriTelefon")) : null;
+    const kimlikNo = s("musteriKimlik").replace(/\D/g, "");
+    if (!unvan) h.musteri = "Kayıtlı müşteri seçin ya da yeni müşterinin adını yazın.";
+    if (s("musteriTelefon") && !tel) h.musteriTelefon = "Telefon 10 haneli olmalı (5xx xxx xx xx).";
+    else if (!tel && unvan) h.musteriTelefon = "Durum bildirimi için telefon gerekli.";
+    if (kimlikNo && kimlikNo.length !== 10 && kimlikNo.length !== 11) h.musteriKimlik = "TCKN 11, VKN 10 haneli olmalı.";
+    yeniMusteri = { unvan, telefon: tel, kimlikNo };
+  }
+  const cihaz = s("cihaz");
+  if (!cihaz) h.cihaz = "Cihaz türü seçilmeli.";
+  const sikayet = s("sikayet");
+  if (!sikayet) h.sikayet = "Müşterinin bildirdiği arıza yazılmalı.";
+  const sayacHam = s("sayac");
+  const sayac = sayacHam ? sayi(sayacHam) : null;
+  if (sayacHam && (sayac === null || sayac < 0)) h.sayac = "Sayaç geçersiz.";
+  const tahminHam = s("tahminiTutar");
+  const tahminiTutar = tahminHam ? sayi(tahminHam) : null;
+  if (tahminHam && (tahminiTutar === null || tahminiTutar < 0)) h.tahminiTutar = "Tutar geçersiz.";
+  const sozTarihi = s("sozTarihi") ? tarihAl(s("sozTarihi")) : null;
+  if (s("sozTarihi") && !sozTarihi) h.sozTarihi = "Tarih geçersiz.";
+  const seri = s("seriNo") ? saseNormalize(s("seriNo")) : "";
+  return {
+    veri: {
+      cariId,
+      yeniMusteri,
+      aracId: Number(s("aracId")) || null,
+      cihaz,
+      marka: buyuk(s("marka")) || null,
+      model: buyuk(s("model")) || null,
+      seriNo: seri || null,
+      plaka: buyuk(s("plaka")).replace(/\s/g, "") || null,
+      sayac: sayac === null ? null : Math.round(sayac),
+      sayacBirim: s("sayacBirim") === "saat" ? "saat" : "km",
+      sikayet,
+      teslimAlinanlar: s("teslimAlinanlar") || null,
+      gorselDurum: s("gorselDurum") || null,
+      garanti: f.get("garanti") === "on" || f.get("garanti") === "1",
+      tahminiTutar,
+      sozTarihi,
+      teknisyenId: Number(s("teknisyenId")) || null,
+      firmaId: Number(s("firmaId")) || null,
+    },
+    hatalar: h,
+  };
+}
+
+export type ServisKalemVeri = { urunId: number | null; aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; garanti: boolean };
+
+/** Parça / işçilik satırı. Fiyat vergiler dahil birim fiyattır; garantili satırda fiyat bilgi amaçlı tutulur. */
+export function servisKalemDogrula(f: FormData): { veri: ServisKalemVeri; hatalar: Hatalar } {
+  const h: Hatalar = {};
+  const s = (k: string) => String(f.get(k) ?? "").trim();
+  const aciklama = buyuk(s("aciklama"));
+  const miktar = sayi(s("miktar") || "1");
+  const fiyat = s("birimFiyat") ? sayi(s("birimFiyat")) : 0;
+  const kdv = oran(s("kdvOrani") || "0.2");
+  if (!aciklama) h.aciklama = "Parça ya da işçilik adı yazılmalı.";
+  if (!miktar || miktar <= 0) h.miktar = "Miktar geçersiz.";
+  if (fiyat === null || fiyat < 0) h.birimFiyat = "Fiyat geçersiz.";
+  if (kdv === null) h.kdvOrani = "KDV oranı geçersiz.";
+  return {
+    veri: { urunId: Number(s("urunId")) || null, aciklama, miktar: miktar ?? 0, birimFiyat: fiyat ?? 0, kdvOrani: kdv ?? 0.2, garanti: f.get("garanti") === "on" || f.get("garanti") === "1" },
+    hatalar: h,
+  };
+}
+
+export type ServisIslemVeri = {
+  onTespit: string | null;
+  yapilanIslem: string | null;
+  teknisyenId: number | null;
+  tahminiTutar: number | null;
+  sozTarihi: Date | null;
+  garanti: boolean;
+  sonrakiBakimTarihi: Date | null;
+  sonrakiBakimSayac: number | null;
+};
+
+export function servisIslemDogrula(f: FormData): { veri: ServisIslemVeri; hatalar: Hatalar } {
+  const h: Hatalar = {};
+  const s = (k: string) => String(f.get(k) ?? "").trim();
+  const tahminHam = s("tahminiTutar");
+  const tahminiTutar = tahminHam ? sayi(tahminHam) : null;
+  if (tahminHam && (tahminiTutar === null || tahminiTutar < 0)) h.tahminiTutar = "Tutar geçersiz.";
+  const bakimSayacHam = s("sonrakiBakimSayac");
+  const bakimSayac = bakimSayacHam ? sayi(bakimSayacHam) : null;
+  if (bakimSayacHam && (bakimSayac === null || bakimSayac < 0)) h.sonrakiBakimSayac = "Sayaç geçersiz.";
+  return {
+    veri: {
+      onTespit: s("onTespit") || null,
+      yapilanIslem: s("yapilanIslem") || null,
+      teknisyenId: Number(s("teknisyenId")) || null,
+      tahminiTutar,
+      sozTarihi: tarihAl(s("sozTarihi")),
+      garanti: f.get("garanti") === "on" || f.get("garanti") === "1",
+      sonrakiBakimTarihi: tarihAl(s("sonrakiBakimTarihi")),
+      sonrakiBakimSayac: bakimSayac === null ? null : Math.round(bakimSayac),
+    },
+    hatalar: h,
+  };
+}

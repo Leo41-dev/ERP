@@ -12,6 +12,16 @@ export async function cariBakiye(cariId: number) {
   return { borc, alacak, bakiye: para(borc - alacak) };
 }
 
+/** Filtreye uyan ve hareketi olan carilerin borç, alacak ve bakiyesi (cari no → toplamlar) */
+export async function cariBakiyeleri(where: Prisma.CariWhereInput = {}) {
+  const satirlar = await db.cariHareket.groupBy({ by: ["cariId"], where: { cari: where }, _sum: { borc: true, alacak: true } });
+  return new Map(satirlar.map((s) => {
+    const borc = Number(s._sum.borc ?? 0);
+    const alacak = Number(s._sum.alacak ?? 0);
+    return [s.cariId, { borc, alacak, bakiye: para(borc - alacak) }] as const;
+  }));
+}
+
 /** Tarih sırasıyla hareketler ve yürüyen bakiye */
 export async function cariEkstre(cariId: number, basla?: Date, bitis?: Date) {
   const devir = basla
@@ -22,7 +32,7 @@ export async function cariEkstre(cariId: number, basla?: Date, bitis?: Date) {
   const hareketler = await db.cariHareket.findMany({
     where: { cariId, tarih: { ...(basla ? { gte: basla } : {}), ...(bitis ? { lte: bitis } : {}) } },
     orderBy: [{ tarih: "asc" }, { id: "asc" }],
-    include: { satis: { select: { id: true, formNo: true } }, tahsilat: { select: { id: true, yontem: true, iptalZamani: true } } },
+    include: { satis: { select: { id: true, formNo: true, belgeNo: true } }, tahsilat: { select: { id: true, yontem: true, iptalZamani: true } } },
   });
   const satirlar = hareketler.map((h) => {
     bakiye += Number(h.borc) - Number(h.alacak);
@@ -33,9 +43,9 @@ export async function cariEkstre(cariId: number, basla?: Date, bitis?: Date) {
 
 /** İptal edilmemiş satışların tahsil edilmemiş kısmı (iadeler düşülür, müşteriye geri ödenen eklenir) */
 export async function acikSatislar(filtre: { cariId?: number; saticiId?: number } = {}) {
-  const rows = await db.$queryRaw<{ id: number; formNo: number; cariId: number; unvan: string; tarih: Date; genelToplam: Prisma.Decimal; tahsil: Prisma.Decimal; iade: Prisma.Decimal; geri: Prisma.Decimal; kesinti: Prisma.Decimal }[]>`
+  const rows = await db.$queryRaw<{ id: number; formNo: number; belgeNo: string | null; cariId: number; unvan: string; tarih: Date; genelToplam: Prisma.Decimal; tahsil: Prisma.Decimal; iade: Prisma.Decimal; geri: Prisma.Decimal; kesinti: Prisma.Decimal }[]>`
     SELECT * FROM (
-      SELECT s.id, s."formNo", s."cariId", c.unvan, s.tarih, s."genelToplam", s."kesintiToplam" AS kesinti,
+      SELECT s.id, s."formNo", s."belgeNo", s."cariId", c.unvan, s.tarih, s."genelToplam", s."kesintiToplam" AS kesinti,
              (SELECT COALESCE(SUM(t.tutar), 0) FROM "Tahsilat" t WHERE t."satisId" = s.id AND t."iptalZamani" IS NULL) AS tahsil,
              (SELECT COALESCE(SUM(i.tutar), 0) FROM "Iade" i WHERE i."satisId" = s.id) AS iade,
              (SELECT COALESCE(SUM(g.tutar), 0) FROM "GeriOdeme" g JOIN "Iade" i ON i.id = g."iadeId" WHERE i."satisId" = s.id) AS geri

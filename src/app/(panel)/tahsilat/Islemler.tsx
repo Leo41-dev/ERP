@@ -1,25 +1,10 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
+import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { senetTahsilEdildi, tahsilatIptal } from "./eylem";
 
 export function TahsilatIptalButonu({ id }: { id: number }) {
-  const [bekliyor, basla] = useTransition();
-  const [hata, setHata] = useState("");
-  return (
-    <>
-      <button
-        disabled={bekliyor}
-        className="text-xs text-red-600 hover:underline disabled:opacity-50"
-        onClick={() => {
-          const neden = prompt("İptal nedeni (tahsilat silinmez, cariye ters kayıt atılır):");
-          if (neden) basla(async () => setHata((await tahsilatIptal(id, neden)).hata ?? ""));
-        }}
-      >
-        İptal
-      </button>
-      {hata && <span className="ml-1 text-xs text-red-600">{hata}</span>}
-    </>
-  );
+  return <NedenPenceresi baslik="Tahsilatı iptal et" aciklama="Tahsilat silinmez; iptal işaretlenir ve cariye ters kayıt atılır." eylem={(n) => tahsilatIptal(id, n)} bitti="Tahsilat iptal edildi." />;
 }
 
 export function SenetTahsilButonu({ id }: { id: number }) {

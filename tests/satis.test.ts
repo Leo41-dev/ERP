@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hizliSatisDogrula } from "../src/lib/dogrulama/hizliSatis";
+import { satisDogrula } from "../src/lib/dogrulama/satis";
+import { satisMusterisiDogrula } from "../src/lib/dogrulama/satisMusterisi";
 import { kalemHesapla, odemeFarki, vergiKirilimi } from "../src/lib/satis/hesap";
 
 describe("vergiKirilimi", () => {
@@ -41,29 +42,59 @@ describe("kalemHesapla", () => {
   });
 });
 
-describe("hizliSatisDogrula", () => {
-  const form = (alanlar: [string, string][]) => {
+describe("satisDogrula", () => {
+  type Satir = Partial<Record<"tur" | "arac" | "urun" | "aciklama" | "miktar" | "fiyat" | "kdv" | "otv", string>>;
+  const form = (satirlar: Satir[], diger: [string, string][] = []) => {
     const f = new FormData();
-    for (const [a, d] of alanlar) f.append(a, d);
+    for (const x of satirlar) for (const [a, d] of Object.entries({ tur: "URUN", arac: "", urun: "", aciklama: "", miktar: "1", fiyat: "", kdv: "0.2", otv: "0", ...x })) f.append(`kalem_${a}`, d);
+    for (const [a, d] of diger) f.append(a, d);
     return f;
   };
-  it("boş satırları atlar, taksiti yalnızca kartta alır", () => {
-    const { veri, hatalar } = hizliSatisDogrula(
-      form([
-        ["kalem_aciklama", "kask"], ["kalem_miktar", "1"], ["kalem_fiyat", "1.500,50"], ["kalem_kdv", "0.2"],
-        ["kalem_aciklama", ""], ["kalem_miktar", "1"], ["kalem_fiyat", ""], ["kalem_kdv", "0.2"],
-        ["odeme_yontem", "NAKIT"], ["odeme_tutar", "500"], ["odeme_taksit", ""], ["odeme_aciklama", ""],
-        ["odeme_yontem", "KART"], ["odeme_tutar", "1000,50"], ["odeme_taksit", "3"], ["odeme_aciklama", ""],
-      ]),
-    );
+  it("araç, stok kartı ve serbest satırı aynı satışta okur; boş satırı atlar", () => {
+    const { veri, hatalar } = satisDogrula(form([
+      { tur: "ARAC", arac: "7", miktar: "5", fiyat: "450.000", otv: "0.08" },
+      { aciklama: "kask", urun: "3", miktar: "2", fiyat: "1.500,50" },
+      {},
+      { aciklama: "nakliye", fiyat: "750", kdv: "0.1" },
+    ]));
     expect(hatalar).toEqual({});
-    expect(veri.kalemler).toEqual([{ aciklama: "KASK", miktar: 1, birimFiyat: 1500.5, kdvOrani: 0.2, urunId: null }]);
+    expect(veri.aracli).toBe(true);
+    expect(veri.kalemler).toEqual([
+      { aracId: 7, urunId: null, aciklama: "", miktar: 1, birimFiyat: 450000, kdvOrani: 0.2, otvOrani: 0.08 },
+      { aracId: null, urunId: 3, aciklama: "KASK", miktar: 2, birimFiyat: 1500.5, kdvOrani: 0.2, otvOrani: 0 },
+      { aracId: null, urunId: null, aciklama: "NAKLİYE", miktar: 1, birimFiyat: 750, kdvOrani: 0.1, otvOrani: 0 },
+    ]);
+  });
+  it("araçta ÖTV oranı zorunludur, aynı araç iki kez seçilemez, boş satış kaydedilmez", () => {
+    expect(satisDogrula(form([{ tur: "ARAC", arac: "7", fiyat: "10", otv: "" }])).hatalar.kalemler).toContain("ÖTV");
+    expect(satisDogrula(form([{ tur: "ARAC", arac: "", fiyat: "10" }])).hatalar.kalemler).toContain("araç seçilmeli");
+    expect(satisDogrula(form([{ tur: "ARAC", arac: "7", fiyat: "10" }, { tur: "ARAC", arac: "7", fiyat: "10" }])).hatalar.kalemler).toContain("ikinci kez");
+    expect(satisDogrula(form([{}])).hatalar.kalemler).toBeTruthy();
+  });
+  it("taksiti yalnızca kartta alır", () => {
+    const { veri } = satisDogrula(form([{ aciklama: "kask", fiyat: "1500,50" }], [
+      ["odeme_yontem", "NAKIT"], ["odeme_tutar", "500"], ["odeme_taksit", ""], ["odeme_aciklama", ""],
+      ["odeme_yontem", "KART"], ["odeme_tutar", "1000,50"], ["odeme_taksit", "3"], ["odeme_aciklama", ""],
+    ]));
     expect(veri.odemeler.map((o) => [o.yontem, o.tutar, o.taksit])).toEqual([["NAKIT", 500, null], ["KART", 1000.5, 3]]);
   });
-  it("kalem yoksa ve telefon girilip ad yoksa hata verir", () => {
-    const { hatalar } = hizliSatisDogrula(form([["telefon", "0532 111 22 33"], ["odeme_yontem", "KART"], ["odeme_tutar", "10"], ["odeme_taksit", ""], ["odeme_aciklama", ""]]));
-    expect(hatalar.kalemler).toBeTruthy();
-    expect(hatalar.unvan).toBeTruthy();
+});
+
+describe("satisMusterisiDogrula", () => {
+  const kayitli = { unvan: "ALİ VELİ", tckn: "10000000146", vkn: null, telefon: "5321112233", eposta: null, il: "KOCAELİ", ilce: null, acikAdres: null, vergiDairesi: null, tckkSeriNo: null, dogumTarihi: null };
+  it("araçsız satışta müşteri isteğe bağlıdır, ad perakende satışın notuna gider", () => {
+    expect(satisMusterisiDogrula({ unvan: "Ayşe" }, { aracli: false })).toEqual({ veri: null, perakendeAd: "AYŞE", hatalar: {} });
+    expect(satisMusterisiDogrula({ telefon: "0532 111 22 33" }, { aracli: false }).hatalar.unvan).toBeTruthy();
+    expect(satisMusterisiDogrula({ unvan: "Ayşe", il: "Kocaeli" }, { aracli: false }).hatalar.telefon).toBeTruthy();
+  });
+  it("araç satışında kimlik, telefon ve adres zorunludur", () => {
+    expect(Object.keys(satisMusterisiDogrula({}, { aracli: true }).hatalar).sort()).toEqual(["acikAdres", "il", "ilce", "kimlikNo", "telefon", "unvan"]);
+  });
+  it("kayıtlı müşteride yalnız eksik bilgi istenir, dolu alanlar formdan değişmez, satış notu karta geçmez", () => {
+    expect(Object.keys(satisMusterisiDogrula({}, { aracli: true, kayitli }).hatalar).sort()).toEqual(["acikAdres", "ilce"]);
+    const r = satisMusterisiDogrula({ telefon: "5999999999", ilce: "Kartepe", acikAdres: "X", not: "satış notu" }, { aracli: true, kayitli });
+    expect(r.hatalar).toEqual({});
+    expect(r.veri).toMatchObject({ telefon: null, tckn: null, ilce: "KARTEPE", not: null });
   });
 });
 

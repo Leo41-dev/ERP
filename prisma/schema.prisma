@@ -2,7 +2,9 @@
 // Tutarlar Decimal(14,2), oranlar kesir olarak Decimal(6,4) tutulur (0.25 = %25).
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // masaüstü paketi Windows'ta çalışır; Linux/macOS'ta derlenen pakete Windows motoru da girer
+  binaryTargets = ["native", "windows"]
 }
 
 datasource db {
@@ -81,7 +83,9 @@ enum StokHareketTur {
   IADE
   SAYIM
   CIKIS // fire, kayıp, iç kullanım
-  IPTAL // iptal edilen satışın stoğa dönüşü
+  IPTAL // iptal edilen belgenin ters hareketi (satışta stoğa dönüş, mal kabulde stoktan çıkış)
+  SERVIS // teknik serviste kullanılan parça
+  ALIS_IADE // tedarikçiye geri gönderilen mal
 }
 
 /// Vergi motoru: hesap şekilleri (src/lib/vergiHesap.ts)
@@ -103,9 +107,29 @@ enum SayimDurum {
   KAPALI
 }
 
+/// Mal kabul: sayım sürerken stok değişmez, tamamlanınca kabul edilen miktar stoğa girer
+enum KabulDurum {
+  SAYILIYOR
+  TAMAMLANDI
+  IPTAL
+}
+
 enum SatisTur {
   ARAC // şaseli araç satışı (satış formu + PDI)
   HIZLI // araç dışı tezgâh satışı: parça, aksesuar, ekipman, hizmet
+  SERVIS // teknik servis teslimiyle oluşan ücretli kısım
+}
+
+/// Teknik servis iş akışı. Sıra: kabul → inceleme → (onay / parça bekleniyor) → onarım → hazır → teslim
+enum ServisDurum {
+  KABUL
+  INCELEME
+  ONAY_BEKLIYOR
+  PARCA_BEKLIYOR
+  ONARIMDA
+  HAZIR
+  TESLIM
+  IPTAL
 }
 
 enum SatisDurum {
@@ -159,11 +183,14 @@ model Firma {
   vkn          String         @unique
   vergiDairesi String?
   adres        String?
+  telefon      String? // belgelerde iletişim bilgisi (servis fişinde zorunlu)
+  eposta       String?
   varsayilan   Boolean        @default(false)
   aktif        Boolean        @default(true)
   satislar     Satis[]
   teklifler    Teklif[]
   hesaplar     FinansHesabi[]
+  servisler    ServisKaydi[]
 }
 
 model Kullanici {
@@ -173,6 +200,8 @@ model Kullanici {
   eposta       String?       @unique
   sifreOzet    String? // boşsa kullanıcı giriş yapamaz (aktarılan personel için şifre sonradan belirlenir)
   rol          Rol           @default(SATIS)
+  ozelYetki    Boolean       @default(false) // true ise rolün varsayılanı yerine yetkiler geçerli (src/lib/yetki.ts)
+  yetkiler     String[]      @default([])
   aktif        Boolean       @default(true)
   sonGiris     DateTime?
   hataliDeneme Int           @default(0)
@@ -182,6 +211,9 @@ model Kullanici {
   satislar     Satis[]       @relation("Satici")
   teklifler    Teklif[]      @relation("TeklifSatici")
   hedefler     SatisHedefi[]
+  servisler    ServisKaydi[] @relation("Teknisyen")
+  surecler     Surec[]
+  bildirimler  Bildirim[]
 }
 
 model Oturum {
@@ -192,6 +224,19 @@ model Oturum {
   olusturma   DateTime  @default(now())
 
   @@index([kullaniciId])
+}
+
+/// Kişiye özel haber (ör. "faturası kesildi"). Okununca listeden kalkar; bekleyen işler buraya yazılmaz, kayıtlardan okunur (src/lib/isler.ts).
+model Bildirim {
+  id          Int       @id @default(autoincrement())
+  kullaniciId Int
+  kullanici   Kullanici @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  mesaj       String
+  href        String
+  zaman       DateTime  @default(now())
+  okundu      DateTime?
+
+  @@index([kullaniciId, okundu])
 }
 
 model Konum {
@@ -280,6 +325,7 @@ model AracModeli {
   araclar         Arac[]
   eslemeler       FaturaEsleme[]
   teklifKalemleri TeklifKalemi[]
+  uyumluUrunler   UrunUyum[]
 
   @@unique([markaId, model, altModel])
 }
@@ -330,6 +376,11 @@ model Cari {
   tedarikEdilen    Arac[]          @relation("Tedarikci")
   hesapHareketleri HesapHareketi[]
   stokGirisleri    StokGiris[]     @relation("StokGirisTedarikci")
+  tedarikUrunleri  Urun[]          @relation("UrunTedarikci")
+  malKabuller      MalKabul[]
+  surecler         Surec[]
+  izinler          IzinKaydi[]
+  servisler        ServisKaydi[]
 
   @@index([tckn])
   @@index([vkn])
@@ -355,6 +406,10 @@ model CariHareket {
   geriOdeme       GeriOdeme?     @relation(fields: [geriOdemeId], references: [id])
   hesapHareketiId Int?           @unique // banka/kasa ekranından cariye bağlı girilen hareket
   hesapHareketi   HesapHareketi? @relation(fields: [hesapHareketiId], references: [id])
+  stokGirisId     Int? // alış faturası: tedarikçiye borcumuz (alacak); iptalinde ters kayıt (borç)
+  stokGiris       StokGiris?     @relation(fields: [stokGirisId], references: [id])
+  alisIadeId      Int? // tedarikçiye iade (borç); iptalinde ters kayıt (alacak)
+  alisIade        AlisIade?      @relation(fields: [alisIadeId], references: [id])
 
   @@index([cariId, tarih])
 }
@@ -362,41 +417,90 @@ model CariHareket {
 // ---------------------------------------------------------------- stok
 
 model Urun {
-  id          Int               @id @default(autoincrement())
-  kod         String            @unique
-  ad          String
-  grupId      Int?
-  grup        UrunGrubu?        @relation(fields: [grupId], references: [id])
-  markaId     Int?
-  marka       UrunMarkasi?      @relation(fields: [markaId], references: [id])
-  tur         UrunTur
-  birim       String            @default("Adet")
-  barkod      String?
-  kdvOrani    Decimal           @default(0.2) @db.Decimal(6, 4)
-  otvOrani    Decimal           @default(0) @db.Decimal(6, 4)
-  alisFiyati  Decimal?          @db.Decimal(14, 2)
-  satisFiyati Decimal?          @db.Decimal(14, 2)
-  kdvDahil    Boolean           @default(false) // satış fiyatı KDV dahil mi
-  fiyatTipi   FiyatTipi         @default(SABIT)
-  karOrani    Decimal?          @db.Decimal(8, 4) // MARJ: satış fiyatı = son alış × (1 + kâr oranı) + vergiler
-  paraBirimi  ParaBirimi        @default(TRY)
-  raf         String?
-  kritikStok  Decimal?          @db.Decimal(14, 3)
-  aktif       Boolean           @default(true)
+  id              Int               @id @default(autoincrement())
+  kod             String            @unique
+  ad              String
+  grupId          Int?
+  grup            UrunGrubu?        @relation(fields: [grupId], references: [id])
+  markaId         Int?
+  marka           UrunMarkasi?      @relation(fields: [markaId], references: [id])
+  tur             UrunTur
+  birim           String            @default("Adet")
+  barkod          String?
+  kdvOrani        Decimal           @default(0.2) @db.Decimal(6, 4)
+  otvOrani        Decimal           @default(0) @db.Decimal(6, 4)
+  alisFiyati      Decimal?          @db.Decimal(14, 2)
+  satisFiyati     Decimal?          @db.Decimal(14, 2)
+  kdvDahil        Boolean           @default(false) // satış fiyatı KDV dahil mi
+  fiyatTipi       FiyatTipi         @default(SABIT)
+  karOrani        Decimal?          @db.Decimal(8, 4) // MARJ: satış fiyatı = son alış × (1 + kâr oranı) + vergiler
+  paraBirimi      ParaBirimi        @default(TRY)
+  raf             String?
+  kritikStok      Decimal?          @db.Decimal(14, 3)
+  aktif           Boolean           @default(true)
   // hareketlerden türeyen önbellek: her hareket aynı işlemde günceller
-  miktar      Decimal           @default(0) @db.Decimal(14, 3)
-  ortMaliyet  Decimal?          @db.Decimal(14, 4) // ağırlıklı ortalama birim maliyet, KDV hariç TL
-  not         String?
-  olusturma   DateTime          @default(now())
-  hareketler  StokHareketi[]
-  kalemler    SatisKalemi[]
-  esleme      UrunEsleme[]
-  girisler    StokGirisKalemi[]
-  sayimlar    SayimSatiri[]
-  vergiler    UrunVergi[]
+  miktar          Decimal           @default(0) @db.Decimal(14, 3)
+  ortMaliyet      Decimal?          @db.Decimal(14, 4) // ağırlıklı ortalama birim maliyet, KDV hariç TL
+  not             String? // iç not
+  aciklama        String? // ürünün tanıtıcı açıklaması, çok satırlı
+  ureticiKodu     String? // OEM / üretici parça numarası
+  esdegerKodlar   String? // muadil ve eski kodlar, virgülle ayrılmış
+  tedarikciId     Int? // varsayılan tedarikçi
+  tedarikci       Cari?             @relation("UrunTedarikci", fields: [tedarikciId], references: [id])
+  tedarikciKodu   String? // tedarikçinin bu ürüne verdiği kod
+  kodArama        String? // üretici, eşdeğer ve tedarikçi kodlarının noktalamasız hali (lib/urunDetay.ts)
+  garantiAy       Int?
+  mensei          String?
+  olusturma       DateTime          @default(now())
+  ozellikler      UrunOzellik[]
+  uyumlar         UrunUyum[]
+  resimler        UrunResim[]
+  hareketler      StokHareketi[]
+  kalemler        SatisKalemi[]
+  esleme          UrunEsleme[]
+  girisler        StokGirisKalemi[]
+  sayimlar        SayimSatiri[]
+  vergiler        UrunVergi[]
+  servisKalemleri ServisKalemi[]
+  kabulSatirlari  MalKabulSatiri[]
 
   @@index([barkod])
   @@index([ad])
+}
+
+/// Karta serbestçe eklenen özellikler: "Beden: L", "Viskozite: 10W-40"
+model UrunOzellik {
+  id     Int    @id @default(autoincrement())
+  urunId Int
+  urun   Urun   @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  ad     String
+  deger  String
+  sira   Int
+
+  @@index([urunId])
+}
+
+/// Parçanın uyduğu araç modelleri
+model UrunUyum {
+  urunId  Int
+  urun    Urun       @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  modelId Int
+  model   AracModeli @relation(fields: [modelId], references: [id])
+
+  @@id([urunId, modelId])
+  @@index([modelId])
+}
+
+/// Ürün fotoğrafları. Veritabanı yedeğine girsin diye dosya yerine burada; tarayıcı yüklemeden önce küçültür.
+model UrunResim {
+  id     Int    @id @default(autoincrement())
+  urunId Int
+  urun   Urun   @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  tur    String // image/jpeg, image/png, image/webp
+  veri   Bytes
+  sira   Int // en küçük sıra kapak fotoğrafı
+
+  @@index([urunId, sira])
 }
 
 /// Ürün grupları ve markaları Ayarlar'dan tanımlanır; silinmez, pasif yapılır.
@@ -415,63 +519,175 @@ model UrunMarkasi {
 }
 
 model StokHareketi {
-  id            Int            @id @default(autoincrement())
-  urunId        Int
-  urun          Urun           @relation(fields: [urunId], references: [id])
-  tarih         DateTime       @default(now())
-  tur           StokHareketTur
-  miktar        Decimal        @db.Decimal(14, 3) // giriş +, çıkış -
-  birimMaliyet  Decimal?       @db.Decimal(14, 4) // girişte alış maliyeti, çıkışta o anki ortalama maliyet
-  bakiye        Decimal        @db.Decimal(14, 3) // hareketten sonraki miktar
-  satisId       Int?
-  satis         Satis?         @relation(fields: [satisId], references: [id])
-  satisKalemiId Int?
-  iadeId        Int?
-  iade          Iade?          @relation(fields: [iadeId], references: [id])
-  stokGirisId   Int?
-  stokGiris     StokGiris?     @relation(fields: [stokGirisId], references: [id])
-  sayimId       Int?
-  sayim         Sayim?         @relation(fields: [sayimId], references: [id])
-  aciklama      String?
-  kaydeden      String?
+  id             Int            @id @default(autoincrement())
+  urunId         Int
+  urun           Urun           @relation(fields: [urunId], references: [id])
+  tarih          DateTime       @default(now())
+  tur            StokHareketTur
+  miktar         Decimal        @db.Decimal(14, 3) // giriş +, çıkış -
+  birimMaliyet   Decimal?       @db.Decimal(14, 4) // girişte alış maliyeti, çıkışta o anki ortalama maliyet
+  bakiye         Decimal        @db.Decimal(14, 3) // hareketten sonraki miktar
+  satisId        Int?
+  satis          Satis?         @relation(fields: [satisId], references: [id])
+  satisKalemiId  Int?
+  iadeId         Int?
+  iade           Iade?          @relation(fields: [iadeId], references: [id])
+  stokGirisId    Int?
+  stokGiris      StokGiris?     @relation(fields: [stokGirisId], references: [id])
+  sayimId        Int?
+  sayim          Sayim?         @relation(fields: [sayimId], references: [id])
+  servisId       Int?
+  servis         ServisKaydi?   @relation(fields: [servisId], references: [id])
+  servisKalemiId Int?
+  malKabulId     Int?
+  malKabul       MalKabul?      @relation(fields: [malKabulId], references: [id])
+  alisIadeId     Int?
+  alisIade       AlisIade?      @relation(fields: [alisIadeId], references: [id])
+  aciklama       String?
+  kaydeden       String?
 
   @@index([urunId, tarih])
   @@index([satisId])
+  @@index([servisId])
+  @@index([malKabulId])
 }
 
 /// Tedarikçiden mal girişi (alış faturası ya da irsaliye). Elle ya da e-fatura XML'inden.
 model StokGiris {
-  id          Int               @id @default(autoincrement())
-  girisNo     Int               @unique @default(autoincrement())
-  tedarikciId Int?
-  tedarikci   Cari?             @relation("StokGirisTedarikci", fields: [tedarikciId], references: [id])
-  faturaNo    String?
-  tarih       DateTime          @db.Date
-  araToplam   Decimal           @db.Decimal(14, 2) // KDV hariç
-  kdvToplam   Decimal           @db.Decimal(14, 2)
-  genelToplam Decimal           @db.Decimal(14, 2)
-  kaynak      String            @default("ELLE") // ELLE | XML
-  not         String?
-  kaydeden    String
-  olusturma   DateTime          @default(now())
-  kalemler    StokGirisKalemi[]
-  hareketler  StokHareketi[]
+  id             Int               @id @default(autoincrement())
+  girisNo        Int               @unique @default(autoincrement())
+  tedarikciId    Int?
+  tedarikci      Cari?             @relation("StokGirisTedarikci", fields: [tedarikciId], references: [id])
+  faturaNo       String?
+  tarih          DateTime          @db.Date
+  araToplam      Decimal           @db.Decimal(14, 2) // KDV hariç
+  kdvToplam      Decimal           @db.Decimal(14, 2)
+  genelToplam    Decimal           @db.Decimal(14, 2)
+  kaynak         String            @default("ELLE") // ELLE | XML
+  not            String?
+  kaydeden       String
+  olusturma      DateTime          @default(now())
+  kalemler       StokGirisKalemi[]
+  hareketler     StokHareketi[]
+  cariHareketler CariHareket[]
+  malKabuller    MalKabul[] // malı önceden kabul edilmişse: fatura stoğu artırmaz, maliyeti kesinleştirir
+  iadeler        AlisIade[]
+  iptalNedeni    String?
+  iptalEden      String?
+  iptalZamani    DateTime?
 
   @@index([tedarikciId, faturaNo])
 }
 
 model StokGirisKalemi {
-  id         Int       @id @default(autoincrement())
-  girisId    Int
-  giris      StokGiris @relation(fields: [girisId], references: [id], onDelete: Cascade)
+  id               Int              @id @default(autoincrement())
+  girisId          Int
+  giris            StokGiris        @relation(fields: [girisId], references: [id], onDelete: Cascade)
+  sira             Int
+  urunId           Int
+  urun             Urun             @relation(fields: [urunId], references: [id])
+  faturaAdi        String? // tedarikçi faturasındaki ad (XML'den)
+  miktar           Decimal          @db.Decimal(14, 3)
+  birimFiyat       Decimal          @db.Decimal(14, 4) // KDV hariç, iskonto düşülmüş
+  kdvOrani         Decimal          @db.Decimal(6, 4)
+  tutar            Decimal          @db.Decimal(14, 2) // KDV hariç satır toplamı
+  oncekiAlisFiyati Decimal?         @db.Decimal(14, 2) // ürün kartında faturadan önceki fiyat; fatura iptalinde geri yazılır
+  iadeler          AlisIadeKalemi[]
+}
+
+/// Tedarikçiye iade: alış faturasının satırlarından. Stoktan gönderilen miktar stoktan düşer; hiç teslim alınmamış
+/// (eksik, hasarlı) miktar yalnızca cariyi etkiler. Silinmez, iptal edilir.
+model AlisIade {
+  id             Int              @id @default(autoincrement())
+  belgeNo        String           @unique
+  stokGirisId    Int
+  stokGiris      StokGiris        @relation(fields: [stokGirisId], references: [id])
+  tarih          DateTime         @db.Date
+  faturaNo       String? // tedarikçiye kesilen iade faturası
+  neden          String
+  araToplam      Decimal          @db.Decimal(14, 2)
+  kdvToplam      Decimal          @db.Decimal(14, 2)
+  genelToplam    Decimal          @db.Decimal(14, 2)
+  kaydeden       String
+  olusturma      DateTime         @default(now())
+  iptalNedeni    String?
+  iptalEden      String?
+  iptalZamani    DateTime?
+  kalemler       AlisIadeKalemi[]
+  hareketler     StokHareketi[]
+  cariHareketler CariHareket[]
+
+  @@index([stokGirisId])
+}
+
+model AlisIadeKalemi {
+  id            Int             @id @default(autoincrement())
+  iadeId        Int
+  iade          AlisIade        @relation(fields: [iadeId], references: [id], onDelete: Cascade)
+  girisKalemiId Int
+  girisKalemi   StokGirisKalemi @relation(fields: [girisKalemiId], references: [id])
+  stoktan       Decimal         @default(0) @db.Decimal(14, 3) // geri gönderilen, stoktan düşen
+  alinmayan     Decimal         @default(0) @db.Decimal(14, 3) // hiç stoğa girmemiş
+  tutar         Decimal         @db.Decimal(14, 2) // KDV hariç
+
+  @@index([girisKalemiId])
+}
+
+/// Tedarikçiden gelen malın teslim alınıp sayılması. Fatura bilgisi varsa (e-fatura ile açıldıysa) tamamlanırken
+/// faturası da işlenir; irsaliyeyle geldiyse faturası sonradan bir ya da birkaç kabul için birlikte işlenir (stokGiris).
+model MalKabul {
+  id           Int              @id @default(autoincrement())
+  belgeNo      String           @unique
+  durum        KabulDurum       @default(SAYILIYOR)
+  tedarikciId  Int
+  tedarikci    Cari             @relation(fields: [tedarikciId], references: [id])
+  kaynak       String           @default("ELLE") // ELLE | E_FATURA | E_IRSALIYE | EKSIK (önceki kabulün eksikleri)
+  tarih        DateTime         @db.Date // malın geldiği gün
+  irsaliyeNo   String?
+  faturaNo     String?
+  faturaTarihi DateTime?        @db.Date
+  teslimEden   String? // nakliyeci, sürücü, plaka
+  bedelsiz     Boolean          @default(false) // garanti parçası, numune: faturası beklenmez, maliyeti 0
+  not          String?
+  acan         String
+  olusturma    DateTime         @default(now())
+  tamamlayan   String?
+  tamamlanma   DateTime?
+  iptalNedeni  String?
+  iptalEden    String?
+  iptalZamani  DateTime?
+  oncekiId     Int?
+  onceki       MalKabul?        @relation("EksikKabul", fields: [oncekiId], references: [id])
+  sonrakiler   MalKabul[]       @relation("EksikKabul")
+  stokGirisId  Int?
+  stokGiris    StokGiris?       @relation(fields: [stokGirisId], references: [id])
+  satirlar     MalKabulSatiri[]
+  hareketler   StokHareketi[]
+
+  @@index([durum, tarih])
+  @@index([tedarikciId])
+}
+
+model MalKabulSatiri {
+  id         Int      @id @default(autoincrement())
+  kabulId    Int
+  kabul      MalKabul @relation(fields: [kabulId], references: [id], onDelete: Cascade)
   sira       Int
-  urunId     Int
-  urun       Urun      @relation(fields: [urunId], references: [id])
-  faturaAdi  String? // tedarikçi faturasındaki ad (XML'den)
-  miktar     Decimal   @db.Decimal(14, 3)
-  birimFiyat Decimal   @db.Decimal(14, 4) // KDV hariç, iskonto düşülmüş
-  kdvOrani   Decimal   @db.Decimal(6, 4)
-  tutar      Decimal   @db.Decimal(14, 2) // KDV hariç satır toplamı
+  urunId     Int? // boşsa tamamlanırken yeni ürün kartı açılır
+  urun       Urun?    @relation(fields: [urunId], references: [id], onDelete: Restrict)
+  belgeAdi   String? // tedarikçi belgesindeki ad ya da yeni ürünün adı
+  yeniTur    UrunTur  @default(YEDEK_PARCA)
+  birim      String   @default("Adet")
+  barkod     String?
+  anahtar    String? // tedarikçi eşleme anahtarı (UrunEsleme)
+  beklenen   Decimal? @db.Decimal(14, 3) // belgede yazan; boşsa belgede olmayan ürün
+  gelen      Decimal  @default(0) @db.Decimal(14, 3) // sayılan, hasarlı dahil
+  hasarli    Decimal  @default(0) @db.Decimal(14, 3) // stoğa alınmaz
+  birimFiyat Decimal? @db.Decimal(14, 4) // KDV hariç; e-faturadan
+  kdvOrani   Decimal? @db.Decimal(6, 4)
+  not        String?
+
+  @@index([kabulId])
 }
 
 /// Tedarikçi faturasındaki ürünün karşılığı olan stok kartı (anahtar: tedarikçi VKN | tedarikçi ürün kodu ya da adı)
@@ -539,6 +755,7 @@ model Arac {
   transferler  KonumTransferi[]
   kalemler     SatisKalemi[]
   garanti      Garanti?
+  servisler    ServisKaydi[]
 
   @@index([durum])
   @@index([plaka])
@@ -570,6 +787,7 @@ model KonumTransferi {
 model Satis {
   id              Int            @id @default(autoincrement())
   formNo          Int            @unique @default(autoincrement()) // iptal edilen numara yeniden kullanılmaz
+  belgeNo         String?        @unique // seri numarası (Ayarlar → Belge serileri); yoksa formNo gösterilir
   tur             SatisTur       @default(ARAC)
   firmaId         Int?
   firma           Firma?         @relation(fields: [firmaId], references: [id])
@@ -596,6 +814,7 @@ model Satis {
   faturaNo        String?
   faturaTarihi    DateTime?      @db.Date
   eFaturaUuid     String?        @unique
+  fisTarihi       DateTime?      @db.Date // doluysa satışın belgesi KDV'li fiştir, fatura kesilmez (lib/satis/belge.ts)
   iptalNedeni     String?
   iptalEden       String?
   iptalZamani     DateTime?
@@ -608,7 +827,11 @@ model Satis {
   teslimKontrol   TeslimKontrol?
   teklif          Teklif?
   iadeler         Iade[]
+  surecId         Int? // iş akışı süreci
+  surec           Surec?         @relation(fields: [surecId], references: [id])
+  servis          ServisKaydi?
 
+  @@index([surecId])
   @@index([tarih])
   @@index([durum])
   @@index([tur, tarih])
@@ -637,6 +860,7 @@ model SatisKalemi {
 model Iade {
   id              Int            @id @default(autoincrement())
   iadeNo          Int            @unique @default(autoincrement())
+  belgeNo         String?        @unique
   satisId         Int
   satis           Satis          @relation(fields: [satisId], references: [id])
   tarih           DateTime       @default(now())
@@ -680,6 +904,7 @@ model GeriOdeme {
 
 model Tahsilat {
   id            Int            @id @default(autoincrement())
+  belgeNo       String?        @unique // makbuz numarası
   cariId        Int
   cari          Cari           @relation(fields: [cariId], references: [id])
   satisId       Int?
@@ -707,6 +932,7 @@ model Tahsilat {
 model Teklif {
   id             Int            @id @default(autoincrement())
   teklifNo       Int            @unique @default(autoincrement())
+  belgeNo        String?        @unique
   firmaId        Int?
   firma          Firma?         @relation(fields: [firmaId], references: [id])
   cariId         Int?
@@ -729,9 +955,12 @@ model Teklif {
   retNedeni      String?
   satisId        Int?           @unique
   satis          Satis?         @relation(fields: [satisId], references: [id])
+  surecId        Int? // iş akışı süreci
+  surec          Surec?         @relation(fields: [surecId], references: [id])
   guncelleme     DateTime       @updatedAt
   kalemler       TeklifKalemi[]
 
+  @@index([surecId])
   @@index([durum, tarih])
   @@index([telefon])
 }
@@ -802,6 +1031,39 @@ model Ayar {
   guncelleme DateTime @updatedAt
 }
 
+enum EtiketKagit {
+  RULO // etiket yazıcısı: sayfa boyu = bir etiket sırası
+  TABAKA // A4 gibi yapışkan etiket kağıdı
+}
+
+/// Ürün barkod etiketi şablonu: ölçü, dizilim ve etikette görünecek alanlar (ölçüler mm)
+model EtiketSablonu {
+  id             Int         @id @default(autoincrement())
+  ad             String      @unique
+  kagit          EtiketKagit @default(RULO)
+  en             Decimal     @db.Decimal(6, 2)
+  boy            Decimal     @db.Decimal(6, 2)
+  sutun          Int         @default(1)
+  satir          Int         @default(1) // yalnız TABAKA
+  boslukX        Decimal     @default(0) @db.Decimal(6, 2) // etiketler arası
+  boslukY        Decimal     @default(0) @db.Decimal(6, 2)
+  kenarSol       Decimal     @default(0) @db.Decimal(6, 2)
+  kenarUst       Decimal     @default(0) @db.Decimal(6, 2)
+  sayfaEn        Decimal     @default(210) @db.Decimal(6, 2) // yalnız TABAKA
+  sayfaBoy       Decimal     @default(297) @db.Decimal(6, 2)
+  dondur         Boolean     @default(false) // sayfayı 90 derece çevirir (etiketi yan basan yazıcılar)
+  kaymaX         Decimal     @default(0) @db.Decimal(5, 2) // baskı kayıyorsa düzeltme
+  kaymaY         Decimal     @default(0) @db.Decimal(5, 2)
+  dpi            Int         @default(203) // çizgi kalınlığı yazıcı noktasına oturtulur
+  qr             Boolean     @default(false) // çizgi barkod yerine QR
+  yaziOlcek      Int         @default(100) // %
+  alanlar        String[] // etiketHesap.ts ETIKET_ALANLARI
+  serbestYazi    String?
+  varsayilan     Boolean     @default(false)
+  aracVarsayilan Boolean     @default(false) // araç QR etiketinde ilk gelen şablon
+  guncelleme     DateTime    @updatedAt
+}
+
 /// Tedarikçi faturasındaki ürün adının onaylanmış model karşılığı (anahtar: tedarikçi VKN | ürün adı)
 model FaturaEsleme {
   anahtar    String     @id
@@ -847,6 +1109,7 @@ model FinansKategori {
 // Hesap hareketi silinmez, iptal edilir. Entegrasyonla gelen satırlar disReferans ile tekilleşir.
 model HesapHareketi {
   id          Int             @id @default(autoincrement())
+  belgeSeriNo String?         @unique // cariye ödemede tediye makbuzu numarası (belgeNo dekont no içindir)
   hesapId     Int
   hesap       FinansHesabi    @relation(fields: [hesapId], references: [id])
   tarih       DateTime
@@ -874,4 +1137,281 @@ model HesapHareketi {
 
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])
+}
+
+// ---------------------------------------------------------------- teknik servis
+
+/// Servis kaydı (iş emri). Kendi sattığımız araç aracId ile bağlanır; dışarıdan gelen cihaz serbest bilgiyle girilir.
+/// Parça eklendiği anda stoktan düşer (SERVIS hareketi), çıkarılınca ya da kayıt iptal edilince geri girer.
+/// Teslimde ücretli kalemlerden SERVIS türünde bir satış oluşur: cari borç, tahsilat, fatura, iade mevcut satış akışından yürür.
+model ServisKaydi {
+  id                 Int             @id @default(autoincrement())
+  servisNo           Int             @unique @default(autoincrement())
+  belgeNo            String?         @unique
+  firmaId            Int?
+  firma              Firma?          @relation(fields: [firmaId], references: [id])
+  cariId             Int
+  cari               Cari            @relation(fields: [cariId], references: [id])
+  aracId             Int?
+  arac               Arac?           @relation(fields: [aracId], references: [id])
+  cihaz              String // ATV, UTV, motosiklet... (Ayarlar → Servis'teki liste)
+  marka              String?
+  model              String?
+  seriNo             String? // şase / seri no
+  plaka              String?
+  sayac              Int? // kilometre ya da çalışma saati
+  sayacBirim         String          @default("km")
+  sikayet            String // müşterinin bildirdiği arıza
+  teslimAlinanlar    String? // anahtar, aksesuar, belge
+  gorselDurum        String? // kabulde görülen çizik, hasar
+  onTespit           String?
+  yapilanIslem       String?
+  garanti            Boolean         @default(false)
+  tahminiTutar       Decimal?        @db.Decimal(14, 2)
+  onayZamani         DateTime? // müşteri ücret / işlem onayı
+  onayNotu           String?
+  teknisyenId        Int?
+  teknisyen          Kullanici?      @relation("Teknisyen", fields: [teknisyenId], references: [id])
+  durum              ServisDurum     @default(KABUL)
+  kabulTarihi        DateTime        @default(now())
+  sozTarihi          DateTime?       @db.Date // müşteriye söylenen teslim günü
+  hazirTarihi        DateTime?
+  teslimTarihi       DateTime?
+  teslimAlan         String?
+  sonrakiBakimTarihi DateTime?       @db.Date
+  sonrakiBakimSayac  Int?
+  satisId            Int?            @unique
+  satis              Satis?          @relation(fields: [satisId], references: [id])
+  kabulEden          String
+  iptalNedeni        String?
+  olusturma          DateTime        @default(now())
+  guncelleme         DateTime        @updatedAt
+  kalemler           ServisKalemi[]
+  gecmis             ServisGecmisi[]
+  stokHareketleri    StokHareketi[]
+
+  @@index([durum])
+  @@index([cariId])
+  @@index([aracId])
+  @@index([seriNo])
+  @@index([plaka])
+}
+
+/// Parça, işçilik ya da dış hizmet satırı. Garantili satır müşteriye ücret yansıtmaz.
+model ServisKalemi {
+  id         Int         @id @default(autoincrement())
+  servisId   Int
+  servis     ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  urunId     Int?
+  urun       Urun?       @relation(fields: [urunId], references: [id])
+  aciklama   String
+  miktar     Decimal     @db.Decimal(14, 3)
+  birimFiyat Decimal     @db.Decimal(14, 2) // vergiler dahil
+  kdvOrani   Decimal     @db.Decimal(6, 4)
+  garanti    Boolean     @default(false)
+  tutar      Decimal     @db.Decimal(14, 2) // vergiler dahil; garantili satırda müşteriye 0
+  ekleyen    String
+  olusturma  DateTime    @default(now())
+}
+
+model ServisGecmisi {
+  id        Int         @id @default(autoincrement())
+  servisId  Int
+  servis    ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  zaman     DateTime    @default(now())
+  durum     ServisDurum
+  aciklama  String?
+  kullanici String
+
+  @@index([servisId, zaman])
+}
+
+// ---------------------------------------------------------------- belge serileri
+
+enum BelgeTur {
+  SATIS
+  TEKLIF
+  TAHSILAT
+  IADE
+  SERVIS
+  TEDIYE
+  MAL_KABUL
+  ALIS_IADE
+}
+
+/// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.
+model BelgeSerisi {
+  tur        BelgeTur @id
+  onEk       String
+  yilli      Boolean  @default(true)
+  basamak    Int      @default(6)
+  sonNo      Int      @default(0)
+  yil        Int?
+  guncelleme DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------- satış iş akışı ve müşteri izinleri
+
+/// Adımın nasıl tamamlandığı. ELLE işaretlenir; diğerleri ilgili kayıttan kendiliğinden okunur (src/lib/akisHesap.ts)
+enum AkisAdimTur {
+  ELLE
+  IZIN
+  TEKLIF
+  SATIS
+  ODEME
+  FATURA
+  TESCIL
+  TESLIM
+}
+
+enum SurecDurum {
+  ACIK
+  TAMAMLANDI
+  KAYBEDILDI
+}
+
+enum IzinTur {
+  AYDINLATMA // bilgilendirme: rıza istenmez, okunup anlaşıldığı teyit edilir
+  ACIK_RIZA
+  TICARI_ILETI // SMS, arama, e-posta; İYS'ye kaydedilir
+  BEYAN // taahhüt, teslim beyanı gibi imzalı metinler
+}
+
+enum IzinYontem {
+  EKRAN // ekranda imza
+  KAGIT // ıslak imzalı kâğıt
+}
+
+/// Satış sürecinin aşamaları (panodaki sütunlar). Ayarlar → İş akışı
+model AkisAsama {
+  id       Int         @id @default(autoincrement())
+  ad       String      @unique
+  sira     Int
+  aktif    Boolean     @default(true)
+  adimlar  AkisAdimi[]
+  surecler Surec[]
+}
+
+model AkisAdimi {
+  id          Int          @id @default(autoincrement())
+  asamaId     Int
+  asama       AkisAsama    @relation(fields: [asamaId], references: [id])
+  ad          String
+  tur         AkisAdimTur  @default(ELLE)
+  izinMetniId Int? // IZIN adımında istenen metin
+  izinMetni   IzinMetni?   @relation(fields: [izinMetniId], references: [id])
+  zorunlu     Boolean      @default(false)
+  sira        Int
+  aktif       Boolean      @default(true)
+  isaretler   SurecAdimi[]
+
+  @@index([asamaId, sira])
+}
+
+/// Bir müşteriyle ilk görüşmeden teslime kadar süren satış süreci
+model Surec {
+  id            Int            @id @default(autoincrement())
+  musteriAd     String
+  telefon       String?
+  eposta        String?
+  cariId        Int?
+  cari          Cari?          @relation(fields: [cariId], references: [id])
+  saticiId      Int?
+  satici        Kullanici?     @relation(fields: [saticiId], references: [id])
+  kaynak        String?
+  ilgi          String? // ilgilendiği araç / ürün
+  not           String?
+  asamaId       Int // kullanıcının getirdiği aşama; kayıtlar daha ilerideyse pano ileri aşamayı gösterir
+  asama         AkisAsama      @relation(fields: [asamaId], references: [id])
+  durum         SurecDurum     @default(ACIK)
+  kapanisNedeni String?
+  kapanisZamani DateTime?
+  sonrakiTarih  DateTime?      @db.Date // yeniden aranacak / yapılacak gün
+  sonrakiNot    String?
+  olusturma     DateTime       @default(now())
+  guncelleme    DateTime       @updatedAt
+  adimlar       SurecAdimi[]
+  gecmis        SurecGecmisi[]
+  teklifler     Teklif[]
+  satislar      Satis[]
+  izinler       IzinKaydi[]
+
+  @@index([durum, saticiId])
+  @@index([cariId])
+}
+
+/// Elle işaretlenen adımlar
+model SurecAdimi {
+  surecId   Int
+  surec     Surec     @relation(fields: [surecId], references: [id], onDelete: Cascade)
+  adimId    Int
+  adim      AkisAdimi @relation(fields: [adimId], references: [id])
+  zaman     DateTime  @default(now())
+  kullanici String
+
+  @@id([surecId, adimId])
+}
+
+model SurecGecmisi {
+  id        Int      @id @default(autoincrement())
+  surecId   Int
+  surec     Surec    @relation(fields: [surecId], references: [id], onDelete: Cascade)
+  zaman     DateTime @default(now())
+  kullanici String
+  aciklama  String
+
+  @@index([surecId, zaman])
+}
+
+/// Müşteriye okutulan metinler. Metin değişince sürüm artar; alınan izin kendi metninin kopyasını taşır.
+model IzinMetni {
+  id          Int         @id @default(autoincrement())
+  ad          String      @unique
+  tur         IzinTur
+  metin       String // {FIRMA}, {FIRMA_BILGI}, {MUSTERI} yerine bilgiler yazılır
+  beyan       String // onay seçeneğinin yazısı
+  imzaGerekli Boolean     @default(true)
+  hukukOnayi  Boolean     @default(false) // hukukçu kontrolünden geçti mi; geçmediyse ekranda "taslak" uyarısı çıkar
+  surum       Int         @default(1)
+  sira        Int
+  aktif       Boolean     @default(true)
+  guncelleme  DateTime    @updatedAt
+  adimlar     AkisAdimi[]
+  kayitlar    IzinKaydi[]
+}
+
+/// Alınan izin / bilgilendirme. İspat kaydıdır: silinmez ve değiştirilmez, geri çekme ayrıca işlenir.
+model IzinKaydi {
+  id            Int        @id @default(autoincrement())
+  metinId       Int
+  metin         IzinMetni  @relation(fields: [metinId], references: [id])
+  tur           IzinTur
+  baslik        String
+  icerik        String // imzalanan metnin aynısı
+  beyan         String
+  surum         Int
+  surecId       Int?
+  surec         Surec?     @relation(fields: [surecId], references: [id])
+  cariId        Int?
+  cari          Cari?      @relation(fields: [cariId], references: [id])
+  adSoyad       String
+  telefon       String?
+  eposta        String?
+  onay          Boolean // false: rıza vermedi ya da metin sunuldu, imzalamadı
+  kanallar      String[]   @default([]) // TICARI_ILETI: SMS, ARAMA, EPOSTA
+  yontem        IzinYontem
+  imza          Bytes? // ekranda atılan imza (PNG)
+  belge         Bytes? // ıslak imzalı kâğıdın fotoğrafı
+  belgeTur      String?
+  alan          String // izni alan personel
+  zaman         DateTime   @default(now())
+  geriZamani    DateTime? // izin geri çekildi ya da yeni kayıtla değişti
+  geriNedeni    String?
+  geriAlan      String?
+  iysZamani     DateTime? // onay İYS'ye işlendi
+  iysGeriZamani DateTime? // ret İYS'ye işlendi
+
+  @@index([cariId, metinId])
+  @@index([surecId, metinId])
+  @@index([tur, zaman])
 }

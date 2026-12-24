@@ -1,13 +1,21 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { BaglantiButon, Girdi, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
-import { telefonGoster } from "@/lib/bicim";
+import { BaglantiButon, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { telefonGoster, tl } from "@/lib/bicim";
+import { cariBakiyeleri } from "@/lib/cari";
 import { db } from "@/lib/db";
-import { yetkiIste } from "@/lib/oturum";
+import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 
-export default async function Musteriler({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await yetkiIste();
-  const q = ((await searchParams).q ?? "").trim();
+const SATIR_SINIRI = 200;
+const DURUMLAR = [["", "Tümü"], ["borclu", "Borçlular"], ["alacakli", "Alacaklılar"]] as const;
+
+export default async function Musteriler({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string }> }) {
+  const k = await yetkiIste("cari.gor");
+  const bakiyeGorur = cariBakiyeGorur(k);
+  const p = await searchParams;
+  const q = (p.q ?? "").trim();
+  const durum = bakiyeGorur && (p.durum === "borclu" || p.durum === "alacakli") ? p.durum : "";
   const rakam = q.replace(/\D/g, "");
   const where: Prisma.CariWhereInput = q
     ? {
@@ -17,24 +25,86 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
         ],
       }
     : {};
-  const cariler = await db.cari.findMany({ where, orderBy: { id: "desc" }, take: 50, include: { _count: { select: { satislar: true } } } });
+
+  const [bakiyeler, toplamKayit] = await Promise.all([bakiyeGorur ? cariBakiyeleri(where) : null, db.cari.count({ where })]);
+  const hepsi = [...(bakiyeler ?? [])].map(([id, b]) => ({ id, ...b }));
+  // süzülünce en yüksek bakiye üstte
+  const borclular = hepsi.filter((b) => b.bakiye > 0.004).sort((a, b) => b.bakiye - a.bakiye);
+  const alacaklilar = hepsi.filter((b) => b.bakiye < -0.004).sort((a, b) => a.bakiye - b.bakiye);
+  const secilen = durum === "borclu" ? borclular : durum === "alacakli" ? alacaklilar : null;
+  const sira = secilen?.slice(0, SATIR_SINIRI).map((b) => b.id);
+
+  const cariler = await db.cari.findMany({
+    where: sira ? { id: { in: sira } } : where,
+    orderBy: { id: "desc" },
+    take: SATIR_SINIRI,
+    include: { _count: { select: { satislar: true } } },
+  });
+  if (sira) {
+    const yer = new Map(sira.map((id, i) => [id, i]));
+    cariler.sort((a, b) => yer.get(a.id)! - yer.get(b.id)!);
+  }
+
+  const topla = (l: { bakiye: number }[]) => l.reduce((t, b) => t + b.bakiye, 0);
+  const alacagimiz = topla(borclular);
+  const borcumuz = Math.abs(topla(alacaklilar));
+  const adet = { "": toplamKayit, borclu: borclular.length, alacakli: alacaklilar.length };
+  const adres = (d: string) => {
+    const s = new URLSearchParams({ ...(q && { q }), ...(d && { durum: d }) }).toString();
+    return s ? `/musteriler?${s}` : "/musteriler";
+  };
+
   return (
     <>
-      <SayfaBaslik baslik="Müşteriler" sag={<BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>} />
-      <form className="mb-4 max-w-md">
-        <Girdi name="q" defaultValue={q} placeholder="Ad, telefon veya TCKN/VKN ile ara" />
-      </form>
-      <Tablo basliklar={["Ad soyad / ünvan", "TCKN / VKN", "Telefon", "İl / ilçe", "Satış"]} bos={!cariler.length}>
-        {cariler.map((c) => (
-          <tr key={c.id} className="hover:bg-zinc-50">
-            <Hucre><Link href={`/musteriler/${c.id}`} className="font-medium hover:underline">{c.unvan}</Link></Hucre>
-            <Hucre>{c.tckn ?? c.vkn ?? "-"}</Hucre>
-            <Hucre>{telefonGoster(c.telefon)}</Hucre>
-            <Hucre>{[c.il, c.ilce].filter(Boolean).join(" / ") || "-"}</Hucre>
-            <Hucre>{c._count.satislar}</Hucre>
-          </tr>
-        ))}
+      <SayfaBaslik baslik="Müşteriler" sag={yetkiVar(k, "cari.duzenle") && <BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>} />
+      {bakiyeGorur && (
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Kart><p className="text-xs text-zinc-500">Müşterilerin borcu, alacağımız ({borclular.length} cari)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-600">{tl(alacagimiz)}</p></Kart>
+          <Kart><p className="text-xs text-zinc-500">Carilerin alacağı, borcumuz ({alacaklilar.length} cari)</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{tl(borcumuz)}</p></Kart>
+          <Kart><p className="text-xs text-zinc-500">Net</p><p className="mt-1 text-lg font-semibold tabular-nums">{tl(alacagimiz - borcumuz)}</p></Kart>
+        </div>
+      )}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <form className="w-full max-w-md">
+          {durum && <input type="hidden" name="durum" value={durum} />}
+          <Girdi name="q" defaultValue={q} placeholder="Ad, telefon veya TCKN/VKN ile ara" />
+        </form>
+        {bakiyeGorur && (
+          <div className="flex gap-2">
+            {DURUMLAR.map(([d, ad]) => (
+              <Link key={d} href={adres(d)} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${durum === d ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({adet[d]})</Link>
+            ))}
+          </div>
+        )}
+      </div>
+      <Tablo
+        basliklar={["Ad soyad / ünvan", "TCKN / VKN", "Telefon", "İl / ilçe", "Satış", ...(bakiyeGorur ? ["Borç", "Alacak", "Bakiye"] : [])]}
+        sagaYasli={["Borç", "Alacak", "Bakiye"]}
+        bos={!cariler.length}
+      >
+        {cariler.map((c) => {
+          const b = bakiyeler?.get(c.id) ?? { borc: 0, alacak: 0, bakiye: 0 };
+          return (
+            <tr key={c.id} className="hover:bg-zinc-50">
+              <Hucre><Link href={`/musteriler/${c.id}`} className="font-medium hover:underline">{c.unvan}</Link></Hucre>
+              <Hucre>{c.tckn ?? c.vkn ?? "-"}</Hucre>
+              <Hucre>{telefonGoster(c.telefon)}</Hucre>
+              <Hucre>{[c.il, c.ilce].filter(Boolean).join(" / ") || "-"}</Hucre>
+              <Hucre>{c._count.satislar}</Hucre>
+              {bakiyeGorur && (
+                <>
+                  <Hucre className="text-right tabular-nums">{b.borc ? tl(b.borc) : "-"}</Hucre>
+                  <Hucre className="text-right tabular-nums">{b.alacak ? tl(b.alacak) : "-"}</Hucre>
+                  <Hucre className={`text-right font-medium tabular-nums ${b.bakiye > 0.004 ? "text-red-600" : b.bakiye < -0.004 ? "text-green-700" : "text-zinc-500"}`}>
+                    {tl(Math.abs(b.bakiye))}{b.bakiye > 0.004 ? " borçlu" : b.bakiye < -0.004 ? " alacaklı" : ""}
+                  </Hucre>
+                </>
+              )}
+            </tr>
+          );
+        })}
       </Tablo>
+      {adet[durum] > cariler.length && <p className="mt-2 text-xs text-zinc-500">{adet[durum]} kayıttan ilk {cariler.length} tanesi gösteriliyor; diğerleri için arama yapın.</p>}
     </>
   );
 }

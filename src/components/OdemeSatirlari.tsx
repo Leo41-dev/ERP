@@ -14,12 +14,12 @@ export const yeniOdeme = (yontem = "KART", tutar = ""): Odeme => ({ anahtar: Dat
 export function OdemeSatirlari({ odemeler, guncelle, sil, hesaplar }: { odemeler: Odeme[]; guncelle: (anahtar: number, alan: keyof Odeme, deger: string) => void; sil: (anahtar: number) => void; hesaplar?: OdemeHesaplari }) {
   const hesapli = !!hesaplar?.hesaplar.length;
   return (
-    <div className="space-y-2">
+    <div className="@container space-y-2">
       {odemeler.map((o) => {
         const kart = o.yontem === "KART";
         const vadeli = o.yontem === "SENET" || o.yontem === "CEK";
         return (
-          <div key={o.anahtar} className={`grid grid-cols-2 gap-2 ${hesapli ? "md:grid-cols-[9rem_9rem_5rem_9rem_10rem_1fr_auto]" : "md:grid-cols-[9rem_9rem_5rem_9rem_1fr_auto]"}`}>
+          <div key={o.anahtar} className={`grid grid-cols-2 gap-2 ${hesapli ? "@md:grid-cols-4 @4xl:grid-cols-[9rem_9rem_5rem_9rem_10rem_1fr_auto]" : "@md:grid-cols-4 @3xl:grid-cols-[9rem_9rem_5rem_9rem_1fr_auto]"}`}>
             <Secim name="odeme_yontem" value={o.yontem} onChange={(e) => guncelle(o.anahtar, "yontem", e.target.value)} aria-label="Ödeme yöntemi">
               {Object.entries(ODEME_AD).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}
             </Secim>

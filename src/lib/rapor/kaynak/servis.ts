@@ -1,0 +1,138 @@
+import "server-only";
+import { telefonGoster } from "../../bicim";
+import { belgeNoGoster } from "../../belgeSeriHesap";
+import { db } from "../../db";
+import { gunFarki, trKunye } from "../../panoHesap";
+import { servisAyarlari } from "../../servis";
+import { ACIK_DURUMLAR, SERVIS_DURUM_AD, servisToplam, sureDurumu } from "../../servisHesap";
+import { gunAraligi } from "../donem";
+import type { Rapor, Satir } from "../tur";
+import { evet, kalemMaliyetleri, n, s0, topla } from "./ortak";
+
+const ORTAK = { cari: { select: { unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } } } as const;
+const cihaz = (s: { cihaz: string; marka: string | null; model: string | null }) => [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz;
+
+const kayitlar: Rapor = {
+  a: "servis-kayitlari", modul: "servis", ad: "Servis kayıtları raporu", yetki: ["servis.islem"], donem: { ad: "Kabul tarihi", varsayilan: "ay" }, sirala: "-kabul", olcu: "ucretli",
+  aciklama: "Servise alınan her cihaz: durumu, atölyede geçen süre, teknisyeni, müşteriye yansıyan ve garanti kapsamında karşılanan tutar. Süre, teslim edilmeyen kayıtta bugüne kadar sayılır.",
+  kolonlar: [
+    { a: "belge", ad: "Servis no", tur: "metin" },
+    { a: "kabul", ad: "Kabul", tur: "tarih" },
+    { a: "teslim", ad: "Teslim", tur: "tarih" },
+    { a: "soz", ad: "Söz verilen gün", tur: "tarih", gizli: true },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "telefon", ad: "Telefon", tur: "metin", gizli: true },
+    { a: "tur", ad: "Cihaz türü", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "cihaz", ad: "Marka / model", tur: "metin", grup: true },
+    { a: "seri", ad: "Şase / seri no", tur: "metin" },
+    { a: "plaka", ad: "Plaka", tur: "metin", gizli: true },
+    { a: "sayac", ad: "Sayaç", tur: "metin", gizli: true },
+    { a: "sikayet", ad: "Arıza / istek", tur: "metin" },
+    { a: "islem", ad: "Yapılan işlem", tur: "metin", gizli: true },
+    { a: "teknisyen", ad: "Teknisyen", tur: "metin", suz: true, grup: true },
+    { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
+    { a: "garanti", ad: "Garanti", tur: "metin", suz: true, grup: true },
+    { a: "sure", ad: "Süre", tur: "gun", top: "ort" },
+    { a: "sozUydu", ad: "Söze uyuldu", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "yasal", ad: "Yasal süre", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "tahmini", ad: "Tahmini tutar", tur: "tl", top: "toplam", yetki: "servis.ucret", gizli: true },
+    { a: "ucretli", ad: "Müşteri tutarı", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+    { a: "garantiTutar", ad: "Garanti tutarı", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+    { a: "parcaMaliyet", ad: "Parça maliyeti", tur: "tl", top: "toplam", yetki: "maliyet" },
+  ],
+  hazir: [
+    { ad: "Kayıt listesi", sorgu: "" },
+    { ad: "Teknisyene göre", sorgu: "donem=365&g1=teknisyen&gor=ozet" },
+    { ad: "Atölyede bekleyenler", sorgu: `donem=tumu&${ACIK_DURUMLAR.map((d) => `s_durum=${SERVIS_DURUM_AD[d]}`).join("&")}&sirala=-sure` },
+    { ad: "Marka ve modele göre", sorgu: "donem=365&g1=cihaz&gor=ozet" },
+    { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=kabul@ay&gor=ozet" },
+    { ad: "Garantili işler", sorgu: "donem=365&s_garanti=Evet" },
+  ],
+  veri: async (b) => {
+    const [l, ayar] = await Promise.all([db.servisKaydi.findMany({ where: { kabulTarihi: { gte: b.bas, lt: b.bit } }, include: { ...ORTAK, kalemler: { select: { id: true, miktar: true, birimFiyat: true, garanti: true } } } }), servisAyarlari()]);
+    const mal = await kalemMaliyetleri({ servisIdler: l.map((s) => s.id) });
+    const bugun = new Date();
+    return l.map((s): Satir => {
+      const t = servisToplam(s.kalemler.map((k) => ({ miktar: s0(k.miktar), birimFiyat: s0(k.birimFiyat), garanti: k.garanti })));
+      const yasal = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
+      const bitis = s.teslimTarihi ?? (s.durum === "IPTAL" ? null : bugun);
+      return {
+        _yol: `/servis/${s.id}`, belge: belgeNoGoster(s.belgeNo, s.servisNo), kabul: s.kabulTarihi, teslim: s.teslimTarihi, soz: s.sozTarihi, musteri: s.cari.unvan, telefon: s.cari.telefon, tur: s.cihaz, cihaz: cihaz(s), seri: s.seriNo, plaka: s.plaka,
+        sayac: s.sayac === null ? null : `${s.sayac.toLocaleString("tr-TR")} ${s.sayacBirim}`, sikayet: s.sikayet, islem: s.yapilanIslem, teknisyen: s.teknisyen?.adSoyad ?? null, durum: SERVIS_DURUM_AD[s.durum], garanti: evet(s.garanti),
+        sure: bitis ? gunFarki(s.kabulTarihi, bitis) : null,
+        sozUydu: s.sozTarihi && bitis ? (trKunye(bitis) <= s.sozTarihi ? (s.teslimTarihi ? "Evet" : "Süresi var") : "Hayır") : null,
+        yasal: yasal ? { gecikti: "Aşıldı", yakin: "Yaklaşıyor", normal: "Normal" }[yasal.seviye] : null,
+        tahmini: n(s.tahminiTutar), ucretli: s.durum === "IPTAL" ? 0 : t.ucretli, garantiTutar: s.durum === "IPTAL" ? 0 : t.garanti,
+        parcaMaliyet: topla(s.kalemler, (k) => mal.get(`servis:${k.id}`)),
+      };
+    });
+  },
+};
+
+const kalemler: Rapor = {
+  a: "servis-kalemleri", modul: "servis", ad: "Serviste kullanılan parça ve işçilik", yetki: ["servis.islem"], donem: { ad: "Kabul tarihi", varsayilan: "ay" }, sirala: "-kabul", olcu: "tutar",
+  aciklama: "Servis kayıtlarına eklenen parça, işçilik ve dış hizmet satırları. İptal edilen kayıtlar girmez. Garantili satırda müşteri tutarı sıfırdır, değeri ayrı sütundadır.",
+  kolonlar: [
+    { a: "belge", ad: "Servis no", tur: "metin" },
+    { a: "kabul", ad: "Kabul", tur: "tarih" },
+    { a: "kod", ad: "Ürün kodu", tur: "metin" },
+    { a: "kalem", ad: "Parça / işçilik", tur: "metin", grup: true },
+    { a: "cins", ad: "Cins", tur: "metin", suz: true, grup: true },
+    { a: "grup", ad: "Ürün grubu", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "cihaz", ad: "Marka / model", tur: "metin", grup: true },
+    { a: "teknisyen", ad: "Teknisyen", tur: "metin", suz: true, grup: true },
+    { a: "durum", ad: "Servis durumu", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "garanti", ad: "Garantili satır", tur: "metin", suz: true, grup: true },
+    { a: "ekleyen", ad: "Ekleyen", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "miktar", ad: "Miktar", tur: "miktar", top: "toplam" },
+    { a: "tutar", ad: "Müşteri tutarı", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+    { a: "garantiTutar", ad: "Garanti tutarı", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+    { a: "maliyet", ad: "Parça maliyeti", tur: "tl", top: "toplam", yetki: "maliyet" },
+  ],
+  hazir: [
+    { ad: "En çok kullanılan parçalar", sorgu: "donem=365&s_cins=Parça&g1=kalem&gor=ozet&sirala=-miktar" },
+    { ad: "İşçilik, teknisyene göre", sorgu: "donem=365&s_cins=İşçilik / hizmet&g1=teknisyen&g2=kalem&gor=ozet" },
+    { ad: "Kalem listesi", sorgu: "" },
+  ],
+  veri: async (b) => {
+    const l = await db.servisKalemi.findMany({
+      where: { servis: { kabulTarihi: { gte: b.bas, lt: b.bit }, durum: { not: "IPTAL" } } },
+      include: { urun: { select: { kod: true, tur: true, grup: { select: { ad: true } } } }, servis: { include: ORTAK } },
+    });
+    const mal = await kalemMaliyetleri({ servisIdler: [...new Set(l.map((x) => x.servisId))] });
+    return l.map((x): Satir => {
+      const deger = s0(x.miktar) * s0(x.birimFiyat);
+      return {
+        _yol: `/servis/${x.servisId}`, belge: belgeNoGoster(x.servis.belgeNo, x.servis.servisNo), kabul: x.servis.kabulTarihi, kod: x.urun?.kod ?? null, kalem: x.aciklama,
+        cins: x.urun ? (x.urun.tur === "HIZMET" ? "İşçilik / hizmet" : "Parça") : "Serbest satır", grup: x.urun?.grup?.ad ?? null, musteri: x.servis.cari.unvan, cihaz: cihaz(x.servis), teknisyen: x.servis.teknisyen?.adSoyad ?? null,
+        durum: SERVIS_DURUM_AD[x.servis.durum], garanti: evet(x.garanti), ekleyen: x.ekleyen, miktar: s0(x.miktar), tutar: x.garanti ? 0 : deger, garantiTutar: x.garanti ? deger : 0, maliyet: mal.get(`servis:${x.id}`) ?? null,
+      };
+    });
+  },
+};
+
+const bakimlar: Rapor = {
+  a: "bakim-takibi", modul: "servis", ad: "Yaklaşan bakımlar", yetki: ["servis.islem"], donem: { ad: "Bakım tarihi", varsayilan: "ileri90" }, sirala: "bakim",
+  aciklama: "Teslimde yazılan sonraki bakım tarihine göre aranacak müşteriler.",
+  kolonlar: [
+    { a: "bakim", ad: "Bakım tarihi", tur: "tarih" },
+    { a: "bakimSayac", ad: "Bakım sayacı", tur: "metin" },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "telefon", ad: "Telefon", tur: "metin" },
+    { a: "cihaz", ad: "Marka / model", tur: "metin", grup: true },
+    { a: "seri", ad: "Şase / seri no", tur: "metin" },
+    { a: "plaka", ad: "Plaka", tur: "metin" },
+    { a: "belge", ad: "Son servis", tur: "metin" },
+    { a: "teslim", ad: "Son teslim", tur: "tarih" },
+    { a: "islem", ad: "Yapılan işlem", tur: "metin" },
+  ],
+  hazir: [{ ad: "Önümüzdeki 90 gün", sorgu: "" }, { ad: "Tarihi geçenler dahil hepsi", sorgu: "donem=tumu" }],
+  veri: async (b) =>
+    (await db.servisKaydi.findMany({ where: { durum: "TESLIM", sonrakiBakimTarihi: gunAraligi(b) }, include: ORTAK })).map((s): Satir => ({
+      _yol: `/servis/${s.id}`, bakim: s.sonrakiBakimTarihi, bakimSayac: s.sonrakiBakimSayac === null ? null : `${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}`, musteri: s.cari.unvan, telefon: s.cari.telefon ? telefonGoster(s.cari.telefon) : null,
+      cihaz: cihaz(s), seri: s.seriNo, plaka: s.plaka, belge: belgeNoGoster(s.belgeNo, s.servisNo), teslim: s.teslimTarihi, islem: s.yapilanIslem,
+    })),
+};
+
+export const SERVIS_RAPORLARI = [kayitlar, kalemler, bakimlar];

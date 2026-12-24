@@ -5,6 +5,7 @@ import { KONDISYON_AD, ODEME_AD, TESCIL_AD, tarih, telefonGoster, tl, yuzde } fr
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { YazdirButon } from "@/components/YazdirButon";
 
 export const metadata = { title: "Satış formu" };
@@ -36,7 +37,7 @@ function Tablo({ children }: { children: ReactNode }) {
   return <table className="mb-2 w-full table-fixed border-collapse"><tbody>{children}</tbody></table>;
 }
 
-function UstBilgi({ baslik, firma, belgeBaslik, formNo, tarihMetni }: { baslik: string; firma: { unvan: string; adres: string | null; vergiDairesi: string | null; vkn: string } | null; belgeBaslik: string; formNo: number; tarihMetni: string }) {
+function UstBilgi({ baslik, firma, belgeBaslik, formNo, tarihMetni }: { baslik: string; firma: { unvan: string; adres: string | null; vergiDairesi: string | null; vkn: string } | null; belgeBaslik: string; formNo: number | string; tarihMetni: string }) {
   return (
     <Tablo>
       <tr>
@@ -72,9 +73,10 @@ function Imzalar({ sol, sag }: { sol: [string, string]; sag: [string, string] })
 }
 
 export default async function SatisYazdir({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ belge?: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("satis.gor", "satis.teslim");
   const id = Number((await params).id);
-  const secim = (await searchParams).belge;
+  const tutar = yetkiVar(k, "satis.gor");
+  const secim = tutar ? (await searchParams).belge : "pdi"; // tutarlar satış formunda; teslim personeli yalnız PDI basar
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
@@ -82,13 +84,13 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
           firma: true,
           cari: true,
           satici: true,
-          kalemler: { include: { arac: { include: { model: { include: { marka: true } } } } } },
+          kalemler: { orderBy: { id: "asc" }, include: { arac: { include: { model: { include: { marka: true } } } } } },
           tahsilatlar: { orderBy: { tarih: "asc" } },
           teslimKontrol: true,
         },
       })
     : null;
-  if (!s || (k.rol === "SATIS" && s.saticiId !== k.id)) notFound();
+  if (!s || (tutar ? kendiDisi(k, s.saticiId) : s.tur !== "ARAC")) notFound();
   const [firma, maddeler, ayar] = await Promise.all([
     s.firma ? Promise.resolve(s.firma) : db.firma.findFirst({ where: { varsayilan: true } }),
     db.kontrolMaddesi.findMany({ where: { aktif: true }, orderBy: { sira: "asc" } }),
@@ -104,12 +106,15 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
   const kontrolEden = s.teslimKontrol?.kontrolEden || ayar["belge.kontrolEden"];
   const satisFormu = secim !== "pdi";
   const pdi = secim !== "satis";
-  const ust = { baslik: ayar["belge.baslik"], firma, formNo: s.formNo, tarihMetni: tarih(s.tarih) };
+  const ust = { baslik: ayar["belge.baslik"], firma, formNo: s.belgeNo ?? s.formNo, tarihMetni: tarih(s.tarih) };
   const sekme = (deger: string | undefined, ad: string) => (
     <Link href={deger ? `?belge=${deger}` : "?"} className={`rounded px-2 py-1 ${secim === deger ? "bg-zinc-900 text-white" : "border border-zinc-300"}`}>{ad}</Link>
   );
 
-  const aracSatirlari = s.kalemler.map((x) => {
+  const digerKalemler = s.kalemler.filter((x) => !x.aracId);
+  // oran yalnız bütün satırlarda aynıysa yazılır
+  const oranEki = (l: string[]) => (new Set(l).size === 1 ? ` (${l[0]})` : "");
+  const aracSatirlari = s.kalemler.filter((x) => x.aracId).map((x) => {
     const a = x.arac;
     const marka = a?.model?.marka.ad ?? x.aciklama;
     const model = a?.model ? [a.model.model, a.model.altModel].filter(Boolean).join(" ") : "";
@@ -127,7 +132,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
     <main className="mx-auto max-w-[210mm] bg-white p-6 text-[11px] leading-snug text-zinc-900 print:p-0">
       <style>{`@page { size: A4; margin: 10mm; } main { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @media print { .sayfa + .sayfa { break-before: page; } }`}</style>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
-        <div className="flex gap-1">{sekme(undefined, "İkisi")}{sekme("satis", "Satış formu")}{sekme("pdi", "PDI")}</div>
+        <div className="flex gap-1">{tutar && <>{sekme(undefined, "İkisi")}{sekme("satis", "Satış formu")}{sekme("pdi", "PDI")}</>}</div>
         <YazdirButon />
       </div>
 
@@ -150,10 +155,30 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
             {aracSatirlari}
           </table>
 
+          {digerKalemler.length > 0 && (
+            <table className="mb-2 w-full border-collapse">
+              <thead>
+                <Baslik kolon={4}>ÜRÜN VE HİZMETLER</Baslik>
+                <tr className="bg-zinc-50 text-left">{["AÇIKLAMA", "ADET", "KDV", "TUTAR"].map((b) => <th key={b} className={`${kenar} px-2 py-1 font-semibold`}>{b}</th>)}</tr>
+              </thead>
+              <tbody>
+                {digerKalemler.map((x) => (
+                  <tr key={x.id}>
+                    <td className={`${kenar} px-2 py-1`}>{x.aciklama}</td>
+                    <td className={`${kenar} w-16 px-2 py-1`}>{Number(x.miktar).toLocaleString("tr-TR")}</td>
+                    <td className={`${kenar} w-16 px-2 py-1`}>{yuzde(x.kdvOrani)}</td>
+                    <td className={`${kenar} w-32 px-2 py-1 text-right`}>{tl(x.tutar)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
           <Tablo>
             <Baslik kolon={4}>MALİ BİLGİLER</Baslik>
-            <Satir ciftler={[["MATRAH", tl(s.araToplam)], [`ÖTV (${yuzde(s.kalemler[0]?.otvOrani)})`, tl(s.otvToplam)]]} />
-            <Satir ciftler={[[`KDV (${yuzde(s.kalemler[0]?.kdvOrani)})`, tl(s.kdvToplam)], ["TOPLAM", <b key="t">{tl(s.genelToplam)}</b>]]} />
+            {(Number(s.ekVergiToplam) > 0 || Number(s.kesintiToplam) > 0) && <Satir ciftler={[["DİĞER VERGİLER", tl(s.ekVergiToplam)], ["KESİNTİ (TEVKİFAT)", tl(s.kesintiToplam)]]} />}
+            <Satir ciftler={[["MATRAH", tl(s.araToplam)], [`ÖTV${oranEki(s.kalemler.map((x) => yuzde(x.otvOrani)))}`, tl(s.otvToplam)]]} />
+            <Satir ciftler={[[`KDV${oranEki(s.kalemler.map((x) => yuzde(x.kdvOrani)))}`, tl(s.kdvToplam)], ["TOPLAM", <b key="t">{tl(s.genelToplam)}</b>]]} />
             <Satir ciftler={[["FATURA NO", s.faturaNo], ["FATURA TARİHİ", s.faturaTarihi ? tarih(s.faturaTarihi) : ""]]} />
           </Tablo>
 
@@ -179,7 +204,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
           </table>
 
           <Tablo>
-            <Baslik kolon={4}>AKSESUAR VE HİZMET BİLGİLERİ</Baslik>
+            <Baslik kolon={4}>BİRLİKTE VERİLENLER VE TESLİM</Baslik>
             <Satir ciftler={[["AKSESUARLAR", s.aksesuarlar]]} />
             <Satir ciftler={[["HİZMETLER", s.hizmetler]]} />
             <Satir ciftler={[["TESLİM TARİHİ", s.teslimTarihi ? tarih(s.teslimTarihi) : ""], ["SATIŞ TEMSİLCİSİ", s.satici?.adSoyad]]} />

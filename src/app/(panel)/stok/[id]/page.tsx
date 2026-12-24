@@ -5,41 +5,49 @@ import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/compon
 import { STOK_HAREKET_AD, URUN_TUR_AD, miktar, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { kritikDurum, fiyattanKarOrani } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
 import { stokDuzelt } from "../eylem";
+import { modelAdi } from "@/lib/stokTanim";
+import { ResimGalerisi } from "./ResimGalerisi";
 import { StokDuzeltFormu } from "./StokDuzeltFormu";
+import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 const DURUM = { eksi: ["kirmizi", "Eksi stok"], yok: ["gri", "Stokta yok"], kritik: ["sari", "Kritik seviyede"], normal: ["yesil", "Stokta"] } as const;
 
 export default async function UrunKarti({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kayit?: string; tum?: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("stok.gor");
   const id = Number((await params).id);
   const p = await searchParams;
-  const u = Number.isInteger(id) ? await db.urun.findUnique({ where: { id }, include: { grup: true, marka: true, ...URUN_VERGILERI } }) : null;
+  const u = Number.isInteger(id) ? await db.urun.findUnique({ where: { id }, include: { grup: true, marka: true, tedarikci: { select: { id: true, unvan: true } }, ozellikler: { orderBy: { sira: "asc" } }, uyumlar: { include: { model: { include: { marka: true } } } }, resimler: { orderBy: { sira: "asc" }, select: { id: true } }, ...URUN_VERGILERI } }) : null;
   if (!u || u.tur === "ARAC") notFound();
   const maliyet = maliyetGorur(k);
-  const yonetebilir = k.rol === "YONETICI" || k.rol === "DEPO" || k.rol === "MUHASEBE";
+  const yonetebilir = yetkiVar(k, "stok.kart");
   const sinir = p.tum ? undefined : 50;
   const [hareketler, adet, satis90] = await Promise.all([
     db.stokHareketi.findMany({
       where: { urunId: id },
       orderBy: { id: "desc" },
       take: sinir,
-      include: { satis: { select: { id: true, formNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true } } },
+      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true, belgeNo: true } } },
     }),
     db.stokHareketi.count({ where: { urunId: id } }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
   ]);
   const m = Number(u.miktar);
   const d = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
-  const aylikSatis = -Number(satis90._sum.miktar ?? 0) / 3;
+  const aylikSatis = -Number(satis90._sum.miktar ?? 0) / 3 || 0;
   const marj = u.satisFiyati ? fiyattanKarOrani(Number(u.satisFiyati), u.ortMaliyet === null ? null : Number(u.ortMaliyet), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi)) : null;
 
   const belge = (h: (typeof hareketler)[number]) => {
-    if (h.satis) return <Link href={`/satislar/${h.satis.id}`} className="hover:underline">Satış {h.satis.formNo}{h.iade ? ` · iade ${h.iade.iadeNo}` : ""} · {h.satis.cari.unvan}</Link>;
+    // satışı göremeyen kullanıcıya yalnız belge numarası yazılır, müşteri adı ve bağlantı verilmez
+    if (h.satis && (!yetkiVar(k, "satis.gor") || kendiDisi(k, h.satis.saticiId))) return `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}`;
+    if (h.satis) return <Link href={`/satislar/${h.satis.id}`} className="hover:underline">Satış {belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}{h.iade ? ` · iade ${belgeNoGoster(h.iade.belgeNo, h.iade.iadeNo)}` : ""} · {h.satis.cari.unvan}</Link>;
+    if (h.stokGiris && !yetkiVar(k, "stok.giris")) return `Giriş ${h.stokGiris.girisNo}`;
     if (h.stokGiris) return <Link href={`/stok/giris/${h.stokGiris.id}`} className="hover:underline">Giriş {h.stokGiris.girisNo}{h.stokGiris.faturaNo ? ` · fatura ${h.stokGiris.faturaNo}` : ""}{h.stokGiris.tedarikci ? ` · ${h.stokGiris.tedarikci.unvan}` : ""}</Link>;
+    if (h.sayim && !yetkiVar(k, "stok.sayim")) return `Sayım ${h.sayim.sayimNo}`;
     if (h.sayim) return <Link href={`/stok/sayim/${h.sayim.id}`} className="hover:underline">Sayım {h.sayim.sayimNo}</Link>;
     return h.aciklama ?? "-";
   };
@@ -49,7 +57,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       <SayfaBaslik
         baslik={u.ad}
         aciklama={<><span className="font-mono">{u.kod}</span> · {URUN_TUR_AD[u.tur]}{u.grup ? ` · ${u.grup.ad}` : ""}{u.marka ? ` · ${u.marka.ad}` : ""}{!u.aktif && " · pasif"}</>}
-        sag={yonetebilir && <div className="flex gap-2"><SilButonu tur="urun" id={u.id} ad={u.ad} /><BaglantiButon href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon></div>}
+        sag={<div className="flex gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}</div>}
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Ürün kartı kaydedildi.</p>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -62,21 +70,48 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         {maliyet && <Bilgi ad="Ortalama maliyet (KDV hariç)" deger={tl(u.ortMaliyet)} ek={marj !== null && <span className="text-xs text-zinc-500">Maliyet üzerine kâr {yuzde(marj)}</span>} />}
         <Bilgi ad="Aylık ortalama satış" deger={`${miktar(Math.round(aylikSatis * 10) / 10)} ${u.birim}`} ek={<span className="text-xs text-zinc-500">son 90 gün</span>} />
       </div>
+      <div className="grid items-start gap-4 xl:grid-cols-[26rem_1fr]">
+      <div>
+      {u.resimler.length > 0 && <ResimGalerisi idler={u.resimler.map((x) => x.id)} ad={u.ad} />}
+      {(u.aciklama || u.ozellikler.length > 0) && (
+        <Kart baslik="Açıklama ve özellikler" className="mb-4">
+          {u.aciklama && <p className="whitespace-pre-line break-words text-sm">{u.aciklama}</p>}
+          {u.ozellikler.length > 0 && (
+            <dl className={`divide-y divide-zinc-100 text-sm ${u.aciklama ? "mt-3 border-t border-zinc-100 pt-1" : ""}`}>
+              {u.ozellikler.map((x) => <div key={x.id} className="grid grid-cols-2 gap-3 py-1.5"><dt className="text-zinc-500">{x.ad}</dt><dd className="break-words">{x.deger}</dd></div>)}
+            </dl>
+          )}
+        </Kart>
+      )}
       <Kart baslik="Kart bilgileri" className="mb-4">
-        <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3">
+        <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3 xl:grid-cols-2">
           <Satir ad="Barkod" deger={u.barkod ? <span className="font-mono">{u.barkod}</span> : "-"} />
           <Satir ad="Raf / yer" deger={u.raf ?? "-"} />
           <Satir ad="Kritik seviye" deger={u.kritikStok === null ? "-" : `${miktar(u.kritikStok)} ${u.birim}`} />
           {maliyet && <Satir ad="Liste alış fiyatı" deger={tl(u.alisFiyati)} />}
-          {u.not && <Satir ad="Not" deger={u.not} />}
+          {u.ureticiKodu && <Satir ad="Üretici / OEM kodu" deger={<span className="font-mono">{u.ureticiKodu}</span>} />}
+          {u.esdegerKodlar && <Satir ad="Eşdeğer / eski kodlar" deger={<span className="font-mono">{u.esdegerKodlar}</span>} />}
+          {yonetebilir && u.tedarikci && <Satir ad="Tedarikçi" deger={yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${u.tedarikci.id}`} className="hover:underline">{u.tedarikci.unvan}</Link> : u.tedarikci.unvan} />}
+          {yonetebilir && u.tedarikciKodu && <Satir ad="Tedarikçideki kodu" deger={<span className="font-mono">{u.tedarikciKodu}</span>} />}
+          {u.garantiAy !== null && <Satir ad="Garanti" deger={u.garantiAy ? `${u.garantiAy} ay` : "Yok"} />}
+          {u.mensei && <Satir ad="Menşei" deger={u.mensei} />}
+          {u.not && <Satir ad="İç not" deger={<span className="whitespace-pre-line">{u.not}</span>} />}
         </dl>
+        {u.uyumlar.length > 0 && (
+          <div className="mt-3 border-t border-zinc-100 pt-3">
+            <p className="mb-1.5 text-xs text-zinc-500">Uyumlu araçlar</p>
+            <div className="flex flex-wrap gap-1.5">{u.uyumlar.map((x) => modelAdi(x.model)).sort((a, b) => a.localeCompare(b, "tr")).map((x) => <Etiket key={x}>{x}</Etiket>)}</div>
+          </div>
+        )}
       </Kart>
       {yonetebilir && u.tur !== "HIZMET" && (
-        <Kart baslik="Stok çıkışı / elle giriş" className="mb-4">
+        <Kart baslik="Stok çıkışı / elle giriş">
           <StokDuzeltFormu eylem={stokDuzelt.bind(null, u.id)} birim={u.birim} />
         </Kart>
       )}
-      <h2 className="mb-2 mt-6 text-sm font-semibold">Stok hareketleri</h2>
+      </div>
+      <div className="min-w-0">
+      <h2 className="mb-2 text-sm font-semibold">Stok hareketleri</h2>
       <Tablo basliklar={["Tarih", "İşlem", "Belge / açıklama", "Giriş", "Çıkış", "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
         {hareketler.map((h) => {
           const x = Number(h.miktar);
@@ -95,6 +130,8 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         })}
       </Tablo>
       {sinir && adet > sinir && <Link href={`/stok/${u.id}?tum=1`} className="mt-2 inline-block text-sm text-zinc-600 hover:underline">Tüm {adet} hareketi göster</Link>}
+      </div>
+      </div>
     </>
   );
 }

@@ -6,7 +6,6 @@ import { faturaOku, type FaturaArac } from "@/lib/fatura/oku";
 import { metin } from "@/lib/normalize";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 
-const ROLLER = ["DEPO", "MUHASEBE"] as const;
 const DOSYA_LIMIT = 50;
 
 export type OnizlemeFatura = { dosya: string; faturaNo: string; faturaTarihi: string; saticiUnvan: string; saticiVkn: string; iskontoOrani: number; uyarilar: string[] };
@@ -33,7 +32,7 @@ async function dosyalariOku(f: FormData) {
 const alisMaliyeti = (a: FaturaArac, iskonto: number) => (a.birimFiyat === null ? null : Math.round(a.birimFiyat * (1 - iskonto) * 100) / 100);
 
 export async function faturaOnizle(f: FormData): Promise<Onizleme> {
-  const k = await yetkiIste(...ROLLER);
+  const k = await yetkiIste("arac.yonet");
   const sonuclar = await dosyalariOku(f);
   if (!sonuclar.length) return { hata: "XML dosyası seçin.", faturalar: [], satirlar: [], okunamayan: [] };
   const [modeller, eslemeler] = await Promise.all([modelSatirlari(), db.faturaEsleme.findMany()]);
@@ -79,7 +78,7 @@ export type StogaAlSonucu = { hata?: string; eklenen?: { id: number; sase: strin
  * Fiyat, vergi ve araç bilgileri her zaman faturadan alınır.
  */
 export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
-  const k = await yetkiIste(...ROLLER);
+  const k = await yetkiIste("arac.yonet");
   const secim = JSON.parse(String(f.get("secim") ?? "{}")) as Record<string, number>;
   const konumId = Number(f.get("konumId")) || null;
   if (!Object.keys(secim).length) return { hata: "Stoğa alınacak araç seçilmedi." };
@@ -160,7 +159,7 @@ export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
 
 /** Fatura girişinde listede olmayan modeli hızlıca tanımlamak için (eski paneldeki "yeni model ekle") */
 export async function hizliModelEkle(f: FormData): Promise<{ hata?: string; model?: ModelSatiri }> {
-  await yetkiIste(...ROLLER);
+  await yetkiIste("arac.yonet");
   const markaAd = metin(f.get("marka"));
   const model = metin(f.get("model"));
   const altModel = metin(f.get("altModel"));

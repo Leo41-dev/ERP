@@ -6,18 +6,22 @@ import { usePathname } from "next/navigation";
 export const AYAR_BOLUMLERI = [
   { href: "/ayarlar", ad: "Genel", yollar: ["/ayarlar"] },
   { href: "/ayarlar/satis", ad: "Satış", yollar: ["/ayarlar/satis", "/ayarlar/hedefler"] },
+  { href: "/ayarlar/akis", ad: "İş akışı ve izinler", yollar: ["/ayarlar/akis"] },
   { href: "/ayarlar/stok", ad: "Stok", yollar: ["/ayarlar/stok"] },
   { href: "/ayarlar/araclar", ad: "Araçlar", yollar: ["/ayarlar/araclar"] },
   { href: "/ayarlar/finans", ad: "Finans", yollar: ["/ayarlar/finans"] },
+  { href: "/ayarlar/belgeler", ad: "Belge serileri", yollar: ["/ayarlar/belgeler"] },
+  { href: "/ayarlar/efatura", ad: "E-fatura", yollar: ["/ayarlar/efatura"] },
+  { href: "/ayarlar/servis", ad: "Teknik servis", yollar: ["/ayarlar/servis"] },
   { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", yollar: ["/ayarlar/kullanicilar"] },
 ];
 
-export function AyarSekmeleri() {
+export function AyarSekmeleri({ ayarlar, kullanicilar }: { ayarlar: boolean; kullanicilar: boolean }) {
   const yol = usePathname();
   const aktif = AYAR_BOLUMLERI.find((b) => b.yollar.some((y) => (y === "/ayarlar" ? yol === y : yol.startsWith(y))))?.href;
   return (
-    <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-zinc-200">
-      {AYAR_BOLUMLERI.map((b) => (
+    <nav className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-zinc-200">
+      {AYAR_BOLUMLERI.filter((b) => (b.href === "/ayarlar/kullanicilar" ? kullanicilar : ayarlar)).map((b) => (
         <Link
           key={b.href}
           href={b.href}

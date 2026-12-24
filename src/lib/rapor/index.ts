@@ -1,0 +1,41 @@
+import "server-only";
+import type { OturumKullanici } from "../oturum";
+import { yetkiVar } from "../yetki";
+import { RAPOR_DONEM_AD, raporAraligi } from "./donem";
+import { grupSecenekleri, hazirUygun, istekOku, izinliKolonlar, raporHesapla, suzgecOzeti } from "./hesap";
+import { AKIS_RAPORLARI } from "./kaynak/akis";
+import { ARAC_RAPORLARI } from "./kaynak/arac";
+import { CARI_RAPORLARI } from "./kaynak/cari";
+import { FINANS_RAPORLARI } from "./kaynak/finans";
+import { SATIS_RAPORLARI } from "./kaynak/satis";
+import { SERVIS_RAPORLARI } from "./kaynak/servis";
+import { STOK_RAPORLARI } from "./kaynak/stok";
+import { YONETIM_RAPORLARI } from "./kaynak/yonetim";
+import type { Rapor } from "./tur";
+
+/** Yeni modül raporlarını kaynak/ altında tanımlayıp buraya ekler; ekran, Excel ve yazdırma kendiliğinden çalışır. */
+export const RAPORLAR: readonly Rapor[] = [...AKIS_RAPORLARI, ...SATIS_RAPORLARI, ...SERVIS_RAPORLARI, ...CARI_RAPORLARI, ...FINANS_RAPORLARI, ...ARAC_RAPORLARI, ...STOK_RAPORLARI, ...YONETIM_RAPORLARI];
+
+export const raporGorur = (k: Pick<OturumKullanici, "rol" | "yetkiler">, r: Rapor) => r.yetki.every((y) => yetkiVar(k, y));
+
+/** Kullanıcının açabildiği raporlar; hazır görünümlerden yalnız görebildiği sütunları kullananlar kalır */
+export function raporlari(k: Pick<OturumKullanici, "rol" | "yetkiler">) {
+  return RAPORLAR.filter((r) => raporGorur(k, r)).map((r) => {
+    const kolonlar = izinliKolonlar(r, k);
+    return { a: r.a, modul: r.modul, ad: r.ad, aciklama: r.aciklama, hazir: r.hazir.filter((h) => hazirUygun(h.sorgu, kolonlar)) };
+  });
+}
+
+/** Ekran, yazdırma ve Excel'in ortak girişi. Rapor yoksa ya da yetki yetmiyorsa null. */
+export async function raporCalistir(a: string, p: URLSearchParams, k: OturumKullanici) {
+  const r = RAPORLAR.find((x) => x.a === a);
+  if (!r || !raporGorur(k, r)) return null;
+  const izinli = izinliKolonlar(r, k);
+  const istek = istekOku(p, r, izinli);
+  const aralik = istek.donem ? raporAraligi(istek.donem, istek) : null;
+  const ham = await r.veri({ k, ...(aralik ?? { bas: new Date(0), bit: new Date() }) });
+  const sonuc = raporHesapla(r, ham, izinli, istek);
+  const gruplar = grupSecenekleri(izinli);
+  return { rapor: r, istek, aralik, sonuc, grupAdlari: istek.gruplar.map((g) => gruplar.find((x) => x.a === g)!.ad), ozet: suzgecOzeti(istek, aralik, istek.donem ? `${r.donem!.ad}, ${RAPOR_DONEM_AD[istek.donem].toLocaleLowerCase("tr-TR")}` : undefined, izinli) };
+}
+export type CalisanRapor = NonNullable<Awaited<ReturnType<typeof raporCalistir>>>;
