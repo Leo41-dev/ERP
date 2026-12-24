@@ -9,7 +9,8 @@ import { satisMusterisiDogrula, type SatisMusterisi } from "@/lib/dogrulama/sati
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
-import { GONDERIM_SURUYOR, satisFaturalandi, satisKilitle } from "@/lib/satis/fatura";
+import { fisNoOku, fisSecimi } from "@/lib/satis/belge";
+import { GONDERIM_SURUYOR, fisSiniri, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
@@ -20,6 +21,7 @@ import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type SatisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean; eksiUyari?: string; eksiOnay?: boolean } | undefined;
 
+const gun = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const dec = (n: number) => new Prisma.Decimal(n);
 const PERAKENDE = "PERAKENDE MÜŞTERİ";
 
@@ -108,7 +110,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
 
   let id: number;
   try {
-    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId });
+    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, fis: fisSecimi(form) });
   } catch (e) {
     if (e instanceof SatisHatasi) return { genel: e.message };
     throw e;
@@ -120,7 +122,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
 
 type Kayit = {
   v: SatisVeri; h: ReturnType<typeof kalemHesapla<SatisKalemVeri & KalemGirdisi>>; urunler: { id: number; tur: string }[];
-  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null;
+  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null; fis: { no: string | null } | null;
 };
 
 /** Seçilen müşteri, yoksa kimlik no, o da yoksa telefonla bulunan müşteri; bulunamazsa yeni kart. Dolu bilgilerin üzerine yazılmaz, yalnız boşlar tamamlanır. */
@@ -138,8 +140,8 @@ async function satisCarisi(tx: Prisma.TransactionClient, { veri: m }: SatisMuste
   return c.id;
 }
 
-async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId }: Kayit) {
-  const { otomatik } = await akisAyarlari();
+async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId, fis }: Kayit) {
+  const [{ otomatik }, sinir] = await Promise.all([akisAyarlari(), fisSiniri()]);
   return db.$transaction(async (tx) => {
     // araçları yalnızca hâlâ stoktaysa rezerve et (aynı aracın iki kez satılmasını önler)
     const araclar = new Map<number, { sase: string; ad: string }>();
@@ -182,6 +184,10 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       include: { kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, miktar: true } } },
     });
     const no = String(s.belgeNo ?? s.formNo);
+    if (fis) {
+      const engel = await satisFislendi(tx, s.id, { no: fis.no, tarih: gun(bugunTr()), sinir });
+      if (engel) throw new SatisHatasi(`KDV'li fişle kaydedilemez. ${engel}`);
+    }
     for (const x of s.kalemler) {
       const u = urunler.find((y) => y.id === x.urunId);
       if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, tarih: s.tarih, kaydeden: k.adSoyad });
@@ -199,7 +205,7 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${no})`, satisId: s.id, tahsilatId: t.id } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${no}`);
     }
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SATIS", tablo: "Satis", kayitId: String(s.id), detay: { formNo: s.formNo, tutar: h.genelToplam, ...(araclar.size ? { sase: [...araclar.values()].map((a) => a.sase).join(", ") } : {}) } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SATIS", tablo: "Satis", kayitId: String(s.id), detay: { formNo: s.formNo, tutar: h.genelToplam, ...(fis ? { fis: fis.no ?? true } : {}), ...(araclar.size ? { sase: [...araclar.values()].map((a) => a.sase).join(", ") } : {}) } } });
     return s.id;
   });
 }
@@ -256,7 +262,7 @@ export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Pro
   if (s.durum !== "KAYITLI") return { genel: "Bu satış faturalanamaz." };
   const engel = await db.$transaction(async (tx): Promise<string | null> => {
     if ((await satisKilitle(tx, id)).gonderimSuruyor) return GONDERIM_SURUYOR;
-    if (!(await satisFaturalandi(tx, id, { no: faturaNo, tarih: new Date(`${bugunTr()}T00:00:00.000Z`) }))) return "Bu satış faturalanamaz.";
+    if (!(await satisFaturalandi(tx, id, { no: faturaNo, tarih: gun(bugunTr()) }))) return "Bu satış faturalanamaz.";
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FATURA", tablo: "Satis", kayitId: String(id), detay: { faturaNo } } });
     return null;
   });
@@ -264,6 +270,62 @@ export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Pro
   revalidatePath("/satislar", "layout");
   revalidatePath("/akis", "layout");
   return undefined;
+}
+
+/** Kesilmiş KDV'li fişi sonradan işler. Fatura kesemeyen satışçı da kendi satışında yapabilir: satış anında seçebileceği şeydir. */
+export async function fisIsle(id: number, _: SatisDurum, form: FormData): Promise<SatisDurum> {
+  const k = await yetkiIste("satis.fatura", "satis.arac", "satis.hizli");
+  const s = await satisGetir(k, id);
+  const t = String(form.get("fisTarihi") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(gun(t).getTime()) || t > bugunTr()) return { genel: "Fiş tarihi geçersiz." };
+  const [no, sinir] = [fisNoOku(form), await fisSiniri()];
+  const engel = await db.$transaction(async (tx) => {
+    const e = await satisFislendi(tx, id, { no, tarih: gun(t), sinir });
+    if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS", tablo: "Satis", kayitId: String(s.id), detay: { fisNo: no, tarih: t } } });
+    return e;
+  });
+  if (engel) return { genel: engel };
+  belgeYenile();
+  return undefined;
+}
+
+/** "Fatura kesilecekler" listesinde seçilen satışlar; fiş tarihi satışın günüdür. Uymayanlar atlanır ve nedeni yazılır. */
+export async function topluFisIsle(_: SatisDurum, form: FormData): Promise<SatisDurum> {
+  const k = await yetkiIste("satis.fatura");
+  const idler = [...new Set(form.getAll("satis").map(Number))].filter(Number.isInteger).slice(0, 200);
+  if (!idler.length) return { genel: "Önce listeden satış seçin." };
+  const [satislar, sinir] = await Promise.all([db.satis.findMany({ where: { id: { in: idler }, ...yalnizKendi(k) }, select: { id: true, belgeNo: true, formNo: true, tarih: true } }), fisSiniri()]);
+  const atlanan: string[] = [];
+  for (const s of satislar) {
+    const tarih = new Date(s.tarih.getTime() + 3 * 3_600_000).toISOString().slice(0, 10); // Türkiye günü
+    const engel = await db.$transaction(async (tx) => {
+      const e = await satisFislendi(tx, s.id, { no: null, tarih: gun(tarih), sinir });
+      if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS", tablo: "Satis", kayitId: String(s.id), detay: { tarih, toplu: true } } });
+      return e;
+    });
+    if (engel) atlanan.push(`${s.belgeNo ?? s.formNo}: ${engel}`);
+  }
+  belgeYenile();
+  return { uyari: [`${satislar.length - atlanan.length} satışın fişi işlendi.`, ...(atlanan.length ? [`${atlanan.length} satış atlandı:`, ...atlanan] : [])].join("\n") };
+}
+
+export async function fisGeriAl(id: number, neden: string): Promise<{ hata?: string }> {
+  const k = await yetkiIste("satis.fatura");
+  if (!neden.trim()) return { hata: "Neden yazılmalı." };
+  const s = await satisGetir(k, id);
+  const engel = await db.$transaction(async (tx) => {
+    const e = await satisFisiGeriAl(tx, id);
+    if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS_GERI", tablo: "Satis", kayitId: String(id), detay: { fisNo: s.fisNo, neden: neden.trim() } } });
+    return e;
+  });
+  if (engel) return { hata: engel };
+  belgeYenile();
+  return {};
+}
+
+function belgeYenile() {
+  revalidatePath("/satislar", "layout");
+  revalidatePath("/akis", "layout");
 }
 
 export async function teslimKontrolKaydet(id: number, _: SatisDurum, form: FormData): Promise<SatisDurum> {

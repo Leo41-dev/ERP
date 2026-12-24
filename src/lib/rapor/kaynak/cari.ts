@@ -6,6 +6,7 @@ import { acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
 import { gunFarki, trKunye } from "../../panoHesap";
 import { yalnizKendi, yetkiVar } from "../../yetki";
+import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
 import { SATIS_TUR_AD, evet, s0 } from "./ortak";
 
@@ -73,7 +74,7 @@ const senetCek: Rapor = {
     const bugun = trKunye(new Date());
     const tumu = b.bas.getUTCFullYear() === 1900;
     return (await db.tahsilat.findMany({
-      where: { iptalZamani: null, yontem: { in: ["SENET", "CEK"] }, ...(tumu ? {} : { vade: { gte: b.bas, lt: b.bit } }), ...(yetkiVar(b.k, "tahsilat.yonet") ? {} : { kaydeden: b.k.adSoyad }) },
+      where: { iptalZamani: null, yontem: { in: ["SENET", "CEK"] }, ...(tumu ? {} : { vade: gunAraligi(b) }), ...(yetkiVar(b.k, "tahsilat.yonet") ? {} : { kaydeden: b.k.adSoyad }) },
       include: { cari: { select: { unvan: true, telefon: true } }, satis: { select: { id: true, belgeNo: true, formNo: true } } },
     })).map((t): Satir => {
       const gecti = !t.tahsilTarihi && !!t.vade && t.vade < bugun;

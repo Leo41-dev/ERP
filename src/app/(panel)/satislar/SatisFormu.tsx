@@ -3,11 +3,13 @@ import { useActionState, useRef, useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
+import { SatisBelgesi } from "@/components/SatisBelgesi";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { yuzde } from "@/lib/bicim";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { anahtar, para, sayi } from "@/lib/normalize";
+import { fisEngeli } from "@/lib/satis/belge";
 import { kalemHesapla } from "@/lib/satis/hesap";
 import { secenekli } from "@/lib/vergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
@@ -25,8 +27,8 @@ const yeniKalem = (x: Partial<IlkKalem> = {}): Kalem => ({
 });
 const SUTUNLAR = "md:grid-cols-[minmax(0,1fr)_4.5rem_8.5rem_6rem_5.5rem_7.5rem_3.5rem]";
 
-export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar }: {
-  araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar?: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[];
+export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar }: {
+  araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar?: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; fisSiniri: number | null;
   ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string;
 }) {
   const [durum, gonder, bekliyor] = useActionState(satisKaydet, undefined);
@@ -256,6 +258,10 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
               <Buton type="button" tur="ikincil" onClick={() => { setTutarElle(true); setOdemeler([...odemeListesi, yeniOdeme("NAKIT")]); }}>Ödemeyi böl</Buton>
               {kalan >= 0.01 && <Buton type="button" tur="ikincil" onClick={kalaniYaz}>Kalan {tl(kalan)} alındı</Buton>}
             </div>
+          </Kart>
+
+          <Kart baslik="Belge">
+            <SatisBelgesi engel={fisEngeli({ aracli, vkn: /^\d{10}$/.test((alanlar.kimlikNo ?? "").replace(/\D/g, "")) ? alanlar.kimlikNo : null, tutar: hesap.genelToplam, sinir: fisSiniri })} />
           </Kart>
 
           <Kart baslik={aracli ? "Teslim ve not" : "Not"}>

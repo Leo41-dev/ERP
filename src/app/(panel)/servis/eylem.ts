@@ -9,6 +9,9 @@ import { servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/li
 import { tahsilatHesabaYaz } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
+import { bugunTr } from "@/lib/dogrulama/teklif";
+import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
+import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
 import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { servisKalemStokGeriAl } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, gecilebilir, servisToplam } from "@/lib/servisHesap";
@@ -201,6 +204,13 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     return { uyari: `${fark.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ tahsil edilmeden müşterinin hesabına (açık) yazılacak. Onaylıyorsanız tekrar Teslim et'e basın.`, onayIste: true };
   }
 
+  const fis = hesap ? fisSecimi(f) : null;
+  const sinir = await fisSiniri();
+  if (fis) {
+    const engel = fisEngeli({ aracli: false, vkn: (await db.cari.findUniqueOrThrow({ where: { id: kayit.cariId }, select: { vkn: true } })).vkn, tutar: hesap!.genelToplam, sinir });
+    if (engel) return { genel: `KDV'li fişle kaydedilemez. ${engel}` };
+  }
+
   await db.$transaction(async (tx) => {
     let satisId: number | null = null;
     if (hesap) {
@@ -218,6 +228,10 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         },
       });
       satisId = s.id;
+      if (fis) {
+        const engel = await satisFislendi(tx, s.id, { no: fis.no, tarih: new Date(`${bugunTr()}T00:00:00.000Z`), sinir });
+        if (engel) throw new Error(engel);
+      }
       await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: s.tarih, borc: dec(hesap.tahsilEdilecek), aciklama: `Servis ${kayit.belgeNo ?? kayit.servisNo} (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id } });
       for (const o of odemeler) {
         const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });

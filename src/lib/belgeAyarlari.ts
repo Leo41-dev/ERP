@@ -15,6 +15,8 @@ export const BELGE_AYARLARI = {
   },
   "belge.fisBaslik": { ad: "Satış fişi başlığı", varsayilan: "SATIŞ FİŞİ", cokSatir: false },
   "belge.fisNotu": { ad: "Satış fişi alt metni", varsayilan: "Bu fiş bilgi amaçlıdır; faturanız ayrıca düzenlenir. Teşekkür ederiz.", cokSatir: true },
+  "belge.fisliNotu": { ad: "Satış fişi alt metni (KDV'li fişi verilmiş satışta)", varsayilan: "Bu belge bilgi amaçlıdır; mali belgeniz size verilen KDV'li fiştir. Teşekkür ederiz.", cokSatir: true },
+  "belge.fisSiniri": { ad: "KDV'li fişle kapatılabilecek en yüksek tutar (KDV dahil ₺). Fatura düzenleme sınırı her yıl değişir; 0 yazılırsa sınır uygulanmaz", varsayilan: "12000", cokSatir: false },
   "belge.teklifBaslik": { ad: "Teklif başlığı", varsayilan: "FİYAT TEKLİFİ", cokSatir: false },
   "belge.teklifNotu": {
     ad: "Teklif alt metni",

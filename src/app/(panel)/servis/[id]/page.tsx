@@ -5,6 +5,8 @@ import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
+import { fisEngeli } from "@/lib/satis/belge";
+import { fisSiniri } from "@/lib/satis/fatura";
 import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
@@ -33,7 +35,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           teknisyen: { select: { adSoyad: true } },
           kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } } } },
           gecmis: { orderBy: { zaman: "desc" } },
-          satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
+          satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
         },
       })
     : null;
@@ -74,7 +76,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 {fiyatsiz > 0 && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fiyatsiz} satırın fiyatı yazılmamış; bu haliyle müşteriye yansımaz.</p>}
                 <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
                   <CariOzet cariId={s.cariId} />
-                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={t.ucretli} id={s.id} tutar={t.ucretli} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
+                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={t.ucretli} id={s.id} tutar={t.ucretli} fisEngel={fisEngeli({ aracli: false, vkn: s.cari.vkn, tutar: t.ucretli, sinir: await fisSiniri() })} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
                 </div>
               </AcilirPencere>
             )}
@@ -138,7 +140,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               <div className="space-y-1 text-sm">
                 <p>{tarihSaat(s.teslimTarihi)} · teslim alan {s.teslimAlan}</p>
                 {!ucret ? null : s.satis ? (
-                  <p>Satış: {yetkiVar(k, "satis.gor") && !kendiDisi(k, s.satis.saticiId) ? <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> : belgeNoGoster(s.satis.belgeNo, s.satis.formNo)} · {tl(s.satis.genelToplam)} · tahsil edilen {tl(tahsil)}{s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
+                  <p>Satış: {yetkiVar(k, "satis.gor") && !kendiDisi(k, s.satis.saticiId) ? <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> : belgeNoGoster(s.satis.belgeNo, s.satis.formNo)} · {tl(s.satis.genelToplam)} · tahsil edilen {tl(tahsil)}{s.satis.fisTarihi ? " · KDV'li fişi verildi" : s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
                 ) : <p className="text-zinc-600">Ücretsiz / garanti kapsamında teslim.</p>}
                 {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</p>}
               </div>

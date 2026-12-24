@@ -1,5 +1,7 @@
 import "server-only";
 import type { Prisma, SatisDurum } from "@prisma/client";
+import { belgeAyarlari } from "../belgeAyarlari";
+import { fisEngeli, fisSiniriOku } from "./belge";
 
 type Tx = Prisma.TransactionClient;
 
@@ -21,6 +23,28 @@ export async function satisFaturalandi(tx: Tx, id: number, f: { no: string | nul
 
 /** Faturası iptal edilen satış yeniden faturalanabilir ya da iptal edilebilir hale gelir */
 export async function satisFaturasiDustu(tx: Tx, id: number) {
-  const r = await tx.satis.updateMany({ where: { id, durum: "FATURALANDI" }, data: { durum: "KAYITLI", faturaNo: null, faturaTarihi: null, eFaturaUuid: null } });
+  const r = await tx.satis.updateMany({ where: { id, durum: "FATURALANDI", fisTarihi: null }, data: { durum: "KAYITLI", faturaNo: null, faturaTarihi: null, eFaturaUuid: null } });
   if (r.count) await tx.arac.updateMany({ where: { durum: "SATILDI", kalemler: { some: { satisId: id } } }, data: { durum: "REZERVE" } });
+}
+
+export const fisSiniri = async () => fisSiniriOku((await belgeAyarlari())["belge.fisSiniri"]);
+
+/** Satışın KDV'li fişi verilmiş: fatura beklemez, yalnız kaydı durur. İşlenemezse nedenini verir. */
+export async function satisFislendi(tx: Tx, id: number, f: { no: string | null; tarih: Date; sinir: number | null }): Promise<string | null> {
+  const son = await satisKilitle(tx, id);
+  if (son.gonderimSuruyor) return GONDERIM_SURUYOR;
+  if (son.durum !== "KAYITLI") return "Bu satışın belgesi zaten işlenmiş ya da satış iptal edilmiş.";
+  const s = await tx.satis.findUniqueOrThrow({ where: { id }, select: { cari: { select: { vkn: true } }, kalemler: { where: { aracId: { not: null } }, select: { id: true } } } });
+  const engel = fisEngeli({ aracli: s.kalemler.length > 0, vkn: s.cari.vkn, tutar: son.genelToplam, sinir: f.sinir });
+  if (engel) return engel;
+  await tx.satis.update({ where: { id }, data: { durum: "FATURALANDI", fisNo: f.no, fisTarihi: f.tarih } });
+  return null;
+}
+
+/** Yanlış işaretlenen ya da sonradan faturası istenen satış yeniden fatura bekler */
+export async function satisFisiGeriAl(tx: Tx, id: number): Promise<string | null> {
+  await satisKilitle(tx, id);
+  if (await tx.iade.count({ where: { satisId: id } })) return "Bu satıştan iade alınmış; fiş kaydı kaldırılamaz.";
+  const r = await tx.satis.updateMany({ where: { id, durum: "FATURALANDI", fisTarihi: { not: null } }, data: { durum: "KAYITLI", fisNo: null, fisTarihi: null } });
+  return r.count ? null : "Bu satışta fiş kaydı yok; sayfayı yenileyin.";
 }

@@ -3,7 +3,7 @@ import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Buton, Etiket, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
-import { ARAC_DURUM_AD, KONDISYON_AD, SATIS_DURUM_AD, TESCIL_AD, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
+import { ARAC_DURUM_AD, KONDISYON_AD, satisDurumAd, TESCIL_AD, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
@@ -103,7 +103,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.cari.unvan}</Hucre>
             <Hucre>{tl(tutar)}</Hucre>
-            <Hucre><Etiket renk={s.durum === "IPTAL" ? "kirmizi" : "gri"}>{SATIS_DURUM_AD[s.durum]}</Etiket></Hucre>
+            <Hucre><Etiket renk={s.durum === "IPTAL" ? "kirmizi" : "gri"}>{satisDurumAd(s)}</Etiket></Hucre>
             {maliyet && <Hucre>{s.durum === "IPTAL" ? "-" : tl(Number(tutar) - toplamMaliyet)}</Hucre>}
           </tr>
         ))}
