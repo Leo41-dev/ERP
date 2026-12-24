@@ -15,7 +15,7 @@ async function yaz(kullanici: string, degerler: Record<string, string>) {
 }
 
 export async function efaturaBaglantiKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const saglayici = String(f.get("saglayici") ?? "");
   if (!(saglayici in SAGLAYICILAR)) return { hata: "Entegratör seçin." };
   const ortam = f.get("ortam") === "CANLI" ? "CANLI" : "TEST";
@@ -31,13 +31,13 @@ export async function efaturaBaglantiKaydet(_: AyarDurum, f: FormData): Promise<
 }
 
 export async function efaturaBilgiKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   await yaz(k.kullaniciAdi, Object.fromEntries(AYAR_ANAHTARLARI.filter((a) => f.has(a)).map((a) => [a, String(f.get(a) ?? "").trim()])));
   return { tamam: "Kaydedildi." };
 }
 
 export async function efaturaBaglantiDene(): Promise<AyarDurum> {
-  await yetkiIste("YONETICI");
+  await yetkiIste("ayarlar");
   try {
     const { baglanti } = await efaturaAyarlari();
     const s = saglayiciAc(baglanti);

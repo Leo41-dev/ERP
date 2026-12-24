@@ -7,7 +7,7 @@ import { HareketFormu } from "../Formlar";
 export const metadata = { title: "Hesap hareketi" };
 
 export default async function YeniHareket({ searchParams }: { searchParams: Promise<{ hesap?: string; tur?: string; cari?: string; tutar?: string }> }) {
-  await yetkiIste("MUHASEBE");
+  await yetkiIste("finans.islem");
   const p = await searchParams;
   const cariId = Number(p.cari) || 0;
   const [hesaplar, kategoriler, cari] = await Promise.all([

@@ -5,7 +5,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { urunFiltresi } from "@/lib/stokTanim";
 
 export async function GET(istek: Request) {
-  await yetkiIste("MUHASEBE");
+  await yetkiIste("maliyet");
   const p = new URL(istek.url).searchParams;
   const where = { ...urunFiltresi({ q: p.get("q"), tur: p.get("tur"), grup: p.get("grup"), marka: p.get("marka"), model: p.get("model") }), aktif: true };
   const urunler = await db.urun.findMany({ where, include: { grup: true, marka: true, tedarikci: { select: { unvan: true } } }, orderBy: [{ grup: { ad: "asc" } }, { ad: "asc" }] });

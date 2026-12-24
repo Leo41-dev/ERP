@@ -5,10 +5,12 @@ import { db } from "@/lib/db";
 import { aktiflikDegistir, konumEkle, markaEkle, modelEkle, tipEkle } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { Liste } from "../ortak";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Araçlar" };
 
 export default async function AracAyarlari() {
+  await yetkiIste("ayarlar");
   const [konumlar, otvler, tipler, markalar] = await Promise.all([
     db.konum.findMany({ orderBy: { ad: "asc" } }),
     db.otvOrani.findMany({ where: { aktif: true }, orderBy: { oran: "asc" } }),

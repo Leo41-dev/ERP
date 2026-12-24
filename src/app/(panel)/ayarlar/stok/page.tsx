@@ -1,9 +1,11 @@
 import { db } from "@/lib/db";
 import { TanimKarti } from "../ortak";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Stok" };
 
 export default async function StokAyarlari() {
+  await yetkiIste("ayarlar");
   const [gruplar, markalar] = await Promise.all([
     db.urunGrubu.findMany({ orderBy: { ad: "asc" }, include: { _count: { select: { urunler: true } } } }),
     db.urunMarkasi.findMany({ orderBy: { ad: "asc" }, include: { _count: { select: { urunler: true } } } }),

@@ -7,6 +7,7 @@ import { tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { HESAP_TUR_AD, hesapDokumu } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { hesapKaydet } from "../eylem";
 import { HareketIptalButonu, HesapFormu } from "../Formlar";
 
@@ -14,7 +15,7 @@ const KAYNAK_AD = { MANUEL: "Elle", TAHSILAT: "Tahsilat", GERI_ODEME: "İade öd
 const gunAl = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
 
 export default async function HesapKarti({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string; kayit?: string }> }) {
-  await yetkiIste("MUHASEBE");
+  const islem = yetkiVar(await yetkiIste("finans.gor"), "finans.islem");
   const id = Number((await params).id);
   const p = await searchParams;
   const bugun = new Date().toISOString().slice(0, 10);
@@ -30,7 +31,7 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
       <SayfaBaslik
         baslik={h.ad}
         aciklama={`${HESAP_TUR_AD[h.tur]}${h.banka ? ` · ${h.banka}` : ""}${h.iban ? ` · ${h.iban}` : ""}${h.aktif ? "" : " · pasif"}`}
-        sag={
+        sag={islem &&
           <div className="flex gap-2">
             <AcilirPencere dugme="Düzenle" tur="ikincil" baslik="Hesap bilgileri">
               <HesapFormu
@@ -76,7 +77,7 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
               <Hucre>
                 <div className="flex items-center gap-2">
                   {x.cari && x.cikis > 0 && <Link href={`/yazdir/tediye?id=${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}
-                  {!x.iptalZamani && (x.kaynak === "MANUEL" || x.kaynak === "VIRMAN") && <HareketIptalButonu id={x.id} />}
+                  {islem && !x.iptalZamani && (x.kaynak === "MANUEL" || x.kaynak === "VIRMAN") && <HareketIptalButonu id={x.id} />}
                 </div>
               </Hucre>
             </tr>

@@ -7,7 +7,7 @@ import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, MetinAlani, Secim } from 
 import { servisKabulKaydet } from "../eylem";
 import type { ServisAraci } from "../arac/route";
 
-export function KabulFormu({ cihazlar, teknisyenler, firmalar, sozOnerisi }: { cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
+export function KabulFormu({ ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(servisKabulKaydet);
   const h = d?.hatalar ?? {};
   const [arama, setArama] = useState("");
@@ -108,7 +108,7 @@ export function KabulFormu({ cihazlar, teknisyenler, firmalar, sozOnerisi }: { c
           <Alan etiket="Kabuldeki görünür durum (çizik, hasar)"><MetinAlani name="gorselDurum" rows={2} placeholder="Ör. Sağ ön çamurlukta çizik" /></Alan>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında</label>
           <div />
-          <Alan etiket="Tahmini ücret (vergiler dahil, isteğe bağlı)" hata={h.tahminiTutar}><Girdi name="tahminiTutar" inputMode="decimal" /></Alan>
+          {ucret && <Alan etiket="Tahmini ücret (vergiler dahil, isteğe bağlı)" hata={h.tahminiTutar}><Girdi name="tahminiTutar" inputMode="decimal" /></Alan>}
           <Alan etiket="Müşteriye söylenen teslim günü" hata={h.sozTarihi}><Girdi name="sozTarihi" type="date" defaultValue={sozOnerisi} /></Alan>
           {teknisyenler.length > 0 && (
             <Alan etiket="Teknisyen">

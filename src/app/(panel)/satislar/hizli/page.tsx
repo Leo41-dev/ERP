@@ -3,13 +3,14 @@ import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui"
 import { ODEME_AD, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { yalnizKendi } from "@/lib/yetki";
 import { HizliSatisFormu } from "./HizliSatisFormu";
 import { kdvOranlari } from "@/lib/vergi";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function HizliSatis({ searchParams }: { searchParams: Promise<{ kayit?: string; teklif?: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("satis.hizli");
   const p = await searchParams;
   const kayitId = Number(p.kayit) || null;
   const teklifId = Number(p.teklif) || null;
@@ -17,14 +18,14 @@ export default async function HizliSatis({ searchParams }: { searchParams: Promi
   const gunBasi = new Date(Math.floor((Date.now() + 3 * 3_600_000) / 86_400_000) * 86_400_000 - 3 * 3_600_000);
   const [firmalar, kayit, bugun, t] = await Promise.all([
     db.firma.findMany({ where: { aktif: true }, orderBy: { id: "asc" }, select: { id: true, unvan: true, varsayilan: true } }),
-    kayitId ? db.satis.findFirst({ where: { id: kayitId, tur: "HIZLI", ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) } }) : null,
+    kayitId ? db.satis.findFirst({ where: { id: kayitId, tur: "HIZLI", ...yalnizKendi(k) } }) : null,
     db.satis.findMany({
-      where: { tur: "HIZLI", tarih: { gte: gunBasi }, ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) },
+      where: { tur: "HIZLI", tarih: { gte: gunBasi }, ...yalnizKendi(k) },
       orderBy: { tarih: "desc" },
       include: { kalemler: { select: { aciklama: true } }, tahsilatlar: { select: { yontem: true } } },
     }),
     teklifId && !kayitId
-      ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) }, include: { kalemler: { orderBy: { sira: "asc" } } } })
+      ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...yalnizKendi(k) }, include: { kalemler: { orderBy: { sira: "asc" } } } })
       : null,
   ]);
   const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 3, useGrouping: false });

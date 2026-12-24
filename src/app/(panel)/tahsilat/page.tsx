@@ -3,26 +3,29 @@ import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/compon
 import { ODEME_AD, tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
-import { yetkiIste } from "@/lib/oturum";
+import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { SenetTahsilButonu, TahsilatIptalButonu } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function Tahsilat({ searchParams }: { searchParams: Promise<{ makbuz?: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("tahsilat.al");
   const makbuz = (await searchParams).makbuz;
-  const muhasebe = k.rol === "YONETICI" || k.rol === "MUHASEBE";
-  const kendi = k.rol === "SATIS" ? { saticiId: k.id } : {};
+  const yonet = yetkiVar(k, "tahsilat.yonet");
+  const bakiye = cariBakiyeGorur(k);
+  const kendi = yalnizKendi(k);
   const bugun = new Date(new Date().toISOString().slice(0, 10));
   const [portfoy, acik, borclu, son] = await Promise.all([
     db.tahsilat.findMany({
-      where: { yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null },
+      // portföyün tamamı yalnız yetkiliye; diğerleri kendi aldıkları senet ve çekleri görür
+      where: { yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null, ...(yonet ? {} : { kaydeden: k.adSoyad }) },
       orderBy: { vade: "asc" },
       include: { cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
     acikSatislar(kendi),
-    muhasebe ? borcluCariler() : Promise.resolve([]),
+    bakiye ? borcluCariler() : Promise.resolve([]),
     db.tahsilat.findMany({
-      where: k.rol === "SATIS" ? { kaydeden: k.adSoyad } : {},
+      where: yetkiVar(k, "satis.tumu") ? {} : { kaydeden: k.adSoyad },
       orderBy: { id: "desc" },
       take: 30,
       include: { cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
@@ -78,14 +81,14 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             <Hucre>{tl(t.tutar)}</Hucre>
             <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
             <Hucre className="max-w-48 truncate">{t.aciklama ?? "-"}</Hucre>
-            <Hucre>{muhasebe && <SenetTahsilButonu id={t.id} />}</Hucre>
+            <Hucre>{yonet && <SenetTahsilButonu id={t.id} />}</Hucre>
           </tr>
         ))}
       </Tablo>
 
       </div>
       <div className="min-w-0 max-2xl:mt-6">
-      {muhasebe && (
+      {bakiye && (
         <>
           <h2 className="mb-2 text-sm font-semibold">Borçlu müşteriler (cari bakiye)</h2>
           <Tablo basliklar={["Müşteri", "Telefon", "Bakiye", "Son hareket"]} bos={!borclu.length}>
@@ -101,7 +104,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         </>
       )}
 
-      <h2 className={`mb-2 text-sm font-semibold ${muhasebe ? "mt-6" : ""}`}>Son tahsilatlar</h2>
+      <h2 className={`mb-2 text-sm font-semibold ${bakiye ? "mt-6" : ""}`}>Son tahsilatlar</h2>
       <Tablo basliklar={["Zaman", "Müşteri", "Yöntem", "Tutar", "Satış", "Kaydeden", ""]} bos={!son.length}>
         {son.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
@@ -115,7 +118,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
               {!t.iptalZamani && (
                 <span className="flex gap-3">
                   <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>
-                  {muhasebe && <TahsilatIptalButonu id={t.id} />}
+                  {yonet && <TahsilatIptalButonu id={t.id} />}
                 </span>
               )}
               {t.iptalZamani && <span className="text-xs no-underline">İptal: {t.iptalNedeni}</span>}

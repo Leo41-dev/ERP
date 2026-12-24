@@ -3,6 +3,7 @@ import { YazdirButon } from "@/components/YazdirButon";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
 import { isGunuEkle, servisToplam } from "@/lib/servisHesap";
 import { tutarYazi } from "@/lib/sayiYazi";
@@ -19,13 +20,14 @@ const etiket = `${kenar} w-[20%] bg-zinc-50 font-semibold`;
  * yetkili imzası, tüketicinin adı, adresi, telefonu ve imzası; m.10'daki sorumluluklar alt metinde.
  */
 export default async function ServisFisi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tip?: string }> }) {
-  await yetkiIste("SERVIS", "SATIS", "MUHASEBE");
+  const k = await yetkiIste("servis.islem");
+  const ucret = yetkiVar(k, "servis.ucret");
   const id = Number((await params).id);
   const teslim = (await searchParams).tip === "teslim";
   const s = Number.isInteger(id)
     ? await db.servisKaydi.findUnique({ where: { id }, include: { firma: true, cari: true, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } } } })
     : null;
-  if (!s || (teslim && s.durum !== "TESLIM")) notFound();
+  if (!s || (teslim && (s.durum !== "TESLIM" || !ucret))) notFound();
   const [ayar, varsayilan] = await Promise.all([servisAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
   const firma = s.firma ?? varsayilan;
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
@@ -64,7 +66,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
           <tr><td className={etiket}>TESLİM ALINANLAR</td><td className={`${kenar} whitespace-pre-line`} colSpan={3}>{s.teslimAlinanlar ?? " "}</td></tr>
           <tr><td className={etiket}>KABULDEKİ DURUM</td><td className={`${kenar} whitespace-pre-line`} colSpan={3}>{s.gorselDurum ?? " "}</td></tr>
           {!teslim && (
-            <tr><td className={etiket}>TAHMİNİ ÜCRET</td><td className={kenar}>{s.garanti ? "Garanti kapsamında ücretsiz" : s.tahminiTutar !== null ? tl(s.tahminiTutar) : "Tespitten sonra bildirilecek"}</td><td className={etiket}>AZAMİ TAMİR SÜRESİ</td><td className={kenar}>{ayar.azamiGun} iş günü (en geç {tarih(sonGun)})</td></tr>
+            <tr><td className={etiket}>TAHMİNİ ÜCRET</td><td className={kenar}>{s.garanti ? "Garanti kapsamında ücretsiz" : s.tahminiTutar !== null ? (ucret ? tl(s.tahminiTutar) : "Servis yetkilisi bildirecek") : "Tespitten sonra bildirilecek"}</td><td className={etiket}>AZAMİ TAMİR SÜRESİ</td><td className={kenar}>{ayar.azamiGun} iş günü (en geç {tarih(sonGun)})</td></tr>
           )}
           {teslim && (
             <>

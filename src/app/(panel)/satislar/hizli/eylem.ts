@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { hizliSatisDogrula } from "@/lib/dogrulama/hizliSatis";
 import { yetkiIste } from "@/lib/oturum";
+import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
@@ -19,7 +20,7 @@ const dec = (n: number) => new Prisma.Decimal(n);
 const PERAKENDE = "PERAKENDE MÜŞTERİ";
 
 export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Promise<HizliSatisDurum> {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("satis.hizli");
   const { veri: v, hatalar } = hizliSatisDogrula(form);
   if (Object.keys(hatalar).length) return { hatalar };
   const urunIds = [...new Set(v.kalemler.map((x) => x.urunId).filter((x): x is number => !!x))];
@@ -44,7 +45,7 @@ export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Prom
   );
   if (yetmeyen.length) {
     const liste = yetmeyen.map((x) => `${x.ad}: istenen ${x.istenen.toLocaleString("tr-TR")}, stokta ${x.mevcut.toLocaleString("tr-TR")} ${x.birim}`).join("\n");
-    if (k.rol !== "YONETICI") return { genel: `Stok yetersiz:\n${liste}\nÖnce stok girişi yapılmalı ya da yöneticinin onaylaması gerekir.` };
+    if (!yetkiVar(k, "stok.eksi")) return { genel: `Stok yetersiz:\n${liste}\nÖnce stok girişi yapılmalı ya da yetkili birinin onaylaması gerekir.` };
     if (form.get("eksiOnay") !== "1") return { eksiUyari: `Stok yetersiz:\n${liste}\nOnaylarsanız bu ürünler eksi stoğa düşer. Onaylamak için tekrar Kaydet'e basın.`, eksiOnay: true, onayIste: form.get("farkOnay") === "1" };
   }
   if (v.firmaId && !(await db.firma.findFirst({ where: { id: v.firmaId, aktif: true } }))) return { genel: "Firma geçersiz." };
@@ -105,7 +106,7 @@ export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Prom
     const teklifId = Number(form.get("teklifId")) || null;
     if (teklifId) {
       await tx.teklif.updateMany({
-        where: { id: teklifId, durum: "ACIK", satisId: null, ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) },
+        where: { id: teklifId, durum: "ACIK", satisId: null, ...yalnizKendi(k) },
         data: { durum: "KABUL", satisId: s.id, cariId: cari.id },
       });
     }

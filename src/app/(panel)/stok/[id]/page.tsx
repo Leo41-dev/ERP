@@ -5,6 +5,7 @@ import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/compon
 import { STOK_HAREKET_AD, URUN_TUR_AD, miktar, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { kritikDurum, fiyattanKarOrani } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
@@ -17,20 +18,20 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 const DURUM = { eksi: ["kirmizi", "Eksi stok"], yok: ["gri", "Stokta yok"], kritik: ["sari", "Kritik seviyede"], normal: ["yesil", "Stokta"] } as const;
 
 export default async function UrunKarti({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kayit?: string; tum?: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("stok.gor");
   const id = Number((await params).id);
   const p = await searchParams;
   const u = Number.isInteger(id) ? await db.urun.findUnique({ where: { id }, include: { grup: true, marka: true, tedarikci: { select: { id: true, unvan: true } }, ozellikler: { orderBy: { sira: "asc" } }, uyumlar: { include: { model: { include: { marka: true } } } }, resimler: { orderBy: { sira: "asc" }, select: { id: true } }, ...URUN_VERGILERI } }) : null;
   if (!u || u.tur === "ARAC") notFound();
   const maliyet = maliyetGorur(k);
-  const yonetebilir = k.rol === "YONETICI" || k.rol === "DEPO" || k.rol === "MUHASEBE";
+  const yonetebilir = yetkiVar(k, "stok.kart");
   const sinir = p.tum ? undefined : 50;
   const [hareketler, adet, satis90] = await Promise.all([
     db.stokHareketi.findMany({
       where: { urunId: id },
       orderBy: { id: "desc" },
       take: sinir,
-      include: { satis: { select: { id: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true, belgeNo: true } } },
+      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true, belgeNo: true } } },
     }),
     db.stokHareketi.count({ where: { urunId: id } }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
@@ -41,8 +42,12 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const marj = u.satisFiyati ? fiyattanKarOrani(Number(u.satisFiyati), u.ortMaliyet === null ? null : Number(u.ortMaliyet), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi)) : null;
 
   const belge = (h: (typeof hareketler)[number]) => {
+    // satışı göremeyen kullanıcıya yalnız belge numarası yazılır, müşteri adı ve bağlantı verilmez
+    if (h.satis && (!yetkiVar(k, "satis.gor") || kendiDisi(k, h.satis.saticiId))) return `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}`;
     if (h.satis) return <Link href={`/satislar/${h.satis.id}`} className="hover:underline">Satış {belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}{h.iade ? ` · iade ${belgeNoGoster(h.iade.belgeNo, h.iade.iadeNo)}` : ""} · {h.satis.cari.unvan}</Link>;
+    if (h.stokGiris && !yetkiVar(k, "stok.giris")) return `Giriş ${h.stokGiris.girisNo}`;
     if (h.stokGiris) return <Link href={`/stok/giris/${h.stokGiris.id}`} className="hover:underline">Giriş {h.stokGiris.girisNo}{h.stokGiris.faturaNo ? ` · fatura ${h.stokGiris.faturaNo}` : ""}{h.stokGiris.tedarikci ? ` · ${h.stokGiris.tedarikci.unvan}` : ""}</Link>;
+    if (h.sayim && !yetkiVar(k, "stok.sayim")) return `Sayım ${h.sayim.sayimNo}`;
     if (h.sayim) return <Link href={`/stok/sayim/${h.sayim.id}`} className="hover:underline">Sayım {h.sayim.sayimNo}</Link>;
     return h.aciklama ?? "-";
   };
@@ -86,7 +91,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
           {maliyet && <Satir ad="Liste alış fiyatı" deger={tl(u.alisFiyati)} />}
           {u.ureticiKodu && <Satir ad="Üretici / OEM kodu" deger={<span className="font-mono">{u.ureticiKodu}</span>} />}
           {u.esdegerKodlar && <Satir ad="Eşdeğer / eski kodlar" deger={<span className="font-mono">{u.esdegerKodlar}</span>} />}
-          {yonetebilir && u.tedarikci && <Satir ad="Tedarikçi" deger={<Link href={`/musteriler/${u.tedarikci.id}`} className="hover:underline">{u.tedarikci.unvan}</Link>} />}
+          {yonetebilir && u.tedarikci && <Satir ad="Tedarikçi" deger={yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${u.tedarikci.id}`} className="hover:underline">{u.tedarikci.unvan}</Link> : u.tedarikci.unvan} />}
           {yonetebilir && u.tedarikciKodu && <Satir ad="Tedarikçideki kodu" deger={<span className="font-mono">{u.tedarikciKodu}</span>} />}
           {u.garantiAy !== null && <Satir ad="Garanti" deger={u.garantiAy ? `${u.garantiAy} ay` : "Yok"} />}
           {u.mensei && <Satir ad="Menşei" deger={u.mensei} />}

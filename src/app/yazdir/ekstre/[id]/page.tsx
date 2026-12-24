@@ -12,7 +12,7 @@ const kenar = "border border-zinc-800 px-2 py-1";
 const gun = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined);
 
 export default async function Ekstre({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ basla?: string; bitis?: string }> }) {
-  await yetkiIste();
+  await yetkiIste("cari.bakiye");
   const id = Number((await params).id);
   const p = await searchParams;
   const c = Number.isInteger(id) ? await db.cari.findUnique({ where: { id } }) : null;

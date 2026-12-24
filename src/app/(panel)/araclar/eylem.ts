@@ -12,7 +12,7 @@ export type AracDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | u
 const dec = (n: number | null) => (n === null ? null : new Prisma.Decimal(n));
 
 export async function aracKaydet(id: number | null, _: AracDurum, form: FormData): Promise<AracDurum> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("arac.yonet");
   const { veri, maliyetler, hatalar } = aracDogrula(formNesne(form));
   if (Object.keys(hatalar).length) return { hatalar };
   const ayni = await db.arac.findFirst({ where: { sase: veri.sase, ...(id ? { NOT: { id } } : {}) }, select: { id: true } });
@@ -43,7 +43,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
 }
 
 export async function konumDegistir(aracId: number, form: FormData) {
-  const k = await yetkiIste("DEPO", "SATIS", "SERVIS");
+  const k = await yetkiIste("arac.konum");
   const yeniKonumId = Number(form.get("konumId"));
   const arac = await db.arac.findUnique({ where: { id: aracId } });
   if (!arac || !Number.isInteger(yeniKonumId) || arac.konumId === yeniKonumId) return;

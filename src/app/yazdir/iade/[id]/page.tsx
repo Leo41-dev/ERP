@@ -4,6 +4,7 @@ import { ODEME_AD, tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -13,7 +14,7 @@ const kenar = "border border-zinc-800 px-2 py-1";
 const etiket = `${kenar} w-[28%] bg-zinc-50 font-semibold`;
 
 export default async function IadeBelgesi({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const x = Number.isInteger(id)
     ? await db.iade.findUnique({
@@ -21,7 +22,7 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
         include: { satis: { include: { cari: true, firma: true } }, kalemler: { include: { satisKalemi: { include: { arac: true } } } }, geriOdemeler: true },
       })
     : null;
-  if (!x || (k.rol === "SATIS" && x.satis.saticiId !== k.id)) notFound();
+  if (!x || (kendiDisi(k, x.satis.saticiId))) notFound();
   const s = x.satis;
   const c = s.cari;
   const [ayar, firma] = await Promise.all([belgeAyarlari(), s.firma ? Promise.resolve(s.firma) : db.firma.findFirst({ where: { varsayilan: true } })]);

@@ -5,10 +5,11 @@ import { tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { yetkiIste } from "@/lib/oturum";
+import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function Teklifler({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("teklif");
   const p = await searchParams;
   const q = (p.q ?? "").trim();
   const bugun = new Date(`${bugunTr()}T00:00:00Z`);
@@ -18,7 +19,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
     : p.durum === "KABUL" || p.durum === "RET" ? { durum: p.durum }
     : {};
   const where: Prisma.TeklifWhereInput = {
-    ...(k.rol === "SATIS" ? { saticiId: k.id } : {}),
+    ...yalnizKendi(k),
     ...durumFiltre,
     ...(q
       ? {
@@ -34,14 +35,14 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
   };
   const [teklifler, ozet] = await Promise.all([
     db.teklif.findMany({ where, orderBy: { teklifNo: "desc" }, take: 100, include: { satici: true, kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } } }),
-    db.teklif.groupBy({ by: ["durum"], where: { ...(k.rol === "SATIS" ? { saticiId: k.id } : {}), tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _count: true }),
+    db.teklif.groupBy({ by: ["durum"], where: { ...yalnizKendi(k), tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _count: true }),
   ]);
   const sayi = (d: string) => ozet.find((o) => o.durum === d)?._count ?? 0;
   const sonuclanan = sayi("KABUL") + sayi("RET");
   return (
     <>
       <SayfaBaslik
-        baslik={k.rol === "SATIS" ? "Tekliflerim" : "Teklifler"}
+        baslik={yetkiVar(k, "satis.tumu") ? "Teklifler" : "Tekliflerim"}
         aciklama={`Son 90 gün: ${sayi("ACIK") + sonuclanan} teklif, ${sayi("KABUL")} satışa döndü${sonuclanan ? ` (sonuçlananların %${Math.round((sayi("KABUL") / sonuclanan) * 100)}'i)` : ""}`}
         sag={<BaglantiButon href="/teklifler/yeni">Yeni teklif</BaglantiButon>}
       />

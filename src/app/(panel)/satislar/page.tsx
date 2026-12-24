@@ -4,15 +4,15 @@ import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "
 import { SATIS_DURUM_AD, SATIS_DURUM_RENK, tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { satisSuzgeci, yetkiVar } from "@/lib/yetki";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 
 export default async function Satislar({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string; tur?: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("satis.gor", "satis.teslim");
   const p = await searchParams;
   const q = (p.q ?? "").trim();
   const where: Prisma.SatisWhereInput = {
-    ...(k.rol === "SATIS" ? { saticiId: k.id } : {}),
     ...(p.durum ? { durum: p.durum as SatisDurum } : {}),
     ...(p.tur === "ARAC" || p.tur === "HIZLI" || p.tur === "SERVIS" ? { tur: p.tur as SatisTur } : {}),
     ...(q
@@ -27,7 +27,9 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
           ],
         }
       : {}),
+    ...satisSuzgeci(k), // en sonda: adresteki süzgeçler yetki sınırını aşamaz
   };
+  const tutar = yetkiVar(k, "satis.gor");
   const satislar = await db.satis.findMany({
     where,
     orderBy: { formNo: "desc" },
@@ -36,30 +38,30 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
   });
   return (
     <>
-      <SayfaBaslik baslik={k.rol === "SATIS" ? "Satışlarım" : "Satışlar"} sag={
-          k.rol !== "DEPO" && (
+      <SayfaBaslik baslik={!tutar ? "Araç teslimleri" : yetkiVar(k, "satis.tumu") ? "Satışlar" : "Satışlarım"} sag={
+          (
             <div className="flex gap-2">
-              <BaglantiButon href="/satislar/hizli" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Hızlı satış</BaglantiButon>
-              {k.rol !== "SERVIS" && <BaglantiButon href="/satislar/yeni">Araç satışı</BaglantiButon>}
+              {yetkiVar(k, "satis.hizli") && <BaglantiButon href="/satislar/hizli" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Hızlı satış</BaglantiButon>}
+              {yetkiVar(k, "satis.arac") && <BaglantiButon href="/satislar/yeni">Araç satışı</BaglantiButon>}
             </div>
           )
         }
       />
       <form className="mb-4 grid gap-2 md:grid-cols-4">
         <Girdi name="q" defaultValue={q} placeholder="Form no, müşteri, şase, ürün veya fatura no" className="md:col-span-2" />
-        <Secim name="tur" defaultValue={p.tur ?? ""}>
+        {tutar && <Secim name="tur" defaultValue={p.tur ?? ""}>
           <option value="">Tüm satışlar</option>
           <option value="ARAC">Araç satışları</option>
           <option value="HIZLI">Hızlı satışlar</option>
           <option value="SERVIS">Servis</option>
-        </Secim>
+        </Secim>}
         <Secim name="durum" defaultValue={p.durum ?? ""}>
           <option value="">Tüm durumlar</option>
           {Object.entries(SATIS_DURUM_AD).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}
         </Secim>
         <button className="hidden" />
       </form>
-      <Tablo basliklar={["Form no", "Tarih", "Tür", "Müşteri", "Araç / kalemler", "Tutar", "Durum", "Satıcı"]} bos={!satislar.length}>
+      <Tablo basliklar={["Form no", "Tarih", "Tür", "Müşteri", "Araç / kalemler", ...(tutar ? ["Tutar"] : []), "Durum", "Satıcı"]} bos={!satislar.length}>
         {satislar.map((s) => (
           <tr key={s.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
@@ -67,7 +69,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
             <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Hızlı</Etiket> : s.tur === "SERVIS" ? <Etiket renk="sari">Servis</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
             <Hucre>{s.cari.unvan}</Hucre>
             <Hucre className="max-w-72 truncate">{s.kalemler.map((x) => x.arac?.sase ?? x.aciklama).join(", ")}</Hucre>
-            <Hucre>{tl(s.genelToplam)}</Hucre>
+            {tutar && <Hucre>{tl(s.genelToplam)}</Hucre>}
             <Hucre><Etiket renk={SATIS_DURUM_RENK[s.durum]}>{SATIS_DURUM_AD[s.durum]}</Etiket></Hucre>
             <Hucre>{s.satici?.adSoyad ?? "-"}</Hucre>
           </tr>

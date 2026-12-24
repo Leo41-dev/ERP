@@ -6,10 +6,12 @@ import { db } from "@/lib/db";
 import { aktiflikDegistir, kdvEkle, maddeEkle, maddeGuncelle, otvEkle } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { BelgeAyarKarti, Liste, VergiTanimKarti } from "../ortak";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Satış" };
 
 export default async function SatisAyarlari() {
+  await yetkiIste("ayarlar");
   const [kdvler, otvler, maddeler, vergiler] = await Promise.all([
     db.kdvOrani.findMany({ orderBy: { oran: "asc" } }),
     db.otvOrani.findMany({ orderBy: { oran: "asc" } }),
