@@ -20,6 +20,7 @@ export async function sablonKaydet(id: number | null, _: AyarDurum, f: FormData)
   try {
     await db.$transaction(async (tx) => {
       if (data.varsayilan) await tx.etiketSablonu.updateMany({ where: { varsayilan: true }, data: { varsayilan: false } });
+      if (data.aracVarsayilan) await tx.etiketSablonu.updateMany({ where: { aracVarsayilan: true }, data: { aracVarsayilan: false } });
       const kayit = id ? await tx.etiketSablonu.update({ where: { id }, data }) : await tx.etiketSablonu.create({ data });
       await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "EtiketSablonu", kayitId: String(kayit.id) } });
     });

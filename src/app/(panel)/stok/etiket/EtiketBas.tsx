@@ -5,7 +5,7 @@ import { UrunSecici } from "@/components/UrunSecici";
 import { UrunEtiketi } from "@/components/UrunEtiketi";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { miktar } from "@/lib/bicim";
-import { EN_COK_ADET, EN_COK_ETIKET, istekYaz, sayfadaki, yerlestir, type EtiketUrun, type Sablon } from "@/lib/etiketHesap";
+import { EN_COK_ADET, EN_COK_ETIKET, istekYaz, sablonAdi, sayfadaki, yerlestir, type EtiketUrun, type Sablon } from "@/lib/etiketHesap";
 import { eksikBarkodlariVer, etiketUrunuGetir } from "./eylem";
 
 type Satir = { u: EtiketUrun; adet: number };
@@ -101,11 +101,11 @@ export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, ayarY
           {!satirlar.length && <p className="p-6 text-center text-sm text-zinc-500">Yukarıdan ürün ekleyin ya da stok listesinden seçerek gelin.</p>}
         </div>
       </div>
-      <Kart baslik="Etiket" sag={ayarYetkisi && <Link href={`/ayarlar/stok/etiket/${s.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Şablonu düzenle</Link>}>
+      <Kart baslik="Etiket" sag={ayarYetkisi && <span className="flex gap-3 text-xs text-zinc-600"><Link href={`/ayarlar/stok/etiket/${s.id}`} target="_blank" className="hover:underline">Şablonu düzenle</Link><Link href="/ayarlar/stok/etiket/yeni" target="_blank" className="hover:underline">Yeni ölçü ekle</Link></span>}>
         <div className="space-y-3">
           <Alan etiket="Şablon">
             <Secim value={s.id} onChange={(e) => { setSablonId(Number(e.target.value)); setBos(0); localStorage.setItem(HATIRLA, e.target.value); }}>
-              {sablonlar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
+              {sablonlar.map((x) => <option key={x.id} value={x.id}>{sablonAdi(x)}</option>)}
             </Secim>
           </Alan>
           {s.kagit === "TABAKA" && (

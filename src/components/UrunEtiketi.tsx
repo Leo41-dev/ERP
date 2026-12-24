@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { tl } from "@/lib/bicim";
 import { cizgiYolu } from "@/lib/barkod";
-import { SATIR, etiketKodu, sayfaOlcusu, yerlestir, type EtiketUrun, type Sablon } from "@/lib/etiketHesap";
+import { QR_ARASI, SATIR, etiketKodu, sayfaOlcusu, yerlestir, type EtiketUrun, type Sablon } from "@/lib/etiketHesap";
 
 const mm = (n: number) => `${Math.round(n * 1000) / 1000}mm`;
 // Tarayıcı küçük yazıda satır yüksekliğini tam piksele yuvarlar ve harflerin üstü kesilir; içerik büyük çizilip küçültülür
@@ -30,13 +30,17 @@ export function UrunEtiketi({ s, u, firma, tarih }: { s: Sablon; u: EtiketUrun; 
   const kutu: CSSProperties = { width: mm(s.en), height: mm(s.boy), overflow: "hidden" };
 
   if (y.qr) {
+    const sase = u.arac?.sase ?? "";
+    const yari = Math.ceil(sase.length / 2);
     return (
-      <div style={kutu}><div style={{ ...dis, alignItems: "center", gap: bmm(1.5) }}>
+      <div style={kutu}><div style={{ ...dis, flexDirection: y.dikey ? "column" : "row", alignItems: "center", gap: bmm(QR_ARASI) }}>
         <svg viewBox={`0 0 ${y.qr.boyut} ${y.qr.boyut}`} shapeRendering="crispEdges" style={{ width: bmm(y.qr.kenar), height: bmm(y.qr.kenar), flexShrink: 0 }}><path d={y.qr.yol} /></svg>
-        <div style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-evenly" }}>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, ...(y.dikey ? { width: "100%", textAlign: "center" } : { height: "100%" }), display: "flex", flexDirection: "column", justifyContent: "space-evenly" }}>
           {firmaSatiri}{adSatiri}
           {altYazi && <div style={yazi(y.alt, tek)}>{altYazi}</div>}
-          {no}{fiyat}{serbest}
+          {no}{fiyat}
+          {sase && <div style={yazi(y.sase, { fontFamily: '"Courier New", Courier, monospace', fontWeight: 700, whiteSpace: "nowrap" })}>{sase.slice(0, yari)}<br />{sase.slice(yari)}</div>}
+          {serbest}
         </div>
       </div></div>
     );
