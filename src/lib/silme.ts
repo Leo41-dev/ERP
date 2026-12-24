@@ -45,6 +45,7 @@ export const SILINEBILIR = {
   kontrolMaddesi: { model: "KontrolMaddesi", ad: "kontrol maddesi", yetki: [] },
   urunGrubu: { model: "UrunGrubu", ad: "ürün grubu", yetki: [] },
   urunMarkasi: { model: "UrunMarkasi", ad: "ürün markası", yetki: [] },
+  etiketSablonu: { model: "EtiketSablonu", ad: "etiket şablonu", yetki: [], liste: "/ayarlar/stok" },
   aracTipi: { model: "AracTipi", ad: "araç tipi", yetki: [] },
   marka: { model: "Marka", ad: "marka", yetki: [] },
   aracModeli: { model: "AracModeli", ad: "model", yetki: [] },

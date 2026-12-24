@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { okutulanKod } from "@/lib/okutma";
 import { buyukHarfler } from "@/lib/stokTanim";
 import { maliyetGorur, mevcutKullanici } from "@/lib/oturum";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
@@ -16,12 +17,13 @@ export async function GET(istek: Request) {
   const ham = (new URL(istek.url).searchParams.get("q") ?? "").trim();
   if (!ham) return Response.json([]);
   const q = ham.toLocaleUpperCase("tr-TR");
+  const okunan = okutulanKod(ham);
   const kelimeler = ham.split(/\s+/).filter(Boolean).slice(0, 5);
   const urunler = await db.urun.findMany({
     where: {
       aktif: true,
       tur: { not: "ARAC" },
-      OR: [{ barkod: ham }, { kod: q }, { AND: kelimeler.map((w) => ({ OR: buyukHarfler(w).flatMap((b) => [{ ad: { contains: b } }, { kod: { contains: b } }]) })) }],
+      OR: [{ barkod: ham }, { kod: q }, { kod: okunan }, { AND: kelimeler.map((w) => ({ OR: buyukHarfler(w).flatMap((b) => [{ ad: { contains: b } }, { kod: { contains: b } }]) })) }],
     },
     include: URUN_VERGILERI,
     orderBy: { ad: "asc" },
@@ -35,7 +37,7 @@ export async function GET(istek: Request) {
       ekVergiler: u.vergiler.filter((x) => x.vergi.aktif).map(ekVergi),
       ...(maliyet || k.rol === "DEPO" ? { alisFiyati: u.ortMaliyet !== null ? Number(u.ortMaliyet) : u.alisFiyati === null ? null : Number(u.alisFiyati) } : {}),
     }))
-    .sort((a, b) => Number(b.barkod === ham || b.kod === q) - Number(a.barkod === ham || a.kod === q))
+    .sort((a, b) => Number(b.barkod === ham || b.kod === q || b.kod === okunan) - Number(a.barkod === ham || a.kod === q || a.kod === okunan))
     .slice(0, 15);
   return Response.json(sonuc);
 }

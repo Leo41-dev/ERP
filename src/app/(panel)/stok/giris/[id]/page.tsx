@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { istekYaz } from "@/lib/etiketHesap";
 import { yetkiIste } from "@/lib/oturum";
 
 export default async function GirisDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kayit?: string }> }) {
@@ -18,7 +19,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
       <SayfaBaslik
         baslik={`Stok girişi ${g.girisNo}`}
         aciklama={`${tarih(g.tarih)} · ${g.kaynak === "XML" ? "e-fatura" : "elle"} · ${g.kaydeden}, ${tarihSaat(g.olusturma)}`}
-        sag={<BaglantiButon href="/stok/giris/yeni">Yeni giriş</BaglantiButon>}
+        sag={<div className="flex gap-2"><BaglantiButon href={`/stok/etiket?${istekYaz(g.kalemler.filter((x) => x.urun.tur !== "HIZMET").map((x) => ({ id: x.urunId, adet: Number(x.miktar) })))}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon><BaglantiButon href="/stok/giris/yeni">Yeni giriş</BaglantiButon></div>}
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Giriş kaydedildi, stoklar güncellendi.</p>}
       <Kart className="mb-4">

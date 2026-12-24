@@ -1,12 +1,22 @@
 import { db } from "@/lib/db";
+import { Etiket, Kart, Secim } from "@/components/ui";
+import { SilButonu } from "@/components/SilButonu";
+import { IC_BARKOD_ONEKLERI, icBarkod } from "@/lib/barkod";
+import { barkodOneki, etiketSablonlari } from "@/lib/etiket";
+import { sayfadaki } from "@/lib/etiketHesap";
+import Link from "next/link";
+import { AyarFormu } from "../Formlar";
 import { TanimKarti } from "../ortak";
+import { barkodOnekKaydet } from "./etiket/eylem";
 
 export const metadata = { title: "Ayarlar · Stok" };
 
 export default async function StokAyarlari() {
-  const [gruplar, markalar] = await Promise.all([
+  const [gruplar, markalar, sablonlar, onek] = await Promise.all([
     db.urunGrubu.findMany({ orderBy: { ad: "asc" }, include: { _count: { select: { urunler: true } } } }),
     db.urunMarkasi.findMany({ orderBy: { ad: "asc" }, include: { _count: { select: { urunler: true } } } }),
+    etiketSablonlari(),
+    barkodOneki(),
   ]);
   return (
     <>
@@ -14,6 +24,21 @@ export default async function StokAyarlari() {
       <div className="grid gap-4 lg:grid-cols-2">
         <TanimKarti tur="urunGrubu" baslik="Ürün grupları" ipucu="Yeni grup (ör. FİLTRE)" liste={gruplar} />
         <TanimKarti tur="urunMarkasi" baslik="Ürün markaları" ipucu="Yeni marka (ör. MOTUL)" liste={markalar} />
+        <Kart baslik="Barkod etiketi şablonları" sag={<Link href="/ayarlar/stok/etiket/yeni" className="text-sm font-medium hover:underline">Yeni şablon</Link>}>
+          <ul className="divide-y divide-zinc-100 text-sm">
+            {sablonlar.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+                <span><Link href={`/ayarlar/stok/etiket/${s.id}`} className="font-medium hover:underline">{s.ad}</Link> <span className="text-xs text-zinc-500">{s.kagit === "RULO" ? "rulo" : `yapraklı, sayfada ${sayfadaki(s)}`}{s.qr ? ", QR" : ""}</span> {s.varsayilan && <Etiket renk="yesil">Varsayılan</Etiket>}</span>
+                <span className="flex gap-3"><Link href={`/ayarlar/stok/etiket/${s.id}`} className="text-xs text-zinc-500 hover:text-zinc-900">Düzenle</Link><SilButonu kucuk tur="etiketSablonu" id={s.id} ad={s.ad} /></span>
+              </li>
+            ))}
+            {!sablonlar.length && <li className="text-zinc-500">Şablon yok; etiket basmak için ekleyin.</li>}
+          </ul>
+        </Kart>
+        <Kart baslik="Barkodu olmayan ürünler">
+          <p className="mb-3 text-sm text-zinc-600">Etiket ekranındaki “Barkod ver” düğmesi iş yeri içi 13 haneli barkod üretir (ör. <span className="font-mono">{icBarkod(onek, 12)}</span>). Terazi barkodu kullanıyorsanız önekler çakışmasın diye değiştirin; verilmiş barkodlar değişmez.</p>
+          <AyarFormu eylem={barkodOnekKaydet} buton="Kaydet"><Secim key={onek} name="onek" defaultValue={onek} className="!w-24" aria-label="Barkod öneki">{IC_BARKOD_ONEKLERI.map((x) => <option key={x}>{x}</option>)}</Secim></AyarFormu>
+        </Kart>
       </div>
     </>
   );

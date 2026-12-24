@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { okutulanKod } from "@/lib/okutma";
 import type { UrunBulunan } from "@/app/(panel)/stok/ara/route";
 
 export type { UrunBulunan };
@@ -72,7 +73,7 @@ export function UrunSecici({
             // barkod okuyucu metni yazıp hemen Enter gönderir; listeyi beklemeden tam eşleşme aranır
             const r = await fetch(`/stok/ara?q=${encodeURIComponent(deger.trim())}`).catch(() => null);
             const l: UrunBulunan[] = r?.ok ? await r.json() : [];
-            const tam = l.find((u) => u.barkod === deger.trim() || u.kod === deger.trim().toLocaleUpperCase("tr-TR"));
+            const tam = l.find((u) => u.barkod === deger.trim() || u.kod === deger.trim().toLocaleUpperCase("tr-TR") || u.kod === okutulanKod(deger));
             if (tam) sec(tam);
             else { setListe(l); setAcik(true); }
           }
