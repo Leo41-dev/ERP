@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { BaglantiButon, Buton, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { SUREC_KAYITLARI, akisAyarlari, surecGorunumleri, surecSuzgeci } from "@/lib/akis";
 import { SUREC_DURUM_AD, SUREC_DURUM_RENK } from "@/lib/akisHesap";
-import { adimBaglantisi, beklemeAdi, isAdi, isDurumu } from "@/lib/akisIslem";
+import { adimBaglantisi, adimYapabilir, beklemeAdi, isAdi, isDurumu } from "@/lib/akisIslem";
 import { tarih, telefonGoster } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -38,7 +38,7 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
   const asama = asamalar.find((a) => a.id === Number(p.asama)) ?? null;
   const adres = (d: { asama?: number; kapali?: boolean }) => `/akis?${new URLSearchParams({ ...(q ? { q } : {}), ...(p.satici ? { satici: p.satici } : {}), ...(d.asama ? { asama: String(d.asama) } : {}), ...(d.kapali ? { durum: "kapali" } : {}) })}`;
 
-  // her süreç tek satırda ve tek grupta: önce günü gelenler, sonra sırası gelenler, en altta başkasını bekleyenler
+  // her süreç tek satırda ve tek grupta: önce kesilecek faturalar ve günü gelenler, sonra sırası gelenler, en altta başkasını bekleyenler
   const bugun = trKunye(new Date());
   const fatura: Satir[] = [], gunu: (Satir & { gec: number })[] = [], sirada: Satir[] = [], bekleyen: Satir[] = [];
   for (const g of kapali ? [] : l) {
@@ -48,8 +48,10 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
     const dugme = simdi ? adimBaglantisi(k, s, simdi) : null;
     const gec = s.sonrakiTarih ? Math.round((bugun.getTime() - s.sonrakiTarih.getTime()) / 86_400_000) : null;
     const duran = gunFarki(s.guncelleme, new Date());
-    if (gec !== null && gec >= 0) gunu.push({ g, gec, dugme, renk: gec > 0 ? "text-red-700" : "text-amber-700", is: `${gec > 0 ? `${gec} gün gecikti` : "Bugün"}: ${s.sonrakiNot ?? "müşteri aranacak"}` });
-    else if (simdi?.tur === "FATURA") fatura.push({ g, dugme, renk: "", is: isAdi(simdi) });
+    // faturayı kesecek kişi, satıcının eksik işi ya da hatırlatması olsa da bekleyen her faturayı burada görür
+    const faturaAdimi = g.satis ? g.akis.asamalar.flatMap((a) => a.adimlar).find((x) => x.tur === "FATURA" && !x.tamam) : undefined;
+    if (faturaAdimi && adimYapabilir(k, s, faturaAdimi)) fatura.push({ g, dugme: adimBaglantisi(k, s, faturaAdimi), renk: "", is: isAdi(faturaAdimi) });
+    else if (gec !== null && gec >= 0) gunu.push({ g, gec, dugme, renk: gec > 0 ? "text-red-700" : "text-amber-700", is: `${gec > 0 ? `${gec} gün gecikti` : "Bugün"}: ${s.sonrakiNot ?? "müşteri aranacak"}` });
     else if (simdi) sirada.push({ g, dugme, renk: "", is: `${isAdi(simdi)}${gec !== null ? ` · ${tarih(s.sonrakiTarih)} ${s.sonrakiNot ?? "aranacak"}` : duran >= ayar.hareketsizGun ? ` · ${duran} gündür işlem yok` : ""}` });
     else if (bekler.length) bekleyen.push({ g, dugme: null, renk: "text-zinc-500", is: beklemeAdi(bekler) });
     else sirada.push({ g, dugme: null, renk: "text-green-700", is: "Bütün işler bitti, kapatılabilir" });
