@@ -10,6 +10,15 @@ export type Modul = { ad: string; aciklama: string; ana: Baglanti; islemler: Bag
 
 export const MODULLER: Modul[] = [
   {
+    ad: "İş akışı",
+    aciklama: "Görüşmeden teslime satış süreci, KVKK ve diğer müşteri izinleri",
+    ana: { href: "/akis", ad: "İş akışı paneli", yetki: ["akis"] },
+    islemler: [
+      { href: "/akis/yeni", ad: "Yeni görüşme", yetki: ["akis"] },
+      { href: "/izinler", ad: "İzinler ve İYS", yetki: ["izin.yonet"] },
+    ],
+  },
+  {
     ad: "Satış",
     aciklama: "Araç satışı, hızlı satış, iade",
     ana: { href: "/satislar", ad: "Satışlar", yetki: ["satis.gor", "satis.teslim"] },
@@ -96,6 +105,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/ayarlar", ad: "Ayarlar", yetki: ["ayarlar"] },
     islemler: [
       { href: "/ayarlar/satis", ad: "Satış ayarları", yetki: ["ayarlar"] },
+      { href: "/ayarlar/akis", ad: "İş akışı ve izin metinleri", yetki: ["ayarlar"] },
       { href: "/ayarlar/stok", ad: "Stok ayarları", yetki: ["ayarlar"] },
       { href: "/ayarlar/finans", ad: "Finans ayarları", yetki: ["ayarlar"] },
       { href: "/ayarlar/servis", ad: "Servis ayarları", yetki: ["ayarlar"] },

@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Secim } from "@/components/ui";
 import { buyukHarfler, type Tanim } from "@/lib/stokTanim";
-import { RESIM_BOYUT, RESIM_SINIR } from "@/lib/urunDetay";
+import { RESIM_SINIR } from "@/lib/urunDetay";
+import { kucult } from "@/components/resim";
 
 /** Grup / marka seçimi; yönetici listede olmayanı formdan çıkmadan ekler */
 export function TanimSecimi({ etiket, ad, yeniAd, liste, secili, hata, eklenebilir }: { etiket: string; ad: string; yeniAd: string; liste: Tanim[]; secili?: string; hata?: string; eklenebilir: boolean }) {
@@ -87,23 +88,6 @@ export function UyumluModeller({ modeller, ilk, hata }: { modeller: { id: number
       {hata && <p className="mt-1 text-xs text-red-600">{hata}</p>}
     </div>
   );
-}
-
-/** Fotoğrafı en uzun kenarı 1400 piksel olacak biçimde küçültüp JPEG'e çevirir */
-async function kucult(f: File): Promise<File> {
-  const b = await createImageBitmap(f);
-  const oran = Math.min(1, 1400 / Math.max(b.width, b.height));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(b.width * oran));
-  c.height = Math.max(1, Math.round(b.height * oran));
-  const x = c.getContext("2d")!;
-  x.fillStyle = "#fff"; // saydam PNG siyah çıkmasın
-  x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(b, 0, 0, c.width, c.height);
-  b.close();
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.85));
-  if (!blob || blob.size > RESIM_BOYUT) throw new Error("küçültülemedi");
-  return new File([blob], "foto.jpg", { type: "image/jpeg" });
 }
 
 type Foto = { no: string; src: string; id?: number; dosya?: File };

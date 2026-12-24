@@ -211,6 +211,7 @@ model Kullanici {
   teklifler    Teklif[]      @relation("TeklifSatici")
   hedefler     SatisHedefi[]
   servisler    ServisKaydi[] @relation("Teknisyen")
+  surecler     Surec[]
 }
 
 model Oturum {
@@ -362,6 +363,8 @@ model Cari {
   stokGirisleri    StokGiris[]     @relation("StokGirisTedarikci")
   tedarikUrunleri  Urun[]          @relation("UrunTedarikci")
   malKabuller      MalKabul[]
+  surecler         Surec[]
+  izinler          IzinKaydi[]
   servisler        ServisKaydi[]
 
   @@index([tckn])
@@ -760,8 +763,11 @@ model Satis {
   teslimKontrol   TeslimKontrol?
   teklif          Teklif?
   iadeler         Iade[]
+  surecId         Int? // iş akışı süreci
+  surec           Surec?         @relation(fields: [surecId], references: [id])
   servis          ServisKaydi?
 
+  @@index([surecId])
   @@index([tarih])
   @@index([durum])
   @@index([tur, tarih])
@@ -885,9 +891,12 @@ model Teklif {
   retNedeni      String?
   satisId        Int?           @unique
   satis          Satis?         @relation(fields: [satisId], references: [id])
+  surecId        Int? // iş akışı süreci
+  surec          Surec?         @relation(fields: [surecId], references: [id])
   guncelleme     DateTime       @updatedAt
   kalemler       TeklifKalemi[]
 
+  @@index([surecId])
   @@index([durum, tarih])
   @@index([telefon])
 }
@@ -1173,4 +1182,170 @@ model BelgeSerisi {
   sonNo      Int      @default(0)
   yil        Int?
   guncelleme DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------- satış iş akışı ve müşteri izinleri
+
+/// Adımın nasıl tamamlandığı. ELLE işaretlenir; diğerleri ilgili kayıttan kendiliğinden okunur (src/lib/akisHesap.ts)
+enum AkisAdimTur {
+  ELLE
+  IZIN
+  TEKLIF
+  SATIS
+  ODEME
+  FATURA
+  TESCIL
+  TESLIM
+}
+
+enum SurecDurum {
+  ACIK
+  TAMAMLANDI
+  KAYBEDILDI
+}
+
+enum IzinTur {
+  AYDINLATMA // bilgilendirme: rıza istenmez, okunup anlaşıldığı teyit edilir
+  ACIK_RIZA
+  TICARI_ILETI // SMS, arama, e-posta; İYS'ye kaydedilir
+  BEYAN // taahhüt, teslim beyanı gibi imzalı metinler
+}
+
+enum IzinYontem {
+  EKRAN // ekranda imza
+  KAGIT // ıslak imzalı kâğıt
+}
+
+/// Satış sürecinin aşamaları (panodaki sütunlar). Ayarlar → İş akışı
+model AkisAsama {
+  id       Int         @id @default(autoincrement())
+  ad       String      @unique
+  sira     Int
+  aktif    Boolean     @default(true)
+  adimlar  AkisAdimi[]
+  surecler Surec[]
+}
+
+model AkisAdimi {
+  id          Int          @id @default(autoincrement())
+  asamaId     Int
+  asama       AkisAsama    @relation(fields: [asamaId], references: [id])
+  ad          String
+  tur         AkisAdimTur  @default(ELLE)
+  izinMetniId Int? // IZIN adımında istenen metin
+  izinMetni   IzinMetni?   @relation(fields: [izinMetniId], references: [id])
+  zorunlu     Boolean      @default(false)
+  sira        Int
+  aktif       Boolean      @default(true)
+  isaretler   SurecAdimi[]
+
+  @@index([asamaId, sira])
+}
+
+/// Bir müşteriyle ilk görüşmeden teslime kadar süren satış süreci
+model Surec {
+  id            Int            @id @default(autoincrement())
+  musteriAd     String
+  telefon       String?
+  eposta        String?
+  cariId        Int?
+  cari          Cari?          @relation(fields: [cariId], references: [id])
+  saticiId      Int?
+  satici        Kullanici?     @relation(fields: [saticiId], references: [id])
+  kaynak        String?
+  ilgi          String? // ilgilendiği araç / ürün
+  not           String?
+  asamaId       Int // kullanıcının getirdiği aşama; kayıtlar daha ilerideyse pano ileri aşamayı gösterir
+  asama         AkisAsama      @relation(fields: [asamaId], references: [id])
+  durum         SurecDurum     @default(ACIK)
+  kapanisNedeni String?
+  kapanisZamani DateTime?
+  sonrakiTarih  DateTime?      @db.Date // yeniden aranacak / yapılacak gün
+  sonrakiNot    String?
+  olusturma     DateTime       @default(now())
+  guncelleme    DateTime       @updatedAt
+  adimlar       SurecAdimi[]
+  gecmis        SurecGecmisi[]
+  teklifler     Teklif[]
+  satislar      Satis[]
+  izinler       IzinKaydi[]
+
+  @@index([durum, saticiId])
+  @@index([cariId])
+}
+
+/// Elle işaretlenen adımlar
+model SurecAdimi {
+  surecId   Int
+  surec     Surec     @relation(fields: [surecId], references: [id], onDelete: Cascade)
+  adimId    Int
+  adim      AkisAdimi @relation(fields: [adimId], references: [id])
+  zaman     DateTime  @default(now())
+  kullanici String
+
+  @@id([surecId, adimId])
+}
+
+model SurecGecmisi {
+  id        Int      @id @default(autoincrement())
+  surecId   Int
+  surec     Surec    @relation(fields: [surecId], references: [id], onDelete: Cascade)
+  zaman     DateTime @default(now())
+  kullanici String
+  aciklama  String
+
+  @@index([surecId, zaman])
+}
+
+/// Müşteriye okutulan metinler. Metin değişince sürüm artar; alınan izin kendi metninin kopyasını taşır.
+model IzinMetni {
+  id          Int         @id @default(autoincrement())
+  ad          String      @unique
+  tur         IzinTur
+  metin       String // {FIRMA}, {FIRMA_BILGI}, {MUSTERI} yerine bilgiler yazılır
+  beyan       String // onay seçeneğinin yazısı
+  imzaGerekli Boolean     @default(true)
+  hukukOnayi  Boolean     @default(false) // hukukçu kontrolünden geçti mi; geçmediyse ekranda "taslak" uyarısı çıkar
+  surum       Int         @default(1)
+  sira        Int
+  aktif       Boolean     @default(true)
+  guncelleme  DateTime    @updatedAt
+  adimlar     AkisAdimi[]
+  kayitlar    IzinKaydi[]
+}
+
+/// Alınan izin / bilgilendirme. İspat kaydıdır: silinmez ve değiştirilmez, geri çekme ayrıca işlenir.
+model IzinKaydi {
+  id            Int        @id @default(autoincrement())
+  metinId       Int
+  metin         IzinMetni  @relation(fields: [metinId], references: [id])
+  tur           IzinTur
+  baslik        String
+  icerik        String // imzalanan metnin aynısı
+  beyan         String
+  surum         Int
+  surecId       Int?
+  surec         Surec?     @relation(fields: [surecId], references: [id])
+  cariId        Int?
+  cari          Cari?      @relation(fields: [cariId], references: [id])
+  adSoyad       String
+  telefon       String?
+  eposta        String?
+  onay          Boolean // false: rıza vermedi ya da metin sunuldu, imzalamadı
+  kanallar      String[]   @default([]) // TICARI_ILETI: SMS, ARAMA, EPOSTA
+  yontem        IzinYontem
+  imza          Bytes? // ekranda atılan imza (PNG)
+  belge         Bytes? // ıslak imzalı kâğıdın fotoğrafı
+  belgeTur      String?
+  alan          String // izni alan personel
+  zaman         DateTime   @default(now())
+  geriZamani    DateTime? // izin geri çekildi ya da yeni kayıtla değişti
+  geriNedeni    String?
+  geriAlan      String?
+  iysZamani     DateTime? // onay İYS'ye işlendi
+  iysGeriZamani DateTime? // ret İYS'ye işlendi
+
+  @@index([cariId, metinId])
+  @@index([surecId, metinId])
+  @@index([tur, zaman])
 }

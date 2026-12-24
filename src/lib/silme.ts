@@ -37,6 +37,19 @@ export const SILINEBILIR = {
       return null;
     },
   },
+  surec: {
+    model: "Surec",
+    ad: "süreç",
+    yetki: "akis",
+    liste: "/akis",
+    engel: async (id, k) => {
+      const s = await db.surec.findUnique({ where: { id }, select: { saticiId: true } });
+      return s && !yetkiVar(k, "akis.tumu") && s.saticiId !== k.id ? "Yalnızca kendi sürecinizi silebilirsiniz." : null;
+    },
+  },
+  akisAsama: { model: "AkisAsama", ad: "aşama", yetki: "ayarlar" },
+  akisAdimi: { model: "AkisAdimi", ad: "adım", yetki: "ayarlar" },
+  izinMetni: { model: "IzinMetni", ad: "izin metni", yetki: "ayarlar", liste: "/ayarlar/akis" },
   finansHesabi: { model: "FinansHesabi", ad: "hesap", yetki: "finans.islem", liste: "/finans" },
   finansKategori: { model: "FinansKategori", ad: "kategori", yetki: "ayarlar" },
   konum: { model: "Konum", ad: "konum", yetki: "ayarlar" },
@@ -96,6 +109,10 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   AracModeli: "model",
   KonumTransferi: "konum transferi",
   Garanti: "garanti kaydı",
+  Surec: "satış süreci",
+  SurecAdimi: "işaretlenmiş adım",
+  AkisAdimi: "akış adımı",
+  IzinKaydi: "izin kaydı",
   Urun: "ürün",
   UrunVergi: "ürün kartı",
   UrunUyum: "uyumlu ürün",

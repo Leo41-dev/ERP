@@ -23,6 +23,11 @@ export const BELGE_AYARLARI = {
   },
   "belge.teklifGun": { ad: "Teklif geçerlilik süresi (gün)", varsayilan: "7", cokSatir: false },
   "belge.kontrolEden": { ad: "Varsayılan kontrol eden", varsayilan: "", cokSatir: false },
+  // satış iş akışı
+  "belge.akisKaynaklar": { ad: "Müşteri bizi nereden buldu (virgülle)", varsayilan: "Mağaza ziyareti, Telefon, WhatsApp, Instagram, İnternet sitesi, Tavsiye, Eski müşteri", cokSatir: false },
+  "belge.akisKayipNedenleri": { ad: "Satış neden olmadı (virgülle)", varsayilan: "Fiyat yüksek, Başka bayiden aldı, Kredi çıkmadı, İstediği model yok, Vazgeçti, Ulaşılamadı", cokSatir: false },
+  "belge.akisHareketsizGun": { ad: "Kaç gün işlem yapılmayan süreç hatırlatılsın", varsayilan: "7", cokSatir: false },
+  "belge.akisOtomatik": { ad: "Akış dışından yapılan araç satışına kendiliğinden süreç açılsın mı (evet / hayır)", varsayilan: "evet", cokSatir: false },
   // teknik servis
   "belge.servisAzamiGun": { ad: "Azami tamir süresi (iş günü, yasal üst sınır 20)", varsayilan: "20", cokSatir: false },
   "belge.servisUyariGun": { ad: "Süre dolmadan kaç iş günü önce uyarılsın", varsayilan: "3", cokSatir: false },
