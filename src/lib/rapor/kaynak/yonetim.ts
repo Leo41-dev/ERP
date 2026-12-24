@@ -3,7 +3,7 @@ import { db } from "../../db";
 import type { Rapor, Satir } from "../tur";
 
 const ISLEM_AD: Record<string, string> = {
-  EKLE: "Ekleme", GUNCELLE: "Güncelleme", SIL: "Silme", IPTAL: "İptal", YETKI: "Yetki değişikliği", SATIS: "Araç satışı", HIZLI_SATIS: "Hızlı satış", FATURA: "Fatura işleme", FATURA_GIRIS: "Faturayla araç girişi", IADE: "İade", TAHSILAT: "Tahsilat", SENET_TAHSIL: "Senet / çek tahsili",
+  EKLE: "Ekleme", GUNCELLE: "Güncelleme", SIL: "Silme", IPTAL: "İptal", YETKI: "Yetki değişikliği", SATIS: "Satış", HIZLI_SATIS: "Hızlı satış (eski)", FATURA: "Fatura işleme", FATURA_GIRIS: "Faturayla araç girişi", IADE: "İade", TAHSILAT: "Tahsilat", SENET_TAHSIL: "Senet / çek tahsili",
   RET: "Teklif reddi", STOK_GIRIS: "Stok girişi", STOK_ACILIS: "Stok açılışı", STOK_CIKIS: "Stok çıkışı", STOK_ALIS: "Stok ekleme", SAYIM_KAPAT: "Sayım kapatma", BARKOD_VER: "Barkod verme", MAL_KABUL_AC: "Mal kabul açma", MAL_KABUL_TAMAMLA: "Mal kabul tamamlama", MAL_KABUL_IPTAL: "Mal kabul iptali", ALIS_IADE: "Alış iadesi", ALIS_IADE_IPTAL: "Alış iadesi iptali", ALIS_FATURA_IPTAL: "Alış faturası iptali",
   SERVIS_KABUL: "Servis kabul", SERVIS_TESLIM: "Servis teslimi", SERVIS_IPTAL: "Servis iptali", SERVIS_KALEM_SIL: "Servis kalemi silme", HESAP_GIRIS: "Hesaba giriş", HESAP_CIKIS: "Hesaptan çıkış", HESAP_VIRMAN: "Virman", EFATURA_TEST: "E-fatura testi", RAPOR_AKTAR: "Rapor aktarma",
   IZIN_AL: "İzin alma", IZIN_GERI: "İzin geri çekme", IYS_ISLENDI: "İYS işareti", DEVIR: "Süreç devri",

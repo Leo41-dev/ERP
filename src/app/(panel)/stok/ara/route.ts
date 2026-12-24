@@ -9,7 +9,7 @@ import type { EkVergi } from "@/lib/vergiHesap";
 
 export type UrunBulunan = {
   id: number; kod: string; ad: string; birim: string; tur: string; miktar: number; satisFiyati: number | null; kdvOrani: number; otvOrani: number; barkod: string | null; alisFiyati?: number | null; ureticiKodu?: string | null;
-  ekVergiler?: EkVergi[]; // hızlı satış önizlemesi için; kayıtta sunucu ürün kartından yeniden okur
+  ekVergiler?: EkVergi[]; // satış önizlemesi için; kayıtta sunucu ürün kartından yeniden okur
 };
 
 /** Ürün arama: /stok/ara?q=yağ — barkod ya da kod tam eşleşirse ilk sırada döner */

@@ -52,7 +52,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
             {!t.satisId && <SilButonu tur="teklif" id={t.id} ad={`Teklif ${belgeNoGoster(t.belgeNo, t.teklifNo)}`} />}
             {acik && <BaglantiButon href={`/teklifler/${t.id}/duzenle`} className={ikincil}>Düzenle</BaglantiButon>}
             {acik && yetkiVar(k, aracli ? "satis.arac" : "satis.hizli") && (
-              <BaglantiButon href={aracli ? `/satislar/yeni?teklif=${t.id}` : `/satislar/hizli?teklif=${t.id}`}>Satışa dönüştür</BaglantiButon>
+              <BaglantiButon href={`/satislar/yeni?teklif=${t.id}`}>Satışa dönüştür</BaglantiButon>
             )}
           </div>
         }

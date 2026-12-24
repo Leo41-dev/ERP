@@ -10,7 +10,7 @@ export async function hedefTablosu(ay: string) {
     db.kullanici.findMany({ where: { aktif: true, rol: "SATIS" }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
     db.satis.findMany({
       where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: ayBasi(ilk), lt: ayBasi(ayKaydir(ay, 1)) } },
-      select: { saticiId: true, tur: true, tarih: true, genelToplam: true, iadeler: { select: { tutar: true } } },
+      select: { saticiId: true, kalemler: { where: { aracId: { not: null } }, select: { id: true } }, tarih: true, genelToplam: true, iadeler: { select: { tutar: true } } },
     }),
     db.satisHedefi.findMany({ where: { ay } }),
   ]);
@@ -19,10 +19,10 @@ export async function hedefTablosu(ay: string) {
   return {
     aylar,
     satirlar: kullanicilar.map((u) => {
-      const kendi = satislar.filter((s) => s.saticiId === u.id).map((s) => ({ ay: ayiBul(s.tarih), arac: s.tur === "ARAC", tutar: Number(s.genelToplam) - s.iadeler.reduce((t, i) => t + Number(i.tutar), 0) }));
+      const kendi = satislar.filter((s) => s.saticiId === u.id).map((s) => ({ ay: ayiBul(s.tarih), arac: s.kalemler.length, tutar: Number(s.genelToplam) - s.iadeler.reduce((t, i) => t + Number(i.tutar), 0) }));
       const ozet = (a: string) => {
         const l = kendi.filter((s) => s.ay === a);
-        return { adet: l.filter((s) => s.arac).length, ciro: para(l.reduce((t, s) => t + s.tutar, 0)) };
+        return { adet: l.reduce((t, s) => t + s.arac, 0), ciro: para(l.reduce((t, s) => t + s.tutar, 0)) };
       };
       const kayit = kayitlar.find((k) => k.kullaniciId === u.id);
       return {

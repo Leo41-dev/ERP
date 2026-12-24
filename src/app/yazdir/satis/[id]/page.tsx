@@ -84,7 +84,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
           firma: true,
           cari: true,
           satici: true,
-          kalemler: { include: { arac: { include: { model: { include: { marka: true } } } } } },
+          kalemler: { orderBy: { id: "asc" }, include: { arac: { include: { model: { include: { marka: true } } } } } },
           tahsilatlar: { orderBy: { tarih: "asc" } },
           teslimKontrol: true,
         },
@@ -111,7 +111,10 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
     <Link href={deger ? `?belge=${deger}` : "?"} className={`rounded px-2 py-1 ${secim === deger ? "bg-zinc-900 text-white" : "border border-zinc-300"}`}>{ad}</Link>
   );
 
-  const aracSatirlari = s.kalemler.map((x) => {
+  const digerKalemler = s.kalemler.filter((x) => !x.aracId);
+  // oran yalnız bütün satırlarda aynıysa yazılır
+  const oranEki = (l: string[]) => (new Set(l).size === 1 ? ` (${l[0]})` : "");
+  const aracSatirlari = s.kalemler.filter((x) => x.aracId).map((x) => {
     const a = x.arac;
     const marka = a?.model?.marka.ad ?? x.aciklama;
     const model = a?.model ? [a.model.model, a.model.altModel].filter(Boolean).join(" ") : "";
@@ -152,10 +155,30 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
             {aracSatirlari}
           </table>
 
+          {digerKalemler.length > 0 && (
+            <table className="mb-2 w-full border-collapse">
+              <thead>
+                <Baslik kolon={4}>ÜRÜN VE HİZMETLER</Baslik>
+                <tr className="bg-zinc-50 text-left">{["AÇIKLAMA", "ADET", "KDV", "TUTAR"].map((b) => <th key={b} className={`${kenar} px-2 py-1 font-semibold`}>{b}</th>)}</tr>
+              </thead>
+              <tbody>
+                {digerKalemler.map((x) => (
+                  <tr key={x.id}>
+                    <td className={`${kenar} px-2 py-1`}>{x.aciklama}</td>
+                    <td className={`${kenar} w-16 px-2 py-1`}>{Number(x.miktar).toLocaleString("tr-TR")}</td>
+                    <td className={`${kenar} w-16 px-2 py-1`}>{yuzde(x.kdvOrani)}</td>
+                    <td className={`${kenar} w-32 px-2 py-1 text-right`}>{tl(x.tutar)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
           <Tablo>
             <Baslik kolon={4}>MALİ BİLGİLER</Baslik>
-            <Satir ciftler={[["MATRAH", tl(s.araToplam)], [`ÖTV (${yuzde(s.kalemler[0]?.otvOrani)})`, tl(s.otvToplam)]]} />
-            <Satir ciftler={[[`KDV (${yuzde(s.kalemler[0]?.kdvOrani)})`, tl(s.kdvToplam)], ["TOPLAM", <b key="t">{tl(s.genelToplam)}</b>]]} />
+            {(Number(s.ekVergiToplam) > 0 || Number(s.kesintiToplam) > 0) && <Satir ciftler={[["DİĞER VERGİLER", tl(s.ekVergiToplam)], ["KESİNTİ (TEVKİFAT)", tl(s.kesintiToplam)]]} />}
+            <Satir ciftler={[["MATRAH", tl(s.araToplam)], [`ÖTV${oranEki(s.kalemler.map((x) => yuzde(x.otvOrani)))}`, tl(s.otvToplam)]]} />
+            <Satir ciftler={[[`KDV${oranEki(s.kalemler.map((x) => yuzde(x.kdvOrani)))}`, tl(s.kdvToplam)], ["TOPLAM", <b key="t">{tl(s.genelToplam)}</b>]]} />
             <Satir ciftler={[["FATURA NO", s.faturaNo], ["FATURA TARİHİ", s.faturaTarihi ? tarih(s.faturaTarihi) : ""]]} />
           </Tablo>
 
@@ -181,7 +204,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
           </table>
 
           <Tablo>
-            <Baslik kolon={4}>AKSESUAR VE HİZMET BİLGİLERİ</Baslik>
+            <Baslik kolon={4}>BİRLİKTE VERİLENLER VE TESLİM</Baslik>
             <Satir ciftler={[["AKSESUARLAR", s.aksesuarlar]]} />
             <Satir ciftler={[["HİZMETLER", s.hizmetler]]} />
             <Satir ciftler={[["TESLİM TARİHİ", s.teslimTarihi ? tarih(s.teslimTarihi) : ""], ["SATIŞ TEMSİLCİSİ", s.satici?.adSoyad]]} />

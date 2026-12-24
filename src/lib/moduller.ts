@@ -21,11 +21,11 @@ export const MODULLER: Modul[] = [
   },
   {
     ad: "Satış",
-    aciklama: "Araç satışı, hızlı satış, iade",
+    aciklama: "Araç, parça ve hizmet satışı, fatura, iade",
     ana: { href: "/satislar", ad: "Satışlar", yetki: ["satis.gor", "satis.teslim"] },
     islemler: [
-      { href: "/satislar/yeni", ad: "Araç satışı", yetki: ["satis.arac"] },
-      { href: "/satislar/hizli", ad: "Hızlı satış", yetki: ["satis.hizli"] },
+      { href: "/satislar/yeni", ad: "Yeni satış", yetki: ["satis.arac", "satis.hizli"] },
+      { href: "/satislar?durum=KAYITLI", ad: "Fatura kesilecekler", yetki: ["satis.fatura"] },
       { href: "/raporlar?modul=satis", ad: "Raporlar", yetki: ["satis.gor"] },
     ],
   },
@@ -148,7 +148,8 @@ export function modulleri(k: Kisi) {
   }).filter((m) => m.yakinda || m.ana);
 }
 
-export const HIZLI_SATIS: Baglanti = { href: "/satislar/hizli", ad: "Hızlı satış", yetki: ["satis.hizli"] };
+/** Üst çubuktaki düğme: araç, parça ve hizmet aynı ekranda; fatura kesebilen kişi faturasını da oradan işler */
+export const YENI_SATIS: Baglanti = { href: "/satislar/yeni", ad: "Yeni satış", yetki: ["satis.arac", "satis.hizli"] };
 
 /** Üst menü: ana ekran + modüller; her modülün işlemleri açılan listede */
 export function menuOgeleri(k: Kisi) {

@@ -9,7 +9,7 @@ export const s0 = (v: Sayisal) => Number(v ?? 0);
 
 /** Panodaki satış kapsamı: taslak ve iptal dışındaki satışlar */
 export const GECERLI = ["KAYITLI", "FATURALANDI", "IADE"] as const;
-export const SATIS_TUR_AD = { ARAC: "Araç", HIZLI: "Hızlı satış", SERVIS: "Servis" } as const;
+export const SATIS_TUR_AD = { ARAC: "Araç", HIZLI: "Parça ve hizmet", SERVIS: "Servis" } as const;
 export const evet = (b: boolean) => (b ? "Evet" : "Hayır");
 export const modelYaz = (m: { marka: { ad: string }; model: string; altModel: string } | null | undefined) => (m ? [m.marka.ad, m.model, m.altModel].filter(Boolean).join(" ") : "Modelsiz");
 export const MODEL = { include: { marka: { select: { ad: true } } } } as const;
