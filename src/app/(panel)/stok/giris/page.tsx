@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BaglantiButon, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
+import { BaglantiButon, Etiket, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
@@ -21,7 +21,7 @@ export default async function Girisler() {
             <Hucre>{g.tedarikci?.unvan ?? "-"}</Hucre>
             <Hucre>{g.faturaNo ?? "-"}</Hucre>
             <Hucre>{g._count.kalemler}</Hucre>
-            <Hucre>{g.kaynak === "XML" ? "E-fatura" : "Elle"}</Hucre>
+            <Hucre>{g.iptalZamani ? <Etiket renk="kirmizi">İptal</Etiket> : g.kaynak === "XML" ? "E-fatura" : "Elle"}</Hucre>
             {maliyet && <Hucre className="text-right tabular-nums">{tl(g.genelToplam)}</Hucre>}
             <Hucre className="text-zinc-500">{g.kaydeden}</Hucre>
           </tr>

@@ -227,12 +227,27 @@ export async function eksikKabulAc(kabulId: number): Promise<{ hata?: string }> 
   const k = await yetkiIste("stok.kabul");
   const r = await kuralli(() => db.$transaction(async (tx) => {
     await kabulKilitle(tx, kabulId, "TAMAMLANDI");
+    // iade aynı anda yazılamasın: fatura da kilitlenir
+    await tx.$executeRaw`SELECT 1 FROM "StokGiris" WHERE "id" = (SELECT "stokGirisId" FROM "MalKabul" WHERE "id" = ${kabulId}) FOR UPDATE`;
     const x = await tx.malKabul.findUniqueOrThrow({ where: { id: kabulId }, include: { satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { tur: true } } } }, sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { belgeNo: true } } } });
     if (x.sonrakiler.length) throw new KabulHatasi(`Eksikler için ${x.sonrakiler[0].belgeNo} zaten açılmış.`);
+    // eksikler için tedarikçiye iade yapıldıysa o miktar artık beklenmez
+    const iade = new Map<number, number>();
+    if (x.stokGirisId) {
+      for (const y of await tx.alisIadeKalemi.findMany({ where: { iade: { stokGirisId: x.stokGirisId, iptalZamani: null } }, include: { girisKalemi: { select: { urunId: true } } } })) {
+        iade.set(y.girisKalemi.urunId, miktarYuvarla((iade.get(y.girisKalemi.urunId) ?? 0) + Number(y.alinmayan)));
+      }
+    }
+    const dusulen = (urunId: number | null, m: number) => {
+      const d = Math.min(m, (urunId && iade.get(urunId)) || 0);
+      if (urunId && d) iade.set(urunId, miktarYuvarla(iade.get(urunId)! - d));
+      return miktarYuvarla(m - d);
+    };
     const eksik = x.satirlar
       .map((s) => ({ s, m: teslimAlinmayan({ beklenen: s.beklenen === null ? null : Number(s.beklenen), gelen: Number(s.gelen), hasarli: Number(s.hasarli), hizmet: s.urun?.tur === "HIZMET" }) }))
+      .map((y) => ({ ...y, m: dusulen(y.s.urunId, y.m) }))
       .filter((y) => y.m > 0);
-    if (!eksik.length) throw new KabulHatasi("Bu kabulde eksik kalan ürün yok.");
+    if (!eksik.length) throw new KabulHatasi("Bu kabulde beklenen eksik ürün kalmadı; eksikler tedarikçiye iade edilmiş olabilir.");
     const y = await tx.malKabul.create({
       data: {
         belgeNo: await belgeNoAl(tx, "MAL_KABUL"), tedarikciId: x.tedarikciId, kaynak: "EKSIK", tarih: new Date(`${bugunTr()}T00:00:00.000Z`), bedelsiz: x.bedelsiz, acan: k.adSoyad, oncekiId: x.id,

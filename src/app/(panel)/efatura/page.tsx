@@ -37,7 +37,7 @@ export default async function GelenFaturalar({ searchParams }: { searchParams: P
   const kimlik = { select: { vkn: true, tckn: true } };
   const [girisler, araclar, kabuller] = nolar.length
     ? await Promise.all([
-        db.stokGiris.findMany({ where: { faturaNo: { in: nolar } }, select: { id: true, girisNo: true, faturaNo: true, tedarikci: kimlik } }),
+        db.stokGiris.findMany({ where: { faturaNo: { in: nolar }, iptalZamani: null }, select: { id: true, girisNo: true, faturaNo: true, tedarikci: kimlik } }),
         db.arac.findMany({ where: { alisFaturaNo: { in: nolar } }, select: { alisFaturaNo: true, tedarikci: kimlik } }),
         db.malKabul.findMany({ where: { faturaNo: { in: nolar }, stokGirisId: null, durum: { not: "IPTAL" } }, select: { id: true, belgeNo: true, faturaNo: true, tedarikci: kimlik } }),
       ])

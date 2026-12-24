@@ -5,7 +5,7 @@ import { db } from "./db";
 import type { EtiketUrun, Sablon } from "./etiketHesap";
 
 export const sablonOku = (s: EtiketSablonu): Sablon => ({
-  id: s.id, ad: s.ad, kagit: s.kagit, sutun: s.sutun, satir: s.satir, dondur: s.dondur, dpi: s.dpi, qr: s.qr, yaziOlcek: s.yaziOlcek, alanlar: s.alanlar, serbestYazi: s.serbestYazi, varsayilan: s.varsayilan,
+  id: s.id, ad: s.ad, kagit: s.kagit, sutun: s.sutun, satir: s.satir, dondur: s.dondur, dpi: s.dpi, qr: s.qr, yaziOlcek: s.yaziOlcek, alanlar: s.alanlar, serbestYazi: s.serbestYazi, varsayilan: s.varsayilan, aracVarsayilan: s.aracVarsayilan,
   en: Number(s.en), boy: Number(s.boy), boslukX: Number(s.boslukX), boslukY: Number(s.boslukY), kenarSol: Number(s.kenarSol), kenarUst: Number(s.kenarUst),
   sayfaEn: Number(s.sayfaEn), sayfaBoy: Number(s.sayfaBoy), kaymaX: Number(s.kaymaX), kaymaY: Number(s.kaymaY),
 });
