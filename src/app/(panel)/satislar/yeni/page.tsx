@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { surecSuzgeci } from "@/lib/akis";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -78,7 +79,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             <div>
               <p className="font-medium text-green-900">Satış {belgeNoGoster(kayit.belgeNo, kayit.formNo)} kaydedildi · {kayit.cari.unvan} · {tl(kayit.genelToplam)}</p>
               <p className="mt-1 text-sm text-green-800">
-                {kayit.durum === "FATURALANDI" ? `Fatura ${kayit.faturaNo} işlendi.` : kayit.durum !== "KAYITLI" ? SATIS_DURUM_AD[kayit.durum] : faturaKeser ? "Faturası kesilmedi. Kestiğiniz faturanın numarasını yazın ya da sonra \"Fatura kesilecekler\" listesinden işleyin." : "Fatura kesilecekler listesine eklendi."}
+                {kayit.durum === "FATURALANDI" ? `Fatura ${kayit.faturaNo} işlendi.` : kayit.durum !== "KAYITLI" ? SATIS_DURUM_AD[kayit.durum] : faturaKeser ? "Faturası kesilmedi. Şimdi ya da sonra \"Fatura kesilecekler\" listesinden kesebilirsiniz." : "Fatura kesilecekler listesine eklendi."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {kayit.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${kayit.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
@@ -89,7 +90,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             </div>
             {faturaKeser && kayit.durum === "KAYITLI" && (
               <div className="w-full max-w-sm rounded-md border border-green-200 bg-white p-3">
-                <FaturaFormu eylem={faturaIsle.bind(null, kayit.id)} />
+                <FaturaBolumu kaynak={{ tur: "SATIS", id: kayit.id }} kesilebilir dugme="Fatura kes"><FaturaFormu eylem={faturaIsle.bind(null, kayit.id)} /></FaturaBolumu>
                 <Link href={`/satislar/${kayit.id}/efatura`} className="mt-2 inline-block text-sm text-zinc-600 underline">E-fatura önizleme</Link>
               </div>
             )}

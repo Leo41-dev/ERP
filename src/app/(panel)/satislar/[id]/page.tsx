@@ -1,3 +1,4 @@
+import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -78,6 +79,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
     : [];
   const bilinen = karlar.filter((x) => x !== null);
   const kayitli = s.durum === "KAYITLI";
+  const eFatura = await db.eBelge.findFirst({ where: { satisId: s.id }, orderBy: { id: "desc" }, select: { id: true, belgeNo: true, kilit: true } });
   const sase = s.kalemler.some((x) => x.arac);
   return (
     <>
@@ -136,11 +138,15 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
             {iadeToplam > 0 && (<><dt className="text-zinc-500">İade</dt><dd>−{tl(iadeToplam)}</dd></>)}
             {bilinen.length > 0 && (<><dt className="text-zinc-500">Kâr{bilinen.length < karlar.length && <span className="block text-xs">maliyeti bilinen satırlar</span>}</dt><dd>{tl(bilinen.reduce((t, x) => t + x, 0))}</dd></>)}
           </dl>
-          {s.faturaNo && <p className="mt-2 text-xs text-zinc-500">Fatura {s.faturaNo} · {tarih(s.faturaTarihi)}</p>}
+          {s.faturaNo && <p className="mt-2 text-xs text-zinc-500">Fatura {s.faturaNo} · {tarih(s.faturaTarihi)}{eFatura?.kilit && eFatura.belgeNo && <> · <a href={`/efatura/giden/${eFatura.id}/pdf`} target="_blank" className="underline">görüntüsü</a></>}</p>}
         </Kart>
+        {yetkiVar(k, "satis.fatura") && (kayitli || eFatura) && (
+          <Kart baslik="Fatura" sag={kayitli && <Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}>
+            <FaturaBolumu kaynak={{ tur: "SATIS", id: s.id }} kesilebilir={kayitli} dugme="Fatura kes"><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></FaturaBolumu>
+          </Kart>
+        )}
         {kayitli && (
           <>
-            {yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura" sag={<Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></Kart>}
             {!yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura"><p className="text-sm text-zinc-600">Faturası henüz kesilmedi. Faturayı yalnız fatura kesme yetkisi olan kişi keser.</p></Kart>}
             {yetkiVar(k, "satis.iptal") && !s.iadeler.length && <Kart baslik="İptal"><IptalFormu eylem={satisIptal.bind(null, s.id)} /></Kart>}
           </>

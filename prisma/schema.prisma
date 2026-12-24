@@ -602,6 +602,7 @@ model AlisIade {
   kalemler       AlisIadeKalemi[]
   hareketler     StokHareketi[]
   cariHareketler CariHareket[]
+  eBelgeler      EBelge[]
 
   @@index([stokGirisId])
 }
@@ -812,6 +813,7 @@ model Satis {
   teslimKontrol   TeslimKontrol?
   teklif          Teklif?
   iadeler         Iade[]
+  eBelgeler       EBelge[]
   surecId         Int? // iş akışı süreci
   surec           Surec?         @relation(fields: [surecId], references: [id])
   servis          ServisKaydi?
@@ -1399,4 +1401,50 @@ model IzinKaydi {
   @@index([cariId, metinId])
   @@index([surecId, metinId])
   @@index([tur, zaman])
+}
+
+/// Entegratöre gönderilen gerçek e-Fatura / e-Arşiv belgeleri (test gönderimleri buraya yazılmaz)
+enum EBelgeDurum {
+  GONDERILIYOR // gönderim başladı, yanıt bekleniyor
+  BELIRSIZ // yanıt alınamadı; entegratörden sorulmadan yeniden kesilemez
+  BEKLIYOR // entegratör aldı, GİB'e iletecek
+  ILETILDI
+  KABUL
+  RED
+  HATA
+  IPTAL
+  GONDERILMEDI // entegratöre ulaşmadığı kesinleşti
+}
+
+model EBelge {
+  id          Int         @id @default(autoincrement())
+  // Kaydın geçerli belgesi: "SATIS-12" gibi. Benzersiz olduğu için aynı kayıttan aynı anda iki fatura kesilemez; belge düşünce boşalır.
+  kilit       String?     @unique
+  satisId     Int?
+  satis       Satis?      @relation(fields: [satisId], references: [id], onDelete: Restrict)
+  alisIadeId  Int?
+  alisIade    AlisIade?   @relation(fields: [alisIadeId], references: [id], onDelete: Restrict)
+  saglayici   String
+  uuid        String      @unique // ETTN; gönderimden önce yazılır
+  belgeNo     String? // GİB fatura numarası, entegratör verir
+  eArsiv      Boolean
+  tip         String // SATIS | TEVKIFAT | IADE
+  aliciUnvan  String
+  aliciNo     String?
+  tutar       Decimal     @db.Decimal(14, 2) // vergiler dahil
+  paraBirimi  ParaBirimi  @default(TRY)
+  xml         String // gönderilen belge, imzasız
+  durum       EBelgeDurum @default(GONDERILIYOR)
+  aciklama    String? // entegratörün son mesajı
+  gonderen    String
+  gonderim    DateTime    @default(now())
+  sonKontrol  DateTime?
+  iptalNedeni String?
+  iptalEden   String?
+  iptalZamani DateTime?
+
+  @@index([satisId])
+  @@index([alisIadeId])
+  @@index([durum])
+  @@index([gonderim])
 }

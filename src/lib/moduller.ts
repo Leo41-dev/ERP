@@ -105,9 +105,12 @@ export const MODULLER: Modul[] = [
   },
   {
     ad: "E-fatura",
-    aciklama: "Gelen faturalar, stok ve araç girişine aktarma",
+    aciklama: "Kesilen faturalar ve durumları, tedarikçilerden gelen faturalar",
     ana: { href: "/efatura", ad: "Gelen e-faturalar", yetki: ["efatura.gelen"] },
-    islemler: [{ href: "/ayarlar/efatura", ad: "E-fatura ayarları", yetki: ["ayarlar"] }],
+    islemler: [
+      { href: "/efatura/giden", ad: "Kesilen e-faturalar", yetki: ["satis.fatura"] },
+      { href: "/ayarlar/efatura", ad: "E-fatura ayarları", yetki: ["ayarlar"] },
+    ],
   },
   {
     ad: "Raporlar",
