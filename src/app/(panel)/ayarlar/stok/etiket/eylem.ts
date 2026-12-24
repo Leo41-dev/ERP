@@ -11,7 +11,7 @@ import { tamamla } from "@/lib/pencere";
 import type { AyarDurum } from "../../eylem";
 
 export async function sablonKaydet(id: number | null, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const s = sablonFormdan(f);
   if ("hata" in s) return s;
   const h = sablonHatasi({ ...s, id: 0 });
@@ -33,7 +33,7 @@ export async function sablonKaydet(id: number | null, _: AyarDurum, f: FormData)
 }
 
 export async function barkodOnekKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const deger = String(f.get("onek") ?? "");
   if (!IC_BARKOD_ONEKLERI.includes(deger)) return { hata: "Önek 20-29 arasında olmalı." };
   await db.ayar.upsert({ where: { anahtar: BARKOD_ONEK_AYARI }, update: { deger }, create: { anahtar: BARKOD_ONEK_AYARI, deger } });

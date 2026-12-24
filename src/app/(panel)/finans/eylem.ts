@@ -20,7 +20,7 @@ const gun = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00
 
 /** Kasa, banka hesabı, POS ya da kredi kartı tanımı */
 export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData): Promise<FinansDurum> {
-  const k = await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("finans.islem");
   const h: Hatalar = {};
   const ad = metin(f, "ad");
   const tur = TURLER.find((x) => x === metin(f, "tur"));
@@ -60,7 +60,7 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
  * Müşteriden satış tahsilatı için Tahsilat ekranı kullanılır (makbuz ve satış eşlemesi orada).
  */
 export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<FinansDurum> {
-  const k = await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("finans.islem");
   const h: Hatalar = {};
   const tur = metin(f, "tur");
   const hesapId = Number(f.get("hesapId"));
@@ -120,7 +120,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
  * Tahsilat ve iade ödemesinden gelen hareketler kendi ekranlarından iptal edilir.
  */
 export async function hareketIptal(id: number, neden: string): Promise<{ hata?: string }> {
-  const k = await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("finans.islem");
   neden = neden.trim();
   if (!neden) return { hata: "İptal nedeni yazılmalı." };
   const x = await db.hesapHareketi.findUnique({ where: { id }, include: { cariHareket: true, hesap: { select: { ad: true } } } });

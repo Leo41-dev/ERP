@@ -1,17 +1,18 @@
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { yalnizKendi } from "@/lib/yetki";
 import { teklifKaydet } from "../eylem";
 import { TeklifFormu } from "../TeklifFormu";
 import { baslangicYap, formVerisi } from "../veri";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function YeniTeklif({ searchParams }: { searchParams: Promise<{ kopya?: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("teklif");
   const kopyaId = Number((await searchParams).kopya) || null;
   const [v, kopya] = await Promise.all([
     formVerisi(),
-    kopyaId ? db.teklif.findFirst({ where: { id: kopyaId, ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) }, include: { kalemler: true } }) : null,
+    kopyaId ? db.teklif.findFirst({ where: { id: kopyaId, ...yalnizKendi(k) }, include: { kalemler: true } }) : null,
   ]);
   return (
     <>

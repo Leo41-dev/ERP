@@ -8,13 +8,13 @@ const temiz = (l: number[]) => (Array.isArray(l) ? l.filter((x) => Number.isInte
 
 /** Listeye elle eklenen ürünün etiket bilgileri */
 export async function etiketUrunuGetir(id: number): Promise<EtiketUrun | null> {
-  await yetkiIste();
+  await yetkiIste("stok.gor");
   return (await etiketUrunleri(temiz([id])))[0] ?? null;
 }
 
 /** Barkodu olmayan ürünlere iş yeri içi barkod verir, güncel bilgileri döner */
 export async function eksikBarkodlariVer(idler: number[]): Promise<{ adet: number; urunler: EtiketUrun[] }> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.kart");
   const l = temiz(idler);
   const adet = await barkodVer(l, k.kullaniciAdi);
   revalidatePath("/stok");

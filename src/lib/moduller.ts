@@ -1,122 +1,123 @@
-import type { Rol } from "@prisma/client";
+import { yetkiVar, type Yetki, type Yetkili } from "./yetki";
 
 /**
  * Modül haritası: üst menü ve ana ekrandaki modül kartları buradan üretilir.
- * Yeni modül eklenince yalnızca bu listeye eklenir. roller boşsa herkes görür (yönetici her zaman görür);
- * sayfaların kendi yetki kontrolü ayrıca geçerlidir, buradaki roller onunla aynı tutulur.
+ * Yeni modül eklenince yalnızca bu listeye eklenir. yetki boşsa herkes görür (birden çoksa biri yeterlidir);
+ * sayfaların kendi yetki kontrolü ayrıca geçerlidir, buradaki yetki onunla aynı tutulur.
  */
-export type Baglanti = { href: string; ad: string; roller?: Rol[] };
+export type Baglanti = { href: string; ad: string; yetki?: Yetki[] };
 export type Modul = { ad: string; aciklama: string; ana: Baglanti; islemler: Baglanti[]; yakinda?: boolean; menuAd?: string /* üst menüde kısa ad */ };
-
-const SATIS_ROLLERI: Rol[] = ["SATIS", "MUHASEBE", "SERVIS"];
-const STOK_ROLLERI: Rol[] = ["DEPO", "MUHASEBE"];
-const SERVIS_ROLLERI: Rol[] = ["SERVIS", "SATIS", "MUHASEBE"];
 
 export const MODULLER: Modul[] = [
   {
     ad: "Satış",
     aciklama: "Araç satışı, hızlı satış, iade",
-    ana: { href: "/satislar", ad: "Satışlar" },
+    ana: { href: "/satislar", ad: "Satışlar", yetki: ["satis.gor", "satis.teslim"] },
     islemler: [
-      { href: "/satislar/yeni", ad: "Araç satışı", roller: ["SATIS"] },
-      { href: "/satislar/hizli", ad: "Hızlı satış", roller: SATIS_ROLLERI },
+      { href: "/satislar/yeni", ad: "Araç satışı", yetki: ["satis.arac"] },
+      { href: "/satislar/hizli", ad: "Hızlı satış", yetki: ["satis.hizli"] },
     ],
   },
   {
     ad: "Teknik servis",
     menuAd: "Servis",
     aciklama: "Servis kabul, iş emri, parça ve işçilik, teslim",
-    ana: { href: "/servis", ad: "Teknik servis", roller: SERVIS_ROLLERI },
+    ana: { href: "/servis", ad: "Teknik servis", yetki: ["servis.islem"] },
     islemler: [
-      { href: "/servis/yeni", ad: "Servis kabul", roller: SERVIS_ROLLERI },
-      { href: "/servis?durum=HAZIR", ad: "Teslime hazırlar", roller: SERVIS_ROLLERI },
+      { href: "/servis/yeni", ad: "Servis kabul", yetki: ["servis.islem"] },
+      { href: "/servis?durum=HAZIR", ad: "Teslime hazırlar", yetki: ["servis.islem"] },
     ],
   },
   {
     ad: "Teklif",
     aciklama: "Fiyat teklifi, satışa dönüşüm",
-    ana: { href: "/teklifler", ad: "Teklifler", roller: SATIS_ROLLERI },
-    islemler: [{ href: "/teklifler/yeni", ad: "Yeni teklif", roller: SATIS_ROLLERI }],
+    ana: { href: "/teklifler", ad: "Teklifler", yetki: ["teklif"] },
+    islemler: [{ href: "/teklifler/yeni", ad: "Yeni teklif", yetki: ["teklif"] }],
   },
   {
     ad: "Tahsilat ve cari",
     menuAd: "Tahsilat",
     aciklama: "Tahsilat, senet/çek, açık alacaklar",
-    ana: { href: "/tahsilat", ad: "Tahsilat", roller: SATIS_ROLLERI },
-    islemler: [{ href: "/tahsilat/yeni", ad: "Tahsilat al", roller: SATIS_ROLLERI }],
+    ana: { href: "/tahsilat", ad: "Tahsilat", yetki: ["tahsilat.al"] },
+    islemler: [{ href: "/tahsilat/yeni", ad: "Tahsilat al", yetki: ["tahsilat.al"] }],
   },
   {
     ad: "Banka ve kasa",
     aciklama: "Kasa, banka, POS hesapları, masraf, virman",
-    ana: { href: "/finans", ad: "Banka ve kasa", roller: ["MUHASEBE"] },
+    ana: { href: "/finans", ad: "Banka ve kasa", yetki: ["finans.gor"] },
     islemler: [
-      { href: "/finans/hareket?tur=CIKIS", ad: "Masraf / ödeme gir", roller: ["MUHASEBE"] },
-      { href: "/finans/cariler", ad: "Cari bakiyeler", roller: ["MUHASEBE"] },
-      { href: "/finans/hareket?tur=VIRMAN", ad: "Virman", roller: ["MUHASEBE"] },
+      { href: "/finans/hareket?tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
+      { href: "/finans/cariler", ad: "Cari bakiyeler", yetki: ["cari.bakiye"] },
+      { href: "/finans/hareket?tur=VIRMAN", ad: "Virman", yetki: ["finans.islem"] },
     ],
   },
   {
     ad: "Müşteriler",
     aciklama: "Cari kartlar, ekstre",
-    ana: { href: "/musteriler", ad: "Müşteriler" },
-    islemler: [{ href: "/musteriler/yeni", ad: "Yeni müşteri", roller: SATIS_ROLLERI }],
+    ana: { href: "/musteriler", ad: "Müşteriler", yetki: ["cari.gor"] },
+    islemler: [{ href: "/musteriler/yeni", ad: "Yeni müşteri", yetki: ["cari.duzenle"] }],
   },
   {
     ad: "Araçlar",
     aciklama: "Şase bazlı araç stoğu, konum, QR etiket",
-    ana: { href: "/araclar", ad: "Araçlar" },
+    ana: { href: "/araclar", ad: "Araçlar", yetki: ["arac.gor"] },
     islemler: [
-      { href: "/araclar/fatura", ad: "Faturayla araç girişi", roller: STOK_ROLLERI },
-      { href: "/araclar/yeni", ad: "Elle araç girişi", roller: STOK_ROLLERI },
+      { href: "/araclar/fatura", ad: "Faturayla araç girişi", yetki: ["arac.yonet"] },
+      { href: "/araclar/yeni", ad: "Elle araç girişi", yetki: ["arac.yonet"] },
     ],
   },
   {
     ad: "Stok",
     aciklama: "Parça, aksesuar, hizmet kartları",
-    ana: { href: "/stok", ad: "Stok" },
+    ana: { href: "/stok", ad: "Stok", yetki: ["stok.gor"] },
     islemler: [
-      { href: "/stok/giris/yeni", ad: "Stok girişi", roller: STOK_ROLLERI },
-      { href: "/stok/yeni", ad: "Yeni ürün / hizmet", roller: STOK_ROLLERI },
-      { href: "/stok/sayim", ad: "Sayım", roller: STOK_ROLLERI },
-      { href: "/stok/etiket", ad: "Etiket bas" },
+      { href: "/stok/giris/yeni", ad: "Stok girişi", yetki: ["stok.giris"] },
+      { href: "/stok/yeni", ad: "Yeni ürün / hizmet", yetki: ["stok.kart"] },
+      { href: "/stok/sayim", ad: "Sayım", yetki: ["stok.sayim"] },
+      { href: "/stok/etiket", ad: "Etiket bas", yetki: ["stok.gor"] },
     ],
   },
   {
     ad: "E-fatura",
     aciklama: "Gelen faturalar, stok ve araç girişine aktarma",
-    ana: { href: "/efatura", ad: "Gelen e-faturalar", roller: STOK_ROLLERI },
-    islemler: [{ href: "/ayarlar/efatura", ad: "E-fatura ayarları", roller: ["YONETICI"] }],
+    ana: { href: "/efatura", ad: "Gelen e-faturalar", yetki: ["efatura.gelen"] },
+    islemler: [{ href: "/ayarlar/efatura", ad: "E-fatura ayarları", yetki: ["ayarlar"] }],
   },
   {
     ad: "Analiz",
     aciklama: "Stok yaşlandırma, kârlılık, ABC, teklif hunisi",
-    ana: { href: "/analiz", ad: "Analiz", roller: ["MUHASEBE"] },
+    ana: { href: "/analiz", ad: "Analiz", yetki: ["analiz"] },
     islemler: [],
   },
   {
     ad: "Ayarlar",
     aciklama: "Firma, oranlar, tanımlar, kullanıcılar",
-    ana: { href: "/ayarlar", ad: "Ayarlar", roller: ["YONETICI"] },
+    ana: { href: "/ayarlar", ad: "Ayarlar", yetki: ["ayarlar"] },
     islemler: [
-      { href: "/ayarlar/satis", ad: "Satış ayarları", roller: ["YONETICI"] },
-      { href: "/ayarlar/stok", ad: "Stok ayarları", roller: ["YONETICI"] },
-      { href: "/ayarlar/finans", ad: "Finans ayarları", roller: ["YONETICI"] },
-      { href: "/ayarlar/servis", ad: "Servis ayarları", roller: ["YONETICI"] },
-      { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", roller: ["YONETICI"] },
+      { href: "/ayarlar/satis", ad: "Satış ayarları", yetki: ["ayarlar"] },
+      { href: "/ayarlar/stok", ad: "Stok ayarları", yetki: ["ayarlar"] },
+      { href: "/ayarlar/finans", ad: "Finans ayarları", yetki: ["ayarlar"] },
+      { href: "/ayarlar/servis", ad: "Servis ayarları", yetki: ["ayarlar"] },
+      { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", yetki: ["kullanici.yonet"] },
     ],
   },
 ];
 
-export const gorur = (rol: Rol, b: Baglanti) => rol === "YONETICI" || !b.roller?.length || b.roller.includes(rol);
+type Kisi = Pick<Yetkili, "rol" | "yetkiler">;
+export const gorur = (k: Kisi, b: Baglanti) => !b.yetki?.length || yetkiVar(k, ...b.yetki);
 
 /** Kullanıcının erişebildiği modüller ve işlemleri */
-export function modulleri(rol: Rol) {
-  return MODULLER.filter((m) => m.yakinda || gorur(rol, m.ana)).map((m) => ({ ...m, islemler: m.islemler.filter((i) => gorur(rol, i)) }));
+export function modulleri(k: Kisi) {
+  // ana sayfasına yetkisi olmayan ama bir işlemine olan kullanıcıda modül o işlemle açılır (ör. yalnız Kullanıcılar ayarı)
+  return MODULLER.map((m) => {
+    const islemler = m.islemler.filter((i) => gorur(k, i));
+    return { ...m, ana: gorur(k, m.ana) ? m.ana : islemler[0], islemler };
+  }).filter((m) => m.yakinda || m.ana);
 }
 
-export const HIZLI_SATIS: Baglanti = { href: "/satislar/hizli", ad: "Hızlı satış", roller: SATIS_ROLLERI };
+export const HIZLI_SATIS: Baglanti = { href: "/satislar/hizli", ad: "Hızlı satış", yetki: ["satis.hizli"] };
 
 /** Üst menü: ana ekran + modüller; her modülün işlemleri açılan listede */
-export function menuOgeleri(rol: Rol) {
-  return [{ ad: "Ana ekran", href: "/", islemler: [] as Baglanti[] }, ...modulleri(rol).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, href: m.ana.href, islemler: m.islemler }))];
+export function menuOgeleri(k: Kisi) {
+  return [{ ad: "Ana ekran", href: "/", islemler: [] as Baglanti[] }, ...modulleri(k).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, href: m.ana.href, islemler: m.islemler }))];
 }

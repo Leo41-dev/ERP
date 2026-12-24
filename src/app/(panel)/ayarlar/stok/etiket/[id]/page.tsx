@@ -9,7 +9,7 @@ import { sablonKaydet } from "../eylem";
 import { SablonFormu } from "../SablonFormu";
 
 export default async function SablonDuzenle({ params }: { params: Promise<{ id: string }> }) {
-  await yetkiIste("YONETICI");
+  await yetkiIste("ayarlar");
   const id = Number((await params).id);
   const s = Number.isInteger(id) ? await db.etiketSablonu.findUnique({ where: { id } }) : null;
   if (!s) notFound();

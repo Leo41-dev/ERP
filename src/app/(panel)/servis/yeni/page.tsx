@@ -1,6 +1,7 @@
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
 import { isGunuEkle } from "@/lib/servisHesap";
 import { KabulFormu } from "./KabulFormu";
@@ -8,7 +9,7 @@ import { KabulFormu } from "./KabulFormu";
 export const metadata = { title: "Servis kabul" };
 
 export default async function ServisKabul() {
-  await yetkiIste("SERVIS", "SATIS", "MUHASEBE");
+  const k = await yetkiIste("servis.islem");
   const [ayar, teknisyenler, firmalar] = await Promise.all([
     servisAyarlari(),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
@@ -19,7 +20,7 @@ export default async function ServisKabul() {
   return (
     <>
       <SayfaBaslik baslik="Servis kabul" aciklama={`Araç ya da cihaz servise alınır, kabul fişi basılır. Yasal azami tamir süresi: ${ayar.azamiGun} iş günü.`} />
-      <KabulFormu cihazlar={ayar.cihazlar} teknisyenler={teknisyenler} firmalar={firmalar} sozOnerisi={soz} />
+      <KabulFormu ucret={yetkiVar(k, "servis.ucret")} cihazlar={ayar.cihazlar} teknisyenler={teknisyenler} firmalar={firmalar} sozOnerisi={soz} />
     </>
   );
 }

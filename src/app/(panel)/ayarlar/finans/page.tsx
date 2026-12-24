@@ -6,10 +6,12 @@ import { HESAP_TUR_AD, VARSAYILAN_YONTEMLER, varsayilanHesaplar } from "@/lib/fi
 import { aktiflikDegistir, finansKategoriEkle, finansVarsayilanKaydet } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { Liste } from "../ortak";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Finans" };
 
 export default async function FinansAyarlari() {
+  await yetkiIste("ayarlar");
   const [hesaplar, varsayilan, kategoriler] = await Promise.all([
     db.finansHesabi.findMany({ where: { aktif: true }, orderBy: [{ tur: "asc" }, { ad: "asc" }] }),
     varsayilanHesaplar(),

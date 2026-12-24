@@ -1,12 +1,13 @@
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { yalnizKendi } from "@/lib/yetki";
 import { SatisFormu } from "../SatisFormu";
 import { kdvOranlari } from "@/lib/vergi";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 
 export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string }> }) {
-  const k = await yetkiIste("SATIS");
+  const k = await yetkiIste("satis.arac");
   const p = await searchParams;
   const secili = Number(p.arac) || undefined;
   const teklifId = Number(p.teklif) || null;
@@ -14,7 +15,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     db.arac.findMany({ where: { durum: "STOKTA" }, include: { model: { include: { marka: true, tip: true } }, konum: true }, orderBy: { sase: "asc" } }),
     db.otvOrani.findMany({ where: { aktif: true }, orderBy: { oran: "asc" } }),
     teklifId
-      ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) }, include: { kalemler: { orderBy: { sira: "asc" }, include: { model: { include: { marka: true } } } } } })
+      ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...yalnizKendi(k) }, include: { kalemler: { orderBy: { sira: "asc" }, include: { model: { include: { marka: true } } } } } })
       : null,
   ]);
   // tekliften gelindiyse araç satırı forma aktarılır; diğer kalemler aksesuar/hizmet notuna yazılır

@@ -9,7 +9,7 @@ import { SayimBaslatFormu } from "./SayimFormlari";
 export const metadata = { title: "Sayım" };
 
 export default async function Sayimlar() {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.sayim");
   const sayimlar = await db.sayim.findMany({ orderBy: { id: "desc" }, take: 100, include: { _count: { select: { satirlar: true, hareketler: true } } } });
   return (
     <>

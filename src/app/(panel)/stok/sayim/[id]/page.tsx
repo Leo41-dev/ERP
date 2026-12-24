@@ -10,7 +10,7 @@ import { SayimGirisFormu } from "../SayimFormlari";
 import { SayimKapatButonu } from "./SayimKapatButonu";
 
 export default async function SayimDetay({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.sayim");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
     ? await db.sayim.findUnique({ where: { id }, include: { satirlar: { orderBy: { guncelleme: "desc" }, include: { urun: true } } } })

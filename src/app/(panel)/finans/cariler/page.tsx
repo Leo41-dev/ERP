@@ -4,6 +4,7 @@ import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 
 export const metadata = { title: "Cari bakiyeler" };
 
@@ -11,7 +12,7 @@ type Satir = { id: number; unvan: string; telefon: string | null; bakiye: Prisma
 
 /** Bakiyesi kapanmamış cariler: bize borçlu olanlar (alacaklarımız) ve bizim borçlu olduklarımız (tedarikçi borçları) */
 export default async function CariBakiyeler({ searchParams }: { searchParams: Promise<{ yon?: string }> }) {
-  await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("cari.bakiye");
   const yon = (await searchParams).yon === "borcumuz" ? "borcumuz" : "alacagimiz";
   const satirlar = await db.$queryRaw<Satir[]>`
     SELECT c.id, c.unvan, c.telefon, SUM(h.borc - h.alacak) AS bakiye, MAX(h.tarih) AS son
@@ -22,8 +23,8 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
   const alacak = liste.filter((s) => s.bakiye > 0);
   const borc = liste.filter((s) => s.bakiye < 0);
   const gosterilen = yon === "borcumuz" ? borc : alacak;
-  const sekme = (k: string, ad: string, n: number) => (
-    <Link href={`/finans/cariler?yon=${k}`} className={`rounded-md border px-3 py-1.5 text-sm ${yon === k ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
+  const sekme = (y: string, ad: string, n: number) => (
+    <Link href={`/finans/cariler?yon=${y}`} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
   );
   return (
     <>
@@ -43,8 +44,8 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
             <Hucre className="text-right tabular-nums">{tl(Math.abs(s.bakiye))}</Hucre>
             <Hucre>
               {s.bakiye < 0
-                ? <Link href={`/finans/hareket?tur=CIKIS&cari=${s.id}&tutar=${Math.abs(s.bakiye).toFixed(2)}`} className="text-sm text-zinc-700 hover:underline">Ödeme yap</Link>
-                : <Link href={`/tahsilat/yeni?cari=${s.id}`} className="text-sm text-zinc-700 hover:underline">Tahsilat al</Link>}
+                ? yetkiVar(k, "finans.islem") && <Link href={`/finans/hareket?tur=CIKIS&cari=${s.id}&tutar=${Math.abs(s.bakiye).toFixed(2)}`} className="text-sm text-zinc-700 hover:underline">Ödeme yap</Link>
+                : yetkiVar(k, "tahsilat.al") && <Link href={`/tahsilat/yeni?cari=${s.id}`} className="text-sm text-zinc-700 hover:underline">Tahsilat al</Link>}
             </Hucre>
           </tr>
         ))}

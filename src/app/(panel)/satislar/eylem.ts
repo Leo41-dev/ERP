@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { cariDogrula, formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { satisDogrula } from "@/lib/dogrulama/satis";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
+import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { odemeFarki, vergiKirilimi } from "@/lib/satis/hesap";
 import { satisStoguGeriAl } from "@/lib/stok";
 import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
@@ -17,7 +18,7 @@ const dec = (n: number) => new Prisma.Decimal(n);
 
 /** Kimlik numarasıyla kayıtlı müşteriyi forma doldurmak için getirir. */
 export async function musteriBul(kimlik: string) {
-  await yetkiIste("SATIS");
+  await yetkiIste("satis.arac");
   const n = kimlik.replace(/\D/g, "");
   if (n.length !== 10 && n.length !== 11) return null;
   const c = await db.cari.findFirst({ where: n.length === 11 ? { tckn: n } : { vkn: n } });
@@ -29,7 +30,7 @@ export async function musteriBul(kimlik: string) {
 }
 
 export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisDurum> {
-  const k = await yetkiIste("SATIS");
+  const k = await yetkiIste("satis.arac");
   const musteri = cariDogrula(formNesne(form), true);
   const satis = satisDogrula(form);
   const hatalar = { ...musteri.hatalar, ...satis.hatalar };
@@ -110,7 +111,7 @@ async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula
     await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(v.genelToplam), aciklama: `Satış ${s.belgeNo ?? s.formNo}`, satisId: s.id } });
     if (teklifId) {
       const t = await tx.teklif.updateMany({
-        where: { id: teklifId, durum: "ACIK", satisId: null, ...(k.rol === "SATIS" ? { saticiId: k.id } : {}) },
+        where: { id: teklifId, durum: "ACIK", satisId: null, ...yalnizKendi(k) },
         data: { durum: "KABUL", satisId: s.id, cariId },
       });
       if (t.count !== 1) throw new Error("ARAC:Teklif artık açık değil; başka bir satışa dönüşmüş olabilir.");
@@ -130,12 +131,12 @@ async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula
 async function satisGetir(k: OturumKullanici, id: number) {
   const s = await db.satis.findUnique({ where: { id }, include: { kalemler: true } });
   if (!s) throw new Error("Satış bulunamadı.");
-  if (k.rol === "SATIS" && s.saticiId !== k.id) throw new Error("Bu satış üzerinde yetkiniz yok.");
+  if (kendiDisi(k, s.saticiId)) throw new Error("Bu satış üzerinde yetkiniz yok.");
   return s;
 }
 
 export async function satisIptal(id: number, _: SatisDurum, form: FormData): Promise<SatisDurum> {
-  const k = await yetkiIste("SATIS");
+  const k = await yetkiIste("satis.iptal");
   const neden = String(form.get("neden") ?? "").trim();
   if (!neden) return { genel: "İptal nedeni yazılmalı." };
   const s = await satisGetir(k, id);
@@ -163,7 +164,7 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
 
 /** Canlı e-fatura gönderimi açılana kadar fatura numarası elle girilir. */
 export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Promise<SatisDurum> {
-  const k = await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("satis.fatura");
   const faturaNo = String(form.get("faturaNo") ?? "").trim().toUpperCase();
   if (!faturaNo) return { genel: "Fatura numarası yazılmalı." };
   const s = await satisGetir(k, id);
@@ -179,8 +180,10 @@ export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Pro
 }
 
 export async function teslimKontrolKaydet(id: number, _: SatisDurum, form: FormData): Promise<SatisDurum> {
-  const k = await yetkiIste("SATIS", "SERVIS");
-  await satisGetir(k.rol === "SERVIS" ? { ...k, rol: "YONETICI" } : k, id);
+  const k = await yetkiIste("satis.teslim");
+  // satışları göremeyen teslim personeli her araç satışının kontrol listesini doldurabilir
+  if (yetkiVar(k, "satis.gor")) await satisGetir(k, id);
+  else if (!(await db.satis.count({ where: { id, tur: "ARAC" } }))) return { genel: "Satış bulunamadı." };
   const maddeler = await db.kontrolMaddesi.findMany({ where: { aktif: true }, orderBy: { sira: "asc" } });
   const kontrolEden = String(form.get("kontrolEden") ?? "").trim().toLocaleUpperCase("tr-TR");
   if (!kontrolEden) return { genel: "Kontrol eden kişi yazılmalı." };

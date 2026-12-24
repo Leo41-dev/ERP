@@ -122,6 +122,10 @@ export function durumMesaji(p: { firma: string; servisNo: number | string; cihaz
   }
 }
 
+/** Geçmiş satırı: ücreti göremeyen kullanıcıya onay notu (tutar yazılmış olabilir) ve garanti tutarı gösterilmez */
+export const gecmisMetni = (aciklama: string | null, ucret: boolean) =>
+  ucret || !aciklama ? aciklama : aciklama.startsWith("Müşteri onayı:") ? "Müşteri onayı alındı" : aciklama.replace(/ · garanti kapsamında [\d.,]+ ₺/, "");
+
 /** wa.me bağlantısı: telefon 10 haneli (5xx...) tutulur */
 export const whatsappBaglanti = (telefon: string | null | undefined, mesaj: string) =>
   telefon && telefon.length === 10 ? `https://wa.me/90${telefon}?text=${encodeURIComponent(mesaj)}` : null;

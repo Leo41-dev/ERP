@@ -10,7 +10,8 @@ const AY_AD = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
 const ayAd = (ay: string) => `${AY_AD[Number(ay.slice(5)) - 1]} ${ay.slice(0, 4)}`;
 
 export default async function Hedefler({ searchParams }: { searchParams: Promise<{ ay?: string }> }) {
-  await yetkiIste("YONETICI");
+  await yetkiIste("ayarlar");
+  await yetkiIste("satis.tumu"); // bütün satıcıların cirosu listelenir
   const q = (await searchParams).ay ?? "";
   const ay = /^\d{4}-(0[1-9]|1[0-2])$/.test(q) ? q : buAy();
   const t = await hedefTablosu(ay);

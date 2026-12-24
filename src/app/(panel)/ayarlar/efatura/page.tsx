@@ -2,10 +2,12 @@ import { Alan, Girdi, Kart, MetinAlani, Secim } from "@/components/ui";
 import { efaturaAyarlari, SAGLAYICILAR } from "@/lib/efatura/ayar";
 import { AyarFormu } from "../Formlar";
 import { efaturaBaglantiDene, efaturaBaglantiKaydet, efaturaBilgiKaydet } from "./eylem";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · E-fatura" };
 
 export default async function EfaturaAyarlari() {
+  await yetkiIste("ayarlar");
   const { ayar, baglanti: b } = await efaturaAyarlari();
   return (
     <>

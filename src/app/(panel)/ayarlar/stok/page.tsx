@@ -8,10 +8,12 @@ import Link from "next/link";
 import { AyarFormu } from "../Formlar";
 import { TanimKarti } from "../ortak";
 import { barkodOnekKaydet } from "./etiket/eylem";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Stok" };
 
 export default async function StokAyarlari() {
+  await yetkiIste("ayarlar");
   const [gruplar, markalar, sablonlar, onek] = await Promise.all([
     db.urunGrubu.findMany({ orderBy: { ad: "asc" }, include: { _count: { select: { urunler: true } } } }),
     db.urunMarkasi.findMany({ orderBy: { ad: "asc" }, include: { _count: { select: { urunler: true } } } }),

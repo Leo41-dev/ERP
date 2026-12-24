@@ -11,7 +11,7 @@ import { TestFormu } from "./TestFormu";
 export const metadata = { title: "E-fatura önizleme" };
 
 export default async function EfaturaOnizleme({ params }: { params: Promise<{ id: string }> }) {
-  await yetkiIste("MUHASEBE");
+  await yetkiIste("satis.fatura");
   const id = Number((await params).id);
   const h = await faturaHazirla(id);
   if (!h) notFound();

@@ -38,7 +38,7 @@ export function DurumFormu({ id, secenekler }: { id: number; secenekler: { kod: 
 
 export type IslemVerisi = { onTespit: string; yapilanIslem: string; teknisyenId: string; tahminiTutar: string; sozTarihi: string; garanti: boolean; sonrakiBakimTarihi: string; sonrakiBakimSayac: string; sayacBirim: string };
 
-export function IslemFormu({ id, v, teknisyenler }: { id: number; v: IslemVerisi; teknisyenler: { id: number; adSoyad: string }[] }) {
+export function IslemFormu({ id, v, teknisyenler, ucret }: { ucret: boolean; id: number; v: IslemVerisi; teknisyenler: { id: number; adSoyad: string }[] }) {
   const [d, gonder, bekliyor] = useActionState(servisIslemKaydet.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
   return (
@@ -48,7 +48,7 @@ export function IslemFormu({ id, v, teknisyenler }: { id: number; v: IslemVerisi
       <Alan etiket="Teknisyen">
         <Secim name="teknisyenId" defaultValue={v.teknisyenId}><option value="">Atanmadı</option>{teknisyenler.map((t) => <option key={t.id} value={t.id}>{t.adSoyad}</option>)}</Secim>
       </Alan>
-      <Alan etiket="Tahmini ücret (vergiler dahil)" hata={h.tahminiTutar}><Girdi name="tahminiTutar" inputMode="decimal" defaultValue={v.tahminiTutar} /></Alan>
+      {ucret && <Alan etiket="Tahmini ücret (vergiler dahil)" hata={h.tahminiTutar}><Girdi name="tahminiTutar" inputMode="decimal" defaultValue={v.tahminiTutar} /></Alan>}
       <Alan etiket="Müşteriye söylenen teslim günü"><Girdi name="sozTarihi" type="date" defaultValue={v.sozTarihi} /></Alan>
       <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="garanti" defaultChecked={v.garanti} /> Garanti kapsamında</label>
       <Alan etiket="Sonraki bakım tarihi"><Girdi name="sonrakiBakimTarihi" type="date" defaultValue={v.sonrakiBakimTarihi} /></Alan>
@@ -69,7 +69,7 @@ export function OnayFormu({ id }: { id: number }) {
 }
 
 /** Parça / işçilik ekleme: stok kartı seçilirse ad, fiyat ve KDV karttan gelir; garantili satır müşteriye yansımaz */
-export function KalemFormu({ id, kdvOranlari, garantiVarsayilan }: { id: number; kdvOranlari: string[]; garantiVarsayilan: boolean }) {
+export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret }: { ucret: boolean; id: number; kdvOranlari: string[]; garantiVarsayilan: boolean }) {
   const [d, gonder, bekliyor] = useActionState(servisKalemEkle.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
   const [ad, setAd] = useState("");
@@ -87,7 +87,7 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan }: { id: number;
     <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
       <input type="hidden" name="urunId" value={urun?.id ?? ""} />
       {d?.onayIste && <input type="hidden" name="eksiOnay" value="1" />}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_5rem_8rem_6rem_auto]">
+      <div className={`grid grid-cols-2 gap-2 ${ucret ? "md:grid-cols-[1fr_5rem_8rem_6rem_auto]" : "md:grid-cols-[1fr_5rem_auto]"}`}>
         <UrunSecici
           name="aciklama"
           className="col-span-2 md:col-span-1"
@@ -98,16 +98,16 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan }: { id: number;
           onSec={(u) => { setUrun(u); setAd(u.ad); setFiyat(u.satisFiyati ? virgul(u.satisFiyati) : ""); setKdv(String(u.kdvOrani)); }}
         />
         <Girdi name="miktar" inputMode="decimal" value={miktar} onChange={(e) => setMiktar(e.target.value)} aria-label="Miktar" />
-        <Girdi name="birimFiyat" inputMode="decimal" placeholder="Birim fiyat" value={fiyat} onChange={(e) => setFiyat(e.target.value)} aria-label="Birim fiyat (vergiler dahil)" />
+        {ucret && <><Girdi name="birimFiyat" inputMode="decimal" placeholder="Birim fiyat" value={fiyat} onChange={(e) => setFiyat(e.target.value)} aria-label="Birim fiyat (vergiler dahil)" />
         <Secim name="kdvOrani" value={kdv} onChange={(e) => setKdv(e.target.value)} aria-label="KDV">
           {secenekli(kdvOranlari, kdv).map((o) => <option key={o} value={o}>{yuzde(Number(o))}</option>)}
-        </Secim>
+        </Secim></>}
         <Buton disabled={bekliyor}>{d?.onayIste ? "Onayla ve ekle" : "Ekle"}</Buton>
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında (müşteriye ücret yansımaz)</label>
         {urun && urun.tur !== "HIZMET" && <span className={urun.miktar < (sayi(miktar) ?? 0) ? "text-red-600" : "text-zinc-500"}>Stokta {urun.miktar.toLocaleString("tr-TR")} {urun.birim} · eklenince stoktan düşer</span>}
-        {tutar > 0 && <span className="text-zinc-600">Satır: {tl(tutar)}{garanti ? " (garanti)" : ""}</span>}
+        {ucret && tutar > 0 && <span className="text-zinc-600">Satır: {tl(tutar)}{garanti ? " (garanti)" : ""}</span>}
       </div>
       {(h.aciklama || h.miktar || h.birimFiyat || h.kdvOrani) && <p className="text-xs text-red-600">{h.aciklama ?? h.miktar ?? h.birimFiyat ?? h.kdvOrani}</p>}
       <Sonuc d={d} />

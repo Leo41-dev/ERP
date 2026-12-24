@@ -141,7 +141,7 @@ function Ozet({ ad, deger, alt }: { ad: string; deger: string; alt?: string }) {
 }
 
 export default async function Analiz({ searchParams }: { searchParams: Promise<{ donem?: string; bas?: string; bit?: string }> }) {
-  await yetkiIste("MUHASEBE");
+  await yetkiIste("analiz");
   const p = await searchParams;
   const donem = (Object.keys(DONEM_AD).includes(p.donem ?? "") ? p.donem : "365") as Donem;
   const { bas, bit } = donemAraligi(donem, new Date(), { bas: p.bas, bit: p.bit });

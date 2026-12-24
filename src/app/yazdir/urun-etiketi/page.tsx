@@ -10,7 +10,7 @@ export const metadata = { title: "Ürün etiketi" };
 
 /** Etiket baskısı: ?s=<şablon>&u=<ürün>:<adet>&bos=<ilk sayfada atlanacak hücre> */
 export default async function UrunEtiketiYazdir({ searchParams }: { searchParams: Promise<{ s?: string; u?: string | string[]; bos?: string }> }) {
-  await yetkiIste();
+  await yetkiIste("stok.gor");
   const p = await searchParams;
   const istek = istekOku(p.u);
   const [sablonlar, urunler, firma] = await Promise.all([etiketSablonlari(), etiketUrunleri(istek.map((x) => x.id)), uygulamaAdi()]);

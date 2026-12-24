@@ -4,7 +4,7 @@ import { CariFormu } from "../CariFormu";
 import { cariKaydet } from "../eylem";
 
 export default async function YeniMusteri() {
-  await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  await yetkiIste("cari.duzenle");
   return (
     <>
       <SayfaBaslik baslik="Yeni müşteri" />

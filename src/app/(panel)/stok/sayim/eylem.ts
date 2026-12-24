@@ -13,7 +13,7 @@ export type SayimDurum = { genel?: string; tamam?: string; anahtar?: number } | 
 const acikSayim = (id: number) => db.sayim.findFirst({ where: { id, durum: "ACIK" }, select: { id: true } });
 
 export async function sayimBaslat(_: SayimDurum, form: FormData): Promise<SayimDurum> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.sayim");
   const aciklama = String(form.get("aciklama") ?? "").trim();
   if (!aciklama) return { genel: "Sayıma bir ad verin (ör. Ekim 2026 genel sayım, Yağ rafı)." };
   const s = await db.sayim.create({ data: { aciklama, kaydeden: k.adSoyad } });
@@ -22,7 +22,7 @@ export async function sayimBaslat(_: SayimDurum, form: FormData): Promise<SayimD
 
 /** Sayılan miktarı yazar; "ekle" modunda (barkodla tek tek okutma) mevcut sayıma ekler. */
 export async function sayimSatirYaz(sayimId: number, _: SayimDurum, form: FormData): Promise<SayimDurum> {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.sayim");
   if (!(await acikSayim(sayimId))) return { genel: "Sayım kapanmış." };
   const urunId = Number(form.get("urunId"));
   const miktar = sayi(form.get("miktar"));
@@ -41,7 +41,7 @@ export async function sayimSatirYaz(sayimId: number, _: SayimDurum, form: FormDa
 }
 
 export async function sayimSatirSil(sayimId: number, satirId: number) {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.sayim");
   if (!(await acikSayim(sayimId))) return;
   await db.sayimSatiri.deleteMany({ where: { id: satirId, sayimId } });
   revalidatePath(`/stok/sayim/${sayimId}`);
@@ -49,7 +49,7 @@ export async function sayimSatirSil(sayimId: number, satirId: number) {
 
 /** Sayımı kapatır: her sayılan ürün için sistemdeki miktarla fark kadar SAYIM hareketi yazılır. */
 export async function sayimKapat(sayimId: number, _: SayimDurum): Promise<SayimDurum> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.sayim");
   const sayim = await db.sayim.findFirst({ where: { id: sayimId, durum: "ACIK" }, include: { satirlar: true } });
   if (!sayim) return { genel: "Sayım bulunamadı ya da kapanmış." };
   if (!sayim.satirlar.length) return { genel: "Sayılmış ürün yok." };

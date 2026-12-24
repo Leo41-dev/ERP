@@ -11,7 +11,7 @@ import { eksikBarkodlariVer, etiketUrunuGetir } from "./eylem";
 type Satir = { u: EtiketUrun; adet: number };
 const HATIRLA = "etiketSablonu"; // her bilgisayarın yazıcısı ayrı, son seçim o bilgisayarda kalır
 
-export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, yonetici }: { sablonlar: Sablon[]; ilk: Satir[]; firma: string; tarih: string; barkodVerebilir: boolean; yonetici: boolean }) {
+export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, ayarYetkisi }: { sablonlar: Sablon[]; ilk: Satir[]; firma: string; tarih: string; barkodVerebilir: boolean; ayarYetkisi: boolean }) {
   const [satirlar, setSatirlar] = useState(ilk);
   const [sablonId, setSablonId] = useState(sablonlar[0]?.id ?? 0);
   const [bos, setBos] = useState(0);
@@ -28,7 +28,7 @@ export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, yonet
 
   const s = sablonlar.find((x) => x.id === sablonId) ?? sablonlar[0];
   const uyarilar = useMemo(() => new Map(s ? satirlar.map((x) => [x.u.id, yerlestir(s, x.u).uyari]) : []), [s, satirlar]);
-  if (!s) return <p className="text-sm text-zinc-600">Etiket şablonu tanımlı değil. {yonetici ? <Link href="/ayarlar/stok/etiket/yeni" className="underline">Şablon ekleyin</Link> : "Yöneticinizden Ayarlar → Stok'ta şablon eklemesini isteyin."}</p>;
+  if (!s) return <p className="text-sm text-zinc-600">Etiket şablonu tanımlı değil. {ayarYetkisi ? <Link href="/ayarlar/stok/etiket/yeni" className="underline">Şablon ekleyin</Link> : "Yöneticinizden Ayarlar → Stok'ta şablon eklemesini isteyin."}</p>;
 
   const toplam = satirlar.reduce((t, x) => t + x.adet, 0);
   const barkodsuz = satirlar.filter((x) => !x.u.barkod);
@@ -101,7 +101,7 @@ export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, yonet
           {!satirlar.length && <p className="p-6 text-center text-sm text-zinc-500">Yukarıdan ürün ekleyin ya da stok listesinden seçerek gelin.</p>}
         </div>
       </div>
-      <Kart baslik="Etiket" sag={yonetici && <Link href={`/ayarlar/stok/etiket/${s.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Şablonu düzenle</Link>}>
+      <Kart baslik="Etiket" sag={ayarYetkisi && <Link href={`/ayarlar/stok/etiket/${s.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Şablonu düzenle</Link>}>
         <div className="space-y-3">
           <Alan etiket="Şablon">
             <Secim value={s.id} onChange={(e) => { setSablonId(Number(e.target.value)); setBos(0); localStorage.setItem(HATIRLA, e.target.value); }}>

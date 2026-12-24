@@ -6,7 +6,7 @@ import { CariFormu } from "../../CariFormu";
 import { cariKaydet } from "../../eylem";
 
 export default async function MusteriDuzenle({ params }: { params: Promise<{ id: string }> }) {
-  await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  await yetkiIste("cari.duzenle");
   const id = Number((await params).id);
   const cari = Number.isInteger(id) ? await db.cari.findUnique({ where: { id } }) : null;
   if (!cari) notFound();

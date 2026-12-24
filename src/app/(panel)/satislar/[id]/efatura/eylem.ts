@@ -10,7 +10,7 @@ export type TestSonucu = { hata?: string; denetim?: string[]; belgeNo?: string; 
 
 /** Yalnız test sunucusuna gönderir; satış kaydı değişmez. Canlı gönderim bilerek yazılmadı. */
 export async function testGonder(id: number): Promise<TestSonucu> {
-  const k = await yetkiIste("MUHASEBE");
+  const k = await yetkiIste("satis.fatura");
   try {
     const h = await faturaHazirla(id);
     if (!h) return { hata: "Bu satıştan fatura hazırlanamaz." };

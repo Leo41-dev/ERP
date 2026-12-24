@@ -5,22 +5,25 @@ import { tarih, tl } from "@/lib/bicim";
 import { acikSatislar } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { yalnizKendi } from "@/lib/yetki";
 import { CariDegistir } from "./CariDegistir";
 import { TahsilatFormu } from "./TahsilatFormu";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function YeniTahsilat({ searchParams }: { searchParams: Promise<{ cari?: string; satis?: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("tahsilat.al");
   const p = await searchParams;
   let cariId = Number(p.cari) || null;
-  const satisId = Number(p.satis) || null;
-  if (!cariId && satisId) cariId = (await db.satis.findUnique({ where: { id: satisId }, select: { cariId: true } }))?.cariId ?? null;
+  // başkasının satışı seçilerek gelinmişse yok sayılır
+  const satis = Number(p.satis) ? await db.satis.findFirst({ where: { id: Number(p.satis), ...yalnizKendi(k) }, select: { id: true, cariId: true } }) : null;
+  const satisId = satis?.id ?? null;
+  if (!cariId && satis) cariId = satis.cariId;
   const cari = cariId ? await db.cari.findUnique({ where: { id: cariId } }) : null;
 
   if (!cari) {
     // önce müşteri bulunur; ödemesi kalan satışlardan da seçilebilir
-    const acik = await acikSatislar(k.rol === "SATIS" ? { saticiId: k.id } : {});
+    const acik = await acikSatislar(yalnizKendi(k));
     return (
       <>
         <SayfaBaslik baslik="Tahsilat al" aciklama="Müşteriyi arayın ya da ödemesi kalan bir satış seçin." />
@@ -43,7 +46,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
     );
   }
 
-  const acik = await acikSatislar({ cariId: cari.id });
+  const acik = await acikSatislar({ cariId: cari.id, ...yalnizKendi(k) });
   const kalemler = await db.satisKalemi.findMany({ where: { satisId: { in: acik.map((s) => s.id) } }, select: { satisId: true, aciklama: true } });
   return (
     <>
@@ -51,7 +54,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
       <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
         <CariOzet cariId={cari.id} satisId={satisId} sag={<Link replace scroll={false} href="/tahsilat/yeni" className="shrink-0 text-xs text-blue-700 hover:underline">Değiştir</Link>} />
         <div className="space-y-4">
-          {!acik.length && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">Bu müşterinin ödemesi kalan satışı yok. Kapora ya da genel tahsilat girebilirsiniz.</p>}
+          {!acik.length && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">Bu müşterinin görebildiğiniz ödemesi kalan satışı yok. Kapora ya da genel tahsilat girebilirsiniz.</p>}
           <TahsilatFormu hesaplar={await odemeHesapSecenekleri()}
             key={`${cari.id}-${satisId ?? ""}`}
             cariId={cari.id}

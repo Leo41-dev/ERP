@@ -5,7 +5,7 @@ import { sablonKaydet } from "../eylem";
 import { SablonFormu } from "../SablonFormu";
 
 export default async function YeniSablon() {
-  await yetkiIste("YONETICI");
+  await yetkiIste("ayarlar");
   return (
     <>
       <SayfaBaslik baslik="Yeni etiket şablonu" />

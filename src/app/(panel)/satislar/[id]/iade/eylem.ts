@@ -6,6 +6,7 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz } from "@/lib/finans";
@@ -17,13 +18,13 @@ export type IadeDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | 
 const dec = (n: number) => new Prisma.Decimal(n);
 
 export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData): Promise<IadeDurumu> {
-  const k = await yetkiIste("SATIS", "MUHASEBE");
+  const k = await yetkiIste("satis.iade");
   const s = await db.satis.findUnique({
     where: { id: satisId },
     include: { kalemler: { include: { iadeler: true, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true },
   });
   if (!s) return { genel: "Satış bulunamadı." };
-  if (k.rol === "SATIS" && s.saticiId !== k.id) return { genel: "Bu satış üzerinde yetkiniz yok." };
+  if (kendiDisi(k, s.saticiId)) return { genel: "Bu satış üzerinde yetkiniz yok." };
   if (s.durum !== "KAYITLI" && s.durum !== "FATURALANDI") return { genel: "Bu satıştan iade alınamaz." };
   if (s.tur === "ARAC" && s.durum === "KAYITLI") return { genel: "Faturası kesilmemiş araç satışı iade yerine iptal edilir." };
 
