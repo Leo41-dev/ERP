@@ -12,6 +12,16 @@ export async function cariBakiye(cariId: number) {
   return { borc, alacak, bakiye: para(borc - alacak) };
 }
 
+/** Filtreye uyan ve hareketi olan carilerin borç, alacak ve bakiyesi (cari no → toplamlar) */
+export async function cariBakiyeleri(where: Prisma.CariWhereInput = {}) {
+  const satirlar = await db.cariHareket.groupBy({ by: ["cariId"], where: { cari: where }, _sum: { borc: true, alacak: true } });
+  return new Map(satirlar.map((s) => {
+    const borc = Number(s._sum.borc ?? 0);
+    const alacak = Number(s._sum.alacak ?? 0);
+    return [s.cariId, { borc, alacak, bakiye: para(borc - alacak) }] as const;
+  }));
+}
+
 /** Tarih sırasıyla hareketler ve yürüyen bakiye */
 export async function cariEkstre(cariId: number, basla?: Date, bitis?: Date) {
   const devir = basla
