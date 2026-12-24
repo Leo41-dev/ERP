@@ -7,8 +7,8 @@ import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 export const metadata = { title: "Stok girişleri" };
 
 export default async function Girisler() {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
-  const maliyet = maliyetGorur(k) || k.rol === "DEPO";
+  const k = await yetkiIste("stok.giris");
+  const maliyet = maliyetGorur(k);
   const girisler = await db.stokGiris.findMany({ orderBy: { id: "desc" }, take: 200, include: { tedarikci: { select: { unvan: true } }, _count: { select: { kalemler: true } } } });
   return (
     <>

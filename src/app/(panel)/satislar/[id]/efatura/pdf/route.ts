@@ -4,7 +4,7 @@ import { yetkiIste } from "@/lib/oturum";
 
 /** Bu satıştan gönderilmiş test belgesinin görüntüsü */
 export async function GET(istek: Request, { params }: { params: Promise<{ id: string }> }) {
-  await yetkiIste("MUHASEBE");
+  await yetkiIste("satis.fatura");
   const { id } = await params;
   const uuid = new URL(istek.url).searchParams.get("uuid") ?? "";
   const kayit = await db.denetimKaydi.findFirst({ where: { islem: "EFATURA_TEST", tablo: "Satis", kayitId: id, detay: { path: ["uuid"], equals: uuid } } });

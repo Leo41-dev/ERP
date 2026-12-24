@@ -1,0 +1,169 @@
+import type { Rol } from "@prisma/client";
+
+/**
+ * Yetkiler: her ekran ve işlem buradaki bir anahtara bağlıdır. Rol yalnızca varsayılan yetki kümesini belirler;
+ * kullanıcıya özel yetki verilirse rolünün varsayılanı yerine o küme geçerli olur. Yönetici her şeye yetkilidir.
+ * finansal: para, bakiye, maliyet ya da kâr gösteren yetki. gerek: bu yetki verilmeden anlamı olmayan yetki.
+ * Yeni modül kendi grubunu buraya ekler; özel yetkili kullanıcılarda yeni yetki kapalı başlar.
+ * Saf modüldür (istemcide de kullanılır). Sayfa, işlem ve rota kontrolü: lib/oturum.ts yetkiIste.
+ */
+type Tanim = { ad: string; aciklama?: string; finansal?: true; gerek?: readonly string[] };
+
+export const YETKI_GRUPLARI = [
+  {
+    ad: "Satış ve teklif",
+    yetkiler: {
+      "satis.gor": { ad: "Satışları görme", aciklama: "Yalnız kendi yaptığı satışlar, tutarlarıyla", finansal: true },
+      "satis.tumu": { ad: "Bütün satıcıların kayıtlarını görme", aciklama: "Herkesin satış, teklif ve tahsilatları, toplam ciro", finansal: true, gerek: ["satis.gor"] },
+      "satis.arac": { ad: "Araç satışı yapma", gerek: ["satis.gor"] },
+      "satis.hizli": { ad: "Hızlı satış yapma", gerek: ["satis.gor"] },
+      "satis.iptal": { ad: "Satış iptal etme", gerek: ["satis.gor"] },
+      "satis.iade": { ad: "İade alma", gerek: ["satis.gor"] },
+      "satis.fatura": { ad: "Satış faturası işleme, e-fatura", finansal: true, gerek: ["satis.gor", "satis.tumu"] },
+      "satis.teslim": { ad: "Araç teslim kontrolünü doldurma", aciklama: "Tutarlar satışları görme yetkisi yoksa gizlenir" },
+      teklif: { ad: "Teklif hazırlama" },
+    },
+  },
+  {
+    ad: "Teknik servis",
+    yetkiler: {
+      "servis.islem": { ad: "Servis kabul ve iş emri", aciklama: "Kayıt açma, durum, tespit, parça ve işçilik ekleme; tutarlar görünmez" },
+      "servis.ucret": { ad: "Servis ücretlerini görme ve yazma", aciklama: "Tahmini tutar, parça ve işçilik fiyatı, toplam", finansal: true, gerek: ["servis.islem"] },
+      "servis.teslim": { ad: "Teslim etme ve ödeme alma", finansal: true, gerek: ["servis.islem", "servis.ucret"] },
+      "servis.iptal": { ad: "Servis kaydını iptal etme", gerek: ["servis.islem"] },
+    },
+  },
+  {
+    ad: "Müşteri, tahsilat ve kasa",
+    yetkiler: {
+      "cari.gor": { ad: "Müşteri kartlarını görme", aciklama: "Ad, telefon, adres; bakiye görünmez" },
+      "cari.duzenle": { ad: "Müşteri ekleme ve düzenleme", gerek: ["cari.gor"] },
+      "cari.bakiye": { ad: "Borç, alacak, bakiye ve ekstre görme", finansal: true, gerek: ["cari.gor"] },
+      "tahsilat.al": { ad: "Tahsilat alma", aciklama: "Kendi satışlarının kalan tutarını görür", finansal: true },
+      "tahsilat.yonet": { ad: "Tahsilat iptali, senet ve çek portföyü", finansal: true, gerek: ["tahsilat.al", "satis.gor", "satis.tumu"] },
+      "finans.gor": { ad: "Banka ve kasa hesaplarını görme", finansal: true },
+      "finans.islem": { ad: "Masraf, ödeme ve virman girme", finansal: true, gerek: ["finans.gor"] },
+    },
+  },
+  {
+    ad: "Araç ve stok",
+    yetkiler: {
+      "arac.gor": { ad: "Araçları görme" },
+      "arac.yonet": { ad: "Araç girişi ve düzenleme", gerek: ["arac.gor"] },
+      "arac.konum": { ad: "Araç konumunu değiştirme", gerek: ["arac.gor"] },
+      "stok.gor": { ad: "Stok ve satış fiyat listesini görme" },
+      "stok.kart": { ad: "Ürün kartı ekleme, düzenleme, stok düzeltme", gerek: ["stok.gor"] },
+      "stok.kabul": { ad: "Mal kabul açma ve sayma", aciklama: "Gelen malı sayar; stok değişmez, tutar görünmez", gerek: ["stok.gor"] },
+      "stok.kabulTamamla": { ad: "Mal kabulü stoğa işleme", gerek: ["stok.gor", "stok.kabul"] },
+      "stok.kabulIptal": { ad: "Stoğa işlenmiş mal kabulü iptal etme", gerek: ["stok.gor", "stok.kabul"] },
+      "stok.giris": { ad: "Stok girişi yapma", aciklama: "Girerken kendi faturasındaki fiyatı yazar; sonradan alış tutarını görmez", gerek: ["stok.gor"] },
+      "stok.sayim": { ad: "Stok sayımı yapma", gerek: ["stok.gor"] },
+      "stok.eksi": { ad: "Stoğu eksiye düşüren işlemi onaylama", gerek: ["stok.gor"] },
+      "efatura.gelen": { ad: "Gelen e-faturaları görme", finansal: true },
+    },
+  },
+  {
+    ad: "Maliyet ve analiz",
+    yetkiler: {
+      maliyet: { ad: "Alış fiyatı, maliyet ve kâr görme", finansal: true },
+      analiz: { ad: "Analiz merkezi", finansal: true, gerek: ["satis.gor", "satis.tumu", "maliyet"] },
+    },
+  },
+  {
+    ad: "Yönetim",
+    yetkiler: {
+      "kayit.sil": { ad: "Müşteri ve araç kartı silme", aciklama: "Yalnız hiçbir işlemde kullanılmamış kayıt silinebilir" },
+      ayarlar: { ad: "Ayarları değiştirme", aciklama: "Firma, oranlar, tanımlar, belge metinleri" },
+      "kullanici.yonet": { ad: "Kullanıcıları ve yetkilerini düzenleme", aciklama: "Yalnızca yönetici verebilir; kişi kendinde olmayan yetkiyi veremez" },
+    },
+  },
+] as const satisfies readonly { ad: string; yetkiler: Record<string, Tanim> }[];
+
+type Anahtarlar<T> = T extends { yetkiler: infer Y } ? keyof Y : never;
+export type Yetki = Anahtarlar<(typeof YETKI_GRUPLARI)[number]>;
+
+export const YETKILER = Object.assign({}, ...YETKI_GRUPLARI.map((g) => g.yetkiler)) as Record<Yetki, Tanim>;
+export const TUM_YETKILER = Object.keys(YETKILER) as Yetki[];
+
+/** Kontrol için gereken en az kullanıcı bilgisi */
+export type Yetkili = { id: number; rol: Rol; yetkiler: readonly Yetki[] };
+
+/** Bilinmeyen anahtarları ve gerekleri eksik kalan yetkileri düşürür (yetki kendiliğinden eklenmez, yalnız eksilir) */
+export function yetkiTemizle(liste: readonly string[]): Yetki[] {
+  let s = TUM_YETKILER.filter((y) => liste.includes(y));
+  for (;;) {
+    const k = s.filter((y) => (YETKILER[y].gerek ?? []).every((g) => s.includes(g as Yetki)));
+    if (k.length === s.length) return s;
+    s = k;
+  }
+}
+
+/** Yetki ile birlikte açılması gerekenler (kendisi dahil) */
+export function gerekliler(y: Yetki): Yetki[] {
+  const s = new Set<Yetki>([y]);
+  for (const x of s) for (const g of YETKILER[x].gerek ?? []) s.add(g as Yetki);
+  return [...s];
+}
+
+/**
+ * Rollerin varsayılanı. Finansal bilgi, işi için gereken dışında kapalıdır: satış personeli kendi satışını ve
+ * tahsilatını görür; depo ve servis hiçbir tutar görmez.
+ */
+export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
+  YONETICI: TUM_YETKILER,
+  SATIS: yetkiTemizle(["satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
+  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet"].includes(y)),
+  DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim"]),
+  SERVIS: yetkiTemizle(["satis.teslim", "servis.islem", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
+};
+
+/** Veritabanındaki kullanıcının geçerli yetkileri */
+export function gecerliYetkiler(k: { rol: Rol; ozelYetki: boolean; yetkiler: readonly string[] }): Yetki[] {
+  if (k.rol === "YONETICI") return TUM_YETKILER;
+  return k.ozelYetki ? yetkiTemizle(k.yetkiler) : ROL_YETKILERI[k.rol];
+}
+
+export const yetkiVar = (k: Pick<Yetkili, "rol" | "yetkiler">, ...herhangi: Yetki[]) => k.rol === "YONETICI" || herhangi.some((y) => k.yetkiler.includes(y));
+
+/** Satış ve teklif sorgularına eklenir: tümünü görme yetkisi yoksa yalnız kendi kayıtları */
+export const yalnizKendi = (k: Yetkili): { saticiId?: number } => (yetkiVar(k, "satis.tumu") ? {} : { saticiId: k.id });
+export const kendiDisi = (k: Yetkili, saticiId: number | null) => !yetkiVar(k, "satis.tumu") && saticiId !== k.id;
+
+/**
+ * Satış listesi ve kartı: satışları görme yetkisi yoksa ama teslim kontrolü yapıyorsa araç satışları tutarsız görünür.
+ * Tutar gösterimi ayrıca yetkiVar(k, "satis.gor") ile denetlenir.
+ */
+export const satisSuzgeci = (k: Yetkili): { saticiId?: number; tur?: "ARAC" } => (yetkiVar(k, "satis.gor") ? yalnizKendi(k) : { tur: "ARAC" });
+
+/* ---------- yetki düzenleme kuralları ---------- */
+
+const ayni = (a: readonly Yetki[], b: readonly Yetki[]) => a.length === b.length && a.every((y) => b.includes(y));
+export const rolVarsayilani = (rol: Rol, y: readonly Yetki[]) => ayni(yetkiTemizle(y), ROL_YETKILERI[rol]);
+
+/**
+ * Düzenleyen, bu kullanıcının kaydına (şifresi dahil) dokunabilir mi? Yönetici olmayan; yöneticinin, kendisinin,
+ * yetki düzenleyebilen birinin ya da kendisinden fazla yetkisi olan birinin kaydını değiştiremez
+ * (şifresini değiştirip o hesapla girerek kendinde olmayan bilgiyi görmesin).
+ */
+export function duzenlemeEngeli(k: Yetkili, hedef: { id: number; rol: Rol; ozelYetki: boolean; yetkiler: readonly string[] }): string | null {
+  if (k.rol === "YONETICI") return null;
+  if (!yetkiVar(k, "kullanici.yonet")) return "Kullanıcıları düzenleme yetkiniz yok.";
+  if (hedef.id === k.id) return "Kendi yetkinizi değiştiremezsiniz.";
+  if (hedef.rol === "YONETICI") return "Yöneticinin kaydını yalnızca yönetici değiştirebilir.";
+  const y = gecerliYetkiler(hedef);
+  if (y.includes("kullanici.yonet")) return "Yetki düzenleyebilen kullanıcıyı yalnızca yönetici değiştirebilir.";
+  if (y.some((x) => !k.yetkiler.includes(x))) return "Bu kullanıcının sizde olmayan yetkileri var; kaydını yönetici değiştirebilir.";
+  return null;
+}
+
+/** Düzenleyenin başkasına verebileceği yetkiler */
+export const verilebilir = (k: Yetkili): Yetki[] => (k.rol === "YONETICI" ? TUM_YETKILER : k.yetkiler.filter((y) => y !== "kullanici.yonet"));
+
+/** Düzenleyen bu rolü ve yetkileri verebilir mi? */
+export function vermeEngeli(k: Yetkili, rol: Rol, yetkiler: readonly Yetki[]): string | null {
+  if (k.rol === "YONETICI") return null;
+  if (rol === "YONETICI") return "Yönetici rolünü yalnızca yönetici verebilir.";
+  if (yetkiler.includes("kullanici.yonet")) return "Yetki düzenleme yetkisini yalnızca yönetici verebilir.";
+  const fazla = yetkiler.filter((y) => !k.yetkiler.includes(y));
+  return fazla.length ? `Sizde olmayan yetkiyi veremezsiniz: ${fazla.map((y) => YETKILER[y].ad).join(", ")}.` : null;
+}

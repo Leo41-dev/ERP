@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { urunDogrula } from "@/lib/dogrulama/urun";
 import { sayi } from "@/lib/normalize";
-import { yetkiIste } from "@/lib/oturum";
+import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { stokHareketYaz, yeniUrunKodu } from "@/lib/stok";
 import { marjliFiyat } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi, formVergileri } from "@/lib/urunVergi";
@@ -16,7 +17,9 @@ export type UrunDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tama
 const dec = (n: number | null) => (n === null ? null : new Prisma.Decimal(n));
 
 export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData): Promise<UrunDurum> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.kart");
+  // maliyeti göremeyen kullanıcı alış fiyatına ve kâr oranına dokunamaz (formda olmayan alan gönderilse de)
+  if (!maliyetGorur(k)) for (const x of ["alisFiyati", "fiyatTipi", "karOrani"]) form.delete(x);
   const { veri, hatalar } = urunDogrula(form);
   if (Object.keys(hatalar).length) return { hatalar };
   const kod = veri.kod || (await yeniUrunKodu(db, veri.tur));
@@ -75,7 +78,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
 
 /** Elle stok hareketi: çıkış (fire, kayıp, iç kullanım) ya da açılış girişi */
 export async function stokDuzelt(urunId: number, _: UrunDurum, form: FormData): Promise<UrunDurum> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.kart");
   const tur = String(form.get("tur"));
   const miktar = sayi(form.get("miktar"));
   const aciklama = String(form.get("aciklama") ?? "").trim();
@@ -90,7 +93,7 @@ export async function stokDuzelt(urunId: number, _: UrunDurum, form: FormData): 
   const u = await db.urun.findUnique({ where: { id: urunId }, select: { tur: true, miktar: true, birim: true } });
   if (!u) return { genel: "Ürün bulunamadı." };
   if (u.tur === "HIZMET") return { genel: "Hizmet kartları stok tutmaz." };
-  if (tur === "CIKIS" && Number(u.miktar) - miktar < 0 && k.rol !== "YONETICI") return { genel: `Stokta ${Number(u.miktar).toLocaleString("tr-TR")} ${u.birim} var, daha fazlası çıkılamaz.` };
+  if (tur === "CIKIS" && Number(u.miktar) - miktar < 0 && !yetkiVar(k, "stok.eksi")) return { genel: `Stokta ${Number(u.miktar).toLocaleString("tr-TR")} ${u.birim} var, daha fazlası çıkılamaz.` };
   await db.$transaction(async (tx) => {
     await stokHareketYaz(tx, { urunId, tur, miktar: tur === "CIKIS" ? -miktar : miktar, birimMaliyet: maliyet, aciklama: aciklama || null, kaydeden: k.adSoyad });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `STOK_${tur}`, tablo: "Urun", kayitId: String(urunId), detay: { miktar, aciklama } } });

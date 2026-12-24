@@ -199,6 +199,8 @@ model Kullanici {
   eposta       String?       @unique
   sifreOzet    String? // boşsa kullanıcı giriş yapamaz (aktarılan personel için şifre sonradan belirlenir)
   rol          Rol           @default(SATIS)
+  ozelYetki    Boolean       @default(false) // true ise rolün varsayılanı yerine yetkiler geçerli (src/lib/yetki.ts)
+  yetkiler     String[]      @default([])
   aktif        Boolean       @default(true)
   sonGiris     DateTime?
   hataliDeneme Int           @default(0)

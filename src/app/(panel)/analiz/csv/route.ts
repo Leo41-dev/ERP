@@ -5,7 +5,7 @@ import { DONEM_AD, donemAraligi, type Donem } from "@/lib/panoHesap";
 
 /** Analiz tablosunu CSV olarak indirir: /analiz/csv?tablo=yaslandirma&donem=365 */
 export async function GET(istek: Request) {
-  await yetkiIste("MUHASEBE");
+  await yetkiIste("analiz");
   const p = new URL(istek.url).searchParams;
   const donem = (Object.keys(DONEM_AD).includes(p.get("donem") ?? "") ? p.get("donem") : "365") as Donem;
   const { bas, bit } = donemAraligi(donem, new Date(), { bas: p.get("bas") ?? undefined, bit: p.get("bit") ?? undefined });

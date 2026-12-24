@@ -4,6 +4,7 @@ import { tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -13,10 +14,10 @@ const kenar = "border border-zinc-800 px-2 py-1";
 const etiket = `${kenar} w-[18%] bg-zinc-50 font-semibold`;
 
 export default async function TeklifYazdir({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("teklif");
   const id = Number((await params).id);
   const t = Number.isInteger(id) ? await db.teklif.findUnique({ where: { id }, include: { firma: true, satici: true, kalemler: { orderBy: { sira: "asc" } } } }) : null;
-  if (!t || (k.rol === "SATIS" && t.saticiId !== k.id)) notFound();
+  if (!t || (kendiDisi(k, t.saticiId))) notFound();
   const [ayar, firma] = await Promise.all([belgeAyarlari(), t.firma ? Promise.resolve(t.firma) : db.firma.findFirst({ where: { varsayilan: true } })]);
   const otvVar = t.kalemler.some((x) => Number(x.otvOrani) > 0);
 

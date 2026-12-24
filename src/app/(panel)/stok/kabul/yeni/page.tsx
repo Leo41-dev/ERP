@@ -7,7 +7,7 @@ import { KabulAcFormu } from "../KabulAcFormu";
 export const metadata = { title: "Yeni mal kabul" };
 
 export default async function YeniKabul({ searchParams }: { searchParams: Promise<{ efatura?: string }> }) {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.kabul");
   const tedarikciler = await db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] } }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } });
   return (
     <>

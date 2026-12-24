@@ -11,7 +11,7 @@ export const metadata = { title: "Ayarlar · Belge serileri" };
 const VARSAYILAN: Record<BelgeTur, string> = { SATIS: "SAT", TEKLIF: "TKL", TAHSILAT: "THS", IADE: "IAD", SERVIS: "SRV", TEDIYE: "TDY", MAL_KABUL: "MKB" };
 
 export default async function BelgeSerileri() {
-  await yetkiIste("YONETICI");
+  await yetkiIste("ayarlar");
   const kayitlar = await db.belgeSerisi.findMany();
   const yil = new Date().getFullYear();
   const turler = Object.keys(BELGE_TUR_AD) as BelgeTur[];

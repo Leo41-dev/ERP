@@ -4,6 +4,7 @@ import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "
 import { URUN_TUR_AD, miktar, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { kritikDurum } from "@/lib/stokHesap";
 import { urunFiltresi } from "@/lib/stokTanim";
 
@@ -12,7 +13,7 @@ export const metadata = { title: "Stok" };
 const DURUM = { eksi: ["kirmizi", "Eksi"], yok: ["gri", "Yok"], kritik: ["sari", "Kritik"], normal: null } as const;
 
 export default async function Stok({ searchParams }: { searchParams: Promise<{ q?: string; tur?: string; grup?: string; marka?: string; durum?: string; pasif?: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("stok.gor");
   const p = await searchParams;
   const where: Prisma.UrunWhereInput = {
     ...urunFiltresi(p),
@@ -20,7 +21,6 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
     ...(p.durum === "eksi" ? { miktar: { lt: 0 } } : p.durum === "stokta" ? { miktar: { gt: 0 } } : {}),
   };
   const maliyet = maliyetGorur(k);
-  const yonetebilir = k.rol === "YONETICI" || k.rol === "DEPO" || k.rol === "MUHASEBE";
   const [hepsi, gruplar, markalar, ozet] = await Promise.all([
     db.urun.findMany({ where, include: { grup: true, marka: true }, orderBy: [{ grup: { ad: "asc" } }, { ad: "asc" }], take: p.durum === "kritik" ? undefined : 300 }),
     db.urunGrubu.findMany({ orderBy: { ad: "asc" } }),
@@ -41,12 +41,12 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
       <SayfaBaslik
         baslik="Stok"
         aciklama="Parça, aksesuar, ekipman ve hizmet kartları. Araçlar şase bazında Araçlar sayfasında."
-        sag={yonetebilir && (
+        sag={(
           <div className="flex flex-wrap gap-2">
-            <BaglantiButon href="/stok/sayim" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sayım</BaglantiButon>
-            <BaglantiButon href="/stok/kabul" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Mal kabul</BaglantiButon>
-            <BaglantiButon href="/stok/giris" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Stok girişi</BaglantiButon>
-            <BaglantiButon href="/stok/yeni">Yeni ürün</BaglantiButon>
+            {yetkiVar(k, "stok.sayim") && <BaglantiButon href="/stok/sayim" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sayım</BaglantiButon>}
+            {yetkiVar(k, "stok.kabul") && <BaglantiButon href="/stok/kabul" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Mal kabul</BaglantiButon>}
+            {yetkiVar(k, "stok.giris") && <BaglantiButon href="/stok/giris" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Stok girişi</BaglantiButon>}
+            {yetkiVar(k, "stok.kart") && <BaglantiButon href="/stok/yeni">Yeni ürün</BaglantiButon>}
           </div>
         )}
       />

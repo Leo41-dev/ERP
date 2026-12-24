@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Hucre, Kart, Secim, Tablo } from "@/components/ui";
@@ -18,7 +18,7 @@ type Sonuc = Promise<{ hata?: string }>;
 
 type P = {
   satirlar: SayimSatiri[]; belgeli: boolean; kor: boolean; ozet: string[];
-  okut: Eylem; tanit: Eylem;
+  okut: (f: FormData) => Promise<NonNullable<OkutDurum>>; tanit: Eylem;
   yaz: (satirId: number, v: { gelen: string; hasarli: string; not: string }) => Sonuc;
   bagla: (satirId: number, urunId: number) => Sonuc; sil: (satirId: number) => Sonuc; hepsiTam: () => Sonuc;
 };
@@ -26,26 +26,39 @@ type P = {
 const form = (v: Record<string, string>) => { const f = new FormData(); for (const [a, d] of Object.entries(v)) f.set(a, d); return f; };
 
 export function KabulSayim({ satirlar, belgeli, kor, ozet, okut, tanit, yaz, bagla, sil, hepsiTam }: P) {
-  const [durum, gonder, bekliyor] = useActionState(okut, undefined);
   const [tDurum, tGonder, tBekliyor] = useActionState(tanit, undefined);
   const [yazi, setYazi] = useState("");
   const [adet, setAdet] = useState("1");
-  const [tanimsiz, setTanimsiz] = useState<{ kod: string; miktar: string } | null>(null);
+  const [sonuc, setSonuc] = useState<OkutDurum>();
+  const [bekleyen, setBekleyen] = useState(0);
+  const [tanimsizlar, setTanimsizlar] = useState<{ kod: string; miktar: string; no: number }[]>([]);
   const [hata, setHata] = useState<string | null>(null);
   const [islemde, basla] = useTransition();
-  const sonAdet = useRef("1");
+  const kuyruk = useRef<Promise<void>>(Promise.resolve());
   const sayilmayan = satirlar.filter((x) => x.durum === "SAYILMADI").length;
 
+  // Okutmalar sıraya girer: kutu hemen boşalır, önceki yazılırken sonraki okutulabilir ve hiçbiri kaybolmaz
   const yolla = (v: Record<string, string>) => {
-    sonAdet.current = adet;
+    const m = adet;
     setYazi("");
     setAdet("1");
-    startTransition(() => gonder(form({ ...v, miktar: adet })));
+    setBekleyen((n) => n + 1);
+    kuyruk.current = kuyruk.current.then(async () => {
+      try {
+        const r = await okut(form({ ...v, miktar: m }));
+        setSonuc(r);
+        if (r.tanimsiz) setTanimsizlar((l) => [...l, { kod: r.tanimsiz!, miktar: m, no: r.anahtar }]);
+      } catch {
+        setSonuc({ hata: `Son okutma kaydedilemedi${v.kod ? ` (${v.kod})` : ""}. Bağlantıyı kontrol edip yeniden okutun.`, anahtar: Date.now() });
+      } finally {
+        setBekleyen((n) => n - 1);
+      }
+    });
   };
-  useEffect(() => { setTanimsiz(durum?.tanimsiz ? { kod: durum.tanimsiz, miktar: sonAdet.current } : null); }, [durum]);
-  useEffect(() => { if (tDurum?.tamam) setTanimsiz(null); }, [tDurum]);
+  useEffect(() => { if (tDurum?.tamam) setTanimsizlar((l) => l.slice(1)); }, [tDurum]);
+  const tanimsiz = tanimsizlar[0];
   const calistir = (is: () => Sonuc) => basla(async () => setHata((await is()).hata ?? null));
-  const son = [durum, tDurum].filter((x) => !!x).sort((a, b) => b!.anahtar - a!.anahtar)[0];
+  const son = [sonuc, tDurum].filter((x) => !!x).sort((a, b) => b!.anahtar - a!.anahtar)[0];
 
   return (
     <>
@@ -54,14 +67,14 @@ export function KabulSayim({ satirlar, belgeli, kor, ozet, okut, tanit, yaz, bag
           <Alan etiket="Her okutmada"><Girdi inputMode="decimal" value={adet} onChange={(e) => setAdet(e.target.value)} aria-label="Eklenecek miktar" /></Alan>
           <div>
             <span className="mb-1 block text-xs font-medium text-zinc-600">Barkod okutun ya da ürün arayın</span>
-            <UrunSecici key={son?.anahtar ?? 0} deger={yazi} secili={false} autoFocus={!tanimsiz} placeholder="Barkod, kod ya da ad" onYazi={setYazi} onSec={(u) => yolla({ urunId: String(u.id) })} onBulunamadi={(kod) => yolla({ kod })} />
+            <UrunSecici key={tDurum?.anahtar ?? 0} deger={yazi} secili={false} autoFocus placeholder="Barkod, kod ya da ad" onYazi={setYazi} onSec={(u) => yolla({ urunId: String(u.id) })} onKod={(kod) => yolla({ kod })} />
           </div>
         </div>
         <p className="mt-2 text-xs text-zinc-500">Koli okuturken soldaki kutuya koli içi adedi yazın; okutmadan sonra 1&apos;e döner. Sayılan ve hasarlı miktarı tablodan da düzeltebilirsiniz.</p>
-        {bekliyor && <p className="mt-2 text-sm text-zinc-500">Yazılıyor...</p>}
-        {!bekliyor && son?.tamam && <p role="status" className="mt-2 text-sm font-medium text-green-700">Sayıldı · {son.tamam}</p>}
-        {!tanimsiz && <div className="mt-2"><HataKutusu mesaj={son?.hata ?? hata} /></div>}
-        {tanimsiz && <TanimsizBarkod key={tanimsiz.kod} {...tanimsiz} satirlar={satirlar.filter((x) => !x.hizmet)} gonder={tGonder} bekliyor={tBekliyor} hata={tDurum?.hata} vazgec={() => setTanimsiz(null)} />}
+        {bekleyen > 1 && <p className="mt-2 text-sm text-zinc-500">{bekleyen} okutma yazılıyor...</p>}
+        {son?.tamam && <p role="status" className="mt-2 text-sm font-medium text-green-700">Sayıldı · {son.tamam}</p>}
+        <div className="mt-2"><HataKutusu mesaj={(son === tDurum && tanimsiz ? null : son?.hata) ?? hata} /></div>
+        {tanimsiz && <TanimsizBarkod key={tanimsiz.no} kod={tanimsiz.kod} miktar={tanimsiz.miktar} satirlar={satirlar.filter((x) => !x.hizmet)} gonder={tGonder} bekliyor={tBekliyor} hata={tDurum?.tanimsiz === tanimsiz.kod ? tDurum.hata : undefined} vazgec={() => setTanimsizlar((l) => l.slice(1))} />}
       </Kart>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm text-zinc-600">
         <span>{ozet.join(" · ")}{kor && " · Belgedeki miktarlar sayım bitince görünür"}</span>
@@ -144,7 +157,7 @@ function TanimsizBarkod({ kod, miktar: m, satirlar, gonder, bekliyor, hata, vazg
       <div className="grid gap-3 md:grid-cols-2">
         {satirlar.length > 0 && (
           <Alan etiket="Listedeki satır">
-            <Secim name="satirId" value={satirId} onChange={(e) => setSatirId(e.target.value)} autoFocus>
+            <Secim name="satirId" value={satirId} onChange={(e) => setSatirId(e.target.value)}>
               <option value="">Listede yok</option>
               {satirlar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
             </Secim>

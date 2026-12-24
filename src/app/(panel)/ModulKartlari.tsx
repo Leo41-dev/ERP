@@ -1,12 +1,12 @@
 import Link from "next/link";
-import type { Rol } from "@prisma/client";
 import { modulleri } from "@/lib/moduller";
+import type { Yetkili } from "@/lib/yetki";
 
 /** Ana ekran: kullanıcının erişebildiği bütün modüller ve sık kullanılan işlemleri */
-export function ModulKartlari({ rol }: { rol: Rol }) {
+export function ModulKartlari({ k }: { k: Pick<Yetkili, "rol" | "yetkiler"> }) {
   return (
     <section aria-label="Modüller" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-      {modulleri(rol).map((m) =>
+      {modulleri(k).map((m) =>
         m.yakinda ? (
           <div key={m.ad} className="rounded-lg border border-dashed border-zinc-300 p-3 text-zinc-400">
             <p className="text-sm font-semibold">{m.ad}</p>

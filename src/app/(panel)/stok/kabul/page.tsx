@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { teslimAlinmayan } from "@/lib/kabulHesap";
 import { FATURA_BEKLEYEN, korSayimMi } from "@/lib/malKabul";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { buyukHarfler } from "@/lib/stokTanim";
 import { KabulEtiketi } from "./KabulEtiketi";
 
@@ -14,7 +15,7 @@ export const metadata = { title: "Mal kabul" };
 const SEKMELER = [["", "Tümü"], ["sayim", "Sayılıyor"], ["fatura", "Fatura bekliyor"], ["iptal", "İptal"]] as const;
 
 export default async function MalKabuller({ searchParams }: { searchParams: Promise<{ durum?: string; q?: string }> }) {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.kabul");
   const p = await searchParams;
   const q = p.q?.trim();
   const kosul: Prisma.MalKabulWhereInput = p.durum === "sayim" ? { durum: "SAYILIYOR" } : p.durum === "fatura" ? FATURA_BEKLEYEN : p.durum === "iptal" ? { durum: "IPTAL" } : { durum: { not: "IPTAL" } };
@@ -26,9 +27,9 @@ export default async function MalKabuller({ searchParams }: { searchParams: Prom
     }),
     db.malKabul.count({ where: { durum: "SAYILIYOR" } }),
     db.malKabul.count({ where: FATURA_BEKLEYEN }),
-    korSayimMi(k.rol),
+    korSayimMi(k),
   ]);
-  const secmeli = p.durum === "fatura" && liste.length > 0;
+  const secmeli = p.durum === "fatura" && yetkiVar(k, "stok.giris") && liste.length > 0;
   const sayac: Record<string, number> = { sayim: sayilan, fatura: bekleyen };
 
   const tablo = (
@@ -42,7 +43,7 @@ export default async function MalKabuller({ searchParams }: { searchParams: Prom
             <Hucre>{tarih(x.tarih)}</Hucre>
             <Hucre className="max-w-72 truncate">{x.tedarikci.unvan}</Hucre>
             <Hucre>{x.irsaliyeNo ?? "-"}</Hucre>
-            <Hucre>{x.stokGiris ? <Link href={`/stok/giris/${x.stokGiris.id}`} className="hover:underline">{x.stokGiris.faturaNo ?? `Giriş ${x.stokGiris.girisNo}`}</Link> : x.faturaNo ?? "-"}</Hucre>
+            <Hucre>{x.stokGiris && yetkiVar(k, "stok.giris") ? <Link href={`/stok/giris/${x.stokGiris.id}`} className="hover:underline">{x.stokGiris.faturaNo ?? `Giriş ${x.stokGiris.girisNo}`}</Link> : x.stokGiris?.faturaNo ?? x.faturaNo ?? "-"}</Hucre>
             <Hucre>{x.satirlar.length}</Hucre>
             <Hucre>{x.durum === "SAYILIYOR" || x.durum === "IPTAL" || (kor && x.durum !== "TAMAMLANDI") ? "-" : eksik ? <span className="text-red-700">{eksik} kalem{x.sonrakiler.length ? " (ek kabul açıldı)" : ""}</span> : "Yok"}</Hucre>
             <Hucre><KabulEtiketi durum={x.durum} faturaBekliyor={x.durum === "TAMAMLANDI" && !x.stokGirisId && !x.bedelsiz} bedelsiz={x.bedelsiz} /></Hucre>

@@ -12,7 +12,7 @@ const kenar = "border border-zinc-800 px-2 py-1";
 
 /** Mal kabul tutanağı: beklenen, gelen, hasarlı miktarlar ve imzalar. Fiyat yazmaz, tedarikçiye ve nakliyeciye verilebilir. */
 export default async function Tutanak({ params }: { params: Promise<{ id: string }> }) {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.kabul");
   const id = Number((await params).id);
   const x = Number.isInteger(id) ? await db.malKabul.findUnique({ where: { id }, include: { tedarikci: true, stokGiris: { select: { faturaNo: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: true } } } }) : null;
   if (!x || x.durum === "SAYILIYOR") notFound();

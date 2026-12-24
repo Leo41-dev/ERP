@@ -1,10 +1,12 @@
 import { db } from "@/lib/db";
 import { mevcutKullanici } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 
 /** Cari arama: /musteriler/ara?q=ahmet — ad, telefon, TCKN veya VKN */
 export async function GET(istek: Request) {
   const k = await mevcutKullanici();
   if (!k) return Response.json([], { status: 401 });
+  if (!yetkiVar(k, "cari.gor", "satis.gor", "teklif", "servis.islem", "tahsilat.al", "finans.islem", "stok.giris", "arac.yonet")) return Response.json([], { status: 403 });
   const q = (new URL(istek.url).searchParams.get("q") ?? "").trim();
   if (q.length < 2) return Response.json([]);
   const rakam = q.replace(/\D/g, "");

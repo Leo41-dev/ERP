@@ -1,11 +1,12 @@
 import "server-only";
-import { Prisma, type Rol } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { alisFaturasiYaz, kartAc } from "./alisFaturasi";
 import { db } from "./db";
 import type { GirisSatiri } from "./dogrulama/stokGiris";
 import { faturaFarklari, kabulSatirDurumu, maliyetDuzelt, ortalamadanCikar } from "./kabulHesap";
 import { stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
+import { yetkiVar, type Yetkili } from "./yetki";
 
 type Tx = Prisma.TransactionClient;
 const dec = (n: number) => new Prisma.Decimal(n);
@@ -15,9 +16,9 @@ const dec4 = (n: number) => dec(Math.round(n * 10000) / 10000);
 export class KabulHatasi extends Error {}
 
 export const KOR_SAYIM = "malKabul.korSayim";
-/** Kör sayım açıksa depo personeli sayım bitene kadar belgede yazan miktarı görmez */
-export async function korSayimMi(rol: Rol) {
-  if (rol !== "DEPO") return false;
+/** Kör sayım açıksa alış fiyatı görme yetkisi olmayan personel (varsayılan: depo) sayım bitene kadar belgede yazan miktarı görmez */
+export async function korSayimMi(k: Pick<Yetkili, "rol" | "yetkiler">) {
+  if (yetkiVar(k, "maliyet")) return false;
   return (await db.ayar.findUnique({ where: { anahtar: KOR_SAYIM } }))?.deger === "1";
 }
 
@@ -115,7 +116,7 @@ export async function kabulIptalEt(tx: Tx, id: number, neden: string, k: { kulla
   await kabulKilitle(tx, id, on?.durum === "TAMAMLANDI" ? "TAMAMLANDI" : "SAYILIYOR");
   const kabul = await tx.malKabul.findUniqueOrThrow({ where: { id }, include: { hareketler: true, sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { belgeNo: true } } } });
   if (kabul.durum === "TAMAMLANDI") {
-    if (!tamamlananOlur) throw new KabulHatasi("Tamamlanmış kabulü yönetici ya da muhasebe iptal edebilir.");
+    if (!tamamlananOlur) throw new KabulHatasi("Stoğa işlenmiş kabulü iptal etme yetkiniz yok.");
     if (kabul.stokGirisId) throw new KabulHatasi("Faturası işlenmiş kabul iptal edilemez. Yanlış sayılan ürünü stok kartından düzeltin.");
     if (kabul.sonrakiler.length) throw new KabulHatasi(`Önce eksikleri için açılan ${kabul.sonrakiler.map((x) => x.belgeNo).join(", ")} iptal edilmeli.`);
     for (const h of kabul.hareketler) {

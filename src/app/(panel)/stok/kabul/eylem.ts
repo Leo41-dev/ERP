@@ -12,6 +12,7 @@ import { okutmaSatiri, teslimAlinmayan } from "@/lib/kabulHesap";
 import { KOR_SAYIM, KabulHatasi, faturaIslenmis, kabulIptalEt, kabulKilitle, kabulTamamla, korSayimMi } from "@/lib/malKabul";
 import { metin, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { miktarYuvarla } from "@/lib/stokHesap";
 import type { AyarDurum } from "../../ayarlar/eylem";
@@ -33,7 +34,7 @@ const yenile = (id: number) => revalidatePath(`/stok/kabul/${id}`);
 export type KabulDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uyari?: string } | undefined;
 
 export async function kabulAc(_: KabulDurumu, form: FormData): Promise<KabulDurumu> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.kabul");
   const { veri: v, hatalar } = kabulDogrula(form, bugunTr());
   if (Object.keys(hatalar).length) return { hatalar };
   const ids = [...new Set(v.satirlar.flatMap((x) => x.urunId ?? []))];
@@ -86,8 +87,8 @@ async function satiraEkle(tx: Tx, kabulId: number, urunId: number, miktar: numbe
 }
 
 /** Barkod okutma ya da listeden seçme: miktar sayılana eklenir. Tanınmayan barkod belgedeki satırla eşleşmiyorsa geri sorulur. */
-export async function kabulOkut(kabulId: number, _: OkutDurum, f: FormData): Promise<OkutDurum> {
-  await yetkiIste("DEPO", "MUHASEBE");
+export async function kabulOkut(kabulId: number, f: FormData): Promise<NonNullable<OkutDurum>> {
+  await yetkiIste("stok.kabul");
   const urunId = Number(f.get("urunId")) || null, kod = String(f.get("kod") ?? "").trim();
   const miktar = sayi(f.get("miktar") || "1");
   const anahtar = Date.now();
@@ -97,7 +98,10 @@ export async function kabulOkut(kabulId: number, _: OkutDurum, f: FormData): Pro
     await kabulKilitle(tx, kabulId);
     if (urunId) return { tamam: await satiraEkle(tx, kabulId, urunId, miktar) };
     const s = await tx.malKabulSatiri.findFirst({ where: { kabulId, barkod: kod }, orderBy: { sira: "asc" } });
-    if (!s) return { tanimsiz: kod };
+    if (!s) {
+      const u = await tx.urun.findFirst({ where: { tur: { not: "ARAC" }, OR: [{ barkod: kod }, { kod: kod.toLocaleUpperCase("tr-TR") }] }, orderBy: { aktif: "desc" }, select: { id: true } });
+      return u ? { tamam: await satiraEkle(tx, kabulId, u.id, miktar) } : { tanimsiz: kod };
+    }
     if (s.urunId) return { tamam: await satiraEkle(tx, kabulId, s.urunId, miktar) };
     const y = await tx.malKabulSatiri.update({ where: { id: s.id }, data: { gelen: { increment: dec(miktar) } } });
     return { tamam: `${y.belgeAdi}: ${Number(y.gelen).toLocaleString("tr-TR")} ${y.birim}` };
@@ -108,7 +112,7 @@ export async function kabulOkut(kabulId: number, _: OkutDurum, f: FormData): Pro
 
 /** Tanınmayan barkodu bir satıra, var olan bir ürüne ya da yeni ürüne bağlar ve okutulan miktarı sayar */
 export async function barkodTanit(kabulId: number, _: OkutDurum, f: FormData): Promise<OkutDurum> {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.kabul");
   const kod = String(f.get("kod") ?? "").replace(/\s+/g, ""), satirId = Number(f.get("satirId")) || null, urunSec = Number(f.get("urunId")) || null, yeniAd = metin(String(f.get("yeniAd") ?? ""));
   const miktar = sayi(f.get("miktar") || "1");
   const anahtar = Date.now();
@@ -142,7 +146,7 @@ export async function barkodTanit(kabulId: number, _: OkutDurum, f: FormData): P
 
 /** Satırda elle düzeltme: sayılan, hasarlı, not */
 export async function satirYaz(kabulId: number, satirId: number, v: { gelen: string; hasarli: string; not: string }): Promise<{ hata?: string }> {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.kabul");
   const gelen = sayi(v.gelen || "0"), hasarli = sayi(v.hasarli || "0");
   if (gelen === null || gelen < 0) return { hata: "Gelen miktar geçersiz." };
   if (hasarli === null || hasarli < 0) return { hata: "Hasarlı miktar geçersiz." };
@@ -158,7 +162,7 @@ export async function satirYaz(kabulId: number, satirId: number, v: { gelen: str
 
 /** Belgedeki satırı stok kartına bağlar. Hizmet kartına bağlanan satır (nakliye gibi) sayılmaz, yalnızca faturada kalır. */
 export async function satirBagla(kabulId: number, satirId: number, urunId: number): Promise<{ hata?: string }> {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.kabul");
   const r = await kuralli(() => db.$transaction(async (tx) => {
     await kabulKilitle(tx, kabulId);
     const u = await tx.urun.findFirst({ where: { id: urunId, tur: { not: "ARAC" } }, select: { tur: true, birim: true } });
@@ -172,7 +176,7 @@ export async function satirBagla(kabulId: number, satirId: number, urunId: numbe
 
 /** Yalnızca belgede olmayan, sayarken eklenmiş satır silinir; belgedeki satır gelmediyse sayılan 0 kalır. */
 export async function satirSil(kabulId: number, satirId: number): Promise<{ hata?: string }> {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.kabul");
   const r = await kuralli(() => db.$transaction(async (tx) => {
     await kabulKilitle(tx, kabulId);
     await tx.malKabulSatiri.deleteMany({ where: { id: satirId, kabulId, beklenen: null } });
@@ -184,8 +188,8 @@ export async function satirSil(kabulId: number, satirId: number): Promise<{ hata
 
 /** Henüz sayılmamış satırlara belgedeki miktarı yazar */
 export async function kalaniTamSay(kabulId: number): Promise<{ hata?: string }> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
-  if (await korSayimMi(k.rol)) return { hata: "Kör sayım açık; ürünler tek tek sayılmalı." };
+  const k = await yetkiIste("stok.kabul");
+  if (await korSayimMi(k)) return { hata: "Kör sayım açık; ürünler tek tek sayılmalı." };
   const r = await kuralli(() => db.$transaction(async (tx) => {
     await kabulKilitle(tx, kabulId);
     await tx.$executeRaw`UPDATE "MalKabulSatiri" s SET "gelen" = s."beklenen" WHERE s."kabulId" = ${kabulId} AND s."gelen" = 0 AND s."beklenen" IS NOT NULL
@@ -199,18 +203,18 @@ export async function kalaniTamSay(kabulId: number): Promise<{ hata?: string }> 
 /* ---------- sonuç ---------- */
 
 export async function kabulBitir(kabulId: number, _: KabulDurumu, f: FormData): Promise<KabulDurumu> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
-  const r = await kuralli(() => db.$transaction((tx) => kabulTamamla(tx, kabulId, { fatura: f.get("fatura") === "on", not: String(f.get("not") ?? "").trim() || null }, k), { timeout: 60_000 }));
+  const k = await yetkiIste("stok.kabulTamamla");
+  const r = await kuralli(() => db.$transaction((tx) => kabulTamamla(tx, kabulId, { fatura: f.get("fatura") === "on" && yetkiVar(k, "stok.giris"), not: String(f.get("not") ?? "").trim() || null }, k), { timeout: 60_000 }));
   if ("hata" in r) return { genel: r.hata };
   revalidatePath("/stok", "layout");
   return tamamla(f, `/stok/kabul/${kabulId}`, { mesaj: `${r.belgeNo} tamamlandı, sağlam gelen mal stoğa girdi.`, baglantilar: [{ ad: "Tutanağı yazdır", href: `/yazdir/kabul/${kabulId}`, yeniSekme: true }] });
 }
 
 export async function kabulIptal(kabulId: number, neden: string): Promise<{ hata?: string }> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.kabul");
   if (!neden.trim()) return { hata: "Neden yazılmalı." };
   const r = await kuralli(async () => {
-    await db.$transaction((tx) => kabulIptalEt(tx, kabulId, neden.trim(), k, k.rol !== "DEPO"), { timeout: 60_000 });
+    await db.$transaction((tx) => kabulIptalEt(tx, kabulId, neden.trim(), k, yetkiVar(k, "stok.kabulIptal")), { timeout: 60_000 });
     return {};
   });
   revalidatePath("/stok", "layout");
@@ -219,7 +223,7 @@ export async function kabulIptal(kabulId: number, neden: string): Promise<{ hata
 
 /** Eksik ya da hasarlı kalan miktarlar için yeni kabul açar; ilk kabulün faturası işlendiyse mal o faturanın fiyatıyla girer */
 export async function eksikKabulAc(kabulId: number): Promise<{ hata?: string }> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.kabul");
   const r = await kuralli(() => db.$transaction(async (tx) => {
     await kabulKilitle(tx, kabulId, "TAMAMLANDI");
     const x = await tx.malKabul.findUniqueOrThrow({ where: { id: kabulId }, include: { satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { tur: true } } } }, sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { belgeNo: true } } } });
@@ -241,7 +245,7 @@ export async function eksikKabulAc(kabulId: number): Promise<{ hata?: string }> 
 }
 
 export async function kabulAyarKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("YONETICI");
+  const k = await yetkiIste("ayarlar");
   const deger = f.get("korSayim") === "on" ? "1" : "0";
   await db.ayar.upsert({ where: { anahtar: KOR_SAYIM }, create: { anahtar: KOR_SAYIM, deger }, update: { deger } });
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "Ayar", kayitId: KOR_SAYIM, detay: { deger } } });

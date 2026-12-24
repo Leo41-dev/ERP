@@ -1,6 +1,7 @@
 import "server-only";
-import { Prisma, type Rol } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { duzenlemeEngeli, kendiDisi, yetkiVar, type Yetki, type Yetkili } from "./yetki";
 
 /**
  * Kayıt silme (tüm modüller için ortak kural).
@@ -14,44 +15,44 @@ import { db } from "./db";
 type Tanim = {
   model: Prisma.ModelName;
   ad: string;
-  yetki: Rol[]; // yönetici her zaman yetkili
+  yetki: Yetki;
   liste?: string; // silindikten sonra dönülecek sayfa
   sahipli?: Prisma.ModelName[]; // geçmiş sayılmayan, kayıtla birlikte silinen bağlı kayıtlar
-  engel?: (id: number, k: { id: number; rol: Rol }) => Promise<string | null>;
+  engel?: (id: number, k: Yetkili) => Promise<string | null>;
 };
 
 export const SILINEBILIR = {
-  urun: { model: "Urun", ad: "ürün kartı", yetki: ["DEPO", "MUHASEBE"], liste: "/stok" },
-  cari: { model: "Cari", ad: "müşteri", yetki: ["MUHASEBE"], liste: "/musteriler" },
-  arac: { model: "Arac", ad: "araç", yetki: [], liste: "/araclar", sahipli: ["KonumTransferi"] },
+  urun: { model: "Urun", ad: "ürün kartı", yetki: "stok.kart", liste: "/stok" },
+  cari: { model: "Cari", ad: "müşteri", yetki: "kayit.sil", liste: "/musteriler" },
+  arac: { model: "Arac", ad: "araç", yetki: "kayit.sil", liste: "/araclar", sahipli: ["KonumTransferi"] },
   teklif: {
     model: "Teklif",
     ad: "teklif",
-    yetki: ["SATIS", "MUHASEBE"],
+    yetki: "teklif",
     liste: "/teklifler",
     engel: async (id, k) => {
       const t = await db.teklif.findUnique({ where: { id }, select: { satisId: true, saticiId: true } });
       if (t?.satisId) return "Satışa dönüşmüş teklif silinemez.";
-      if (t && k.rol === "SATIS" && t.saticiId !== k.id) return "Yalnızca kendi teklifinizi silebilirsiniz.";
+      if (t && kendiDisi(k, t.saticiId)) return "Yalnızca kendi teklifinizi silebilirsiniz.";
       return null;
     },
   },
-  finansHesabi: { model: "FinansHesabi", ad: "hesap", yetki: ["MUHASEBE"], liste: "/finans" },
-  finansKategori: { model: "FinansKategori", ad: "kategori", yetki: [] },
-  konum: { model: "Konum", ad: "konum", yetki: [] },
-  kdvOrani: { model: "KdvOrani", ad: "KDV oranı", yetki: [] },
-  otvOrani: { model: "OtvOrani", ad: "ÖTV oranı", yetki: [] },
-  vergiTanimi: { model: "VergiTanimi", ad: "vergi tanımı", yetki: [] },
-  kontrolMaddesi: { model: "KontrolMaddesi", ad: "kontrol maddesi", yetki: [] },
-  urunGrubu: { model: "UrunGrubu", ad: "ürün grubu", yetki: [] },
-  urunMarkasi: { model: "UrunMarkasi", ad: "ürün markası", yetki: [] },
-  aracTipi: { model: "AracTipi", ad: "araç tipi", yetki: [] },
-  marka: { model: "Marka", ad: "marka", yetki: [] },
-  aracModeli: { model: "AracModeli", ad: "model", yetki: [] },
+  finansHesabi: { model: "FinansHesabi", ad: "hesap", yetki: "finans.islem", liste: "/finans" },
+  finansKategori: { model: "FinansKategori", ad: "kategori", yetki: "ayarlar" },
+  konum: { model: "Konum", ad: "konum", yetki: "ayarlar" },
+  kdvOrani: { model: "KdvOrani", ad: "KDV oranı", yetki: "ayarlar" },
+  otvOrani: { model: "OtvOrani", ad: "ÖTV oranı", yetki: "ayarlar" },
+  vergiTanimi: { model: "VergiTanimi", ad: "vergi tanımı", yetki: "ayarlar" },
+  kontrolMaddesi: { model: "KontrolMaddesi", ad: "kontrol maddesi", yetki: "ayarlar" },
+  urunGrubu: { model: "UrunGrubu", ad: "ürün grubu", yetki: "ayarlar" },
+  urunMarkasi: { model: "UrunMarkasi", ad: "ürün markası", yetki: "ayarlar" },
+  aracTipi: { model: "AracTipi", ad: "araç tipi", yetki: "ayarlar" },
+  marka: { model: "Marka", ad: "marka", yetki: "ayarlar" },
+  aracModeli: { model: "AracModeli", ad: "model", yetki: "ayarlar" },
   firma: {
     model: "Firma",
     ad: "firma",
-    yetki: [],
+    yetki: "ayarlar",
     engel: async (id) => {
       const f = await db.firma.findUnique({ where: { id }, select: { varsayilan: true } });
       if (f?.varsayilan && (await db.firma.count({ where: { NOT: { id } } }))) return "Varsayılan firma silinemez; önce başka bir firmayı varsayılan yapın.";
@@ -61,12 +62,14 @@ export const SILINEBILIR = {
   kullanici: {
     model: "Kullanici",
     ad: "kullanıcı",
-    yetki: [],
+    yetki: "kullanici.yonet",
     liste: "/ayarlar/kullanicilar",
     sahipli: ["SatisHedefi"],
     engel: async (id, k) => {
       if (id === k.id) return "Kendi kullanıcınızı silemezsiniz.";
-      const u = await db.kullanici.findUnique({ where: { id }, select: { rol: true } });
+      const u = await db.kullanici.findUnique({ where: { id }, select: { id: true, rol: true, ozelYetki: true, yetkiler: true } });
+      const engel = u && duzenlemeEngeli(k, u);
+      if (engel) return engel;
       if (u?.rol === "YONETICI" && (await db.kullanici.count({ where: { rol: "YONETICI", aktif: true, NOT: { id } } })) === 0) return "Son yönetici silinemez.";
       return null;
     },
@@ -129,9 +132,9 @@ export async function kullanimlar(model: Prisma.ModelName, id: number, sahipli: 
 
 export type SilmeSonucu = { hata: string } | { tamam: true; liste?: string };
 
-export async function kaydiSil(tur: SilinebilirTur, id: number, k: { id: number; rol: Rol; kullaniciAdi: string }): Promise<SilmeSonucu> {
+export async function kaydiSil(tur: SilinebilirTur, id: number, k: Yetkili & { kullaniciAdi: string }): Promise<SilmeSonucu> {
   const t: Tanim = SILINEBILIR[tur];
-  if (k.rol !== "YONETICI" && !t.yetki.includes(k.rol)) return { hata: "Bu kaydı silme yetkiniz yok." };
+  if (!yetkiVar(k, t.yetki)) return { hata: "Bu kaydı silme yetkiniz yok." };
   const kayit = await delege(db, t.model).findUnique({ where: { id } });
   if (!kayit) return { hata: "Kayıt bulunamadı, sayfayı yenileyin." };
   const engel = await t.engel?.(id, k);
