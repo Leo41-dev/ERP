@@ -36,7 +36,17 @@ Aynı uygulama Electron kabuğuyla masaüstü programı olarak da çalışır (`
 - **Ana bilgisayar (sunucu):** PostgreSQL bağlantısı girilir. Veritabanı yoksa açılır, şema kendiliğinden kurulur ve her yeni sürümde güncellenir; boşsa ilk yönetici sorulur. "Ağdaki diğer bilgisayarlar bağlanabilsin" seçilirse iş yerindeki diğer bilgisayarlar bu bilgisayara bağlanır (Yardım → Hakkında adresi gösterir).
 - **Ağdaki bilgisayar (istemci):** ana bilgisayarın adresi girilir; kendisinde veritabanı gerekmez.
 
-Menüde yazdırma (Ctrl+P), veritabanı yedeği (pg_dump), bağlantı ayarları ve günlük dosyası var. Yazdırılan belgeler ayrı pencerede açılır, WhatsApp ve e-posta bağlantıları varsayılan tarayıcıda.
+**Açılış:** ana bilgisayarda PostgreSQL kapalıysa program onu kendisi başlatır (`masaustu/yerelpg.cjs`); veri klasörü ilk başarılı bağlantıda öğrenilir. Windows hizmeti olarak kurulu PostgreSQL'e dokunulmaz, açılması beklenir. Program kapanınca veritabanı durdurulmaz. Kurulu sürüm ilk açılışta kendini Windows oturumuyla başlayacak biçimde ayarlar (pencere küçültülmüş gelir); Dosya → "Bilgisayar açılınca başlat" ile kapatılır.
+
+**Yedekler** (`masaustu/yedek.cjs`, Dosya → Yedekler):
+
+- Program açıkken 4 saatte bir ve şemayı değiştiren her sürüm geçişinden önce kendiliğinden yedek alınır; dosya baştan sona okunarak doğrulanır.
+- Yer: kullanıcı klasöründe `Kartepe ERP Yedekleri`. Menüden başka disk ya da USB bellek seçilebilir; oraya yazılamazsa yedek varsayılan klasöre alınır ve haber verilir.
+- Son 2 günün hepsi, sonra 30 günün ve 12 ayın birer yedeği, güncelleme öncesi son 5 yedek kalır. Elle alınanlar silinmez.
+- "Yedekten geri yükle" yedeği yeni bir veritabanına (`<ad>_geri_<tarih>`) açar ve ona geçer; önceki veritabanı silinmez, adı bağlantı ayarlarına yazılarak geri dönülür.
+- E-fatura şifresinin anahtarı (`~/.erp/gizli.anahtar`) yedekte yoktur; başka bilgisayara geçince e-fatura şifresi yeniden girilir.
+
+Menüde ayrıca yazdırma (Ctrl+P), bağlantı ayarları ve günlük dosyası var. Yazdırılan belgeler ayrı pencerede açılır, WhatsApp ve e-posta bağlantıları varsayılan tarayıcıda.
 
 ```bash
 npm run masaustu:derle     # bağımsız sunucuyu derler, masaustu/sunucu'ya hazırlar

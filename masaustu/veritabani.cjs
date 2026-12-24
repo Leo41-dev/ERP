@@ -24,7 +24,7 @@ async function sina(a) {
     return { ok: true, bos: false, yoneticiYok: y.rows[0].n === 0 };
   } catch (e) {
     if (e.code === "3D000") return { ok: true, yok: true }; // veritabanı yok
-    return { ok: false, hata: hataMetni(e) };
+    return { ok: false, kod: e.code, hata: hataMetni(e) };
   } finally {
     await c.end().catch(() => {});
   }
@@ -46,6 +46,26 @@ async function veritabaniAc(a) {
   } finally {
     await c.end();
   }
+}
+
+/** Sunucunun veri klasörü; kullanıcının yetkisi yoksa null */
+async function veriKlasoru(a) {
+  const c = new Client({ host: a.sunucu, port: Number(a.port), user: a.kullanici, password: a.sifre, database: a.veritabani, connectionTimeoutMillis: 5000 });
+  try {
+    await c.connect();
+    return (await c.query("SHOW data_directory")).rows[0].data_directory;
+  } catch { return null; } finally { await c.end().catch(() => {}); }
+}
+
+/** Uygulanmayı bekleyen şema güncellemesi var mı */
+async function bekleyenVar(a, klasor) {
+  const c = new Client({ host: a.sunucu, port: Number(a.port), user: a.kullanici, password: a.sifre, database: a.veritabani });
+  await c.connect();
+  try {
+    if (!(await c.query(`SELECT to_regclass('"_prisma_migrations"') AS t`)).rows[0].t) return true;
+    const yapilan = new Set((await c.query(`SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)).rows.map((x) => x.migration_name));
+    return fs.readdirSync(klasor).some((x) => fs.existsSync(path.join(klasor, x, "migration.sql")) && !yapilan.has(x));
+  } finally { await c.end(); }
 }
 
 /** Bekleyen şema güncellemelerini sırayla uygular; uygulananların adlarını döner */
@@ -79,4 +99,4 @@ async function guncellemeleriUygula(a, klasor, gunluk = () => {}) {
   return uygulanan;
 }
 
-module.exports = { baglantiAdresi, sina, veritabaniAc, guncellemeleriUygula, hataMetni };
+module.exports = { baglantiAdresi, sina, veritabaniAc, veriKlasoru, bekleyenVar, guncellemeleriUygula, hataMetni };

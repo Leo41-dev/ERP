@@ -11,6 +11,8 @@
     "preload.cjs",
     "onay.cjs",
     "veritabani.cjs",
+    "yerelpg.cjs",
+    "yedek.cjs",
     "kurulum.html",
     "package.json",
     "node_modules/**"

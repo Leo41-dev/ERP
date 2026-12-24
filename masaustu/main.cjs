@@ -5,14 +5,18 @@
 //  - İstemci: yerel ağdaki sunucu bilgisayara bağlanır; kendisinde sunucu ya da veritabanı çalışmaz.
 // Bağlantı ayarları kullanıcı veri klasöründe baglanti.json'da durur; Dosya → Bağlantı ayarları ile değişir.
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
-const { spawn, execFile } = require("node:child_process");
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const vt = require("./veritabani.cjs");
+const yerelpg = require("./yerelpg.cjs");
+const yedek = require("./yedek.cjs");
 
 const AYAR_DOSYASI = () => path.join(app.getPath("userData"), "baglanti.json");
+// kendiliğinden tutulan bilgiler (veri klasörü, yedek durumu); bağlantı ayarı kaydedilince silinmesin diye ayrı dosya
+const BAKIM_DOSYASI = () => path.join(app.getPath("userData"), "bakim.json");
 const GUNLUK = () => path.join(app.getPath("userData"), "gunluk.txt");
 // paketlenmiş uygulamada sunucu dosyaları resources/sunucu, geliştirmede masaustu/sunucu
 const SUNUCU = app.isPackaged ? path.join(process.resourcesPath, "sunucu") : path.join(__dirname, "sunucu");
@@ -21,6 +25,7 @@ let pencere = null;
 let kurulum = null;
 let sunucu = null;
 let adres = null;
+let ilkGosterildi = false;
 let yenidenBasliyor = false; // bağlantı ayarı değişirken pencereler kapanır, uygulama kapanmasın
 
 function gunluk(...m) {
@@ -35,6 +40,30 @@ function ayarOku() {
 function ayarYaz(a) {
   fs.mkdirSync(path.dirname(AYAR_DOSYASI()), { recursive: true });
   fs.writeFileSync(AYAR_DOSYASI(), JSON.stringify(a, null, 2));
+}
+
+function bakimOku() {
+  try { return JSON.parse(fs.readFileSync(BAKIM_DOSYASI(), "utf8")); } catch { return {}; }
+}
+function bakimYaz(yeni) {
+  const b = { ...bakimOku(), ...yeni };
+  fs.mkdirSync(path.dirname(BAKIM_DOSYASI()), { recursive: true });
+  fs.writeFileSync(BAKIM_DOSYASI(), JSON.stringify(b, null, 2));
+  return b;
+}
+
+/** Bağlantıyı sınar; veritabanı bu bilgisayardaysa ve kapalıysa önce açar */
+async function vtHazirla(db, beklemeMs) {
+  const r = await yerelpg.acikOlsun(db, {
+    sina: vt.sina, gunluk, beklemeMs,
+    hatirlanan: bakimOku().veriKlasorleri?.[db.port],
+    gunlukDosyasi: path.join(app.getPath("userData"), "postgresql.txt"),
+  });
+  if (r.ok && !r.yok && yerelpg.yerelMi(db.sunucu)) {
+    const k = await vt.veriKlasoru(db);
+    if (k) bakimYaz({ veriKlasorleri: { ...bakimOku().veriKlasorleri, [db.port]: path.normalize(k) } });
+  }
+  return r;
 }
 
 function bekle(url, sureMs) {
@@ -53,9 +82,19 @@ function bekle(url, sureMs) {
 /** Sunucu modunda: veritabanını hazırlar, ilk kurulumda başlangıç tanımlarını ve yöneticiyi yazar, sunucuyu başlatır */
 async function sunucuyuBaslat(a) {
   const db = a.veritabani;
-  const durum = await vt.sina(db);
+  const durum = await vtHazirla(db);
   if (!durum.ok) throw new Error(durum.hata);
   if (durum.yok) { gunluk("Veritabanı açılıyor:", db.veritabani); await vt.veritabaniAc(db); }
+  // yeni sürüm şemayı değiştirecekse önce yedek
+  if (!durum.yok && !durum.bos && await vt.bekleyenVar(db, path.join(SUNUCU, "migrations"))) {
+    try {
+      gunluk("Güncelleme öncesi yedek:", await yedek.klasoreYedekle(db, yedekKlasoru(), "guncelleme"));
+    } catch (e) {
+      gunluk("Güncelleme öncesi yedek alınamadı:", e.message);
+      const r = await dialog.showMessageBox({ type: "warning", title: "Kartepe ERP", message: "Bu sürüm veritabanını güncelleyecek ama önce alınması gereken yedek alınamadı.", detail: `${e.message}\n\nYedeksiz devam edilsin mi?`, buttons: ["Çıkış", "Yedeksiz devam et"], defaultId: 0, cancelId: 0, noLink: true });
+      if (r.response === 0) { app.quit(); return null; }
+    }
+  }
   const yeni = await vt.guncellemeleriUygula(db, path.join(SUNUCU, "migrations"), gunluk);
   const env = {
     ...process.env,
@@ -89,7 +128,8 @@ async function sunucuyuBaslat(a) {
   });
   sunucu.stdout.on("data", (d) => gunluk("[sunucu]", String(d).trim()));
   sunucu.stderr.on("data", (d) => gunluk("[sunucu]", String(d).trim()));
-  sunucu.on("exit", (k) => { gunluk("Sunucu kapandı:", k); sunucu = null; });
+  const buSunucu = sunucu;
+  sunucu.on("exit", (k) => { gunluk("Sunucu kapandı:", k); if (sunucu === buSunucu) sunucu = null; });
   const url = `http://127.0.0.1:${port}`;
   await bekle(`${url}/giris`, 60_000);
   return url;
@@ -107,7 +147,20 @@ function menuKur() {
       submenu: [
         { label: "Yazdır", accelerator: "CmdOrCtrl+P", click: (_, w) => w?.webContents.print() },
         { type: "separator" },
-        { label: "Veritabanı yedeği al...", enabled: a?.mod === "sunucu", click: yedekAl },
+        ...(a?.mod === "sunucu" ? [{
+          label: "Yedekler",
+          submenu: [
+            { label: sonYedekMetni(), enabled: false },
+            { type: "separator" },
+            { label: "Şimdi yedek al", click: () => otomatikYedek(true) },
+            { label: "Başka bir yere yedek al...", click: yedekAl },
+            { label: "Yedekten geri yükle...", click: geriYukle },
+            { type: "separator" },
+            { label: "Yedek klasörünü aç", click: () => { fs.mkdirSync(yedekKlasoru(), { recursive: true }); shell.openPath(yedekKlasoru()); } },
+            { label: "Yedek klasörünü değiştir...", click: yedekKlasoruSec },
+          ],
+        }] : []),
+        { label: "Bilgisayar açılınca başlat", type: "checkbox", visible: OTO_BASLAT_VAR, checked: bakimOku().otoBaslat === true, click: (m) => otoBaslatAyarla(m.checked) },
         { label: "Bağlantı ayarları...", click: () => kurulumAc(true) },
         { label: "Günlük dosyasını aç", click: () => shell.openPath(GUNLUK()) },
         { type: "separator" },
@@ -151,30 +204,133 @@ function menuKur() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(sablon));
 }
 
-/** pg_dump ile tek dosyalık yedek (PostgreSQL kurulumundaki araç kullanılır) */
+// --- bilgisayarla birlikte açılma (yalnızca kurulu Windows sürümünde) ---
+const OTO_BASLAT_VAR = process.platform === "win32" && app.isPackaged;
+const ACILISTA = process.argv.includes("--acilista"); // Windows başlattıysa pencere küçültülmüş gelir
+function otoBaslatAyarla(acik) {
+  if (!OTO_BASLAT_VAR) return;
+  app.setLoginItemSettings({ openAtLogin: acik, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ["--acilista"] });
+  bakimYaz({ otoBaslat: acik });
+}
+
+// --- yedekler ---
+// Belgeler klasörü OneDrive'a eşitlenebildiği için varsayılan yer kullanıcı klasörünün kökü: veriler sorulmadan buluta gitmesin
+const varsayilanYedekKlasoru = () => path.join(app.getPath("home"), "Kartepe ERP Yedekleri");
+const yedekKlasoru = () => bakimOku().yedekKlasoru || varsayilanYedekKlasoru();
+let yedekSuruyor = false;
+let yedekSayaci = null;
+
+/** Son yedeğin zamanı; yalnızca kullanılan veritabanının yedeği sayılır */
+function sonYedek() {
+  const y = bakimOku().sonYedek;
+  return y && y.veritabani === ayarOku()?.veritabani?.veritabani ? new Date(y.tarih) : null;
+}
+function sonYedekMetni() {
+  const t = sonYedek();
+  return `Son yedek: ${t ? t.toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : "henüz yok"}`;
+}
+
+/** Seçili klasöre yedek alır; oraya yazılamıyorsa (ör. USB takılı değil) varsayılan klasöre alıp haber verir */
+async function otomatikYedek(elle = false) {
+  const a = ayarOku();
+  if (a?.mod !== "sunucu" || yedekSuruyor) return;
+  yedekSuruyor = true;
+  try {
+    const db = a.veritabani, klasor = yedekKlasoru();
+    let dosya, uyari = "";
+    try { dosya = await yedek.klasoreYedekle(db, klasor); } catch (e) {
+      gunluk("Yedek alınamadı:", klasor, e.message);
+      if (klasor === varsayilanYedekKlasoru()) throw e;
+      dosya = await yedek.klasoreYedekle(db, varsayilanYedekKlasoru());
+      uyari = `Seçtiğiniz yedek klasörüne yazılamadı:\n${klasor}\n\nYedek bu bilgisayardaki klasöre alındı:\n${dosya}`;
+    }
+    gunluk("Yedek alındı:", dosya);
+    bakimYaz({ sonYedek: { tarih: new Date().toISOString(), veritabani: db.veritabani, dosya } });
+    menuKur();
+    if (uyari) yedekUyar("Yedek başka klasöre alındı", uyari, elle);
+    else if (elle) kutu({ type: "info", message: "Yedek alındı ve doğrulandı.", detail: dosya });
+  } catch (e) {
+    yedekUyar("Yedek alınamadı", `${e.message}\n\n${sonYedekMetni()}`, elle);
+  } finally {
+    yedekSuruyor = false;
+  }
+}
+
+const kutu = (o) => (pencere ? dialog.showMessageBox(pencere, { title: "Kartepe ERP", ...o }) : dialog.showMessageBox({ title: "Kartepe ERP", ...o }));
+
+/** Kendiliğinden alınan yedekte sorun günde bir kez söylenir */
+function yedekUyar(message, detail, elle) {
+  const bugun = yedek.damga(new Date()).slice(0, 10);
+  if (!elle && bakimOku().yedekUyarisi === bugun) return;
+  if (!elle) bakimYaz({ yedekUyarisi: bugun });
+  kutu({ type: "warning", message, detail });
+}
+
+/** Açılıştan bir dakika sonra ve her saat bakar; son yedek eskiyse yenisini alır */
+function yedekZamanla() {
+  clearInterval(yedekSayaci);
+  yedek.yarimlariTemizle(yedekKlasoru(), ayarOku().veritabani.veritabani);
+  const bak = () => {
+    const t = sonYedek(), gecen = t ? Date.now() - t : Infinity;
+    if (gecen >= yedek.ARALIK || gecen < 0) otomatikYedek();
+  };
+  setTimeout(bak, Number(process.env.ERP_YEDEK_ILK_MS) || 60_000);
+  yedekSayaci = setInterval(bak, 3_600_000);
+}
+
+async function yedekKlasoruSec() {
+  const r = await dialog.showOpenDialog(pencere, { title: "Yedek klasörünü seçin (başka disk ya da USB bellek önerilir)", defaultPath: yedekKlasoru(), properties: ["openDirectory", "createDirectory"] });
+  if (r.canceled || !r.filePaths[0]) return;
+  bakimYaz({ yedekKlasoru: r.filePaths[0] });
+  await otomatikYedek(true);
+}
+
 async function yedekAl() {
   const a = ayarOku();
-  if (!a || a.mod !== "sunucu") return;
-  const adaylar = ["pg_dump"];
-  if (process.platform === "win32") {
-    const kok = "C:\\Program Files\\PostgreSQL";
-    if (fs.existsSync(kok)) for (const s of fs.readdirSync(kok).sort().reverse()) adaylar.unshift(path.join(kok, s, "bin", "pg_dump.exe"));
-  }
-  const arac = adaylar.find((x) => x === "pg_dump" || fs.existsSync(x));
-  const tarih = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-  const { canceled, filePath } = await dialog.showSaveDialog(pencere, { title: "Yedeği kaydet", defaultPath: path.join(app.getPath("documents"), `kartepe-erp-${tarih}.backup`), filters: [{ name: "PostgreSQL yedeği", extensions: ["backup"] }] });
+  if (a?.mod !== "sunucu") return;
+  const { canceled, filePath } = await dialog.showSaveDialog(pencere, { title: "Yedeği kaydet", defaultPath: path.join(app.getPath("documents"), `${a.veritabani.veritabani}-${yedek.damga(new Date())}.backup`), filters: [{ name: "Kartepe ERP yedeği", extensions: ["backup"] }] });
   if (canceled || !filePath) return;
-  const d = a.veritabani;
-  execFile(arac, ["-h", d.sunucu, "-p", String(d.port), "-U", d.kullanici, "-F", "c", "-f", filePath, d.veritabani], { env: { ...process.env, PGPASSWORD: d.sifre ?? "" } }, (hata, _o, err) => {
-    if (hata) dialog.showErrorBox("Yedek alınamadı", `${err || hata.message}\n\nPostgreSQL araçları (pg_dump) kurulu olmalı.`);
-    else dialog.showMessageBox(pencere, { type: "info", message: "Yedek alındı.", detail: filePath });
-  });
+  try {
+    await yedek.yedekle(a.veritabani, filePath);
+    kutu({ type: "info", message: "Yedek alındı ve doğrulandı.", detail: filePath });
+  } catch (e) {
+    dialog.showErrorBox("Yedek alınamadı", e.message);
+  }
+}
+
+/** Yedeği yeni bir veritabanına açıp ona geçer; şimdiki veritabanı olduğu gibi kalır */
+async function geriYukle() {
+  const a = ayarOku();
+  if (a?.mod !== "sunucu" || yedekSuruyor) return;
+  const sec = await dialog.showOpenDialog(pencere, { title: "Geri yüklenecek yedeği seçin", defaultPath: yedekKlasoru(), properties: ["openFile"], filters: [{ name: "Kartepe ERP yedeği", extensions: ["backup"] }] });
+  if (sec.canceled || !sec.filePaths[0]) return;
+  const eski = a.veritabani.veritabani;
+  const onay = await kutu({ type: "warning", message: "Yedekteki verilere dönülsün mü?", detail: `${sec.filePaths[0]}\n\nProgram yedeğin alındığı andaki verilerle açılır; sonradan girilenler görünmez.\nŞimdiki veriler silinmez, "${eski}" veritabanında durur.`, buttons: ["Vazgeç", "Geri yükle"], defaultId: 0, cancelId: 0, noLink: true });
+  if (onay.response !== 1) return;
+  yedekSuruyor = true;
+  try {
+    pencere?.setProgressBar(2);
+    const yeni = await yedek.geriYukle(a.veritabani, sec.filePaths[0]);
+    gunluk("Geri yüklendi:", sec.filePaths[0], "->", yeni, "(önceki:", `${eski})`);
+    if (await yenidenBaslat({ ...a, veritabani: { ...a.veritabani, veritabani: yeni } })) kutu({ type: "info", message: "Yedek geri yüklendi.", detail: `Önceki verilere dönmek için Dosya > Bağlantı ayarları'nda veritabanı adına "${eski}" yazın.` });
+  } catch (e) {
+    gunluk("Geri yükleme hatası:", e.message);
+    dialog.showErrorBox("Geri yüklenemedi", `${e.message}\n\nVerilerinizde değişiklik yapılmadı.`);
+  } finally {
+    pencere?.setProgressBar(-1);
+    yedekSuruyor = false;
+  }
 }
 
 function anaPencere(url) {
   adres = url;
   pencere = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: "Kartepe ERP", show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true } });
-  pencere.once("ready-to-show", () => { pencere.maximize(); pencere.show(); });
+  pencere.once("ready-to-show", () => {
+    if (ACILISTA && !ilkGosterildi) pencere.minimize(); else { pencere.maximize(); pencere.show(); }
+    ilkGosterildi = true;
+  });
+  // küçültülmüş açıldıysa ilk büyütmede tam ekran genişliğine gelsin
+  if (ACILISTA && !ilkGosterildi) pencere.once("restore", () => pencere?.maximize());
   const koken = new URL(url).origin;
   // aynı uygulamanın sayfaları (yazdırma, belge) yeni pencerede; dış bağlantılar (WhatsApp, e-posta) varsayılan tarayıcıda
   pencere.webContents.setWindowOpenHandler(({ url: u }) => {
@@ -198,18 +354,42 @@ function kurulumAc(ayarlardan = false) {
   kurulum.loadFile(path.join(__dirname, "kurulum.html"));
 }
 
+/** Açılırsa true döner; hata kullanıcıya burada gösterilir */
 async function basla() {
   const a = ayarOku();
   if (!a) return kurulumAc();
   try {
     const url = a.mod === "istemci" ? `http://${a.sunucuAdresi}:${a.sunucuPortu || 3000}` : await sunucuyuBaslat(a);
     if (a.mod === "istemci") await bekle(`${url}/giris`, 15_000).catch(() => { throw new Error(`Sunucuya ulaşılamadı: ${url}. Sunucu bilgisayarda Kartepe ERP açık mı?`); });
+    if (!url) return; // güncelleme öncesi yedek alınamadı, çıkılıyor
+    // ana bilgisayarda ilk seferde kendiliğinden açılma kurulur; menüden kapatılırsa bir daha açılmaz
+    if (a.mod === "sunucu" && bakimOku().otoBaslat === undefined) otoBaslatAyarla(true);
     menuKur();
     anaPencere(url);
+    if (a.mod === "sunucu") yedekZamanla(); else clearInterval(yedekSayaci);
+    return true;
   } catch (e) {
     gunluk("Başlatma hatası:", e.stack || e.message);
     const r = await dialog.showMessageBox({ type: "error", title: "Kartepe ERP başlatılamadı", message: e.message, buttons: ["Bağlantı ayarları", "Çıkış"], defaultId: 0 });
     if (r.response === 0) kurulumAc(); else app.quit();
+  }
+}
+
+/** Ayarı kaydeder, sunucuyu ve pencereleri yeni ayarla baştan açar */
+async function yenidenBaslat(a) {
+  ayarYaz(a);
+  yenidenBasliyor = true;
+  try {
+    if (sunucu) {
+      const kapandi = new Promise((c) => sunucu.once("exit", c));
+      sunucu.kill();
+      await Promise.race([kapandi, new Promise((c) => setTimeout(c, 5000))]); // port boşalmadan yenisi açılamaz
+    }
+    if (pencere) { pencere.destroy(); pencere = null; }
+    kurulum?.destroy();
+    return await basla();
+  } finally {
+    yenidenBasliyor = false;
   }
 }
 
@@ -231,29 +411,20 @@ ipcMain.handle("ayar:sina", async (_e, a) => {
   }
   const eski = ayarOku();
   const db = { ...a.veritabani, sifre: a.veritabani.sifre || eski?.veritabani?.sifre || "" };
-  const r = await vt.sina(db);
+  const r = await vtHazirla(db, 8000);
   if (!r.ok) return { ok: false, mesaj: r.hata };
   return { ok: true, mesaj: r.yok ? "PostgreSQL'e bağlanıldı. Veritabanı yok, kaydedince açılacak." : r.bos ? "Bağlanıldı. Veritabanı boş, kaydedince kurulacak." : r.yoneticiYok ? "Bağlanıldı. Veritabanında yönetici yok: aşağıda oluşturun." : "Bağlanıldı. Kayıtlı veritabanı bulundu.", bos: !!(r.yok || r.bos || r.yoneticiYok) };
 });
 ipcMain.handle("ayar:kaydet", async (_e, a) => {
   const eski = ayarOku();
   if (a.mod === "sunucu" && !a.veritabani.sifre) a.veritabani.sifre = eski?.veritabani?.sifre ?? "";
-  ayarYaz(a);
-  yenidenBasliyor = true;
-  try {
-    if (sunucu) { sunucu.kill(); sunucu = null; }
-    if (pencere) { pencere.destroy(); pencere = null; }
-    kurulum?.destroy();
-    await basla();
-  } finally {
-    yenidenBasliyor = false;
-  }
+  await yenidenBaslat(a);
   return { ok: true };
 });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", () => { const w = pencere ?? kurulum; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  app.on("second-instance", () => { const w = pencere ?? kurulum; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
   app.whenReady().then(() => { menuKur(); basla(); });
   app.on("window-all-closed", () => { if (!kurulum && !yenidenBasliyor) app.quit(); });
   app.on("before-quit", () => { if (sunucu) sunucu.kill(); });
