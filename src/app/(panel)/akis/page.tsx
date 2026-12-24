@@ -13,7 +13,7 @@ import { yetkiVar } from "@/lib/yetki";
 
 export const metadata = { title: "İş akışı" };
 
-type Satir = { g: Awaited<ReturnType<typeof surecGorunumleri>>[number]; is: string; renk: string; dugme: { href: string; ad: string } | null };
+type Satir = { g: Awaited<ReturnType<typeof surecGorunumleri>>[number]; is: string; bekler?: string; renk: string; dugme: { href: string; ad: string } | null };
 
 export default async function Akis({ searchParams }: { searchParams: Promise<{ q?: string; satici?: string; asama?: string; durum?: string }> }) {
   const k = await yetkiIste("akis");
@@ -46,13 +46,14 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
     const s = g.surec;
     const { simdi, bekleyen: bekler } = isDurumu(k, g);
     const dugme = simdi ? adimBaglantisi(k, s, simdi) : null;
+    const beklenen = bekler.length ? beklemeAdi(bekler) : undefined; // satıcının kendi işi olsa da sıranın kimde olduğu görünür
     const gec = s.sonrakiTarih ? Math.round((bugun.getTime() - s.sonrakiTarih.getTime()) / 86_400_000) : null;
     const duran = gunFarki(s.guncelleme, new Date());
     // faturayı kesecek kişi, satıcının eksik işi ya da hatırlatması olsa da bekleyen her faturayı burada görür
     const faturaAdimi = g.satis ? g.akis.asamalar.flatMap((a) => a.adimlar).find((x) => x.tur === "FATURA" && !x.tamam) : undefined;
     if (faturaAdimi && adimYapabilir(k, s, faturaAdimi)) fatura.push({ g, dugme: adimBaglantisi(k, s, faturaAdimi), renk: "", is: isAdi(faturaAdimi) });
-    else if (gec !== null && gec >= 0) gunu.push({ g, gec, dugme, renk: gec > 0 ? "text-red-700" : "text-amber-700", is: `${gec > 0 ? `${gec} gün gecikti` : "Bugün"}: ${s.sonrakiNot ?? "müşteri aranacak"}` });
-    else if (simdi) sirada.push({ g, dugme, renk: "", is: `${isAdi(simdi)}${gec !== null ? ` · ${tarih(s.sonrakiTarih)} ${s.sonrakiNot ?? "aranacak"}` : duran >= ayar.hareketsizGun ? ` · ${duran} gündür işlem yok` : ""}` });
+    else if (gec !== null && gec >= 0) gunu.push({ g, gec, dugme, bekler: beklenen, renk: gec > 0 ? "text-red-700" : "text-amber-700", is: `${gec > 0 ? `${gec} gün gecikti` : "Bugün"}: ${s.sonrakiNot ?? "müşteri aranacak"}` });
+    else if (simdi) sirada.push({ g, dugme, bekler: beklenen, renk: "", is: `${isAdi(simdi)}${gec !== null ? ` · ${tarih(s.sonrakiTarih)} ${s.sonrakiNot ?? "aranacak"}` : duran >= ayar.hareketsizGun ? ` · ${duran} gündür işlem yok` : ""}` });
     else if (bekler.length) bekleyen.push({ g, dugme: null, renk: "text-zinc-500", is: beklemeAdi(bekler) });
     else sirada.push({ g, dugme: null, renk: "text-green-700", is: "Bütün işler bitti, kapatılabilir" });
   }
@@ -64,7 +65,7 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
     <section aria-label={baslik} className="mb-5">
       <h2 className="mb-2 text-sm font-semibold">{baslik} <span className="font-normal text-zinc-500">{satirlar.length}{aciklama && ` · ${aciklama}`}</span></h2>
       <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white">
-        {satirlar.map(({ g, is, renk, dugme }) => {
+        {satirlar.map(({ g, is, bekler, renk, dugme }) => {
           const s = g.surec;
           return (
             <li key={s.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-zinc-50 md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_6rem_12rem]">
@@ -72,7 +73,7 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
                 <Link href={`/akis/${s.id}`} className="block truncate font-medium after:absolute after:inset-0">{s.cari?.unvan ?? s.musteriAd}</Link>
                 <p className="truncate text-xs text-zinc-500">{[s.telefon && telefonGoster(s.telefon), s.ilgi, tumu && (s.satici?.adSoyad ?? "satıcı yok")].filter(Boolean).join(" · ")}</p>
               </div>
-              <p className={`w-full text-sm md:w-auto ${renk}`}>{is}</p>
+              <div className="w-full text-sm md:w-auto"><p className={renk}>{is}</p>{bekler && <p className="text-xs text-zinc-500">{bekler}</p>}</div>
               <span><Etiket renk="gri">{g.akis.asamalar[g.akis.sira]?.ad ?? "-"}</Etiket></span>
               <span className="ml-auto">{dugme && <BaglantiButon href={dugme.href} className="relative z-10 border border-zinc-300 !bg-white !py-1.5 !text-zinc-800 hover:!bg-zinc-100">{dugme.ad}</BaglantiButon>}</span>
             </li>

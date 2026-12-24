@@ -58,9 +58,7 @@ export async function alisFaturasiIptal(id: number, neden: string): Promise<{ ha
 export async function iadeFaturaNoYaz(id: number, f: FormData) {
   const k = await yetkiIste("alis.iade");
   const faturaNo = faturaNoOku(f);
-  // programdan kesilen faturanın numarası elle değiştirilemez
-  const r = await db.alisIade.updateMany({ where: { id, iptalZamani: null, eBelgeler: { none: { kilit: { not: null } } } }, data: { faturaNo } });
-  if (!r.count) return;
+  await db.alisIade.updateMany({ where: { id, iptalZamani: null }, data: { faturaNo } });
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "AlisIade", kayitId: String(id), detay: { faturaNo } } });
   revalidatePath(`/stok/alis-iade/${id}`);
 }

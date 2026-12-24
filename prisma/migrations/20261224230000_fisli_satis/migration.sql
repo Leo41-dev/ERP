@@ -1,3 +1,2 @@
--- KDV'li fişi (yazarkasa / POS fişi) verilmiş satış: fatura kesilmez, kaydı fişiyle durur
-ALTER TABLE "Satis" ADD COLUMN "fisNo" TEXT,
-ADD COLUMN "fisTarihi" DATE;
+-- Belgesi KDV'li fiş olan satış (yalnız kayıt için; fatura kesilmez)
+ALTER TABLE "Satis" ADD COLUMN "fisTarihi" DATE;

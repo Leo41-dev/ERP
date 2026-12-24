@@ -72,7 +72,7 @@ export function IadeFormu({ eylem, kalemler, alinan, acik, tescilli, hesaplar }:
           <Alan etiket="İade tutarı (kesinti varsa düşürün)" hata={h.tutar}><Girdi name="tutar" inputMode="decimal" placeholder={virgul(hesap)} value={tutarElle} onChange={(e) => setTutarElle(e.target.value)} /></Alan>
           <Alan etiket="İade faturası no (varsa)"><Girdi name="faturaNo" className="uppercase" /></Alan>
         </div>
-        <p className="mt-2 text-xs text-zinc-500">İade tutarı müşterinin cari hesabına alacak yazılır. İadenin belgesini siz fatura olarak kesmezsiniz: müşteri vergi mükellefiyse iade faturasını o keser, numarasını buraya yazın; bireysel müşteriye gider pusulası düzenlenir.</p>
+        <p className="mt-2 text-xs text-zinc-500">İade tutarı müşterinin cari hesabına alacak yazılır.</p>
       </Kart>
 
       <Kart baslik="Müşteriye geri ödeme" sag={<span className="text-sm text-zinc-600">{tl(geriToplam)} · alınan {tl(alinan)}</span>}>

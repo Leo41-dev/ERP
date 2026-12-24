@@ -26,30 +26,8 @@ export async function efaturaBaglantiKaydet(_: AyarDurum, f: FormData): Promise<
   const ayni = eski.saglayici === saglayici && eski.ortam === ortam && eski.kullanici === kullanici;
   const yeniSifre = sifre || (ayni ? eski.sifre : "");
   if (saglayici !== "YOK" && (ortam === "CANLI" || kullanici) && (!kullanici || !yeniSifre)) return { hata: "Web servis kullanıcı adı ve şifresi yazılmalı." };
-  // hesap değişince gerçek gönderim kapanır, yeniden bilerek açılması gerekir
-  await yaz(k.kullaniciAdi, { saglayici, ortam, kullanici, sifre: gizle(yeniSifre), ...(ayni ? {} : { gonderimAcik: "HAYIR" }) });
+  await yaz(k.kullaniciAdi, { saglayici, ortam, kullanici, sifre: gizle(yeniSifre) });
   return { tamam: "Kaydedildi." };
-}
-
-/** Gerçek fatura gönderimini açar ya da kapatır. Açmayı yalnız yönetici, bağlantı çalışırken ve bilerek yapar. */
-export async function gonderimAyarla(ac: boolean, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("ayarlar");
-  if (!ac) {
-    await yaz(k.kullaniciAdi, { gonderimAcik: "HAYIR" });
-    return { tamam: "Gerçek fatura gönderimi kapatıldı." };
-  }
-  if (k.rol !== "YONETICI") return { hata: "Gerçek fatura gönderimini yalnız yönetici açabilir." };
-  if (f.get("onay") !== "on") return { hata: "Açmak için kutuyu işaretleyin." };
-  const { baglanti: b } = await efaturaAyarlari();
-  if (b.saglayici === "YOK" || b.ortam !== "CANLI") return { hata: "Önce canlı bağlantıyı kaydedin." };
-  try {
-    const h = await saglayiciAc(b)!.hesapBilgisi();
-    if (h.vkn && !(await db.firma.count({ where: { vkn: h.vkn, aktif: true } }))) return { hata: `Bağlı hesap ${h.unvan} (${h.vkn}); programda bu VKN'li firma yok (Ayarlar → Genel).` };
-  } catch (e) {
-    return { hata: (e as Error).message };
-  }
-  await yaz(k.kullaniciAdi, { gonderimAcik: "EVET" });
-  return { tamam: "Gerçek fatura gönderimi açıldı." };
 }
 
 export async function efaturaBilgiKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {

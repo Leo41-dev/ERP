@@ -85,8 +85,6 @@ export async function alisIadeIptalEt(tx: Tx, id: number, neden: string, k: K) {
   const on = await tx.alisIade.findUnique({ where: { id }, select: { stokGirisId: true } });
   if (!on) throw new KabulHatasi("İade bulunamadı.");
   await girisKilitle(tx, on.stokGirisId);
-  await tx.$queryRaw`SELECT 1 FROM "AlisIade" WHERE "id" = ${id} FOR UPDATE`; // iade faturası aynı anda kesilmesin
-  if (await tx.eBelge.count({ where: { alisIadeId: id, kilit: { not: null } } })) throw new KabulHatasi("Bu iadenin e-faturası kesilmiş. Önce faturayı iptal edin.");
   const x = await tx.alisIade.findUniqueOrThrow({ where: { id }, include: { stokGiris: { select: { tedarikciId: true } }, hareketler: true } });
   if (x.iptalZamani) throw new KabulHatasi("Bu iade zaten iptal edilmiş.");
   await tx.alisIade.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });

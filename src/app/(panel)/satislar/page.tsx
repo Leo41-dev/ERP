@@ -2,8 +2,6 @@ import Link from "next/link";
 import type { Prisma, SatisDurum, SatisTur } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarih, tl } from "@/lib/bicim";
-import { DurumTazele } from "@/components/FaturaKes";
-import { SORUNLU } from "@/lib/efatura/durum";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { satisSuzgeci, yetkiVar } from "@/lib/yetki";
@@ -29,7 +27,6 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
             { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } },
             { kalemler: { some: { arac: { sase: { contains: q.toUpperCase() } } } } },
             { faturaNo: { contains: q.toUpperCase() } },
-            { fisNo: { contains: q.toLocaleUpperCase("tr-TR") } },
             { kalemler: { some: { aciklama: { contains: q.toLocaleUpperCase("tr-TR") } } } },
           ],
         }
@@ -37,17 +34,16 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
     ...satisSuzgeci(k), // en sonda: adresteki süzgeçler yetki sınırını aşamaz
   };
   const tutar = yetkiVar(k, "satis.gor");
-  const sorunlu = yetkiVar(k, "satis.fatura") ? await db.eBelge.count({ where: { kilit: { not: null }, durum: { in: SORUNLU } } }) : 0;
   const satislar = await db.satis.findMany({
     where,
     orderBy: { formNo: "desc" },
     take: 100,
-    include: { cari: true, satici: true, kalemler: { include: { arac: true } } },
+    include: { cari: true, satici: true, kalemler: { include: { arac: true } }, tahsilatlar: { where: { iptalZamani: null }, select: { yontem: true, tutar: true } } },
   });
   // fatura kesilecekler: fişi zaten verilmiş satışlar topluca listeden çıkarılabilir
   const toplu = p.durum === "KAYITLI" && yetkiVar(k, "satis.fatura") && satislar.length > 0;
   const sinir = toplu ? await fisSiniri() : null;
-  const uygun = new Set(toplu ? satislar.filter((s) => !fisEngeli({ aracli: s.kalemler.some((x) => x.aracId), vkn: s.cari.vkn, tutar: Number(s.genelToplam), sinir })).map((s) => s.id) : []);
+  const uygun = new Set(toplu ? satislar.filter((s) => !fisEngeli({ aracli: s.kalemler.some((x) => x.aracId), vkn: s.cari.vkn, tutar: Number(s.genelToplam), sinir, odemeler: s.tahsilatlar.map((t) => ({ yontem: t.yontem, tutar: Number(t.tutar) })) })).map((s) => s.id) : []);
   return (
     <>
       <SayfaBaslik baslik={!tutar ? "Araç teslimleri" : yetkiVar(k, "satis.tumu") ? "Satışlar" : "Satışlarım"} sag={
@@ -59,10 +55,8 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
           )
         }
       />
-      {yetkiVar(k, "satis.fatura") && <DurumTazele />}
-      {sorunlu > 0 && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{sorunlu} e-faturanın sonucuyla ilgilenmeniz gerekiyor. <Link href="/efatura/giden?durum=SORUNLU" className="underline">Göster</Link></p>}
       <form className="mb-4 grid gap-2 md:grid-cols-4">
-        <Girdi name="q" defaultValue={q} placeholder="Form no, müşteri, şase, ürün, fatura veya fiş no" className="md:col-span-2" />
+        <Girdi name="q" defaultValue={q} placeholder="Form no, müşteri, şase, ürün, veya fatura no" className="md:col-span-2" />
         {tutar && <Secim name="tur" defaultValue={p.tur ?? ""}>
           <option value="">Tüm satışlar</option>
           <option value="ARAC">Araçlı satışlar</option>

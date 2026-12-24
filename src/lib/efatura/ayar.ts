@@ -22,8 +22,6 @@ export type Baglanti = {
   ortam: Ortam;
   kullanici: string;
   sifre: string;
-  /** Gerçek fatura gönderimi: yalnız yöneticinin bilerek açmasıyla true olur, bağlantı değişince kapanır */
-  gonderimAcik: boolean;
 };
 
 export const AYAR_ANAHTARLARI = Object.keys(EFATURA_AYAR_VARSAYILAN) as (keyof EfaturaAyarlari)[];
@@ -40,13 +38,9 @@ export async function efaturaAyarlari(): Promise<{ ayar: EfaturaAyarlari; baglan
     ortam: m.get("ortam") === "CANLI" ? "CANLI" : "TEST",
     kullanici: m.get("kullanici") ?? "",
     sifre: coz(m.get("sifre") ?? ""),
-    gonderimAcik: m.get("ortam") === "CANLI" && m.get("gonderimAcik") === "EVET",
   };
   return { ayar, baglanti };
 }
-
-/** Gerçek fatura kesilebilir mi */
-export const gonderimAcikMi = (b: Baglanti) => b.saglayici !== "YOK" && b.ortam === "CANLI" && b.gonderimAcik;
 
 /** Ayarlardaki entegratör; bağlı değilse null. Yeni entegratör SAGLAYICILAR'a ve buraya eklenir. */
 export function saglayiciAc(b: Baglanti): EBelgeSaglayici | null {

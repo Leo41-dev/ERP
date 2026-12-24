@@ -27,21 +27,6 @@ export function FaturaFormu({ eylem }: { eylem: Eylem }) {
   );
 }
 
-/** Satışın KDV'li fişi verildiyse: fatura kesilmez */
-export function FisFormu({ eylem, tarih }: { eylem: Eylem; tarih: string }) {
-  const [d, gonder, bekliyor] = useActionState(eylem, undefined);
-  return (
-    <form action={gonder} className="space-y-2">
-      <HataKutusu mesaj={d?.genel} />
-      <div className="grid grid-cols-2 gap-2">
-        <Alan etiket="Fiş tarihi"><Girdi name="fisTarihi" type="date" defaultValue={tarih} required /></Alan>
-        <Alan etiket="Fiş no (isteğe bağlı)"><Girdi name="fisNo" className="uppercase" /></Alan>
-      </div>
-      <Buton tur="ikincil" disabled={bekliyor}>KDV&apos;li fişi verildi, fatura kesilmeyecek</Buton>
-    </form>
-  );
-}
-
 export function TeslimKontrolFormu({ eylem, maddeler, kontrolEden }: { eylem: Eylem; maddeler: { id: number; ad: string; tamam: boolean }[]; kontrolEden: string }) {
   const [d, gonder, bekliyor] = useActionState(eylem, undefined);
   return (

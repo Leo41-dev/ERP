@@ -213,6 +213,7 @@ model Kullanici {
   hedefler     SatisHedefi[]
   servisler    ServisKaydi[] @relation("Teknisyen")
   surecler     Surec[]
+  bildirimler  Bildirim[]
 }
 
 model Oturum {
@@ -223,6 +224,19 @@ model Oturum {
   olusturma   DateTime  @default(now())
 
   @@index([kullaniciId])
+}
+
+/// Kişiye özel haber (ör. "faturası kesildi"). Okununca listeden kalkar; bekleyen işler buraya yazılmaz, kayıtlardan okunur (src/lib/isler.ts).
+model Bildirim {
+  id          Int       @id @default(autoincrement())
+  kullaniciId Int
+  kullanici   Kullanici @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  mesaj       String
+  href        String
+  zaman       DateTime  @default(now())
+  okundu      DateTime?
+
+  @@index([kullaniciId, okundu])
 }
 
 model Konum {
@@ -602,7 +616,6 @@ model AlisIade {
   kalemler       AlisIadeKalemi[]
   hareketler     StokHareketi[]
   cariHareketler CariHareket[]
-  eBelgeler      EBelge[]
 
   @@index([stokGirisId])
 }
@@ -801,7 +814,6 @@ model Satis {
   faturaNo        String?
   faturaTarihi    DateTime?      @db.Date
   eFaturaUuid     String?        @unique
-  fisNo           String? // yazarkasa / POS fişinin numarası
   fisTarihi       DateTime?      @db.Date // doluysa satışın belgesi KDV'li fiştir, fatura kesilmez (lib/satis/belge.ts)
   iptalNedeni     String?
   iptalEden       String?
@@ -815,7 +827,6 @@ model Satis {
   teslimKontrol   TeslimKontrol?
   teklif          Teklif?
   iadeler         Iade[]
-  eBelgeler       EBelge[]
   surecId         Int? // iş akışı süreci
   surec           Surec?         @relation(fields: [surecId], references: [id])
   servis          ServisKaydi?
@@ -1403,50 +1414,4 @@ model IzinKaydi {
   @@index([cariId, metinId])
   @@index([surecId, metinId])
   @@index([tur, zaman])
-}
-
-/// Entegratöre gönderilen gerçek e-Fatura / e-Arşiv belgeleri (test gönderimleri buraya yazılmaz)
-enum EBelgeDurum {
-  GONDERILIYOR // gönderim başladı, yanıt bekleniyor
-  BELIRSIZ // yanıt alınamadı; entegratörden sorulmadan yeniden kesilemez
-  BEKLIYOR // entegratör aldı, GİB'e iletecek
-  ILETILDI
-  KABUL
-  RED
-  HATA
-  IPTAL
-  GONDERILMEDI // entegratöre ulaşmadığı kesinleşti
-}
-
-model EBelge {
-  id          Int         @id @default(autoincrement())
-  // Kaydın geçerli belgesi: "SATIS-12" gibi. Benzersiz olduğu için aynı kayıttan aynı anda iki fatura kesilemez; belge düşünce boşalır.
-  kilit       String?     @unique
-  satisId     Int?
-  satis       Satis?      @relation(fields: [satisId], references: [id], onDelete: Restrict)
-  alisIadeId  Int?
-  alisIade    AlisIade?   @relation(fields: [alisIadeId], references: [id], onDelete: Restrict)
-  saglayici   String
-  uuid        String      @unique // ETTN; gönderimden önce yazılır
-  belgeNo     String? // GİB fatura numarası, entegratör verir
-  eArsiv      Boolean
-  tip         String // SATIS | TEVKIFAT | IADE
-  aliciUnvan  String
-  aliciNo     String?
-  tutar       Decimal     @db.Decimal(14, 2) // vergiler dahil
-  paraBirimi  ParaBirimi  @default(TRY)
-  xml         String // gönderilen belge, imzasız
-  durum       EBelgeDurum @default(GONDERILIYOR)
-  aciklama    String? // entegratörün son mesajı
-  gonderen    String
-  gonderim    DateTime    @default(now())
-  sonKontrol  DateTime?
-  iptalNedeni String?
-  iptalEden   String?
-  iptalZamani DateTime?
-
-  @@index([satisId])
-  @@index([alisIadeId])
-  @@index([durum])
-  @@index([gonderim])
 }

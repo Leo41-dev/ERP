@@ -1,9 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { FaturaBolumu } from "@/components/FaturaBolumu";
-import { db } from "@/lib/db";
-import { gonderimAcikMi } from "@/lib/efatura/ayar";
 import { tl, yuzde } from "@/lib/bicim";
 import { faturaHazirla } from "@/lib/efatura/kaynak";
 import { faturaToplamlari } from "@/lib/efatura/ubl";
@@ -18,9 +15,7 @@ export default async function EfaturaOnizleme({ params }: { params: Promise<{ id
   const id = Number((await params).id);
   const h = await faturaHazirla(id);
   if (!h) notFound();
-  const { girdi: g, uyarilar, dikkat, baglanti } = h;
-  const canli = baglanti.saglayici !== "YOK" && baglanti.ortam === "CANLI";
-  const kayitli = canli && (await db.satis.count({ where: { id, durum: "KAYITLI" } })) > 0;
+  const { girdi: g, uyarilar, baglanti } = h;
   const t = faturaToplamlari(g);
   const eArsiv = g.profil === "EARSIVFATURA";
   return (
@@ -42,7 +37,6 @@ export default async function EfaturaOnizleme({ params }: { params: Promise<{ id
           <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">{uyarilar.map((u) => <li key={u}>{u}</li>)}</ul>
         </Kart>
       )}
-      {dikkat.map((x) => <p key={x} className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{x}</p>)}
       <div className="mb-4 grid gap-4 md:grid-cols-2">
         {([["Satıcı", g.satici], ["Alıcı", g.alici]] as const).map(([ad, x]) => (
           <Kart key={ad} baslik={ad}>
@@ -73,14 +67,11 @@ export default async function EfaturaOnizleme({ params }: { params: Promise<{ id
             <dt className="font-medium">Ödenecek</dt><dd className="font-medium">{tl(t.odenecek)}</dd>
           </dl>
         </Kart>
-        <Kart baslik={canli ? "Fatura" : "Test gönderimi"}>
+        <Kart baslik="Test gönderimi">
           {baglanti.saglayici === "YOK" ? (
             <p className="text-sm text-zinc-600">Denemek için <Link href="/ayarlar/efatura" className="underline">Ayarlar → E-fatura</Link> sayfasından Uyumsoft&apos;u test ortamıyla seçin.</p>
-          ) : canli ? (
-            <>
-              {!gonderimAcikMi(baglanti) && <p className="mb-2 text-sm text-zinc-600">Gerçek fatura gönderimi kapalı. Yönetici Ayarlar → E-fatura sayfasından açabilir.</p>}
-              <FaturaBolumu kaynak={{ tur: "SATIS", id }} kesilebilir={kayitli} dugme="Fatura kes" />
-            </>
+          ) : baglanti.ortam === "CANLI" ? (
+            <p className="text-sm text-zinc-600">Canlı ortam seçili; gerçek fatura gönderimi henüz kapalı.</p>
           ) : (
             <TestFormu satisId={id} eylem={testGonder.bind(null, id)} />
           )}

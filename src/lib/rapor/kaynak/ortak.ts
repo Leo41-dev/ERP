@@ -12,7 +12,7 @@ export const GECERLI = ["KAYITLI", "FATURALANDI", "IADE"] as const;
 export const SATIS_TUR_AD = { ARAC: "Araç", HIZLI: "Parça ve hizmet", SERVIS: "Servis" } as const;
 /** Satışın belgesi: Evet (fatura), Fiş (KDV'li fişi verildi), Hayır (bekliyor) */
 export const satisBelgesi = (s: { faturaNo: string | null; fisTarihi: Date | null; durum: string }) => (s.fisTarihi ? "Fiş" : evet(!!s.faturaNo || s.durum === "FATURALANDI"));
-export const satisBelgeNo = (s: { faturaNo: string | null; fisTarihi: Date | null; fisNo: string | null }) => (s.fisTarihi ? `Fiş ${s.fisNo ?? ""}`.trim() : s.faturaNo);
+export const satisBelgeNo = (s: { faturaNo: string | null; fisTarihi: Date | null }) => (s.fisTarihi ? "Fiş" : s.faturaNo);
 export const evet = (b: boolean) => (b ? "Evet" : "Hayır");
 export const modelYaz = (m: { marka: { ad: string }; model: string; altModel: string } | null | undefined) => (m ? [m.marka.ad, m.model, m.altModel].filter(Boolean).join(" ") : "Modelsiz");
 export const MODEL = { include: { marka: { select: { ad: true } } } } as const;

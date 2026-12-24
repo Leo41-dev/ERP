@@ -15,10 +15,6 @@ export type GonderimGirdisi = {
   aliciEposta?: string | null; // e-Arşiv faturasının e-postayla iletileceği adres
 };
 export type GonderimSonucu = { uuid: string; belgeNo: string | null; durum: string; mesaj?: string };
-/** Sağlayıcının verdiği kesin olmayan sonuç: istek gitmiş ama yanıt alınamamış olabilir; fatura kesilmiş sayılıp entegratörden sorulmalıdır */
-export class BelirsizSonuc extends Error {}
-/** Entegratördeki kaydı: numarası ve son durumu */
-export type GonderilenBelge = BelgeDurumu & { belgeNo: string | null };
 export type BelgeDurumu = { durum: "BEKLIYOR" | "ILETILDI" | "KABUL" | "RED" | "HATA" | "IPTAL"; aciklama: string };
 export type GelenFatura = { uuid: string; belgeNo: string; gonderenVkn: string; gonderenUnvan: string; tarih: string; tutar: number | null; paraBirimi: string | null };
 
@@ -31,14 +27,8 @@ export interface EBelgeSaglayici {
   dogrula(xml: string): Promise<string[]>;
   /** Alıcı GİB'de e-Fatura mükellefi mi; değilse e-Arşiv kesilir */
   mukellefSorgula(vknTckn: string): Promise<MukellefBilgisi>;
-  /** Yanıt alınamazsa BelirsizSonuc fırlatır; başka her hata belgenin alınmadığı anlamına gelir. Aynı uuid ikinci kez kabul edilmez. */
   faturaGonder(g: GonderimGirdisi): Promise<GonderimSonucu>;
-  /** Gönderilmiş belgeyi uuid ile bulur; entegratörde yoksa null */
-  gonderilenBul(uuid: string): Promise<GonderilenBelge | null>;
-  /** Birden çok belgenin durumu; anahtar büyük harfli uuid, bulunamayan belge haritada olmaz */
-  durumlar(uuidler: string[]): Promise<Map<string, BelgeDurumu>>;
-  /** Yalnız e-Arşiv; entegratör iptal etmezse hata */
-  arsivIptal(uuid: string, tarih: Date): Promise<void>;
+  durumSorgula(uuid: string): Promise<BelgeDurumu>;
   pdfAl(uuid: string): Promise<Uint8Array>;
   /** Tedarikçilerden gelen faturalar (stok girişine düşer) */
   gelenFaturalar(baslangic: Date, bitis: Date): Promise<GelenFatura[]>;

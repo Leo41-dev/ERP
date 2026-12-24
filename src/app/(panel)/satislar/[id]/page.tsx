@@ -1,4 +1,3 @@
-import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,10 +10,8 @@ import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { iadeCariTutari, satisKalani } from "@/lib/satis/iade";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
-import { fisEngeli } from "@/lib/satis/belge";
-import { fisSiniri } from "@/lib/satis/fatura";
-import { faturaIsle, fisGeriAl, fisIsle, satisIptal, teslimKontrolKaydet } from "../eylem";
-import { FaturaFormu, FisFormu, IptalFormu, TeslimKontrolFormu } from "./Islemler";
+import { faturaIsle, fisGeriAl, satisIptal, teslimKontrolKaydet } from "../eylem";
+import { FaturaFormu, IptalFormu, TeslimKontrolFormu } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { BelgeZinciri } from "@/components/BelgeZinciri";
 
@@ -82,9 +79,6 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
     : [];
   const bilinen = karlar.filter((x) => x !== null);
   const kayitli = s.durum === "KAYITLI";
-  const eFatura = await db.eBelge.findFirst({ where: { satisId: s.id }, orderBy: { id: "desc" }, select: { id: true, belgeNo: true, kilit: true } });
-  const fisUygun = kayitli && yetkiVar(k, "satis.fatura", "satis.arac", "satis.hizli")
-    && !fisEngeli({ aracli: s.kalemler.some((x) => x.aracId), vkn: s.cari.vkn, tutar: Number(s.genelToplam), sinir: await fisSiniri() });
   const sase = s.kalemler.some((x) => x.arac);
   return (
     <>
@@ -105,7 +99,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           ...(s.servis ? [{ ad: "Servis", deger: belgeNoGoster(s.servis.belgeNo, s.servis.servisNo), href: `/servis/${s.servis.id}` }] : []),
           ...(s.tur === "ARAC" || s.teklif ? [{ ad: "Teklif", deger: s.teklif ? belgeNoGoster(s.teklif.belgeNo, s.teklif.teklifNo) : "yok", href: s.teklif ? `/teklifler/${s.teklif.id}` : undefined, bos: !s.teklif }] : []),
           { ad: "Satış", deger: belgeNoGoster(s.belgeNo, s.formNo) },
-          s.fisTarihi ? { ad: "Fiş", deger: s.fisNo ?? tarih(s.fisTarihi) } : { ad: "Fatura", deger: s.faturaNo ?? (s.durum === "FATURALANDI" ? "kesildi" : "kesilmedi"), bos: !s.faturaNo && s.durum !== "FATURALANDI" },
+          s.fisTarihi ? { ad: "Fiş", deger: tarih(s.fisTarihi) } : { ad: "Fatura", deger: s.faturaNo ?? (s.durum === "FATURALANDI" ? "kesildi" : "kesilmedi"), bos: !s.faturaNo && s.durum !== "FATURALANDI" },
           (() => {
             const g = s.tahsilatlar.filter((x) => !x.iptalZamani);
             return { ad: "Tahsilat", deger: g.length ? `${g.length} makbuz · ${tl(tahsil)}` : "yok", href: g.length ? `/yazdir/makbuz?id=${g.map((x) => x.id).join(",")}` : undefined, bos: !g.length, yeniSekme: true };
@@ -143,26 +137,21 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
             {iadeToplam > 0 && (<><dt className="text-zinc-500">İade</dt><dd>−{tl(iadeToplam)}</dd></>)}
             {bilinen.length > 0 && (<><dt className="text-zinc-500">Kâr{bilinen.length < karlar.length && <span className="block text-xs">maliyeti bilinen satırlar</span>}</dt><dd>{tl(bilinen.reduce((t, x) => t + x, 0))}</dd></>)}
           </dl>
-          {s.faturaNo && <p className="mt-2 text-xs text-zinc-500">Fatura {s.faturaNo} · {tarih(s.faturaTarihi)}{eFatura?.kilit && eFatura.belgeNo && <> · <a href={`/efatura/giden/${eFatura.id}/pdf`} target="_blank" className="underline">görüntüsü</a></>}</p>}
+          {s.faturaNo && <p className="mt-2 text-xs text-zinc-500">Fatura {s.faturaNo} · {tarih(s.faturaTarihi)}</p>}
         </Kart>
         {s.fisTarihi && (
           <Kart baslik="KDV'li fiş">
-            <p className="text-sm">{tarih(s.fisTarihi)}{s.fisNo ? ` · fiş no ${s.fisNo}` : ""}</p>
-            <p className="mt-1 text-xs text-zinc-500">Fişi verildiği için fatura kesilmez.</p>
+            <p className="text-sm">{tarih(s.fisTarihi)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Tamamı kartla ödendi, KDV&apos;li fişi verildi. Fatura kesilmez.</p>
             {yetkiVar(k, "satis.fatura") && !s.iadeler.length && s.durum === "FATURALANDI" && (
               <div className="mt-2"><NedenPenceresi baslik="Fiş kaydını kaldır" dugme="Fiş kaydını kaldır" aciklama="Yanlış işaretlendiyse ya da müşteri sonradan fatura istediyse kullanın. Satış yeniden Fatura kesilecekler listesine düşer. Verilmiş fişin ne yapılacağını mali müşavirinize sorun; aynı satış iki kez vergilenmesin." eylem={fisGeriAl.bind(null, s.id)} bitti="Fiş kaydı kaldırıldı; satış fatura bekliyor." /></div>
             )}
           </Kart>
         )}
-        {yetkiVar(k, "satis.fatura") && (kayitli || eFatura) && (
-          <Kart baslik="Fatura" sag={kayitli && <Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}>
-            <FaturaBolumu kaynak={{ tur: "SATIS", id: s.id }} kesilebilir={kayitli} dugme="Fatura kes"><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></FaturaBolumu>
-          </Kart>
-        )}
         {kayitli && (
           <>
-            {!yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura"><p className="text-sm text-zinc-600">Faturası henüz kesilmedi. Faturayı yalnız fatura kesme yetkisi olan kişi keser.</p></Kart>}
-            {fisUygun && <Kart baslik="Fişi verildiyse"><FisFormu eylem={fisIsle.bind(null, s.id)} tarih={new Date(s.tarih.getTime() + 3 * 3_600_000).toISOString().slice(0, 10)} /></Kart>}
+            {yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura" sag={<Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></Kart>}
+            {!yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura"><p className="text-sm text-zinc-600">Muhasebeden fatura bekleniyor. Kesilince satışın sahibine haber verilir.</p></Kart>}
             {yetkiVar(k, "satis.iptal") && !s.iadeler.length && <Kart baslik="İptal"><IptalFormu eylem={satisIptal.bind(null, s.id)} /></Kart>}
           </>
         )}

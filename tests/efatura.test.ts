@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { XMLParser } from "fast-xml-parser";
 import { faturaOku } from "../src/lib/fatura/oku";
-import { alisIadesinden, EFATURA_AYAR_VARSAYILAN, satistanFatura, testIcinMaskele, type AlisIadeKaynagi, type SatisKaynagi } from "../src/lib/efatura/satistan";
-import { bulunamayan, dusurmeYolu, sonucSorulabilir } from "../src/lib/efatura/durum";
-import { BelirsizSonuc } from "../src/lib/efatura/saglayici";
+import { EFATURA_AYAR_VARSAYILAN, satistanFatura, testIcinMaskele, type SatisKaynagi } from "../src/lib/efatura/satistan";
 import { UyumsoftSaglayici } from "../src/lib/efatura/uyumsoft";
 import { adSoyadAyir, faturaDenetle, faturaToplamlari, faturaXml, gibFaturaNo } from "../src/lib/efatura/ubl";
 
@@ -112,38 +110,10 @@ describe("e-fatura: satıştan UBL-TR", () => {
     expect(metin).toContain("ETTN");
     expect(metin).toContain("VKN/TCKN");
     expect(metin).toContain("il ve ilçesi");
-    expect(metin).toContain("Araç faturasında alıcının TCKN");
+    expect(metin).toContain("11111111111");
     expect(metin).toContain("Alıcının ili");
     expect(metin).toContain("GİB vergi kodu eksik");
     expect(metin).toContain("Varsayılan firma");
-  });
-
-  it("kimliksiz perakende alıcı engel değil, onay ister; araçta engeldir", () => {
-    const k = aracSatisi(1200);
-    k.cari = { ...bireysel, unvan: "PERAKENDE MÜŞTERİ", tckn: null, il: null, ilce: null, acikAdres: null };
-    const arac = satistanFatura(k, ayar, { uuid: UUID, aliciMukellef: false });
-    expect(arac.uyarilar).toHaveLength(2);
-    expect(arac.dikkat).toEqual([]);
-    k.kalemler = [{ aciklama: "Eldiven", miktar: 1, tutar: 1200, kdvOrani: 0.2, otvOrani: 0, vergiler: [] }];
-    const parca = satistanFatura(k, ayar, { uuid: UUID, aliciMukellef: false });
-    expect(parca.uyarilar).toEqual([]);
-    expect(parca.dikkat.join()).toContain("11111111111");
-  });
-
-  it("tedarikçiye iade: temel senaryoda IADE tipi ve iade edilen faturanın numarası", () => {
-    const kaynak: AlisIadeKaynagi = {
-      belgeNo: "AIF2026000000001", genelToplam: 1200, alisFaturasi: { no: "TED2026000000007", tarih: new Date(2026, 11, 1) }, firma,
-      cari: { ...bireysel, unvan: "TEDARİKÇİ A.Ş.", tckn: null, vkn: "9876543210" },
-      kalemler: [{ aciklama: "Balata", urunKodu: "BLT-1", miktar: 4, tutar: 1000, kdvOrani: 0.2 }],
-    };
-    const { girdi, uyarilar } = alisIadesinden(kaynak, { ...ayar, senaryo: "TICARIFATURA" }, { uuid: UUID, aliciMukellef: true, tarih: new Date() });
-    expect(uyarilar).toEqual([]);
-    expect([girdi.profil, girdi.tip]).toEqual(["TEMELFATURA", "IADE"]);
-    expect(xmlOku(faturaXml(girdi)).BillingReference.InvoiceDocumentReference).toMatchObject({ ID: "TED2026000000007", IssueDate: "2026-12-01", DocumentTypeCode: "IADE" });
-    const nosuz = alisIadesinden({ ...kaynak, alisFaturasi: { no: null, tarih: new Date() } }, ayar, { uuid: UUID, aliciMukellef: true, tarih: new Date() });
-    expect(nosuz.uyarilar.join()).toContain("iade edilen faturanın numarası");
-    const eksik = alisIadesinden({ ...kaynak, alisFaturasi: { no: "A-123", tarih: new Date() }, cari: { ...kaynak.cari, vkn: null } }, ayar, { uuid: UUID, aliciMukellef: false, tarih: new Date() });
-    expect(eksik.uyarilar.join()).toMatch(/tedarikçinin VKN.*16 haneli/);
   });
 
   it("KDV sıfır satırda istisna kodu yazılır", () => {
@@ -211,46 +181,5 @@ describe("Uyumsoft bağlantısı", () => {
     const xml = faturaXml(m);
     for (const gizli of ["Ayşe", "Kaya", "Cumhuriyet", "5321234567", "LCELDTZ48T6000123", "191R123456", "ÖRNEK MOTORLU", "1234567890", "STS2026000042"]) expect(xml).not.toContain(gizli);
     expect(faturaToplamlari(m)).toEqual(faturaToplamlari(girdi));
-  });
-});
-
-describe("gönderim sonucu ve iptal", () => {
-  const zarf = (islem: string, nitelik: string, ic = "") => `<s:Envelope xmlns:s="x"><s:Body><${islem}Response><${islem}Result ${nitelik}>${ic}</${islem}Result></${islem}Response></s:Body></s:Envelope>`;
-  const ac = (f: () => Promise<Response>) => new UyumsoftSaglayici({ ortam: "CANLI", kullanici: "a", sifre: "b", fetch: f as unknown as typeof fetch });
-  const xml = '<Invoice xmlns="u"><cbc:ID>1</cbc:ID></Invoice>';
-  const hata = (f: () => Promise<Response>) => ac(f).faturaGonder({ xml, uuid: UUID, eArsiv: true }).then(() => null, (e: Error) => e);
-  const agHatasi = (code: string) => async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code } }); };
-
-  it("yanıt alınamadıysa belirsiz, karşıya ulaşmadıysa ya da reddedildiyse kesin hatadır", async () => {
-    expect(await hata(agHatasi("ENOTFOUND"))).not.toBeInstanceOf(BelirsizSonuc);
-    expect(await hata(agHatasi("ECONNRESET"))).toBeInstanceOf(BelirsizSonuc);
-    expect(await hata(async () => { throw new DOMException("zaman aşımı", "TimeoutError"); })).toBeInstanceOf(BelirsizSonuc);
-    expect(await hata(async () => new Response("Bad gateway", { status: 502 }))).toBeInstanceOf(BelirsizSonuc);
-    expect(await hata(async () => new Response(zarf("SendInvoice", 'IsSucceded="true"')))).toBeInstanceOf(BelirsizSonuc);
-    const red = await hata(async () => new Response(zarf("SendInvoice", 'IsSucceded="false" Message="Kontör yok"')));
-    expect(red).toBeInstanceOf(Error);
-    expect(red).not.toBeInstanceOf(BelirsizSonuc);
-  });
-
-  it("belge yalnız kendi ETTN'siyle bulunur", async () => {
-    const liste = (uuid: string) => ac(async () => new Response(zarf("GetOutboxInvoiceList", 'IsSucceded="true"', `<Value><Items><InvoiceId>KRT2026000000009</InvoiceId><DocumentId>${uuid}</DocumentId><Status>Approved</Status></Items></Value>`))).gonderilenBul(UUID);
-    expect(await liste(UUID.toUpperCase())).toEqual({ belgeNo: "KRT2026000000009", durum: "KABUL", aciklama: "" });
-    expect(await liste("00000000-0000-0000-0000-000000000000")).toBeNull();
-  });
-
-  it("e-Arşiv iptali: IsSucceded true olsa da Value false ise iptal edilmemiştir", async () => {
-    const iptal = (v: string) => ac(async () => new Response(zarf("CancelEArchiveInvoice", `IsSucceded="true" Value="${v}" Message="Faturanın durumu iptal edilmeye uygun değil"`))).arsivIptal(UUID, new Date());
-    await expect(iptal("true")).resolves.toBeUndefined();
-    await expect(iptal("false")).rejects.toThrow("uygun değil");
-  });
-
-  it("sonucu bilinmeyen gönderim 10 dakika geçmeden yok sayılmaz", () => {
-    const simdi = new Date(2026, 11, 24, 12, 0);
-    const once = (dk: number) => new Date(simdi.getTime() - dk * 60_000);
-    expect(bulunamayan({ durum: "BELIRSIZ", gonderim: once(3) }, simdi)).toEqual({ kesin: false, dakika: 7 });
-    expect(bulunamayan({ durum: "BELIRSIZ", gonderim: once(10) }, simdi)).toEqual({ kesin: true });
-    expect(sonucSorulabilir({ durum: "GONDERILIYOR", gonderim: once(1) }, simdi)).toBe(false);
-    expect(sonucSorulabilir({ durum: "GONDERILIYOR", gonderim: once(3) }, simdi)).toBe(true);
-    expect([dusurmeYolu({ durum: "BELIRSIZ", eArsiv: true }), dusurmeYolu({ durum: "KABUL", eArsiv: true }), dusurmeYolu({ durum: "KABUL", eArsiv: false }), dusurmeYolu({ durum: "RED", eArsiv: false })]).toEqual([null, "ARSIV_IPTAL", "PORTAL", "KAPAT"]);
   });
 });

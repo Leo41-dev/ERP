@@ -204,11 +204,11 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     return { uyari: `${fark.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ tahsil edilmeden müşterinin hesabına (açık) yazılacak. Onaylıyorsanız tekrar Teslim et'e basın.`, onayIste: true };
   }
 
-  const fis = hesap ? fisSecimi(f) : null;
+  const fisli = !!hesap && fisSecimi(f);
   const sinir = await fisSiniri();
-  if (fis) {
-    const engel = fisEngeli({ aracli: false, vkn: (await db.cari.findUniqueOrThrow({ where: { id: kayit.cariId }, select: { vkn: true } })).vkn, tutar: hesap!.genelToplam, sinir });
-    if (engel) return { genel: `KDV'li fişle kaydedilemez. ${engel}` };
+  if (fisli) {
+    const engel = fisEngeli({ aracli: false, vkn: (await db.cari.findUniqueOrThrow({ where: { id: kayit.cariId }, select: { vkn: true } })).vkn, tutar: hesap!.genelToplam, sinir, odemeler });
+    if (engel) return { genel: `Teslim kaydedilmedi: resmî fatura kesilecek. ${engel} Sayfayı yenileyin, kartı KDV'siz çekin.` };
   }
 
   await db.$transaction(async (tx) => {
@@ -228,15 +228,15 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         },
       });
       satisId = s.id;
-      if (fis) {
-        const engel = await satisFislendi(tx, s.id, { no: fis.no, tarih: new Date(`${bugunTr()}T00:00:00.000Z`), sinir });
-        if (engel) throw new Error(engel);
-      }
       await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: s.tarih, borc: dec(hesap.tahsilEdilecek), aciklama: `Servis ${kayit.belgeNo ?? kayit.servisNo} (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id } });
       for (const o of odemeler) {
         const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
         await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.belgeNo ?? kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
         await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.belgeNo ?? kayit.servisNo}`);
+      }
+      if (fisli) {
+        const engel = await satisFislendi(tx, s.id, { tarih: new Date(`${bugunTr()}T00:00:00.000Z`), sinir });
+        if (engel) throw new Error(engel);
       }
     }
     // aynı anda iki teslim denemesinde yalnızca biri geçer

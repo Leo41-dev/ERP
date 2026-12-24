@@ -5,7 +5,6 @@ import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
-import { fisEngeli } from "@/lib/satis/belge";
 import { fisSiniri } from "@/lib/satis/fatura";
 import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
@@ -76,7 +75,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 {fiyatsiz > 0 && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fiyatsiz} satırın fiyatı yazılmamış; bu haliyle müşteriye yansımaz.</p>}
                 <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
                   <CariOzet cariId={s.cariId} />
-                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={t.ucretli} id={s.id} tutar={t.ucretli} fisEngel={fisEngeli({ aracli: false, vkn: s.cari.vkn, tutar: t.ucretli, sinir: await fisSiniri() })} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
+                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={t.ucretli} id={s.id} tutar={t.ucretli} vkn={s.cari.vkn} fisSiniri={await fisSiniri()} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
                 </div>
               </AcilirPencere>
             )}

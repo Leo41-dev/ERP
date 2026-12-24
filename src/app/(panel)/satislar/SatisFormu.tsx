@@ -111,6 +111,9 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
   const beklenen = hesap.tahsilEdilecek; // stopaj ve tevkifat alıcıda kalır
   const izler = odemeler.length === 1 && !tutarElle && !aracli;
   const odemeListesi = izler ? [{ ...odemeler[0], tutar: beklenen ? virgul(beklenen) : "" }] : odemeler;
+  const belgeOdemeleri = odemeListesi.map((o) => ({ yontem: o.yontem, tutar: sayi(o.tutar) ?? 0 }));
+  const vkn = /^\d{10}$/.test((alanlar.kimlikNo ?? "").replace(/\D/g, "")) ? alanlar.kimlikNo : null;
+  const fisEngel = durum?.fisEngel ?? fisEngeli({ aracli, vkn, tutar: hesap.genelToplam, sinir: fisSiniri, odemeler: belgeOdemeleri });
   const odemeToplam = para(odemeListesi.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0));
   const kalan = para(beklenen - odemeToplam);
   const odemeGuncelle = (a: number, alan: keyof Odeme, d: string) => {
@@ -258,10 +261,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
               <Buton type="button" tur="ikincil" onClick={() => { setTutarElle(true); setOdemeler([...odemeListesi, yeniOdeme("NAKIT")]); }}>Ödemeyi böl</Buton>
               {kalan >= 0.01 && <Buton type="button" tur="ikincil" onClick={kalaniYaz}>Kalan {tl(kalan)} alındı</Buton>}
             </div>
-          </Kart>
-
-          <Kart baslik="Belge">
-            <SatisBelgesi engel={fisEngeli({ aracli, vkn: /^\d{10}$/.test((alanlar.kimlikNo ?? "").replace(/\D/g, "")) ? alanlar.kimlikNo : null, tutar: hesap.genelToplam, sinir: fisSiniri })} />
+            {hesap.genelToplam > 0 && <div className="mt-3"><SatisBelgesi engel={fisEngel} kartli={belgeOdemeleri.some((o) => o.yontem === "KART" && o.tutar > 0)} /></div>}
           </Kart>
 
           <Kart baslik={aracli ? "Teslim ve not" : "Not"}>
