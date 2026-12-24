@@ -142,7 +142,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         {s.fisTarihi && (
           <Kart baslik="KDV'li fiş">
             <p className="text-sm">{tarih(s.fisTarihi)}</p>
-            <p className="mt-1 text-xs text-zinc-500">Tamamı kartla ödendi, KDV&apos;li fişi verildi. Fatura kesilmez.</p>
+            <p className="mt-1 text-xs text-zinc-500">Fişi verildiği için fatura kesilmez.</p>
             {yetkiVar(k, "satis.fatura") && !s.iadeler.length && s.durum === "FATURALANDI" && (
               <div className="mt-2"><NedenPenceresi baslik="Fiş kaydını kaldır" dugme="Fiş kaydını kaldır" aciklama="Yanlış işaretlendiyse ya da müşteri sonradan fatura istediyse kullanın. Satış yeniden Fatura kesilecekler listesine düşer. Verilmiş fişin ne yapılacağını mali müşavirinize sorun; aynı satış iki kez vergilenmesin." eylem={fisGeriAl.bind(null, s.id)} bitti="Fiş kaydı kaldırıldı; satış fatura bekliyor." /></div>
             )}

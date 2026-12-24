@@ -24,14 +24,14 @@ export async function satisFaturalandi(tx: Tx, id: number, f: { no: string | nul
 
 export const fisSiniri = async () => fisSiniriOku((await belgeAyarlari())["belge.fisSiniri"]);
 
-/** Satışın KDV'li fişi verilmiş: fatura beklemez, yalnız kaydı durur. Ödemeleri yazıldıktan sonra çağrılır; işlenemezse nedenini verir. */
+/** Satışın KDV'li fişi verilmiş: fatura beklemez, yalnız kaydı durur. İşlenemezse nedenini verir. */
 export async function satisFislendi(tx: Tx, id: number, f: { tarih: Date; sinir: number | null }): Promise<string | null> {
   const son = await satisKilitle(tx, id);
   if (son.durum !== "KAYITLI") return "Bu satışın belgesi zaten işlenmiş ya da satış iptal edilmiş.";
   const s = await tx.satis.findUniqueOrThrow({ where: { id }, select: {
-    cari: { select: { vkn: true } }, kalemler: { where: { aracId: { not: null } }, select: { id: true } }, tahsilatlar: { where: { iptalZamani: null }, select: { yontem: true, tutar: true } },
+    cari: { select: { vkn: true } }, kalemler: { where: { aracId: { not: null } }, select: { id: true } }
   } });
-  const engel = fisEngeli({ aracli: s.kalemler.length > 0, vkn: s.cari.vkn, tutar: son.genelToplam, sinir: f.sinir, odemeler: s.tahsilatlar.map((t) => ({ yontem: t.yontem, tutar: Number(t.tutar) })) });
+  const engel = fisEngeli({ aracli: s.kalemler.length > 0, vkn: s.cari.vkn, tutar: son.genelToplam, sinir: f.sinir });
   if (engel) return engel;
   await tx.satis.update({ where: { id }, data: { durum: "FATURALANDI", fisTarihi: f.tarih } });
   return null;

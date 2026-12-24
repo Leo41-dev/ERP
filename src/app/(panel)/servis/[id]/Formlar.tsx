@@ -131,8 +131,7 @@ export function TeslimFormu({ id, tutar, vkn, fisSiniri, hesaplar, musteri }: { 
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
   const [odemeler, setOdemeler] = useState<Odeme[]>(tutar > 0 ? [yeniOdeme("NAKIT", virgul(tutar))] : []);
-  const belgeOdemeleri = odemeler.map((o) => ({ yontem: o.yontem, tutar: sayi(o.tutar) ?? 0 }));
-  const toplam = belgeOdemeleri.reduce((t, o) => t + o.tutar, 0);
+  const toplam = odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
       <HataKutusu mesaj={d?.genel} />
@@ -144,7 +143,7 @@ export function TeslimFormu({ id, tutar, vkn, fisSiniri, hesaplar, musteri }: { 
           <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} guncelle={(a, alan, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, [alan]: v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
           <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme("KART")])}>Ödeme satırı ekle</Buton>
           {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}
-          <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri, odemeler: belgeOdemeleri })} kartli={belgeOdemeleri.some((o) => o.yontem === "KART" && o.tutar > 0)} />
+          <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} />
         </>
       ) : (
         <p className="text-sm text-zinc-600">Ücretli kalem yok; satış ve tahsilat oluşmaz.</p>

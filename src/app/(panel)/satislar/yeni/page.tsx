@@ -79,7 +79,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             <div>
               <p className="font-medium text-green-900">Satış {belgeNoGoster(kayit.belgeNo, kayit.formNo)} kaydedildi · {kayit.cari.unvan} · {tl(kayit.genelToplam)}</p>
               <p className="mt-1 text-sm text-green-800">
-                {kayit.fisTarihi ? "Kart KDV'li çekildi, fişi satışın belgesi. Fatura kesilmeyecek." : kayit.durum === "FATURALANDI" ? `Fatura ${kayit.faturaNo} işlendi.` : kayit.durum !== "KAYITLI" ? SATIS_DURUM_AD[kayit.durum] : faturaKeser ? "Faturası kesilmedi. Kestiğiniz faturanın numarasını yazın ya da sonra \"Fatura kesilecekler\" listesinden işleyin." : "Muhasebeden fatura bekleniyor. Kesilince İş takibi listenizde haber verilir."}
+                {kayit.fisTarihi ? "Fişli satış olarak kaydedildi, fatura kesilmeyecek." : kayit.durum === "FATURALANDI" ? `Fatura ${kayit.faturaNo} işlendi.` : kayit.durum !== "KAYITLI" ? SATIS_DURUM_AD[kayit.durum] : faturaKeser ? "Faturası kesilmedi. Kestiğiniz faturanın numarasını yazın ya da sonra \"Fatura kesilecekler\" listesinden işleyin." : "Muhasebeden fatura bekleniyor. Kesilince İş takibi listenizde haber verilir."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {kayit.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${kayit.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}

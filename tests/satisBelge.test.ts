@@ -3,7 +3,7 @@ import { adimSonucu } from "../src/lib/akisHesap";
 import { satisDurumAd } from "../src/lib/bicim";
 import { fisEngeli, fisSecimi, fisSiniriOku } from "../src/lib/satis/belge";
 
-const SATIS = { aracli: false, vkn: null, tutar: 12_000, sinir: 12_000, odemeler: [{ yontem: "KART", tutar: 90_000 }] };
+const SATIS = { aracli: false, vkn: null, tutar: 12_000, sinir: 12_000 };
 
 describe("KDV'li fişle kapatılan satış", () => {
   it("sınıra kadar olan bireysel parça satışına fiş yeter", () => {
@@ -18,12 +18,6 @@ describe("KDV'li fişle kapatılan satış", () => {
     expect(fisSiniriOku("15.339,60")).toBe(15339.6);
     expect(fisSiniriOku("0")).toBeNull();
     expect(fisEngeli({ ...SATIS, tutar: 90_000, sinir: null })).toBeNull();
-  });
-  it("tamamı kartla ödenmeyen satışa fatura kesilir", () => {
-    const kart = { yontem: "KART", tutar: 6_000 };
-    expect(fisEngeli({ ...SATIS, odemeler: [kart, kart] })).toBeNull();
-    for (const odemeler of [[], [kart], [{ yontem: "NAKIT", tutar: 12_000 }], [kart, { yontem: "NAKIT", tutar: 6_000 }], [{ yontem: "KART", tutar: 0 }]])
-      expect(fisEngeli({ ...SATIS, odemeler })).toContain("kartla");
   });
   it("ekranın gösterdiği belge okunur, yoksa fatura sayılır", () => {
     const f = new FormData();

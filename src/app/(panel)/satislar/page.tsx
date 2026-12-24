@@ -38,12 +38,12 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
     where,
     orderBy: { formNo: "desc" },
     take: 100,
-    include: { cari: true, satici: true, kalemler: { include: { arac: true } }, tahsilatlar: { where: { iptalZamani: null }, select: { yontem: true, tutar: true } } },
+    include: { cari: true, satici: true, kalemler: { include: { arac: true } } },
   });
   // fatura kesilecekler: fişi zaten verilmiş satışlar topluca listeden çıkarılabilir
   const toplu = p.durum === "KAYITLI" && yetkiVar(k, "satis.fatura") && satislar.length > 0;
   const sinir = toplu ? await fisSiniri() : null;
-  const uygun = new Set(toplu ? satislar.filter((s) => !fisEngeli({ aracli: s.kalemler.some((x) => x.aracId), vkn: s.cari.vkn, tutar: Number(s.genelToplam), sinir, odemeler: s.tahsilatlar.map((t) => ({ yontem: t.yontem, tutar: Number(t.tutar) })) })).map((s) => s.id) : []);
+  const uygun = new Set(toplu ? satislar.filter((s) => !fisEngeli({ aracli: s.kalemler.some((x) => x.aracId), vkn: s.cari.vkn, tutar: Number(s.genelToplam), sinir })).map((s) => s.id) : []);
   return (
     <>
       <SayfaBaslik baslik={!tutar ? "Araç teslimleri" : yetkiVar(k, "satis.tumu") ? "Satışlar" : "Satışlarım"} sag={

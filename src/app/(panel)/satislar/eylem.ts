@@ -114,7 +114,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   try {
     id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, fisli: fisSecimi(form) });
   } catch (e) {
-    if (e instanceof FisHatasi) return { genel: `Satış kaydedilmedi: bu satışa resmî fatura kesilecek. ${e.message} Kartı KDV'siz çekip yeniden kaydedin.`, fisEngel: e.message };
+    if (e instanceof FisHatasi) return { genel: `Satış kaydedilmedi: bu satışa fatura şart. ${e.message} Yeniden kaydedin.`, fisEngel: e.message };
     if (e instanceof SatisHatasi) return { genel: e.message };
     throw e;
   }
@@ -204,7 +204,6 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${no})`, satisId: s.id, tahsilatId: t.id } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${no}`);
     }
-    // ödemelerden sonra: fiş, tamamı kartla ödenen satışın belgesidir
     if (fisli) {
       const engel = await satisFislendi(tx, s.id, { tarih: gun(bugunTr()), sinir });
       if (engel) throw new FisHatasi(engel);

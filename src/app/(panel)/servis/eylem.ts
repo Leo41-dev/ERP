@@ -207,8 +207,8 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   const fisli = !!hesap && fisSecimi(f);
   const sinir = await fisSiniri();
   if (fisli) {
-    const engel = fisEngeli({ aracli: false, vkn: (await db.cari.findUniqueOrThrow({ where: { id: kayit.cariId }, select: { vkn: true } })).vkn, tutar: hesap!.genelToplam, sinir, odemeler });
-    if (engel) return { genel: `Teslim kaydedilmedi: resmî fatura kesilecek. ${engel} Sayfayı yenileyin, kartı KDV'siz çekin.` };
+    const engel = fisEngeli({ aracli: false, vkn: (await db.cari.findUniqueOrThrow({ where: { id: kayit.cariId }, select: { vkn: true } })).vkn, tutar: hesap!.genelToplam, sinir });
+    if (engel) return { genel: `Teslim kaydedilmedi: fatura şart. ${engel} Sayfayı yenileyip yeniden deneyin.` };
   }
 
   await db.$transaction(async (tx) => {
