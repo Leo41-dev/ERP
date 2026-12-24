@@ -99,12 +99,19 @@ const kdv: Rapor = {
     const aralik = { gte: b.bas, lt: b.bit };
     const kimlik = (c: { tckn: string | null; vkn: string | null } | null) => c?.vkn ?? c?.tckn ?? null;
     const CARI = { select: { unvan: true, tckn: true, vkn: true } } as const;
-    const [satislar, iadeler, alislar] = await Promise.all([
+    const [satislar, iadeler, alislar, alisIadeleri] = await Promise.all([
       db.satis.findMany({ where: { durum: { in: [...GECERLI] }, OR: [{ faturaTarihi: aralik }, { faturaTarihi: null, tarih: aralik }] }, include: { cari: CARI, firma: { select: { unvan: true } }, kalemler: { include: { vergiler: KALEM_VERGI } } } }),
       db.iade.findMany({ where: { tarih: aralik }, include: { satis: { select: { id: true, cari: CARI, firma: { select: { unvan: true } } } }, kalemler: { include: { satisKalemi: { include: { vergiler: KALEM_VERGI } } } } } }),
-      db.stokGiris.findMany({ where: { tarih: aralik }, include: { tedarikci: CARI, kalemler: true } }),
+      db.stokGiris.findMany({ where: { tarih: aralik, iptalZamani: null }, include: { tedarikci: CARI, kalemler: true } }),
+      db.alisIade.findMany({ where: { tarih: aralik, iptalZamani: null }, include: { stokGiris: { select: { tedarikci: CARI } }, kalemler: { include: { girisKalemi: { select: { kdvOrani: true } } } } } }),
     ]);
     const satir = (ortak: Satir, oran: unknown, v: { matrah: number; otv: number; kdv: number; ekVergi: number }, tutar: number, yon: number): Satir => ({ ...ortak, oran: yuzde(Number(oran)), matrah: yon * v.matrah, otv: yon * v.otv, ekVergi: yon * v.ekVergi, hesaplanan: yon * v.kdv, indirilecek: 0, toplam: yon * tutar });
+    // KDV satır satır değil belgede yuvarlanır; aynı orandaki satırlar toplanıp hesaplanır
+    const alisSatirlari = (ortak: Satir, kalemler: { oran: number; tutar: number }[], yon: number): Satir[] => {
+      const oranlar = new Map<number, number>();
+      for (const k of kalemler) oranlar.set(k.oran, (oranlar.get(k.oran) ?? 0) + k.tutar);
+      return [...oranlar].map(([oran, matrah]) => ({ ...ortak, firma: null, oran: yuzde(oran), matrah: yon * para(matrah), otv: 0, ekVergi: 0, hesaplanan: 0, indirilecek: yon * para(matrah * oran), toplam: yon * para(matrah * (1 + oran)) }));
+    };
     return [
       ...satislar.flatMap((s) => s.kalemler.map((k) => satir({ _yol: `/satislar/${s.id}`, tarih: s.faturaTarihi ?? s.tarih, tur: "Satış", belge: belgeNoGoster(s.belgeNo, s.formNo), fatura: s.faturaNo, faturali: evet(!!s.faturaNo || s.durum === "FATURALANDI"), cari: s.cari.unvan, kimlik: kimlik(s.cari), firma: s.firma?.unvan ?? null }, k.kdvOrani, kalemVergisi(k, s0(k.tutar)), s0(k.tutar), 1))),
       ...iadeler.flatMap((i) => {
@@ -114,12 +121,8 @@ const kdv: Rapor = {
           return satir({ _yol: `/satislar/${i.satis.id}`, tarih: i.tarih, tur: "Satıştan iade", belge: belgeNoGoster(i.belgeNo, i.iadeNo), fatura: i.faturaNo, faturali: evet(!!i.faturaNo), cari: i.satis.cari.unvan, kimlik: kimlik(i.satis.cari), firma: i.satis.firma?.unvan ?? null }, x.satisKalemi.kdvOrani, kalemVergisi(x.satisKalemi, tutar, s0(x.miktar)), tutar, -1);
         });
       }),
-      ...alislar.flatMap((g) => {
-        // KDV satır satır değil belgede yuvarlanır; aynı orandaki satırlar toplanıp hesaplanır
-        const oranlar = new Map<number, number>();
-        for (const k of g.kalemler) oranlar.set(s0(k.kdvOrani), (oranlar.get(s0(k.kdvOrani)) ?? 0) + s0(k.tutar));
-        return [...oranlar].map(([oran, matrah]): Satir => ({ _yol: `/stok/giris/${g.id}`, tarih: g.tarih, tur: "Alış", belge: `Giriş ${g.girisNo}`, fatura: g.faturaNo, faturali: evet(!!g.faturaNo), cari: g.tedarikci?.unvan ?? null, kimlik: kimlik(g.tedarikci), firma: null, oran: yuzde(oran), matrah: para(matrah), otv: 0, ekVergi: 0, hesaplanan: 0, indirilecek: para(matrah * oran), toplam: para(matrah * (1 + oran)) }));
-      }),
+      ...alislar.flatMap((g) => alisSatirlari({ _yol: `/stok/giris/${g.id}`, tarih: g.tarih, tur: "Alış", belge: `Giriş ${g.girisNo}`, fatura: g.faturaNo, faturali: evet(!!g.faturaNo), cari: g.tedarikci?.unvan ?? null, kimlik: kimlik(g.tedarikci) }, g.kalemler.map((k) => ({ oran: s0(k.kdvOrani), tutar: s0(k.tutar) })), 1)),
+      ...alisIadeleri.flatMap((i) => alisSatirlari({ _yol: `/stok/giris/${i.stokGirisId}`, tarih: i.tarih, tur: "Alıştan iade", belge: i.belgeNo, fatura: i.faturaNo, faturali: evet(!!i.faturaNo), cari: i.stokGiris.tedarikci?.unvan ?? null, kimlik: kimlik(i.stokGiris.tedarikci) }, i.kalemler.map((k) => ({ oran: s0(k.girisKalemi.kdvOrani), tutar: s0(k.tutar) })), -1)),
     ];
   },
 };

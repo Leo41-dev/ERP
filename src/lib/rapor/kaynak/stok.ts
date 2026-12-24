@@ -72,11 +72,11 @@ const durum: Rapor = {
 
 const donemOzeti: Rapor = {
   a: "stok-donem", modul: "stok", ad: "Dönemlik stok giriş çıkış", yetki: ["stok.gor"], donem: { ad: "Dönem", varsayilan: "ay" }, sirala: "urun", olcu: "satilan",
-  aciklama: "Her ürünün dönem başı miktarı, dönemde giren, satılan, serviste kullanılan, sayım ve fire farkı ile dönem sonu miktarı. Hareketi ve stoğu olmayan ürün yazılmaz.",
+  aciklama: "Her ürünün dönem başı miktarı, dönemde giren (tedarikçiye iade ve fatura iptali düşülmüş), satılan, serviste kullanılan, sayım ve fire farkı ile dönem sonu miktarı. Hareketi ve stoğu olmayan ürün yazılmaz.",
   kolonlar: [
     ...URUN_KOLON,
     { a: "acilis", ad: "Dönem başı", tur: "miktar", top: "toplam" },
-    { a: "giren", ad: "Giren", tur: "miktar", top: "toplam" },
+    { a: "giren", ad: "Giren (net)", tur: "miktar", top: "toplam" },
     { a: "satilan", ad: "Satılan (net)", tur: "miktar", top: "toplam" },
     { a: "servis", ad: "Serviste kullanılan", tur: "miktar", top: "toplam" },
     { a: "diger", ad: "Sayım, fire, diğer", tur: "miktar", top: "toplam" },
@@ -90,7 +90,7 @@ const donemOzeti: Rapor = {
       db.$queryRaw<{ urunId: number; acilis: number; giren: number; satilan: number; servis: number; net: number; maliyet: number }[]>`
         SELECT "urunId",
           coalesce(sum(miktar) FILTER (WHERE tarih < ${utc(b.bas)}::timestamp), 0)::float AS acilis,
-          coalesce(sum(miktar) FILTER (WHERE tarih >= ${utc(b.bas)}::timestamp AND ("tur" IN ('ALIS', 'ACILIS') OR ("tur" = 'IPTAL' AND "satisId" IS NULL AND "servisId" IS NULL))), 0)::float AS giren,
+          coalesce(sum(miktar) FILTER (WHERE tarih >= ${utc(b.bas)}::timestamp AND ("tur" IN ('ALIS', 'ACILIS', 'ALIS_IADE') OR ("tur" = 'IPTAL' AND "satisId" IS NULL AND "servisId" IS NULL))), 0)::float AS giren,
           coalesce(-sum(miktar) FILTER (WHERE tarih >= ${utc(b.bas)}::timestamp AND "satisId" IS NOT NULL), 0)::float AS satilan,
           coalesce(-sum(miktar) FILTER (WHERE tarih >= ${utc(b.bas)}::timestamp AND "satisId" IS NULL AND "servisId" IS NOT NULL), 0)::float AS servis,
           coalesce(sum(miktar) FILTER (WHERE tarih >= ${utc(b.bas)}::timestamp), 0)::float AS net,
@@ -126,19 +126,20 @@ const hareketler: Rapor = {
   veri: async (b) =>
     (await db.stokHareketi.findMany({
       where: { tarih: { gte: b.bas, lt: b.bit } }, orderBy: { id: "asc" },
-      include: { urun: URUN, satis: { select: { belgeNo: true, formNo: true } }, servis: { select: { belgeNo: true, servisNo: true } }, stokGiris: { select: { girisNo: true, faturaNo: true } }, malKabul: { select: { belgeNo: true } }, sayim: { select: { sayimNo: true } } },
+      include: { urun: URUN, satis: { select: { belgeNo: true, formNo: true } }, servis: { select: { belgeNo: true, servisNo: true } }, stokGiris: { select: { girisNo: true, faturaNo: true } }, malKabul: { select: { belgeNo: true } }, alisIade: { select: { belgeNo: true } }, sayim: { select: { sayimNo: true } } },
     })).map((h): Satir => {
       const mal = n(h.birimMaliyet);
-      const belge = h.satis ? `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}` : h.servis ? `Servis ${belgeNoGoster(h.servis.belgeNo, h.servis.servisNo)}` : h.malKabul ? `Mal kabul ${h.malKabul.belgeNo}` : h.stokGiris ? `Fatura ${h.stokGiris.faturaNo ?? h.stokGiris.girisNo}` : h.sayim ? `Sayım ${h.sayim.sayimNo}` : null;
+      const belge = h.satis ? `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}` : h.servis ? `Servis ${belgeNoGoster(h.servis.belgeNo, h.servis.servisNo)}` : h.alisIade ? `Alış iadesi ${h.alisIade.belgeNo}` : h.malKabul ? `Mal kabul ${h.malKabul.belgeNo}` : h.stokGiris ? `Fatura ${h.stokGiris.faturaNo ?? h.stokGiris.girisNo}` : h.sayim ? `Sayım ${h.sayim.sayimNo}` : null;
       return { _yol: `/stok/${h.urunId}`, tarih: h.tarih, ...urunAlanlari(h.urun), tur: STOK_HAREKET_AD[h.tur] ?? h.tur, belge, aciklama: h.aciklama, kaydeden: h.kaydeden, miktar: s0(h.miktar), bakiye: s0(h.bakiye), maliyet: mal, tutar: mal === null ? null : para(s0(h.miktar) * mal) };
     }),
 };
 
 const alislar: Rapor = {
   a: "alislar", modul: "stok", ad: "Alış raporu", yetki: ["stok.gor", "maliyet"], donem: { ad: "Fatura tarihi", varsayilan: "ay" }, sirala: "-tarih", olcu: "toplam",
-  aciklama: "Tedarikçi faturalarının (stok girişlerinin) satır dökümü: ne, kimden, kaça alındı. Araç alışları Araç alış ve maliyet dökümündedir.",
+  aciklama: "Tedarikçi faturalarının (stok girişlerinin) satır dökümü: ne, kimden, kaça alındı. Tedarikçiye iadeler kendi tarihinde eksi yazılır, iptal edilen faturalar yazılmaz. Araç alışları Araç alış ve maliyet dökümündedir.",
   kolonlar: [
     { a: "tarih", ad: "Tarih", tur: "tarih" },
+    { a: "kayit", ad: "Kayıt", tur: "metin", suz: true, grup: true },
     { a: "giris", ad: "Giriş no", tur: "metin", gizli: true },
     { a: "fatura", ad: "Fatura no", tur: "metin", grup: true },
     { a: "tedarikci", ad: "Tedarikçi", tur: "metin", suz: true, grup: true },
@@ -152,12 +153,23 @@ const alislar: Rapor = {
     { a: "toplam", ad: "Toplam", tur: "tl", top: "toplam" },
     { a: "kaydeden", ad: "Kaydeden", tur: "metin", suz: true, grup: true, gizli: true },
   ],
-  hazir: [{ ad: "Alış listesi", sorgu: "" }, { ad: "Tedarikçiye göre", sorgu: "donem=365&g1=tedarikci&gor=ozet" }, { ad: "Fatura fatura", sorgu: "g1=tedarikci&g2=fatura&gor=ozet" }, { ad: "Ürünün alış fiyatı geçmişi", sorgu: "donem=365&g1=urun&sirala=-tarih" }, { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=tarih@ay&gor=ozet" }],
-  veri: async (b) =>
-    (await db.stokGirisKalemi.findMany({ where: { giris: { tarih: { gte: b.bas, lt: b.bit } } }, include: { urun: URUN, giris: { include: { tedarikci: { select: { unvan: true } } } } } })).map((x): Satir => {
-      const tutar = s0(x.tutar), kdv = para(tutar * s0(x.kdvOrani));
-      return { _yol: `/stok/giris/${x.girisId}`, tarih: x.giris.tarih, giris: String(x.giris.girisNo), fatura: x.giris.faturaNo, tedarikci: x.giris.tedarikci?.unvan ?? null, ...urunAlanlari(x.urun), faturaAdi: x.faturaAdi, miktar: s0(x.miktar), fiyat: s0(x.birimFiyat), kdvOrani: yuzde(x.kdvOrani), tutar, kdv, toplam: para(tutar + kdv), kaydeden: x.giris.kaydeden };
-    }),
+  hazir: [{ ad: "Alış listesi", sorgu: "" }, { ad: "Tedarikçiye göre", sorgu: "donem=365&g1=tedarikci&gor=ozet" }, { ad: "Fatura fatura", sorgu: "g1=tedarikci&g2=fatura&gor=ozet" }, { ad: "Ürünün alış fiyatı geçmişi", sorgu: "donem=365&s_kayit=Alış&g1=urun&sirala=-tarih" }, { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=tarih@ay&gor=ozet" }],
+  veri: async (b) => {
+    const tarih = { gte: b.bas, lt: b.bit };
+    const GIRIS = { include: { tedarikci: { select: { unvan: true } } } } as const;
+    const [kalemler, iadeler] = await Promise.all([
+      db.stokGirisKalemi.findMany({ where: { giris: { tarih, iptalZamani: null } }, include: { urun: URUN, giris: GIRIS } }),
+      db.alisIadeKalemi.findMany({ where: { iade: { tarih, iptalZamani: null } }, include: { iade: true, girisKalemi: { include: { urun: URUN, giris: GIRIS } } } }),
+    ]);
+    const satir = (x: (typeof kalemler)[number], kayit: Satir, miktar: number, tutar: number): Satir => {
+      const kdv = para(tutar * s0(x.kdvOrani));
+      return { _yol: `/stok/giris/${x.girisId}`, giris: String(x.giris.girisNo), tedarikci: x.giris.tedarikci?.unvan ?? null, ...urunAlanlari(x.urun), faturaAdi: x.faturaAdi, miktar, fiyat: s0(x.birimFiyat), kdvOrani: yuzde(x.kdvOrani), tutar, kdv, toplam: para(tutar + kdv), ...kayit };
+    };
+    return [
+      ...kalemler.map((x) => satir(x, { kayit: "Alış", tarih: x.giris.tarih, fatura: x.giris.faturaNo, kaydeden: x.giris.kaydeden }, s0(x.miktar), s0(x.tutar))),
+      ...iadeler.map((x) => satir(x.girisKalemi, { kayit: "Alış iadesi", tarih: x.iade.tarih, fatura: x.iade.faturaNo, kaydeden: x.iade.kaydeden }, -miktarYuvarla(s0(x.stoktan) + s0(x.alinmayan)), -s0(x.tutar))),
+    ];
+  },
 };
 
 const kabuller: Rapor = {

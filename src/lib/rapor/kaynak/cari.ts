@@ -183,7 +183,7 @@ const cariHareketleri: Rapor = {
   veri: async (b) =>
     (await db.cariHareket.findMany({ where: { tarih: { gte: b.bas, lt: b.bit } }, include: { cari: { select: { unvan: true, rol: true } } } })).map((h): Satir => {
       const borc = s0(h.borc), alacak = s0(h.alacak);
-      const islem = /iptal[iı]\b|^İptal/.test(h.aciklama ?? "") ? "İptal kaydı" : h.geriOdemeId ? "İade ödemesi" : h.iadeId ? "İade" : h.tahsilatId ? "Tahsilat" : h.stokGirisId ? "Alış faturası" : h.hesapHareketiId ? "Banka / kasa" : h.satisId && borc > 0 ? "Satış" : "Diğer";
+      const islem = /iptal[iı]\b|^İptal/.test(h.aciklama ?? "") ? "İptal kaydı" : h.geriOdemeId ? "İade ödemesi" : h.iadeId ? "İade" : h.tahsilatId ? "Tahsilat" : h.alisIadeId ? "Alış iadesi" : h.stokGirisId ? "Alış faturası" : h.hesapHareketiId ? "Banka / kasa" : h.satisId && borc > 0 ? "Satış" : "Diğer";
       return { _yol: `/musteriler/${h.cariId}`, tarih: h.tarih, cari: h.cari.unvan, rol: h.cari.rol === "MUSTERI" ? "Müşteri" : h.cari.rol === "TEDARIKCI" ? "Tedarikçi" : "Müşteri ve tedarikçi", islem, aciklama: h.aciklama, borc, alacak, fark: borc - alacak };
     }),
 };
