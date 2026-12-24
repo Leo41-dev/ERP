@@ -57,7 +57,7 @@ export default async function SurecDetay({ params }: { params: Promise<{ id: str
           ? <AdimKutusu surecId={id} adimId={x.id} ad={x.ad} tamam={x.tamam} kapali={!acik} />
           : <span role="img" aria-label={x.tamam ? "tamam" : "bekliyor"} className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${x.tamam ? "bg-green-700 text-white" : "border border-zinc-300"}`}>{x.tamam ? "✓" : ""}</span>}
         <span className={`min-w-0 flex-1 ${x.tamam ? "text-zinc-500" : ""}`}>{x.ad}{x.not && <span className="text-xs text-zinc-500"> · {x.not}</span>}{!x.zorunlu && x.tur === "IZIN" && !x.tamam && <span className="text-xs text-zinc-500"> · isteğe bağlı</span>}</span>
-        {bekler ? <span className="shrink-0 text-xs text-zinc-500">bekleniyor</span> : h && x.id !== simdi?.id && <Link href={h.href} className={`shrink-0 text-sm underline underline-offset-2 ${x.tamam ? "text-zinc-400" : "font-medium"}`}>{h.ad}</Link>}
+        {bekler ? <span className="shrink-0 text-xs text-zinc-500">{x.tur === "FATURA" ? "muhasebeden bekleniyor" : "bekleniyor"}</span> : h && x.id !== simdi?.id && <Link href={h.href} className={`shrink-0 text-sm underline underline-offset-2 ${x.tamam ? "text-zinc-400" : "font-medium"}`}>{h.ad}</Link>}
       </li>
     );
   };

@@ -153,5 +153,5 @@ export const YENI_SATIS: Baglanti = { href: "/satislar/yeni", ad: "Yeni satış"
 
 /** Üst menü: ana ekran + modüller; her modülün işlemleri açılan listede */
 export function menuOgeleri(k: Kisi) {
-  return [{ ad: "Ana ekran", href: "/", islemler: [] as Baglanti[] }, ...modulleri(k).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, href: m.ana.href, islemler: m.islemler }))];
+  return [{ ad: "Ana ekran", modul: undefined as string | undefined, href: "/", islemler: [] as Baglanti[] }, ...modulleri(k).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, modul: m.ad as string | undefined, href: m.ana.href, islemler: m.islemler }))];
 }

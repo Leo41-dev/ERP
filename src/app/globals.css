@@ -3,6 +3,7 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --ust-cubuk: 3.25rem; /* üst menünün yüksekliği, IsTakibi.tsx ölçüp günceller (menü iki satıra inebilir) */
 }
 
 @theme inline {

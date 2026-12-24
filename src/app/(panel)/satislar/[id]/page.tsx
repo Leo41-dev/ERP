@@ -141,7 +141,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         {kayitli && (
           <>
             {yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura" sag={<Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></Kart>}
-            {!yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura"><p className="text-sm text-zinc-600">Faturası henüz kesilmedi. Faturayı yalnız fatura kesme yetkisi olan kişi keser.</p></Kart>}
+            {!yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura"><p className="text-sm text-zinc-600">Muhasebeden fatura bekleniyor. Kesilince satışın sahibine haber verilir.</p></Kart>}
             {yetkiVar(k, "satis.iptal") && !s.iadeler.length && <Kart baslik="İptal"><IptalFormu eylem={satisIptal.bind(null, s.id)} /></Kart>}
           </>
         )}

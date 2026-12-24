@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { satisDogrula, type SatisKalemVeri, type SatisVeri } from "@/lib/dogrulama/satis";
 import { satisMusterisiDogrula, type SatisMusterisi } from "@/lib/dogrulama/satisMusterisi";
+import { faturaKesildiBildir } from "@/lib/bildirim";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
@@ -251,6 +252,7 @@ export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Pro
     const aracIdler = s.kalemler.map((x) => x.aracId).filter((x): x is number => x !== null);
     await tx.arac.updateMany({ where: { id: { in: aracIdler } }, data: { durum: "SATILDI" } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FATURA", tablo: "Satis", kayitId: String(id), detay: { faturaNo } } });
+    await faturaKesildiBildir(tx, id, k.id);
   });
   revalidatePath("/satislar", "layout");
   revalidatePath("/akis", "layout");
