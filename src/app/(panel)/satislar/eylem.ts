@@ -1,133 +1,203 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { Prisma } from "@prisma/client";
+import { redirect } from "next/navigation";
+import { Prisma, type Cari } from "@prisma/client";
 import { db } from "@/lib/db";
-import { cariDogrula, formNesne, type Hatalar } from "@/lib/dogrulama/cari";
-import { satisDogrula } from "@/lib/dogrulama/satis";
+import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
+import { satisDogrula, type SatisKalemVeri, type SatisVeri } from "@/lib/dogrulama/satis";
+import { satisMusterisiDogrula, type SatisMusterisi } from "@/lib/dogrulama/satisMusterisi";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
-import { odemeFarki, vergiKirilimi } from "@/lib/satis/hesap";
-import { satisStoguGeriAl } from "@/lib/stok";
+import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
+import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
+import { stokYetersiz } from "@/lib/stokHesap";
+import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { akisAyarlari, satisiSureceBagla, surecNotu } from "@/lib/akis";
 import { belgeNoAl } from "@/lib/belgeSeri";
-import { tamamla, type Bitti } from "@/lib/pencere";
 
-export type SatisDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean } | undefined;
+export type SatisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean; eksiUyari?: string; eksiOnay?: boolean } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
+const PERAKENDE = "PERAKENDE MÜŞTERİ";
 
-/** Kimlik numarasıyla kayıtlı müşteriyi forma doldurmak için getirir. */
-export async function musteriBul(kimlik: string) {
-  await yetkiIste("satis.arac");
-  const n = kimlik.replace(/\D/g, "");
+/** Satış formunda seçilen ya da kimlik numarasıyla bulunan kayıtlı müşteri. dolu: müşteri kartında kayıtlı, satıştan değiştirilemeyen alanlar. */
+export type FormMusterisi = { id: number; degerler: Record<string, string>; dolu: string[] };
+
+const formMusterisi = (k: OturumKullanici, c: Cari): FormMusterisi => {
+  const d: Record<string, string> = {
+    unvan: c.unvan, kimlikNo: c.tckn ?? c.vkn ?? "", telefon: c.telefon ?? "", eposta: c.eposta ?? "", il: c.il ?? "", ilce: c.ilce ?? "", acikAdres: c.acikAdres ?? "",
+    vergiDairesi: c.vergiDairesi ?? "", tckkSeriNo: c.tckkSeriNo ?? "", dogumTarihi: c.dogumTarihi?.toISOString().slice(0, 10) ?? "",
+  };
+  const dolu = Object.keys(d).filter((a) => d[a]);
+  // müşteri kartını göremeyen kişiye kimlik ve adres gönderilmez; satış yine kayıttaki bilgiyle yapılır
+  if (!yetkiVar(k, "cari.gor")) for (const a of dolu) if (a !== "unvan" && a !== "telefon") d[a] = "";
+  return { id: c.id, degerler: d, dolu };
+};
+
+/** Müşteri kutusundan seçilen kaydı ya da yazılan TCKN/VKN'nin kaydını getirir */
+export async function musteriBul(p: { id?: number; kimlik?: string }): Promise<FormMusterisi | null> {
+  const k = await yetkiIste("satis.arac", "satis.hizli");
+  if (Number.isInteger(p.id)) {
+    const c = await db.cari.findUnique({ where: { id: p.id } });
+    return c && formMusterisi(k, c);
+  }
+  const n = String(p.kimlik ?? "").replace(/\D/g, "");
   if (n.length !== 10 && n.length !== 11) return null;
   const c = await db.cari.findFirst({ where: n.length === 11 ? { tckn: n } : { vkn: n } });
-  if (!c) return null;
-  return {
-    unvan: c.unvan, telefon: c.telefon ?? "", eposta: c.eposta ?? "", il: c.il ?? "", ilce: c.ilce ?? "", acikAdres: c.acikAdres ?? "",
-    tckkSeriNo: c.tckkSeriNo ?? "", dogumTarihi: c.dogumTarihi?.toISOString().slice(0, 10) ?? "", vergiDairesi: c.vergiDairesi ?? "",
-  };
+  return c && formMusterisi(k, c);
 }
 
+/** Kullanıcıya gösterilecek kural hatası; işlem geri alınır */
+class SatisHatasi extends Error {}
+
+/** Tek satış ekranı: araç, stok kartı ve serbest satırlar aynı satışta. Araç varsa satış türü ARAC olur (satış formu, PDI, tescil). */
 export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisDurum> {
-  const k = await yetkiIste("satis.arac");
-  const musteri = cariDogrula(formNesne(form), true);
-  const satis = satisDogrula(form);
-  const hatalar = { ...musteri.hatalar, ...satis.hatalar };
-  if (Object.keys(hatalar).length) return { hatalar };
-  const v = satis.veri;
-  const { fark } = odemeFarki(v.genelToplam, v.odemeler);
-  // ödeme toplamı tutmuyorsa satıcıdan bir kez onay istenir
-  if (Math.abs(fark) >= 0.5 && form.get("farkOnay") !== "1") {
-    const yon = fark > 0 ? "eksik" : "fazla";
-    return { uyari: `Ödemeler satış tutarından ${Math.abs(fark).toLocaleString("tr-TR")} ₺ ${yon}. Yine de kaydetmek için tekrar Kaydet'e basın.`, onayIste: true };
+  const k = await yetkiIste("satis.arac", "satis.hizli");
+  const { veri: v, hatalar } = satisDogrula(form);
+  const secilenId = Number(form.get("cariId")) || null;
+  const secilen = secilenId ? await db.cari.findUnique({ where: { id: secilenId } }) : null;
+  if (secilenId && !secilen) return { genel: "Seçilen müşteri bulunamadı, yeniden seçin." };
+  // ortak perakende kartı seçilirse müşteri seçilmemiş sayılır: üzerine borç ya da kişisel bilgi yazılmaz
+  const kayitli = secilen && !(secilen.unvan === PERAKENDE && !secilen.tckn && !secilen.vkn) ? secilen : null;
+  const cariId = kayitli?.id ?? null;
+  const musteri = satisMusterisiDogrula(formNesne(form), { aracli: v.aracli, kayitli });
+  const teklifId = Number(form.get("teklifId")) || null;
+  let surecId = Number(form.get("surecId")) || null;
+  if (teklifId) surecId = (await db.teklif.findFirst({ where: { id: teklifId, ...yalnizKendi(k) }, select: { surecId: true } }))?.surecId ?? surecId;
+  // süreç gerçek bir müşteriye bağlanır; perakende müşteri kaydına bağlanırsa izinler karışır
+  if (surecId && !musteri.veri) musteri.hatalar.telefon ??= "İş akışından yapılan satışta telefon ya da kimlik no gerekli.";
+  const tum = { ...musteri.hatalar, ...hatalar };
+  if (Object.keys(tum).length) return { hatalar: tum };
+  if (v.aracli && !yetkiVar(k, "satis.arac")) return { genel: "Araç satma yetkiniz yok." };
+  if (v.kalemler.some((x) => !x.aracId) && !yetkiVar(k, "satis.hizli")) return { genel: "Parça, aksesuar ve hizmet satma yetkiniz yok." };
+
+  const urunIds = [...new Set(v.kalemler.flatMap((x) => x.urunId ?? []))];
+  const urunler = await db.urun.findMany({ where: { id: { in: urunIds }, tur: { not: "ARAC" } }, select: { id: true, ad: true, miktar: true, birim: true, tur: true, otvOrani: true, ...URUN_VERGILERI } });
+  if (urunler.length !== urunIds.length) return { genel: "Seçilen ürünlerden biri bulunamadı, sayfayı yenileyin." };
+  if (v.firmaId && !(await db.firma.findFirst({ where: { id: v.firmaId, aktif: true } }))) return { genel: "Firma geçersiz." };
+  // stok kartında ÖTV ve ek vergiler karttan gelir (pasif tanımlar uygulanmaz); araçta ve serbest satırda ÖTV formdan
+  const h = kalemHesapla(
+    v.kalemler.map((x) => {
+      const u = urunler.find((y) => y.id === x.urunId);
+      return u ? { ...x, otvOrani: Number(u.otvOrani), ekler: u.vergiler.filter((y) => y.vergi.aktif).map(ekVergi) } : x;
+    }),
+  );
+
+  // onaylar: ödeme farkı ve eksi stok birer kez sorulur; verilen onay sonraki soruda korunur
+  const onay = { onayIste: form.get("farkOnay") === "1", eksiOnay: form.get("eksiOnay") === "1" };
+  // kesintiler (stopaj, tevkifat) alıcıda kalır: müşteriden beklenen tahsil edilecek tutardır
+  const { fark } = odemeFarki(h.tahsilEdilecek, v.odemeler);
+  if (fark > 0.005 && !musteri.veri) return { hatalar: { odemeler: "Perakende satışta ödemenin tamamı girilmeli. Borca yazmak için müşteri seçin ya da telefonunu girin." } };
+  if (Math.abs(fark) >= (v.aracli ? 0.5 : 0.01) && !onay.onayIste) {
+    const tutar = `${Math.abs(fark).toLocaleString("tr-TR")} ₺`;
+    return { uyari: `${!v.odemeler.length ? `Ödeme girilmedi; ${tutar} müşterinin borcuna yazılacak.` : fark > 0 ? `Ödemeler toplamdan ${tutar} eksik; kalan müşterinin borcuna yazılacak.` : `Ödemeler toplamdan ${tutar} fazla.`} Yine de kaydetmek için tekrar Kaydet'e basın.`, onayIste: true, eksiOnay: onay.eksiOnay };
   }
+  // yetmeyen stok yalnızca yetkilinin onayıyla eksiye düşer
+  const yetmeyen = stokYetersiz(
+    v.kalemler.flatMap((x) => (x.urunId ? [{ urunId: x.urunId, miktar: x.miktar }] : [])),
+    urunler.map((u) => ({ id: u.id, ad: u.ad, miktar: Number(u.miktar), birim: u.birim, hizmet: u.tur === "HIZMET" })),
+  );
+  if (yetmeyen.length) {
+    const liste = yetmeyen.map((x) => `${x.ad}: istenen ${x.istenen.toLocaleString("tr-TR")}, stokta ${x.mevcut.toLocaleString("tr-TR")} ${x.birim}`).join("\n");
+    if (!yetkiVar(k, "stok.eksi")) return { genel: `Stok yetersiz:\n${liste}\nÖnce stok girişi yapılmalı ya da yetkili birinin onaylaması gerekir.` };
+    if (!onay.eksiOnay) return { eksiUyari: `Stok yetersiz:\n${liste}\nOnaylarsanız bu ürünler eksi stoğa düşer. Onaylamak için tekrar Kaydet'e basın.`, eksiOnay: true, onayIste: onay.onayIste };
+  }
+
+  let id: number;
   try {
-    const id = await satisOlustur(k, musteri.veri, v, Number(form.get("teklifId")) || null, Number(form.get("surecId")) || null);
-    revalidatePath("/satislar");
-    revalidatePath("/araclar");
-    revalidatePath("/teklifler");
-    revalidatePath("/akis", "layout");
-    return tamamla(form, `/satislar/${id}`, {
-      mesaj: "Satış kaydedildi, araç rezerve edildi.",
-      baglantilar: [{ ad: "Satış formunu yazdır", href: `/yazdir/satis/${id}`, yeniSekme: true }, { ad: "Satışı aç", href: `/satislar/${id}` }],
-    });
+    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId });
   } catch (e) {
-    if (e instanceof Error && e.message.startsWith("ARAC:")) return { genel: e.message.slice(5) };
+    if (e instanceof SatisHatasi) return { genel: e.message };
     throw e;
   }
+  for (const y of ["/satislar", "/araclar", "/stok", "/teklifler"]) revalidatePath(y);
+  revalidatePath("/akis", "layout");
+  redirect(`/satislar/yeni?kayit=${id}`);
 }
 
-async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula>["veri"], v: ReturnType<typeof satisDogrula>["veri"], teklifId: number | null, surecId: number | null) {
+type Kayit = {
+  v: SatisVeri; h: ReturnType<typeof kalemHesapla<SatisKalemVeri & KalemGirdisi>>; urunler: { id: number; tur: string }[];
+  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null;
+};
+
+/** Seçilen müşteri, yoksa kimlik no, o da yoksa telefonla bulunan müşteri; bulunamazsa yeni kart. Dolu bilgilerin üzerine yazılmaz, yalnız boşlar tamamlanır. */
+async function satisCarisi(tx: Prisma.TransactionClient, { veri: m }: SatisMusterisi, cariId: number | null): Promise<number> {
+  if (!m) return ((await tx.cari.findFirst({ where: { unvan: PERAKENDE, tckn: null, vkn: null } })) ?? (await tx.cari.create({ data: { unvan: PERAKENDE } }))).id;
+  const kimlikli = m.tckn ? await tx.cari.findFirst({ where: { tckn: m.tckn } }) : m.vkn ? await tx.cari.findFirst({ where: { vkn: m.vkn } }) : null;
+  if (cariId && kimlikli && kimlikli.id !== cariId) throw new SatisHatasi(`Yazılan TCKN / VKN başka bir müşteriye kayıtlı: ${kimlikli.unvan}. Müşteriyi yeniden seçin.`);
+  const c = cariId
+    ? await tx.cari.findUniqueOrThrow({ where: { id: cariId } })
+    : kimlikli ?? (!m.tckn && !m.vkn && m.telefon ? await tx.cari.findFirst({ where: { telefon: m.telefon }, orderBy: { id: "asc" } }) : null);
+  if (!c) return (await tx.cari.create({ data: m })).id;
+  const bos = Object.fromEntries(Object.entries(m).filter(([a, d]) => d !== null && d !== false && ((c as Record<string, unknown>)[a] === null || (c as Record<string, unknown>)[a] === false)));
+  if (bos.vkn && !c.tckn) bos.tip = "KURUMSAL";
+  if (Object.keys(bos).length) await tx.cari.update({ where: { id: c.id }, data: bos });
+  return c.id;
+}
+
+async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId }: Kayit) {
   const { otomatik } = await akisAyarlari();
-  const vergi = vergiKirilimi(v.genelToplam, v.kdvOrani, v.otvOrani);
   return db.$transaction(async (tx) => {
-    // aracı yalnızca hâlâ stoktaysa rezerve et (aynı aracın iki kez satılmasını önler)
-    const rez = await tx.arac.updateMany({ where: { id: v.aracId, durum: "STOKTA" }, data: { durum: "REZERVE", otvOrani: dec(v.otvOrani) } });
-    if (rez.count !== 1) throw new Error("ARAC:Bu araç artık stokta değil; başka bir satışa bağlanmış olabilir.");
-    const arac = await tx.arac.findUniqueOrThrow({ where: { id: v.aracId }, include: { model: { include: { marka: true } } } });
-
-    // kimlik numarası kayıtlıysa o müşteri kullanılır; mevcut bilgilerin üzerine yazılmaz, yalnızca boş alanlar doldurulur
-    const kimlik = m.tckn ? { tckn: m.tckn } : m.vkn ? { vkn: m.vkn } : null;
-    const mevcut = kimlik ? await tx.cari.findFirst({ where: kimlik }) : null;
-    let cariId: number;
-    if (mevcut) {
-      const bosAlanlar = Object.fromEntries(
-        Object.entries(m).filter(([alan, deger]) => deger !== null && deger !== false && (mevcut as Record<string, unknown>)[alan] === null),
-      );
-      if (Object.keys(bosAlanlar).length) await tx.cari.update({ where: { id: mevcut.id }, data: bosAlanlar });
-      cariId = mevcut.id;
-    } else {
-      cariId = (await tx.cari.create({ data: m })).id;
+    // araçları yalnızca hâlâ stoktaysa rezerve et (aynı aracın iki kez satılmasını önler)
+    const araclar = new Map<number, { sase: string; ad: string }>();
+    for (const x of v.kalemler) {
+      if (!x.aracId) continue;
+      const rez = await tx.arac.updateMany({ where: { id: x.aracId, durum: "STOKTA" }, data: { durum: "REZERVE", otvOrani: dec(x.otvOrani) } });
+      const a = await tx.arac.findUnique({ where: { id: x.aracId }, include: { model: { include: { marka: true } } } });
+      if (rez.count !== 1 || !a) throw new SatisHatasi(`${a?.sase ?? "Seçilen"} şaseli araç artık stokta değil; başka bir satışa bağlanmış olabilir.`);
+      araclar.set(a.id, { sase: a.sase, ad: a.model ? [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" ") : "Araç" });
     }
-
-    const aciklama = arac.model ? `${arac.model.marka.ad} ${[arac.model.model, arac.model.altModel].filter(Boolean).join(" ")}` : "Araç";
-    const firma = await tx.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } });
+    const cariId = await satisCarisi(tx, musteri, secilen);
+    const firmaId = v.firmaId ?? (await tx.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } }))?.id ?? null;
     const s = await tx.satis.create({
-      data: { belgeNo: await belgeNoAl(tx, "SATIS"),
-        firmaId: firma?.id,
+      data: {
+        belgeNo: await belgeNoAl(tx, "SATIS"),
+        tur: v.aracli ? "ARAC" : "HIZLI",
+        firmaId,
         cariId,
         saticiId: k.id,
         tarih: new Date(),
         durum: "KAYITLI",
-        araToplam: dec(vergi.matrah),
-        otvToplam: dec(vergi.otv),
-        kdvToplam: dec(vergi.kdv),
-        genelToplam: dec(v.genelToplam),
-        teslimTarihi: v.teslimTarihi,
+        araToplam: dec(h.matrah),
+        otvToplam: dec(h.otv),
+        kdvToplam: dec(h.kdv),
+        ekVergiToplam: dec(h.ekVergi),
+        kesintiToplam: dec(h.kesinti),
+        genelToplam: dec(h.genelToplam),
+        teslimTarihi: v.teslimTarihi ?? (v.aracli ? null : new Date()),
         aksesuarlar: v.aksesuarlar,
         hizmetler: v.hizmetler,
-        not: v.not,
+        // perakende satışta yazılan ad fişte görünsün diye nota eklenir
+        not: [musteri.perakendeAd && musteri.perakendeAd !== PERAKENDE ? `Müşteri: ${musteri.perakendeAd}` : null, v.not].filter(Boolean).join("\n") || null,
         kalemler: {
-          create: {
-            aracId: arac.id,
-            aciklama,
-            birimFiyat: dec(vergi.matrah),
-            otvOrani: dec(v.otvOrani),
-            kdvOrani: dec(v.kdvOrani),
-            tutar: dec(v.genelToplam),
-          },
+          create: h.satirlar.map((x) => ({
+            aracId: x.aracId, urunId: x.urunId, aciklama: x.aracId ? araclar.get(x.aracId)!.ad : x.aciklama, miktar: dec(x.miktar), birimFiyat: dec(x.birimMatrah), otvOrani: dec(x.otvOrani), kdvOrani: dec(x.kdvOrani), tutar: dec(x.tutar),
+            vergiler: { create: x.vergiler.map((y) => ({ vergiId: y.vergiId ?? null, ad: y.ad, kod: y.kod ?? null, hesap: y.hesap, deger: dec(y.deger), kdvMatrahina: y.kdvMatrahina, kesinti: y.kesinti || y.hesap === "KDV_TEVKIFAT", tutar: dec(y.tutar) })) },
+          })),
         },
       },
+      include: { kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, miktar: true } } },
     });
-    await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(v.genelToplam), aciklama: `Satış ${s.belgeNo ?? s.formNo}`, satisId: s.id } });
-    if (teklifId) {
-      const t = await tx.teklif.updateMany({
-        where: { id: teklifId, durum: "ACIK", satisId: null, ...yalnizKendi(k) },
-        data: { durum: "KABUL", satisId: s.id, cariId },
-      });
-      if (t.count !== 1) throw new Error("ARAC:Teklif artık açık değil; başka bir satışa dönüşmüş olabilir.");
+    const no = String(s.belgeNo ?? s.formNo);
+    for (const x of s.kalemler) {
+      const u = urunler.find((y) => y.id === x.urunId);
+      if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, tarih: s.tarih, kaydeden: k.adSoyad });
     }
-    await satisiSureceBagla(tx, k, { satisId: s.id, no: String(s.belgeNo ?? s.formNo), cariId, teklifId, surecId, otomatik });
+    await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(h.tahsilEdilecek), aciklama: `Satış ${no}`, satisId: s.id } });
+    if (teklifId) {
+      const t = await tx.teklif.updateMany({ where: { id: teklifId, durum: "ACIK", satisId: null, ...yalnizKendi(k) }, data: { durum: "KABUL", satisId: s.id, cariId } });
+      if (t.count !== 1) throw new SatisHatasi("Teklif artık açık değil; başka bir satışa dönüşmüş olabilir.");
+    }
+    await satisiSureceBagla(tx, k, { satisId: s.id, no, cariId, teklifId, surecId, otomatik: otomatik && v.aracli });
     for (const o of v.odemeler) {
       const t = await tx.tahsilat.create({
         data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad },
       });
-      await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id, tahsilatId: t.id } });
-      await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${s.belgeNo ?? s.formNo}`);
+      await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${no})`, satisId: s.id, tahsilatId: t.id } });
+      await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${no}`);
     }
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SATIS", tablo: "Satis", kayitId: String(s.id), detay: { formNo: s.formNo, sase: arac.sase, tutar: v.genelToplam } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SATIS", tablo: "Satis", kayitId: String(s.id), detay: { formNo: s.formNo, tutar: h.genelToplam, ...(araclar.size ? { sase: [...araclar.values()].map((a) => a.sase).join(", ") } : {}) } } });
     return s.id;
   });
 }
@@ -182,7 +252,8 @@ export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Pro
     await tx.arac.updateMany({ where: { id: { in: aracIdler } }, data: { durum: "SATILDI" } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FATURA", tablo: "Satis", kayitId: String(id), detay: { faturaNo } } });
   });
-  revalidatePath(`/satislar/${id}`);
+  revalidatePath("/satislar", "layout");
+  revalidatePath("/akis", "layout");
   return undefined;
 }
 

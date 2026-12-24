@@ -3,8 +3,9 @@ import { Suspense, type ReactNode } from "react";
 import { BildirimSaglayici } from "@/components/Pencere";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { ROL_AD } from "@/lib/bicim";
-import { HIZLI_SATIS, gorur, menuOgeleri } from "@/lib/moduller";
+import { YENI_SATIS, gorur, menuOgeleri } from "@/lib/moduller";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { cikisEylemi } from "./eylem";
 import { Menu } from "./Menu";
 import { SilindiBildirimi } from "./SilindiBildirimi";
@@ -20,7 +21,7 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
             <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-semibold">{await uygulamaAdi()}</Link>
             <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k)} /></div>
             <div className="ml-auto flex shrink-0 items-center gap-3">
-              {gorur(k, HIZLI_SATIS) && <Link href={HIZLI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{HIZLI_SATIS.ad}</Link>}
+              {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}</Link>}
               <div className="text-right text-xs leading-tight">
                 <p className="whitespace-nowrap text-zinc-700" title={ROL_AD[k.rol]}>{k.adSoyad}</p>
                 <form action={cikisEylemi}><button className="text-zinc-500 hover:text-zinc-900">Çıkış yap</button></form>

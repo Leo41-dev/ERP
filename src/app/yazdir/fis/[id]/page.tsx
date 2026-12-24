@@ -15,7 +15,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
   const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
-    ? await db.satis.findUnique({ where: { id }, include: { firma: true, cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { orderBy: { tarih: "asc" } } } })
+    ? await db.satis.findUnique({ where: { id }, include: { firma: true, cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { orderBy: { tarih: "asc" } } } })
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
   const [ayar, varsayilan] = await Promise.all([belgeAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
@@ -68,6 +68,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
               <tr key={x.id} className="align-top">
                 <td className="pb-1">
                   <div>{x.aciklama}</div>
+                  {x.arac && <div>Şase: {x.arac.sase}</div>}
                   <div className="text-zinc-600">{Number(x.miktar).toLocaleString("tr-TR")} x {tl(Number(x.tutar) / Number(x.miktar))} · KDV {yuzde(x.kdvOrani)}</div>
                 </td>
                 <td className="whitespace-nowrap pb-1 pl-2 text-right">{tl(x.tutar)}</td>

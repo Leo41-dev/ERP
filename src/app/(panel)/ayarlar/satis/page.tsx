@@ -20,13 +20,13 @@ export default async function SatisAyarlari() {
   ]);
   return (
     <>
-      <p className="mb-4 text-sm text-zinc-500">Satış, hızlı satış ve teklif ekranlarında kullanılan oranlar, teslim kontrol listesi ve belge metinleri.</p>
+      <p className="mb-4 text-sm text-zinc-500">Satış ve teklif ekranlarında kullanılan oranlar, teslim kontrol listesi ve belge metinleri.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Kart baslik="KDV oranları" sag={<span className="text-xs text-zinc-500">Ürün kartı, satış ve teklifte seçilir</span>}>
           <Liste ogeler={kdvler.map((x) => ({ id: x.id, ad: yuzde(x.oran), aktif: x.aktif, sag: <span className="flex gap-3"><AktiflikButonu aktif={x.aktif} eylem={aktiflikDegistir.bind(null, "kdvOrani", x.id)} /><SilButonu kucuk tur="kdvOrani" id={x.id} ad={yuzde(x.oran)} /></span> }))} />
           <AyarFormu eylem={kdvEkle}><Girdi name="oran" placeholder="Oran, % (ör. 20)" inputMode="decimal" className="w-auto flex-1" required /></AyarFormu>
         </Kart>
-        <Kart baslik="ÖTV oranları" sag={<span className="text-xs text-zinc-500">Araç satışı ve ürün kartında seçilir</span>}>
+        <Kart baslik="ÖTV oranları" sag={<span className="text-xs text-zinc-500">Satışta araç satırında ve ürün kartında seçilir</span>}>
           <Liste ogeler={otvler.map((x) => ({ id: x.id, ad: yuzde(x.oran), aktif: x.aktif, sag: <span className="flex gap-3"><AktiflikButonu aktif={x.aktif} eylem={aktiflikDegistir.bind(null, "otvOrani", x.id)} /><SilButonu kucuk tur="otvOrani" id={x.id} ad={yuzde(x.oran)} /></span> }))} />
           <AyarFormu eylem={otvEkle}><Girdi name="oran" placeholder="Oran, % (ör. 37)" inputMode="decimal" className="w-auto flex-1" required /></AyarFormu>
         </Kart>
