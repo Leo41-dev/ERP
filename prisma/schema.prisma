@@ -213,6 +213,7 @@ model Kullanici {
   hedefler     SatisHedefi[]
   servisler    ServisKaydi[] @relation("Teknisyen")
   surecler     Surec[]
+  bildirimler  Bildirim[]
 }
 
 model Oturum {
@@ -223,6 +224,19 @@ model Oturum {
   olusturma   DateTime  @default(now())
 
   @@index([kullaniciId])
+}
+
+/// Kişiye özel haber (ör. "faturası kesildi"). Okununca listeden kalkar; bekleyen işler buraya yazılmaz, kayıtlardan okunur (src/lib/isler.ts).
+model Bildirim {
+  id          Int       @id @default(autoincrement())
+  kullaniciId Int
+  kullanici   Kullanici @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  mesaj       String
+  href        String
+  zaman       DateTime  @default(now())
+  okundu      DateTime?
+
+  @@index([kullaniciId, okundu])
 }
 
 model Konum {
