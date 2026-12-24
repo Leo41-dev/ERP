@@ -16,6 +16,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/akis/yeni", ad: "Yeni görüşme", yetki: ["akis"] },
       { href: "/izinler", ad: "İzinler ve İYS", yetki: ["izin.yonet"] },
+      { href: "/raporlar?modul=akis", ad: "Raporlar", yetki: ["akis"] },
     ],
   },
   {
@@ -111,7 +112,7 @@ export const MODULLER: Modul[] = [
   {
     ad: "Raporlar",
     aciklama: "Her modülün ayrıntılı raporları, Excel ve yazdırma",
-    ana: { href: "/raporlar", ad: "Raporlar", yetki: ["satis.gor", "teklif", "servis.islem", "tahsilat.al", "cari.gor", "finans.gor", "arac.gor", "stok.gor", "kullanici.yonet"] },
+    ana: { href: "/raporlar", ad: "Raporlar", yetki: ["akis", "izin.yonet", "satis.gor", "teklif", "servis.islem", "tahsilat.al", "cari.gor", "finans.gor", "arac.gor", "stok.gor", "kullanici.yonet"] },
     islemler: [],
   },
   {

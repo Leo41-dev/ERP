@@ -1,3 +1,4 @@
+import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
@@ -19,12 +20,13 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, satici: true, kalemler: { include: { arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" } }, teslimKontrol: true, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: true, kalemler: { include: { satisKalemi: true } } } } },
+        include: { cari: true, satici: true, kalemler: { include: { arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: true, kalemler: { include: { satisKalemi: true } } } } },
       })
     : null;
   const tutar = yetkiVar(k, "satis.gor");
   if (!s || (tutar ? kendiDisi(k, s.saticiId) : s.tur !== "ARAC")) notFound();
-  const [maddeler, belge] = await Promise.all([
+  const [aydinlatma, maddeler, belge] = await Promise.all([
+    db.izinKaydi.count({ where: { cariId: s.cariId, tur: "AYDINLATMA" } }),
     db.kontrolMaddesi.findMany({ where: { aktif: true }, orderBy: { sira: "asc" } }),
     belgeAyarlari(),
   ]);
@@ -72,8 +74,9 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         baslik={`${s.tur === "HIZLI" ? "Hızlı satış" : s.tur === "SERVIS" ? "Servis satışı" : "Satış"} ${belgeNoGoster(s.belgeNo, s.formNo)}`}
         aciklama={<>{tarihSaat(s.tarih)} · {s.satici?.adSoyad ?? "-"}{s.teklif && <> · <Link href={`/teklifler/${s.teklif.id}`} className="hover:underline">{belgeNoGoster(s.teklif.belgeNo, s.teklif.teklifNo)} numaralı tekliften</Link></>}{s.servis && <> · <Link href={`/servis/${s.servis.id}`} className="hover:underline">{belgeNoGoster(s.servis.belgeNo, s.servis.servisNo)} numaralı servis kaydından</Link></>}</>}
         sag={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Etiket renk={SATIS_DURUM_RENK[s.durum]}>{SATIS_DURUM_AD[s.durum]}</Etiket>
+            {yetkiVar(k, "akis") && (s.surec ? yetkiVar(k, "akis.tumu") || s.surec.saticiId === k.id : s.tur === "ARAC" && kayitli) && <IsAkisiDugmesi tur="satis" id={s.id} surecId={s.surecId} />}
             {s.tur !== "ARAC"
               ? <BaglantiButon href={`/yazdir/fis/${s.id}`} target="_blank">Fişi yazdır</BaglantiButon>
               : <BaglantiButon href={`/yazdir/satis/${s.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
@@ -108,6 +111,9 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           <p className="text-sm font-medium"><Link href={`/musteriler/${s.cari.id}`} className="hover:underline">{s.cari.unvan}</Link></p>
           <p className="mt-1 text-sm text-zinc-600">{s.cari.tckn ?? s.cari.vkn ?? "-"} · {telefonGoster(s.cari.telefon)}</p>
           <p className="text-sm text-zinc-600">{[s.cari.acikAdres, [s.cari.ilce, s.cari.il].filter(Boolean).join("/")].filter(Boolean).join(" ")}</p>
+          {s.tur === "ARAC" && s.durum !== "IPTAL" && !aydinlatma && (
+            <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">KVKK aydınlatma kaydı yok.{yetkiVar(k, "izin.al") && yetkiVar(k, "cari.gor") && <Link href={`/izinler/al?cari=${s.cari.id}`} className="ml-1 font-medium underline">Şimdi al</Link>}</p>
+          )}
         </Kart>
         <Kart baslik="Tutar">
           <dl className="grid grid-cols-2 gap-2 text-sm">

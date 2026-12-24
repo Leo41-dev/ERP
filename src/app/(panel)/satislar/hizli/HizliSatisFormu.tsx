@@ -20,7 +20,7 @@ const bosKalem = (): Kalem => ({ anahtar: Date.now() + Math.random(), aciklama: 
 export type TekliftenHizli = { id: number; no: number; unvan: string; telefon: string; kimlikNo: string; kalemler: Omit<Kalem, "anahtar">[] };
 const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 2, useGrouping: false });
 
-export function HizliSatisFormu({ firmalar, teklif, kdvOranlari, hesaplar }: { hesaplar?: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; teklif?: TekliftenHizli; kdvOranlari: string[] }) {
+export function HizliSatisFormu({ firmalar, teklif, surec, kdvOranlari, hesaplar }: { hesaplar?: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; teklif?: TekliftenHizli; surec?: { id: number; unvan: string; telefon: string; kimlikNo: string }; kdvOranlari: string[] }) {
   const [durum, gonder, bekliyor] = useActionState(hizliSatisKaydet, undefined);
   const h = durum?.hatalar ?? {};
   const [kalemler, setKalemler] = useState<Kalem[]>(() => (teklif?.kalemler.length ? teklif.kalemler.map((x) => ({ ...x, anahtar: Date.now() + Math.random() })) : [bosKalem()]));
@@ -56,6 +56,7 @@ export function HizliSatisFormu({ firmalar, teklif, kdvOranlari, hesaplar }: { h
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={durum?.genel} />
+      {surec && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900"><input type="hidden" name="surecId" value={surec.id} />{surec.unvan} ile yürüyen iş akışından.</p>}
       {teklif && (
         <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <input type="hidden" name="teklifId" value={teklif.id} />
@@ -136,9 +137,9 @@ export function HizliSatisFormu({ firmalar, teklif, kdvOranlari, hesaplar }: { h
 
       <Kart baslik="Müşteri (isteğe bağlı)">
         <div className="grid gap-3 md:grid-cols-4 xl:grid-cols-2">
-          <Alan etiket="Ad soyad / unvan" hata={h.unvan}><Girdi name="unvan" defaultValue={teklif?.unvan} className="uppercase" /></Alan>
-          <Alan etiket="Telefon" hata={h.telefon}><Girdi name="telefon" defaultValue={teklif?.telefon} inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
-          <Alan etiket="TCKN / VKN (fatura için)" hata={h.kimlikNo}><Girdi name="kimlikNo" defaultValue={teklif?.kimlikNo} inputMode="numeric" /></Alan>
+          <Alan etiket="Ad soyad / unvan" hata={h.unvan}><Girdi name="unvan" defaultValue={(teklif ?? surec)?.unvan} className="uppercase" /></Alan>
+          <Alan etiket="Telefon" hata={h.telefon}><Girdi name="telefon" defaultValue={(teklif ?? surec)?.telefon} inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
+          <Alan etiket="TCKN / VKN (fatura için)" hata={h.kimlikNo}><Girdi name="kimlikNo" defaultValue={(teklif ?? surec)?.kimlikNo} inputMode="numeric" /></Alan>
           {firmalar.length > 1 ? (
             <Alan etiket="Satışı yapan firma">
               <Secim name="firmaId" defaultValue={String(firmalar.find((f) => f.varsayilan)?.id ?? firmalar[0].id)}>

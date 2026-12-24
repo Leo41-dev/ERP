@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ODEME_AD, tarihSaat, tl } from "@/lib/bicim";
+import { surecSuzgeci } from "@/lib/akis";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { yalnizKendi } from "@/lib/yetki";
@@ -9,14 +10,15 @@ import { kdvOranlari } from "@/lib/vergi";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-export default async function HizliSatis({ searchParams }: { searchParams: Promise<{ kayit?: string; teklif?: string }> }) {
+export default async function HizliSatis({ searchParams }: { searchParams: Promise<{ kayit?: string; teklif?: string; surec?: string }> }) {
   const k = await yetkiIste("satis.hizli");
   const p = await searchParams;
   const kayitId = Number(p.kayit) || null;
   const teklifId = Number(p.teklif) || null;
   // Türkiye saatiyle bugünün başı (UTC+3, yaz saati yok)
   const gunBasi = new Date(Math.floor((Date.now() + 3 * 3_600_000) / 86_400_000) * 86_400_000 - 3 * 3_600_000);
-  const [firmalar, kayit, bugun, t] = await Promise.all([
+  const surecId = Number(p.surec) || null;
+  const [firmalar, kayit, bugun, t, sr] = await Promise.all([
     db.firma.findMany({ where: { aktif: true }, orderBy: { id: "asc" }, select: { id: true, unvan: true, varsayilan: true } }),
     kayitId ? db.satis.findFirst({ where: { id: kayitId, tur: "HIZLI", ...yalnizKendi(k) } }) : null,
     db.satis.findMany({
@@ -27,6 +29,7 @@ export default async function HizliSatis({ searchParams }: { searchParams: Promi
     teklifId && !kayitId
       ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...yalnizKendi(k) }, include: { kalemler: { orderBy: { sira: "asc" } } } })
       : null,
+    surecId && !kayitId ? db.surec.findFirst({ where: { id: surecId, ...surecSuzgeci(k) }, include: { cari: true } }) : null,
   ]);
   const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 3, useGrouping: false });
   const teklif = t
@@ -39,6 +42,7 @@ export default async function HizliSatis({ searchParams }: { searchParams: Promi
         kalemler: t.kalemler.map((x) => ({ aciklama: x.aciklama, miktar: virgul(Number(x.miktar)), fiyat: virgul(Number(x.birimFiyat)), kdv: String(Number(x.kdvOrani)) })),
       }
     : undefined;
+  const surec = sr && !teklif ? { id: sr.id, unvan: sr.cari?.unvan ?? sr.musteriAd, telefon: sr.cari?.telefon ?? sr.telefon ?? "", kimlikNo: sr.cari?.tckn ?? sr.cari?.vkn ?? "" } : undefined;
   const gunToplam = bugun.filter((s) => s.durum !== "IPTAL").reduce((t, s) => t + Number(s.genelToplam), 0);
 
   return (
@@ -55,7 +59,7 @@ export default async function HizliSatis({ searchParams }: { searchParams: Promi
           </div>
         </Kart>
       )}
-      <HizliSatisFormu hesaplar={await odemeHesapSecenekleri()} key={kayitId ?? teklifId ?? "yeni"} teklif={teklif} firmalar={firmalar} kdvOranlari={await kdvOranlari(db)} />
+      <HizliSatisFormu hesaplar={await odemeHesapSecenekleri()} key={kayitId ?? teklifId ?? surecId ?? "yeni"} teklif={teklif} surec={surec} firmalar={firmalar} kdvOranlari={await kdvOranlari(db)} />
 
       <h2 className="mb-2 mt-8 text-sm font-semibold">Bugünkü hızlı satışlar · {tl(gunToplam)}</h2>
       <Tablo basliklar={["No", "Saat", "Kalemler", "Ödeme", "Tutar", ""]} bos={!bugun.length}>

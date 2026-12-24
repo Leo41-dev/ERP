@@ -1,9 +1,12 @@
 import { ServisGecmisi } from "@/components/ServisGecmisi";
+import { IzinListesi } from "@/components/IzinListesi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { SATIS_DURUM_AD, tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
+import { izinleriBul, surecSuzgeci } from "@/lib/akis";
+import { SUREC_DURUM_AD } from "@/lib/akisHesap";
 import { cariEkstre } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
@@ -29,6 +32,8 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
   const bakiye = ekstre?.kapanis ?? 0;
   const satislar = yetkiVar(k, "satis.gor") ? c.satislar.filter((s) => !kendiDisi(k, s.saticiId)) : null;
   const teklifler = yetkiVar(k, "teklif") ? c.teklifler.filter((t) => !kendiDisi(k, t.saticiId)) : [];
+  const izinler = yetkiVar(k, "izin.al") ? await izinleriBul({ cariId: c.id }) : null;
+  const surecler = yetkiVar(k, "akis") ? await db.surec.findMany({ where: { cariId: c.id, ...surecSuzgeci(k) }, orderBy: { id: "desc" }, take: 20, include: { satici: { select: { adSoyad: true } } } }) : null;
   const bilgi: [string, string][] = [
     ["TCKN / VKN", c.tckn ?? c.vkn ?? "-"],
     ["Vergi dairesi", c.vergiDairesi ?? "-"],
@@ -36,7 +41,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
     ["E-posta", c.eposta ?? "-"],
     ["Adres", [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ") || "-"],
     ["Doğum tarihi", tarih(c.dogumTarihi)],
-    ["KVKK onayı", c.kvkkOnay ? "Var" : "Yok"],
+    ["KVKK aydınlatması", c.kvkkOnay ? "Yapıldı" : "Yapılmadı"],
   ];
   return (
     <>
@@ -71,6 +76,16 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
         </dl>
         {c.not && <p className="mt-4 whitespace-pre-line text-sm text-zinc-600">{c.not}</p>}
       </Kart>
+      {izinler && (
+        <Kart baslik="KVKK ve izinler" sag={<Link href={`/izinler/al?cari=${c.id}`} className="text-sm text-zinc-600 hover:underline">İzin al</Link>}><IzinListesi izinler={izinler} geriCekilir /></Kart>
+      )}
+      {surecler && (
+        <Kart baslik="İş akışı" sag={<Link href={`/akis/yeni?cari=${c.id}`} className="text-sm text-zinc-600 hover:underline">Yeni görüşme</Link>}>
+          {surecler.length ? (
+            <ul className="space-y-1.5 text-sm">{surecler.map((s) => <li key={s.id}><Link href={`/akis/${s.id}`} className="font-medium hover:underline">{s.ilgi ?? "Görüşme"}</Link> <span className="text-xs text-zinc-500">{tarih(s.olusturma)} · {SUREC_DURUM_AD[s.durum]}{s.satici && ` · ${s.satici.adSoyad}`}</span></li>)}</ul>
+          ) : <p className="text-sm text-zinc-500">Süreç yok.</p>}
+        </Kart>
+      )}
       </div>
       <div className="min-w-0">
       {satislar && <>
