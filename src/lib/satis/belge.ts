@@ -2,8 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { sayi } from "../normalize";
 
 /**
- * Satışın mali belgesi: resmî fatura ya da kart KDV'li çekilince çıkan fiş. Türü personel seçmez, aşağıdaki
- * kural belirler: yanlış seçim aynı satışı iki kez vergilendirir ya da belgesiz bırakır. Fişli satış da
+ * Satışın mali belgesi: resmî fatura ya da kart KDV'li çekilince çıkan fiş. Kullanıcı
+ * satışta seçer, fatura açık gelir; fişin yetmediği satışta aşağıdaki kural faturayı şart koşar. Fişli satış da
  * FATURALANDI durumundadır (belgesi tamam); onu ayıran dolu fisTarihi alanıdır. Saf modüldür, istemcide de kullanılır.
  */
 
@@ -13,7 +13,7 @@ export const FATURA_BEKLEYEN_SATIS = { durum: "KAYITLI" } satisfies Prisma.Satis
 /** Ayarlardaki üst sınır; 0 yazılırsa sınır uygulanmaz */
 export const fisSiniriOku = (deger: string) => sayi(deger) || null;
 
-/** Bu satışa fiş yetmiyorsa nedeni; null ise kart KDV'li çekilir ve fatura kesilmez. Tutar KDV dahildir. */
+/** Bu satışa fiş yetmiyorsa nedeni; null ise kullanıcı fişi seçebilir. Tutar KDV dahildir. */
 export function fisEngeli(s: { aracli: boolean; vkn: string | null | undefined; tutar: number; sinir: number | null; odemeler: { yontem: string; tutar: number }[] }): string | null {
   if (s.aracli) return "Araç satışına fatura kesilir.";
   if (s.vkn) return "VKN'li müşteriye (vergi mükellefi) fatura kesilir.";
