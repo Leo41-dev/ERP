@@ -2,14 +2,15 @@ import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { ODEME_AD, SATIS_DURUM_AD, SATIS_DURUM_RENK, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
+import { ODEME_AD, SATIS_DURUM_RENK, satisDurumAd, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { KALEM_VERGI, kalemMaliyetleri, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { iadeCariTutari, satisKalani } from "@/lib/satis/iade";
-import { faturaIsle, satisIptal, teslimKontrolKaydet } from "../eylem";
+import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { faturaIsle, fisGeriAl, satisIptal, teslimKontrolKaydet } from "../eylem";
 import { FaturaFormu, IptalFormu, TeslimKontrolFormu } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { BelgeZinciri } from "@/components/BelgeZinciri";
@@ -48,7 +49,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         <SayfaBaslik
           baslik={`Araç teslimi ${belgeNoGoster(s.belgeNo, s.formNo)}`}
           aciklama={`${tarih(s.tarih)} · ${s.satici?.adSoyad ?? "-"}`}
-          sag={<div className="flex items-center gap-2"><Etiket renk={SATIS_DURUM_RENK[s.durum]}>{SATIS_DURUM_AD[s.durum]}</Etiket><BaglantiButon href={`/yazdir/satis/${s.id}?belge=pdi`} target="_blank">PDI yazdır</BaglantiButon></div>}
+          sag={<div className="flex items-center gap-2"><Etiket renk={SATIS_DURUM_RENK[s.durum]}>{satisDurumAd(s)}</Etiket><BaglantiButon href={`/yazdir/satis/${s.id}?belge=pdi`} target="_blank">PDI yazdır</BaglantiButon></div>}
         />
         <div className="grid gap-4 md:grid-cols-2">
           <Kart baslik="Müşteri"><p className="text-sm font-medium">{s.cari.unvan}</p><p className="mt-1 text-sm text-zinc-600">{telefonGoster(s.cari.telefon)}</p></Kart>
@@ -86,7 +87,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         aciklama={<>{tarihSaat(s.tarih)} · {s.satici?.adSoyad ?? "-"}{s.teklif && <> · <Link href={`/teklifler/${s.teklif.id}`} className="hover:underline">{belgeNoGoster(s.teklif.belgeNo, s.teklif.teklifNo)} numaralı tekliften</Link></>}{s.servis && <> · <Link href={`/servis/${s.servis.id}`} className="hover:underline">{belgeNoGoster(s.servis.belgeNo, s.servis.servisNo)} numaralı servis kaydından</Link></>}</>}
         sag={
           <div className="flex flex-wrap items-center gap-2">
-            <Etiket renk={SATIS_DURUM_RENK[s.durum]}>{SATIS_DURUM_AD[s.durum]}</Etiket>
+            <Etiket renk={SATIS_DURUM_RENK[s.durum]}>{satisDurumAd(s)}</Etiket>
             {yetkiVar(k, "akis") && (s.surec ? yetkiVar(k, "akis.tumu") || s.surec.saticiId === k.id : s.tur === "ARAC" && kayitli) && <IsAkisiDugmesi tur="satis" id={s.id} surecId={s.surecId} />}
             <BaglantiButon href={`/yazdir/fis/${s.id}`} target="_blank" className={s.tur === "ARAC" ? "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50" : ""}>Fişi yazdır</BaglantiButon>
             {s.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${s.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
@@ -98,7 +99,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           ...(s.servis ? [{ ad: "Servis", deger: belgeNoGoster(s.servis.belgeNo, s.servis.servisNo), href: `/servis/${s.servis.id}` }] : []),
           ...(s.tur === "ARAC" || s.teklif ? [{ ad: "Teklif", deger: s.teklif ? belgeNoGoster(s.teklif.belgeNo, s.teklif.teklifNo) : "yok", href: s.teklif ? `/teklifler/${s.teklif.id}` : undefined, bos: !s.teklif }] : []),
           { ad: "Satış", deger: belgeNoGoster(s.belgeNo, s.formNo) },
-          { ad: "Fatura", deger: s.faturaNo ?? (s.durum === "FATURALANDI" ? "kesildi" : "kesilmedi"), bos: !s.faturaNo && s.durum !== "FATURALANDI" },
+          s.fisTarihi ? { ad: "Fiş", deger: tarih(s.fisTarihi) } : { ad: "Fatura", deger: s.faturaNo ?? (s.durum === "FATURALANDI" ? "kesildi" : "kesilmedi"), bos: !s.faturaNo && s.durum !== "FATURALANDI" },
           (() => {
             const g = s.tahsilatlar.filter((x) => !x.iptalZamani);
             return { ad: "Tahsilat", deger: g.length ? `${g.length} makbuz · ${tl(tahsil)}` : "yok", href: g.length ? `/yazdir/makbuz?id=${g.map((x) => x.id).join(",")}` : undefined, bos: !g.length, yeniSekme: true };
@@ -131,13 +132,22 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
             <dt className="text-zinc-500">ÖTV</dt><dd>{tl(s.otvToplam)}</dd>
             {Number(s.ekVergiToplam) > 0 && (<><dt className="text-zinc-500">Diğer vergiler</dt><dd>{tl(s.ekVergiToplam)}</dd></>)}
             <dt className="text-zinc-500">KDV</dt><dd>{tl(s.kdvToplam)}</dd>
-            <dt className="font-medium">Toplam (fatura)</dt><dd className="font-medium">{tl(s.genelToplam)}</dd>
+            <dt className="font-medium">Toplam (vergiler dahil)</dt><dd className="font-medium">{tl(s.genelToplam)}</dd>
             {Number(s.kesintiToplam) > 0 && (<><dt className="text-zinc-500">Kesinti (stopaj, tevkifat)</dt><dd>−{tl(s.kesintiToplam)}</dd></>)}
             {iadeToplam > 0 && (<><dt className="text-zinc-500">İade</dt><dd>−{tl(iadeToplam)}</dd></>)}
             {bilinen.length > 0 && (<><dt className="text-zinc-500">Kâr{bilinen.length < karlar.length && <span className="block text-xs">maliyeti bilinen satırlar</span>}</dt><dd>{tl(bilinen.reduce((t, x) => t + x, 0))}</dd></>)}
           </dl>
           {s.faturaNo && <p className="mt-2 text-xs text-zinc-500">Fatura {s.faturaNo} · {tarih(s.faturaTarihi)}</p>}
         </Kart>
+        {s.fisTarihi && (
+          <Kart baslik="KDV'li fiş">
+            <p className="text-sm">{tarih(s.fisTarihi)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Fişi verildiği için fatura kesilmez.</p>
+            {yetkiVar(k, "satis.fatura") && !s.iadeler.length && s.durum === "FATURALANDI" && (
+              <div className="mt-2"><NedenPenceresi baslik="Fiş kaydını kaldır" dugme="Fiş kaydını kaldır" aciklama="Yanlış işaretlendiyse ya da müşteri sonradan fatura istediyse kullanın. Satış yeniden Fatura kesilecekler listesine düşer. Verilmiş fişin ne yapılacağını mali müşavirinize sorun; aynı satış iki kez vergilenmesin." eylem={fisGeriAl.bind(null, s.id)} bitti="Fiş kaydı kaldırıldı; satış fatura bekliyor." /></div>
+            )}
+          </Kart>
+        )}
         {kayitli && (
           <>
             {yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura" sag={<Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></Kart>}

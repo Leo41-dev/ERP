@@ -6,10 +6,12 @@ import { db } from "@/lib/db";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { satisDogrula, type SatisKalemVeri, type SatisVeri } from "@/lib/dogrulama/satis";
 import { satisMusterisiDogrula, type SatisMusterisi } from "@/lib/dogrulama/satisMusterisi";
-import { faturaKesildiBildir } from "@/lib/bildirim";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
+import { fisSecimi } from "@/lib/satis/belge";
+import { fisSiniri, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
@@ -17,8 +19,9 @@ import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { akisAyarlari, satisiSureceBagla, surecNotu } from "@/lib/akis";
 import { belgeNoAl } from "@/lib/belgeSeri";
 
-export type SatisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean; eksiUyari?: string; eksiOnay?: boolean } | undefined;
+export type SatisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean; eksiUyari?: string; eksiOnay?: boolean; fisEngel?: string } | undefined;
 
+const gun = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const dec = (n: number) => new Prisma.Decimal(n);
 const PERAKENDE = "PERAKENDE MÜŞTERİ";
 
@@ -51,6 +54,8 @@ export async function musteriBul(p: { id?: number; kimlik?: string }): Promise<F
 
 /** Kullanıcıya gösterilecek kural hatası; işlem geri alınır */
 class SatisHatasi extends Error {}
+/** Ekran fiş gösterdi ama satış fişle kapatılamıyor */
+class FisHatasi extends Error {}
 
 /** Tek satış ekranı: araç, stok kartı ve serbest satırlar aynı satışta. Araç varsa satış türü ARAC olur (satış formu, PDI, tescil). */
 export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisDurum> {
@@ -107,8 +112,9 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
 
   let id: number;
   try {
-    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId });
+    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, fisli: fisSecimi(form) });
   } catch (e) {
+    if (e instanceof FisHatasi) return { genel: `Satış kaydedilmedi: bu satışa fatura şart. ${e.message} Yeniden kaydedin.`, fisEngel: e.message };
     if (e instanceof SatisHatasi) return { genel: e.message };
     throw e;
   }
@@ -119,7 +125,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
 
 type Kayit = {
   v: SatisVeri; h: ReturnType<typeof kalemHesapla<SatisKalemVeri & KalemGirdisi>>; urunler: { id: number; tur: string }[];
-  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null;
+  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null; fisli: boolean;
 };
 
 /** Seçilen müşteri, yoksa kimlik no, o da yoksa telefonla bulunan müşteri; bulunamazsa yeni kart. Dolu bilgilerin üzerine yazılmaz, yalnız boşlar tamamlanır. */
@@ -137,8 +143,8 @@ async function satisCarisi(tx: Prisma.TransactionClient, { veri: m }: SatisMuste
   return c.id;
 }
 
-async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId }: Kayit) {
-  const { otomatik } = await akisAyarlari();
+async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId, fisli }: Kayit) {
+  const [{ otomatik }, sinir] = await Promise.all([akisAyarlari(), fisSiniri()]);
   return db.$transaction(async (tx) => {
     // araçları yalnızca hâlâ stoktaysa rezerve et (aynı aracın iki kez satılmasını önler)
     const araclar = new Map<number, { sase: string; ad: string }>();
@@ -198,7 +204,11 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${no})`, satisId: s.id, tahsilatId: t.id } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${no}`);
     }
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SATIS", tablo: "Satis", kayitId: String(s.id), detay: { formNo: s.formNo, tutar: h.genelToplam, ...(araclar.size ? { sase: [...araclar.values()].map((a) => a.sase).join(", ") } : {}) } } });
+    if (fisli) {
+      const engel = await satisFislendi(tx, s.id, { tarih: gun(bugunTr()), sinir });
+      if (engel) throw new FisHatasi(engel);
+    }
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SATIS", tablo: "Satis", kayitId: String(s.id), detay: { formNo: s.formNo, tutar: h.genelToplam, ...(fisli ? { fis: true } : {}), ...(araclar.size ? { sase: [...araclar.values()].map((a) => a.sase).join(", ") } : {}) } } });
     return s.id;
   });
 }
@@ -218,6 +228,7 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   if (s.durum !== "KAYITLI") return { genel: "Yalnızca kayıtlı (faturası kesilmemiş) satış iptal edilebilir. Faturalı satış için iade yapılır." };
   if (await db.iade.count({ where: { satisId: id } })) return { genel: "İade alınmış satış iptal edilemez." };
   await db.$transaction(async (tx) => {
+    if ((await satisKilitle(tx, id)).durum !== "KAYITLI") throw new Error("Satışın durumu değişti; sayfayı yenileyin.");
     await tx.satis.update({ where: { id }, data: { durum: "IPTAL", iptalNedeni: neden, iptalEden: k.adSoyad, iptalZamani: new Date() } });
     const aracIdler = s.kalemler.map((x) => x.aracId).filter((x): x is number => x !== null);
     await tx.arac.updateMany({ where: { id: { in: aracIdler }, durum: "REZERVE" }, data: { durum: "STOKTA" } });
@@ -247,16 +258,55 @@ export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Pro
   if (!faturaNo) return { genel: "Fatura numarası yazılmalı." };
   const s = await satisGetir(k, id);
   if (s.durum !== "KAYITLI") return { genel: "Bu satış faturalanamaz." };
-  await db.$transaction(async (tx) => {
-    await tx.satis.update({ where: { id }, data: { durum: "FATURALANDI", faturaNo, faturaTarihi: new Date() } });
-    const aracIdler = s.kalemler.map((x) => x.aracId).filter((x): x is number => x !== null);
-    await tx.arac.updateMany({ where: { id: { in: aracIdler } }, data: { durum: "SATILDI" } });
+  const engel = await db.$transaction(async (tx): Promise<string | null> => {
+    await satisKilitle(tx, id);
+    if (!(await satisFaturalandi(tx, id, { no: faturaNo, tarih: gun(bugunTr()), kesenId: k.id }))) return "Bu satış faturalanamaz.";
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FATURA", tablo: "Satis", kayitId: String(id), detay: { faturaNo } } });
-    await faturaKesildiBildir(tx, id, k.id);
+    return null;
   });
+  if (engel) return { genel: engel };
   revalidatePath("/satislar", "layout");
   revalidatePath("/akis", "layout");
   return undefined;
+}
+
+/** "Fatura kesilecekler" listesinde seçilen satışlar; fiş tarihi satışın günüdür. Uymayanlar atlanır ve nedeni yazılır. */
+export async function topluFisIsle(_: SatisDurum, form: FormData): Promise<SatisDurum> {
+  const k = await yetkiIste("satis.fatura");
+  const idler = [...new Set(form.getAll("satis").map(Number))].filter(Number.isInteger).slice(0, 200);
+  if (!idler.length) return { genel: "Önce listeden satış seçin." };
+  const [satislar, sinir] = await Promise.all([db.satis.findMany({ where: { id: { in: idler }, ...yalnizKendi(k) }, select: { id: true, belgeNo: true, formNo: true, tarih: true } }), fisSiniri()]);
+  const atlanan: string[] = [];
+  for (const s of satislar) {
+    const tarih = new Date(s.tarih.getTime() + 3 * 3_600_000).toISOString().slice(0, 10); // Türkiye günü
+    const engel = await db.$transaction(async (tx) => {
+      const e = await satisFislendi(tx, s.id, { tarih: gun(tarih), sinir });
+      if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS", tablo: "Satis", kayitId: String(s.id), detay: { tarih, toplu: true } } });
+      return e;
+    });
+    if (engel) atlanan.push(`${s.belgeNo ?? s.formNo}: ${engel}`);
+  }
+  belgeYenile();
+  return { uyari: [`${satislar.length - atlanan.length} satışın fişi işlendi.`, ...(atlanan.length ? [`${atlanan.length} satış atlandı:`, ...atlanan] : [])].join("\n") };
+}
+
+export async function fisGeriAl(id: number, neden: string): Promise<{ hata?: string }> {
+  const k = await yetkiIste("satis.fatura");
+  if (!neden.trim()) return { hata: "Neden yazılmalı." };
+  const s = await satisGetir(k, id);
+  const engel = await db.$transaction(async (tx) => {
+    const e = await satisFisiGeriAl(tx, id);
+    if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS_GERI", tablo: "Satis", kayitId: String(id), detay: { fisTarihi: s.fisTarihi, neden: neden.trim() } } });
+    return e;
+  });
+  if (engel) return { hata: engel };
+  belgeYenile();
+  return {};
+}
+
+function belgeYenile() {
+  revalidatePath("/satislar", "layout");
+  revalidatePath("/akis", "layout");
 }
 
 export async function teslimKontrolKaydet(id: number, _: SatisDurum, form: FormData): Promise<SatisDurum> {

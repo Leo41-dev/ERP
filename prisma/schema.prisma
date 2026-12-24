@@ -814,6 +814,7 @@ model Satis {
   faturaNo        String?
   faturaTarihi    DateTime?      @db.Date
   eFaturaUuid     String?        @unique
+  fisTarihi       DateTime?      @db.Date // doluysa satışın belgesi KDV'li fiştir, fatura kesilmez (lib/satis/belge.ts)
   iptalNedeni     String?
   iptalEden       String?
   iptalZamani     DateTime?

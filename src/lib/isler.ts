@@ -8,6 +8,7 @@ import { acikSatislar } from "./cari";
 import { db } from "./db";
 import { isGrubu, SERVIS_GRUP, servisGrubu, type Is, type IsGrubu, type IsVerisi } from "./islerHesap";
 import { FATURA_BEKLEYEN } from "./malKabul";
+import { FATURA_BEKLEYEN_SATIS } from "./satis/belge";
 import { gunFarki, trKunye } from "./panoHesap";
 import { servisAyarlari } from "./servis";
 import { ACIK_DURUMLAR, isGunuEkle, sureDurumu } from "./servisHesap";
@@ -21,9 +22,6 @@ import { yalnizKendi, yetkiVar, type Yetkili } from "./yetki";
  */
 type Kisi = Yetkili & { adSoyad: string };
 type Gruplar = Promise<(IsGrubu | null)[]>;
-
-/** Faturası kesilecek satışlar. "Fatura kesilecekler" listesiyle aynı koşul olmalı. */
-export const FATURA_BEKLEYEN_SATIS = { durum: "KAYITLI" } as const satisfies Prisma.SatisWhereInput;
 
 const sure = (d: Date, simdi: Date) => { const g = gunFarki(d, simdi); return g ? `${g} gündür` : "bugün"; };
 const yaz = (...p: (string | null | undefined | false)[]) => p.filter(Boolean).join(" · ") || undefined;

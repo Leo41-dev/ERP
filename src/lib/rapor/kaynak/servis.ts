@@ -5,6 +5,7 @@ import { db } from "../../db";
 import { gunFarki, trKunye } from "../../panoHesap";
 import { servisAyarlari } from "../../servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, servisToplam, sureDurumu } from "../../servisHesap";
+import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
 import { evet, kalemMaliyetleri, n, s0, topla } from "./ortak";
 
@@ -128,7 +129,7 @@ const bakimlar: Rapor = {
   ],
   hazir: [{ ad: "Önümüzdeki 90 gün", sorgu: "" }, { ad: "Tarihi geçenler dahil hepsi", sorgu: "donem=tumu" }],
   veri: async (b) =>
-    (await db.servisKaydi.findMany({ where: { durum: "TESLIM", sonrakiBakimTarihi: { gte: b.bas, lt: b.bit } }, include: ORTAK })).map((s): Satir => ({
+    (await db.servisKaydi.findMany({ where: { durum: "TESLIM", sonrakiBakimTarihi: gunAraligi(b) }, include: ORTAK })).map((s): Satir => ({
       _yol: `/servis/${s.id}`, bakim: s.sonrakiBakimTarihi, bakimSayac: s.sonrakiBakimSayac === null ? null : `${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}`, musteri: s.cari.unvan, telefon: s.cari.telefon ? telefonGoster(s.cari.telefon) : null,
       cihaz: cihaz(s), seri: s.seriNo, plaka: s.plaka, belge: belgeNoGoster(s.belgeNo, s.servisNo), teslim: s.teslimTarihi, islem: s.yapilanIslem,
     })),

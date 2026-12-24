@@ -2,11 +2,12 @@ import Link from "next/link";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { surecSuzgeci } from "@/lib/akis";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
-import { ODEME_AD, SATIS_DURUM_AD, SATIS_DURUM_RENK, tarihSaat, tl } from "@/lib/bicim";
+import { ODEME_AD, SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { kdvOranlari, otvOranlariYazi } from "@/lib/vergi";
+import { fisSiniri } from "@/lib/satis/fatura";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { FaturaFormu } from "../[id]/Islemler";
 import { faturaIsle, musteriBul } from "../eylem";
@@ -78,7 +79,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             <div>
               <p className="font-medium text-green-900">Satış {belgeNoGoster(kayit.belgeNo, kayit.formNo)} kaydedildi · {kayit.cari.unvan} · {tl(kayit.genelToplam)}</p>
               <p className="mt-1 text-sm text-green-800">
-                {kayit.durum === "FATURALANDI" ? `Fatura ${kayit.faturaNo} işlendi.` : kayit.durum !== "KAYITLI" ? SATIS_DURUM_AD[kayit.durum] : faturaKeser ? "Faturası kesilmedi. Kestiğiniz faturanın numarasını yazın ya da sonra \"Fatura kesilecekler\" listesinden işleyin." : "Muhasebeden fatura bekleniyor. Kesilince İş takibi listenizde haber verilir."}
+                {kayit.fisTarihi ? "Fişli satış olarak kaydedildi, fatura kesilmeyecek." : kayit.durum === "FATURALANDI" ? `Fatura ${kayit.faturaNo} işlendi.` : kayit.durum !== "KAYITLI" ? SATIS_DURUM_AD[kayit.durum] : faturaKeser ? "Faturası kesilmedi. Kestiğiniz faturanın numarasını yazın ya da sonra \"Fatura kesilecekler\" listesinden işleyin." : "Muhasebeden fatura bekleniyor. Kesilince İş takibi listenizde haber verilir."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {kayit.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${kayit.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
@@ -102,7 +103,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
           <SatisFormu
             key={[kayitId, teklifId, surecId, aracId].join("-")}
             araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
-            otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar}
+            otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
             ilkKalemler={ilkKalemler} ilkMusteri={ilkMusteri} ilkAlanlar={ilkAlanlar}
             teklif={t ? { id: t.id, no: teklifNo! } : undefined}
             surec={s ? { id: s.id, ad: s.musteriAd } : undefined}
@@ -121,7 +122,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             <Hucre className="max-w-80 truncate">{x.kalemler.map((y) => (y.arac ? `${y.aciklama} ${y.arac.sase}` : y.aciklama)).join(", ")}</Hucre>
             <Hucre>{[...new Set(x.tahsilatlar.map((y) => ODEME_AD[y.yontem]))].join(", ") || "-"}</Hucre>
             <Hucre>{tl(x.genelToplam)}</Hucre>
-            <Hucre><Etiket renk={SATIS_DURUM_RENK[x.durum]}>{SATIS_DURUM_AD[x.durum]}</Etiket></Hucre>
+            <Hucre><Etiket renk={SATIS_DURUM_RENK[x.durum]}>{satisDurumAd(x)}</Etiket></Hucre>
             <Hucre><Link href={`/yazdir/fis/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Fiş</Link></Hucre>
           </tr>
         ))}

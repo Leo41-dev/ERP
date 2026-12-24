@@ -14,7 +14,7 @@ export async function satisKaynagi(id: number): Promise<SatisKaynagi | null> {
         include: { cari: true, firma: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: true, urun: { select: { kod: true } }, arac: { include: { model: { include: { marka: true } } } } } } },
       })
     : null;
-  if (!s || (s.durum !== "KAYITLI" && s.durum !== "FATURALANDI")) return null;
+  if (!s || s.fisTarihi || (s.durum !== "KAYITLI" && s.durum !== "FATURALANDI")) return null; // KDV'li fişi verilmiş satışa ayrıca fatura kesilmez
   // eski satışlarda firma boş olabilir
   const firma = s.firma ?? (await db.firma.findFirst({ where: { varsayilan: true, aktif: true } }));
   return {

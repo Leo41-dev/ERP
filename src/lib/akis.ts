@@ -33,7 +33,7 @@ export const SUREC_KAYITLARI = {
   satislar: {
     orderBy: { id: "desc" },
     select: {
-      id: true, formNo: true, belgeNo: true, tur: true, durum: true, faturaNo: true, genelToplam: true, kesintiToplam: true, saticiId: true, tarih: true, teslimTarihi: true,
+      id: true, formNo: true, belgeNo: true, tur: true, durum: true, faturaNo: true, fisTarihi: true, genelToplam: true, kesintiToplam: true, saticiId: true, tarih: true, teslimTarihi: true,
       kalemler: { select: { aciklama: true, arac: { select: { id: true, sase: true, tescilDurum: true } } } },
       tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } },
       iadeler: { select: { tutar: true, geriOdemeler: { select: { tutar: true } } } },
@@ -55,6 +55,7 @@ function satisOzeti(s: SurecTam): SatisOzeti | null {
   const pdi = (x.teslimKontrol?.maddeler ?? []) as { tamam: boolean }[];
   return {
     faturali: x.durum === "FATURALANDI",
+    fisli: !!x.fisTarihi,
     kalan: satisKalani({ genelToplam: Number(x.genelToplam), kesinti: Number(x.kesintiToplam), iade: topla(x.iadeler), tahsil: topla(x.tahsilatlar), geriOdeme: x.iadeler.reduce((t, i) => t + topla(i.geriOdemeler), 0) }),
     aracli: araclar.length > 0,
     tescilli: araclar.length > 0 && araclar.every((a) => a.tescilDurum === "TESCILLI"),

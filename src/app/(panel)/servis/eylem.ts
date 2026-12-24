@@ -9,6 +9,9 @@ import { servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/li
 import { tahsilatHesabaYaz } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
+import { bugunTr } from "@/lib/dogrulama/teklif";
+import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
+import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
 import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { servisKalemStokGeriAl } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, gecilebilir, servisToplam } from "@/lib/servisHesap";
@@ -201,6 +204,13 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     return { uyari: `${fark.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ tahsil edilmeden müşterinin hesabına (açık) yazılacak. Onaylıyorsanız tekrar Teslim et'e basın.`, onayIste: true };
   }
 
+  const fisli = !!hesap && fisSecimi(f);
+  const sinir = await fisSiniri();
+  if (fisli) {
+    const engel = fisEngeli({ aracli: false, vkn: (await db.cari.findUniqueOrThrow({ where: { id: kayit.cariId }, select: { vkn: true } })).vkn, tutar: hesap!.genelToplam, sinir });
+    if (engel) return { genel: `Teslim kaydedilmedi: fatura şart. ${engel} Sayfayı yenileyip yeniden deneyin.` };
+  }
+
   await db.$transaction(async (tx) => {
     let satisId: number | null = null;
     if (hesap) {
@@ -223,6 +233,10 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
         await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.belgeNo ?? kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
         await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.belgeNo ?? kayit.servisNo}`);
+      }
+      if (fisli) {
+        const engel = await satisFislendi(tx, s.id, { tarih: new Date(`${bugunTr()}T00:00:00.000Z`), sinir });
+        if (engel) throw new Error(engel);
       }
     }
     // aynı anda iki teslim denemesinde yalnızca biri geçer

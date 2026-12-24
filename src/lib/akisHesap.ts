@@ -27,7 +27,7 @@ export const SUREC_DURUM_RENK = { ACIK: "mavi", TAMAMLANDI: "yesil", KAYBEDILDI:
 export const istegeBagli = (t: IzinTur) => t === "ACIK_RIZA" || t === "TICARI_ILETI";
 
 export type IzinOzeti = { metinId: number; tur: IzinTur; onay: boolean; geri: boolean; zaman: Date };
-export type SatisOzeti = { faturali: boolean; kalan: number; aracli: boolean; tescilli: boolean; pdi: boolean };
+export type SatisOzeti = { faturali: boolean; fisli?: boolean; kalan: number; aracli: boolean; tescilli: boolean; pdi: boolean };
 export type Kayitlar = { isaretli: ReadonlySet<number>; izinler: readonly IzinOzeti[]; teklif: boolean; satis: SatisOzeti | null };
 export type Adim = { id: number; ad: string; tur: AkisAdimTur; izinMetniId: number | null; zorunlu: boolean };
 export type Asama = { id: number; ad: string; adimlar: Adim[] };
@@ -51,7 +51,7 @@ export function adimSonucu(a: Adim, k: Kayitlar): AdimSonucu {
     case "TEKLIF": return { ...a, tamam: k.teklif };
     case "SATIS": return { ...a, tamam: !!s };
     case "ODEME": return { ...a, tamam: !!s && s.kalan < 0.01 };
-    case "FATURA": return { ...a, tamam: !!s?.faturali };
+    case "FATURA": return { ...a, tamam: !!s?.faturali, ...(s?.fisli ? { not: "KDV'li fişi verildi" } : {}) };
     case "TESCIL": return s && !s.aracli ? { ...a, tamam: true, not: "araç yok, gerekmez" } : { ...a, tamam: !!s?.tescilli };
     case "TESLIM": return s && !s.aracli ? { ...a, tamam: true, not: "araç yok, gerekmez" } : { ...a, tamam: !!s?.pdi };
     case "IZIN": {

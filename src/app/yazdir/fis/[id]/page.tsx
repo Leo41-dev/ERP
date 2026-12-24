@@ -100,7 +100,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
         <div className={cizgi} />
         <p>Satış: {s.satici?.adSoyad ?? "-"}</p>
         {s.tahsilatlar.some((t) => t.yontem === "KART") && <p className="mt-6 border-t border-zinc-500 pt-0.5 text-center">Müşteri imzası</p>}
-        <p className="mt-2 whitespace-pre-line text-center text-[0.9em]">{ayar["belge.fisNotu"]}</p>
+        <p className="mt-2 whitespace-pre-line text-center text-[0.9em]">{ayar[s.fisTarihi ? "belge.fisliNotu" : "belge.fisNotu"]}</p>
       </FisSecenek>
     </main>
   );

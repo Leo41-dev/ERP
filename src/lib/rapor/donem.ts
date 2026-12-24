@@ -16,6 +16,12 @@ export const gunMu = (s?: string | null): s is string => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };
 
+/**
+ * Dönemin saatsiz (@db.Date) sütunlardaki karşılığı. Dönem Türkiye gece yarısında başlar (21:00 UTC); öyle sorulursa
+ * veritabanı onu bir önceki güne yuvarlar ve son gün dışarıda kalır.
+ */
+export const gunAraligi = (b: { bas: Date; bit: Date }) => ({ gte: new Date(b.bas.getTime() + SAAT3), lt: new Date(b.bit.getTime() + SAAT3) });
+
 export function raporAraligi(donem: RaporDonem, ozel: { bas?: string; bit?: string }, simdi = new Date()): { bas: Date; bit: Date } {
   const bugun = trKunye(simdi).getTime();
   const yil = trKunye(simdi).getUTCFullYear();
