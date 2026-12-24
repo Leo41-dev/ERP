@@ -77,12 +77,13 @@ export function SayfaBaslik({ baslik, aciklama, sag }: { baslik: string; aciklam
   );
 }
 
-export function Tablo({ basliklar, children, bos }: { basliklar: string[]; children: ReactNode; bos?: boolean }) {
+/** sagaYasli: başlığı sağa yaslanacak (tutar) sütunların adları */
+export function Tablo({ basliklar, sagaYasli, children, bos }: { basliklar: string[]; sagaYasli?: string[]; children: ReactNode; bos?: boolean }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
       <table className="w-full text-sm">
         <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
-          <tr>{basliklar.map((b) => <th key={b} className="whitespace-nowrap px-3 py-2 font-medium">{b}</th>)}</tr>
+          <tr>{basliklar.map((b) => <th key={b} className={cx("whitespace-nowrap px-3 py-2 font-medium", sagaYasli?.includes(b) && "text-right")}>{b}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-zinc-100">{children}</tbody>
       </table>

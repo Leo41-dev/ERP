@@ -75,3 +75,6 @@ export async function yetkiIste(...roller: Rol[]): Promise<OturumKullanici> {
 
 /** Maliyet ve kâr bilgisini görebilen roller. */
 export const maliyetGorur = (k: OturumKullanici) => k.rol === "YONETICI" || k.rol === "MUHASEBE";
+
+/** Müşteri listesinde borç, alacak ve bakiyeyi görebilen roller (Cari bakiyeler ekranıyla aynı). */
+export const cariBakiyeGorur = (k: OturumKullanici) => k.rol === "YONETICI" || k.rol === "MUHASEBE";
