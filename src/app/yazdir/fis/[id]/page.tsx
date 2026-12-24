@@ -3,6 +3,7 @@ import { ODEME_AD, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi } from "@/lib/yetki";
 import { FisSecenek } from "./FisSecenek";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -11,12 +12,12 @@ export const metadata = { title: "Satış fişi" };
 const cizgi = "border-t border-dashed border-zinc-500 my-1.5";
 
 export default async function Fis({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({ where: { id }, include: { firma: true, cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { orderBy: { tarih: "asc" } } } })
     : null;
-  if (!s || (k.rol === "SATIS" && s.saticiId !== k.id)) notFound();
+  if (!s || (kendiDisi(k, s.saticiId))) notFound();
   const [ayar, varsayilan] = await Promise.all([belgeAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
   const firma = s.firma ?? varsayilan;
   const perakende = !s.cari.tckn && !s.cari.vkn && !s.cari.telefon;

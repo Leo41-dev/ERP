@@ -10,7 +10,7 @@ const gun = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : undefined);
 const str = (v: unknown) => (v === null || v === undefined ? undefined : String(v));
 
 export default async function AracDuzenle({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("arac.yonet");
   const id = Number((await params).id);
   const a = Number.isInteger(id) ? await db.arac.findUnique({ where: { id }, include: { maliyetler: true } }) : null;
   if (!a) notFound();
@@ -19,7 +19,8 @@ export default async function AracDuzenle({ params }: { params: Promise<{ id: st
     kondisyon: a.kondisyon, konumId: str(a.konumId), gelisTarihi: gun(a.gelisTarihi), tedarikciId: str(a.tedarikciId),
     alisFaturaNo: str(a.alisFaturaNo), alisSekli: str(a.alisSekli), kdvOrani: str(a.kdvOrani?.toNumber()), otvOrani: str(a.otvOrani?.toNumber()),
     tescilDurum: a.tescilDurum, plaka: str(a.plaka), ruhsatSeriNo: str(a.ruhsatSeriNo), tescilTarihi: gun(a.tescilTarihi), not: str(a.not),
-    ...Object.fromEntries(a.maliyetler.map((m) => [`maliyet_${m.tur}`, String(m.tutar)])),
+    // maliyeti göremeyenin formuna maliyet verisi hiç gönderilmez
+    ...Object.fromEntries((maliyetGorur(k) ? a.maliyetler : []).map((m) => [`maliyet_${m.tur}`, String(m.tutar)])),
   };
   return (
     <>

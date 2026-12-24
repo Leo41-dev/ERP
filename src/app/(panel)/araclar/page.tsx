@@ -4,11 +4,12 @@ import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "
 import { ARAC_DURUM_AD, KONDISYON_AD, tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 
 const DURUM_RENK = { STOKTA: "yesil", REZERVE: "sari", SATILDI: "gri", IADE: "kirmizi" } as const;
 
 export default async function Araclar({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string; konum?: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("arac.gor");
   const p = await searchParams;
   const q = (p.q ?? "").trim().toUpperCase();
   const durum = (p.durum ?? "STOKTA") as AracDurum | "TUMU";
@@ -33,9 +34,9 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
   return (
     <>
       <SayfaBaslik baslik="Araçlar" aciklama={`${araclar.length} araç${araclar.length === 200 ? " (ilk 200)" : ""}`} sag={
-          k.rol !== "SATIS" && (
+          yetkiVar(k, "arac.yonet") && (
             <div className="flex gap-2">
-              {k.rol !== "SERVIS" && <BaglantiButon href="/araclar/fatura" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Fatura ile giriş</BaglantiButon>}
+              <BaglantiButon href="/araclar/fatura" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Fatura ile giriş</BaglantiButon>
               <BaglantiButon href="/araclar/yeni">Araç girişi</BaglantiButon>
             </div>
           )

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { sase as saseNormalize } from "@/lib/normalize";
 import { mevcutKullanici } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 
 export type ServisAraci = {
   id: number; sase: string; plaka: string | null; marka: string | null; model: string | null; yil: number | null;
@@ -13,6 +14,7 @@ export type ServisAraci = {
 export async function GET(istek: Request) {
   const k = await mevcutKullanici();
   if (!k) return Response.json([], { status: 401 });
+  if (!yetkiVar(k, "servis.islem")) return Response.json([], { status: 403 });
   const ham = (new URL(istek.url).searchParams.get("q") ?? "").trim();
   if (ham.length < 4) return Response.json([]);
   const s = saseNormalize(ham);

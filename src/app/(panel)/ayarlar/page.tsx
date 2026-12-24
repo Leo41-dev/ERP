@@ -4,10 +4,12 @@ import { db } from "@/lib/db";
 import { firmaKaydet } from "./eylem";
 import { AyarFormu } from "./Formlar";
 import { BelgeAyarKarti } from "./ortak";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Genel" };
 
 export default async function GenelAyarlar() {
+  await yetkiIste("ayarlar");
   const firmalar = await db.firma.findMany({ orderBy: { id: "asc" } });
   return (
     <>

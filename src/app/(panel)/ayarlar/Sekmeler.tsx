@@ -15,12 +15,12 @@ export const AYAR_BOLUMLERI = [
   { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", yollar: ["/ayarlar/kullanicilar"] },
 ];
 
-export function AyarSekmeleri() {
+export function AyarSekmeleri({ ayarlar, kullanicilar }: { ayarlar: boolean; kullanicilar: boolean }) {
   const yol = usePathname();
   const aktif = AYAR_BOLUMLERI.find((b) => b.yollar.some((y) => (y === "/ayarlar" ? yol === y : yol.startsWith(y))))?.href;
   return (
     <nav className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-zinc-200">
-      {AYAR_BOLUMLERI.map((b) => (
+      {AYAR_BOLUMLERI.filter((b) => (b.href === "/ayarlar/kullanicilar" ? kullanicilar : ayarlar)).map((b) => (
         <Link
           key={b.href}
           href={b.href}

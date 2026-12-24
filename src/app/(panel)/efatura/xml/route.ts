@@ -3,7 +3,7 @@ import { yetkiIste } from "@/lib/oturum";
 
 /** Gelen faturanın XML'i; stok ve araç girişi formları buradan okur */
 export async function GET(istek: Request) {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("efatura.gelen");
   const uuid = new URL(istek.url).searchParams.get("uuid") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(uuid)) return new Response("Fatura kimliği geçersiz.", { status: 400 });
   try {

@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 
 export default async function Musteriler({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await yetkiIste();
+  await yetkiIste("cari.gor");
   const q = ((await searchParams).q ?? "").trim();
   const rakam = q.replace(/\D/g, "");
   const where: Prisma.CariWhereInput = q

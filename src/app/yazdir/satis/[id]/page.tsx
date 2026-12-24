@@ -5,6 +5,7 @@ import { KONDISYON_AD, ODEME_AD, TESCIL_AD, tarih, telefonGoster, tl, yuzde } fr
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { YazdirButon } from "@/components/YazdirButon";
 
 export const metadata = { title: "Satış formu" };
@@ -72,9 +73,10 @@ function Imzalar({ sol, sag }: { sol: [string, string]; sag: [string, string] })
 }
 
 export default async function SatisYazdir({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ belge?: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("satis.gor", "satis.teslim");
   const id = Number((await params).id);
-  const secim = (await searchParams).belge;
+  const tutar = yetkiVar(k, "satis.gor");
+  const secim = tutar ? (await searchParams).belge : "pdi"; // tutarlar satış formunda; teslim personeli yalnız PDI basar
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
@@ -88,7 +90,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
         },
       })
     : null;
-  if (!s || (k.rol === "SATIS" && s.saticiId !== k.id)) notFound();
+  if (!s || (tutar ? kendiDisi(k, s.saticiId) : s.tur !== "ARAC")) notFound();
   const [firma, maddeler, ayar] = await Promise.all([
     s.firma ? Promise.resolve(s.firma) : db.firma.findFirst({ where: { varsayilan: true } }),
     db.kontrolMaddesi.findMany({ where: { aktif: true }, orderBy: { sira: "asc" } }),
@@ -127,7 +129,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
     <main className="mx-auto max-w-[210mm] bg-white p-6 text-[11px] leading-snug text-zinc-900 print:p-0">
       <style>{`@page { size: A4; margin: 10mm; } main { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @media print { .sayfa + .sayfa { break-before: page; } }`}</style>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
-        <div className="flex gap-1">{sekme(undefined, "İkisi")}{sekme("satis", "Satış formu")}{sekme("pdi", "PDI")}</div>
+        <div className="flex gap-1">{tutar && <>{sekme(undefined, "İkisi")}{sekme("satis", "Satış formu")}{sekme("pdi", "PDI")}</>}</div>
         <YazdirButon />
       </div>
 

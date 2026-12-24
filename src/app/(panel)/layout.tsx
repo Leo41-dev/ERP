@@ -18,9 +18,9 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
         <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
           <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 lg:flex-nowrap lg:px-6">
             <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-semibold">{await uygulamaAdi()}</Link>
-            <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k.rol)} /></div>
+            <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k)} /></div>
             <div className="ml-auto flex shrink-0 items-center gap-3">
-              {gorur(k.rol, HIZLI_SATIS) && <Link href={HIZLI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{HIZLI_SATIS.ad}</Link>}
+              {gorur(k, HIZLI_SATIS) && <Link href={HIZLI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{HIZLI_SATIS.ad}</Link>}
               <div className="text-right text-xs leading-tight">
                 <p className="whitespace-nowrap text-zinc-700" title={ROL_AD[k.rol]}>{k.adSoyad}</p>
                 <form action={cikisEylemi}><button className="text-zinc-500 hover:text-zinc-900">Çıkış yap</button></form>

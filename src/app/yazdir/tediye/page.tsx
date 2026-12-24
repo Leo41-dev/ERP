@@ -13,7 +13,7 @@ const kenar = "border border-zinc-800 px-2 py-1";
 
 /** Kasadan / bankadan cariye yapılan ödemenin belgesi (tedarikçiye ödeme, müşteriye para iadesi dışı ödemeler) */
 export default async function Tediye({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  await yetkiIste("MUHASEBE");
+  await yetkiIste("finans.gor");
   const id = Number((await searchParams).id);
   const x = Number.isInteger(id) ? await db.hesapHareketi.findUnique({ where: { id }, include: { cari: true, hesap: true, kategori: true } }) : null;
   if (!x || !x.cari || Number(x.cikis) <= 0) notFound();

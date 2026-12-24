@@ -5,7 +5,7 @@ import { aracKaydet } from "../eylem";
 import { aracFormListeleri } from "../veri";
 
 export default async function YeniArac() {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("arac.yonet");
   return (
     <>
       <SayfaBaslik baslik="Araç girişi" />
