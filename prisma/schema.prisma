@@ -300,6 +300,7 @@ model AracModeli {
   araclar         Arac[]
   eslemeler       FaturaEsleme[]
   teklifKalemleri TeklifKalemi[]
+  uyumluUrunler   UrunUyum[]
 
   @@unique([markaId, model, altModel])
 }
@@ -350,6 +351,7 @@ model Cari {
   tedarikEdilen    Arac[]          @relation("Tedarikci")
   hesapHareketleri HesapHareketi[]
   stokGirisleri    StokGiris[]     @relation("StokGirisTedarikci")
+  tedarikUrunleri  Urun[]          @relation("UrunTedarikci")
   servisler        ServisKaydi[]
 
   @@index([tckn])
@@ -409,8 +411,20 @@ model Urun {
   // hareketlerden türeyen önbellek: her hareket aynı işlemde günceller
   miktar          Decimal           @default(0) @db.Decimal(14, 3)
   ortMaliyet      Decimal?          @db.Decimal(14, 4) // ağırlıklı ortalama birim maliyet, KDV hariç TL
-  not             String?
+  not             String? // iç not
+  aciklama        String? // ürünün tanıtıcı açıklaması, çok satırlı
+  ureticiKodu     String? // OEM / üretici parça numarası
+  esdegerKodlar   String? // muadil ve eski kodlar, virgülle ayrılmış
+  tedarikciId     Int? // varsayılan tedarikçi
+  tedarikci       Cari?             @relation("UrunTedarikci", fields: [tedarikciId], references: [id])
+  tedarikciKodu   String? // tedarikçinin bu ürüne verdiği kod
+  kodArama        String? // üretici, eşdeğer ve tedarikçi kodlarının noktalamasız hali (lib/urunDetay.ts)
+  garantiAy       Int?
+  mensei          String?
   olusturma       DateTime          @default(now())
+  ozellikler      UrunOzellik[]
+  uyumlar         UrunUyum[]
+  resimler        UrunResim[]
   hareketler      StokHareketi[]
   kalemler        SatisKalemi[]
   esleme          UrunEsleme[]
@@ -421,6 +435,41 @@ model Urun {
 
   @@index([barkod])
   @@index([ad])
+}
+
+/// Karta serbestçe eklenen özellikler: "Beden: L", "Viskozite: 10W-40"
+model UrunOzellik {
+  id     Int    @id @default(autoincrement())
+  urunId Int
+  urun   Urun   @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  ad     String
+  deger  String
+  sira   Int
+
+  @@index([urunId])
+}
+
+/// Parçanın uyduğu araç modelleri
+model UrunUyum {
+  urunId  Int
+  urun    Urun       @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  modelId Int
+  model   AracModeli @relation(fields: [modelId], references: [id])
+
+  @@id([urunId, modelId])
+  @@index([modelId])
+}
+
+/// Ürün fotoğrafları. Veritabanı yedeğine girsin diye dosya yerine burada; tarayıcı yüklemeden önce küçültür.
+model UrunResim {
+  id     Int    @id @default(autoincrement())
+  urunId Int
+  urun   Urun   @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  tur    String // image/jpeg, image/png, image/webp
+  veri   Bytes
+  sira   Int // en küçük sıra kapak fotoğrafı
+
+  @@index([urunId, sira])
 }
 
 /// Ürün grupları ve markaları Ayarlar'dan tanımlanır; silinmez, pasif yapılır.

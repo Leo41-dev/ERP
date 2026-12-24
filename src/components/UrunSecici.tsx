@@ -89,7 +89,7 @@ export function UrunSecici({
                 onClick={() => sec(u)}
                 className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left ${i === imlec ? "bg-zinc-100" : ""}`}
               >
-                <span className="min-w-0 truncate"><span className="font-mono text-xs text-zinc-500">{u.kod}</span> {u.ad}</span>
+                <span className="min-w-0 truncate"><span className="font-mono text-xs text-zinc-500">{u.kod}</span> {u.ad}{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-1.5 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}</span>
                 <span className={`shrink-0 text-xs tabular-nums ${u.tur === "HIZMET" ? "text-zinc-400" : u.miktar <= 0 ? "text-red-600" : "text-zinc-500"}`}>
                   {u.tur === "HIZMET" ? "hizmet" : `${u.miktar.toLocaleString("tr-TR")} ${u.birim}`}
                 </span>

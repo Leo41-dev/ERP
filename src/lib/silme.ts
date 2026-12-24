@@ -92,6 +92,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   Garanti: "garanti kaydı",
   Urun: "ürün",
   UrunVergi: "ürün kartı",
+  UrunUyum: "uyumlu ürün",
   FaturaEsleme: "fatura eşlemesi",
   SatisHedefi: "satış hedefi",
   HesapHareketi: "hesap hareketi",
