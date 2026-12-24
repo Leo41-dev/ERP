@@ -6,6 +6,7 @@ import { tarih, tarihSaat, teklifDurum, telefonGoster, tl, yuzde } from "@/lib/b
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { teklifReddet, teklifYenidenAc } from "../eylem";
 import { RetFormu, YenidenAcButonu } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -13,12 +14,12 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
 
 export default async function TeklifDetay({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste("SATIS", "MUHASEBE", "SERVIS");
+  const k = await yetkiIste("teklif");
   const id = Number((await params).id);
   const t = Number.isInteger(id)
     ? await db.teklif.findUnique({ where: { id }, include: { cari: true, satici: true, firma: true, satis: true, kalemler: { orderBy: { sira: "asc" } } } })
     : null;
-  if (!t || (k.rol === "SATIS" && t.saticiId !== k.id)) notFound();
+  if (!t || (kendiDisi(k, t.saticiId))) notFound();
   const ayar = await belgeAyarlari();
   const d = teklifDurum(t);
   const acik = t.durum === "ACIK";
@@ -45,9 +46,9 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
             <BaglantiButon href={`/yazdir/teklif/${t.id}`} target="_blank" className={ikincil}>Yazdır / PDF</BaglantiButon>
             {whatsapp && <BaglantiButon href={whatsapp} target="_blank" className={ikincil}>WhatsApp ile gönder</BaglantiButon>}
             <BaglantiButon href={`/teklifler/yeni?kopya=${t.id}`} className={ikincil}>Kopyala</BaglantiButon>
-            {!t.satisId && k.rol !== "SERVIS" && k.rol !== "DEPO" && <SilButonu tur="teklif" id={t.id} ad={`Teklif ${belgeNoGoster(t.belgeNo, t.teklifNo)}`} />}
+            {!t.satisId && <SilButonu tur="teklif" id={t.id} ad={`Teklif ${belgeNoGoster(t.belgeNo, t.teklifNo)}`} />}
             {acik && <BaglantiButon href={`/teklifler/${t.id}/duzenle`} className={ikincil}>Düzenle</BaglantiButon>}
-            {acik && k.rol !== "SERVIS" && (
+            {acik && yetkiVar(k, aracli ? "satis.arac" : "satis.hizli") && (
               <BaglantiButon href={aracli ? `/satislar/yeni?teklif=${t.id}` : `/satislar/hizli?teklif=${t.id}`}>Satışa dönüştür</BaglantiButon>
             )}
           </div>

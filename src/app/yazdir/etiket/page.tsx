@@ -39,7 +39,7 @@ const CSS = `
 `;
 
 export default async function EtiketYazdir({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
-  await yetkiIste();
+  await yetkiIste("arac.gor");
   // ?id=1,2,3 ya da listeden işaretlenenler: ?id=1&id=2
   const idler = [(await searchParams).id ?? []]
     .flat()

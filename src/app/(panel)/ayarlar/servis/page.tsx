@@ -1,9 +1,11 @@
 import { Kart } from "@/components/ui";
 import { BelgeAyarKarti } from "../ortak";
+import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Teknik servis" };
 
 export default async function ServisAyarlari() {
+  await yetkiIste("ayarlar");
   return (
     <>
       <p className="mb-4 text-sm text-zinc-500">Servis kayıtlarının süre takibi, kabulde seçilen cihaz türleri ve servis fişlerinin metinleri. İşçilik kalemleri Stok&apos;ta hizmet kartı olarak açılır (ör. &quot;Saat işçilik&quot;, &quot;Periyodik bakım&quot;).</p>

@@ -4,6 +4,7 @@ import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } 
 import { tarih, telefonGoster } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, sureDurumu } from "@/lib/servisHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -11,7 +12,7 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 export const metadata = { title: "Teknik servis" };
 
 export default async function ServisListesi({ searchParams }: { searchParams: Promise<{ durum?: string; q?: string; teknisyen?: string }> }) {
-  const k = await yetkiIste("SERVIS", "SATIS", "MUHASEBE");
+  const k = await yetkiIste("servis.islem");
   const p = await searchParams;
   const durum = p.durum && (p.durum in SERVIS_DURUM_AD || p.durum === "HEPSI") ? p.durum : "ACIK";
   const q = (p.q ?? "").trim();
@@ -115,7 +116,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
           </ul>
         </Kart>
       )}
-      {k.rol === "SATIS" && <p className="mt-3 text-xs text-zinc-500">Servis ücretleri teslimde satış olarak kaydedilir ve Satışlar listesinde &quot;Servis&quot; etiketiyle görünür.</p>}
+      {yetkiVar(k, "servis.teslim") && yetkiVar(k, "satis.gor") && <p className="mt-3 text-xs text-zinc-500">Servis ücretleri teslimde satış olarak kaydedilir ve Satışlar listesinde &quot;Servis&quot; etiketiyle görünür.</p>}
     </>
   );
 }

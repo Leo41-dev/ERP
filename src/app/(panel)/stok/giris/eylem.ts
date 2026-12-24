@@ -28,7 +28,7 @@ const bulunan = (u: { id: number; kod: string; ad: string; birim: string; tur: s
 
 /** Yüklenen e-fatura XML'ini okuyup satırları stok kartlarıyla eşler; kayıt yapmaz. */
 export async function xmlOku(form: FormData): Promise<XmlSonuc> {
-  await yetkiIste("DEPO", "MUHASEBE");
+  await yetkiIste("stok.giris");
   const dosya = form.get("dosya");
   if (!(dosya instanceof File) || !dosya.size) return { hata: "XML dosyası seçin." };
   if (dosya.size > 5_000_000) return { hata: "Dosya çok büyük." };
@@ -71,7 +71,7 @@ export async function xmlOku(form: FormData): Promise<XmlSonuc> {
 }
 
 export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisDurum> {
-  const k = await yetkiIste("DEPO", "MUHASEBE");
+  const k = await yetkiIste("stok.giris");
   const { veri: v, hatalar } = girisDogrula(form, bugunTr());
   if (Object.keys(hatalar).length) return { hatalar };
   const ids = [...new Set(v.satirlar.map((x) => x.urunId).filter((x): x is number => x !== null))];

@@ -4,7 +4,8 @@ import { ODEME_AD, tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
-import { yetkiIste } from "@/lib/oturum";
+import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -13,16 +14,16 @@ export const metadata = { title: "Tahsilat makbuzu" };
 const kenar = "border border-zinc-800 px-2 py-1";
 
 export default async function Makbuz({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  await yetkiIste();
+  const k = await yetkiIste("tahsilat.al", "satis.gor", "servis.teslim");
   const idler = String((await searchParams).id ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 20);
-  const liste = await db.tahsilat.findMany({ where: { id: { in: idler } }, orderBy: { id: "asc" }, include: { cari: true, satis: { include: { firma: true } } } });
+  const liste = await db.tahsilat.findMany({ where: { id: { in: idler }, ...(yetkiVar(k, "satis.tumu") ? {} : { OR: [{ kaydeden: k.adSoyad }, { satis: { saticiId: k.id } }] }) }, orderBy: { id: "asc" }, include: { cari: true, satis: { include: { firma: true } } } });
   if (!liste.length || new Set(liste.map((t) => t.cariId)).size > 1) notFound();
   const c = liste[0].cari;
   const satis = liste.find((t) => t.satis)?.satis ?? null;
   const [ayar, firma, bakiye, acik] = await Promise.all([
     belgeAyarlari(),
     satis?.firma ? Promise.resolve(satis.firma) : db.firma.findFirst({ where: { varsayilan: true } }),
-    cariBakiye(c.id),
+    cariBakiyeGorur(k) ? cariBakiye(c.id) : Promise.resolve(null),
     satis ? acikSatislar({ cariId: c.id }) : Promise.resolve([]),
   ]);
   const gecerli = liste.filter((t) => !t.iptalZamani);
@@ -77,7 +78,7 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
       <table className="mt-2 w-full border-collapse">
         <tbody>
           {satisKalan !== null && <tr><td className={`${kenar} w-[50%] bg-zinc-50 font-semibold`}>SATIŞTAN KALAN</td><td className={kenar}>{tl(satisKalan)}</td></tr>}
-          <tr><td className={`${kenar} w-[50%] bg-zinc-50 font-semibold`}>GÜNCEL CARİ BAKİYE</td><td className={kenar}>{tl(bakiye.bakiye)} {bakiye.bakiye > 0 ? "(borç)" : bakiye.bakiye < 0 ? "(alacak)" : ""}</td></tr>
+          {bakiye && <tr><td className={`${kenar} w-[50%] bg-zinc-50 font-semibold`}>GÜNCEL CARİ BAKİYE</td><td className={kenar}>{tl(bakiye.bakiye)} {bakiye.bakiye > 0 ? "(borç)" : bakiye.bakiye < 0 ? "(alacak)" : ""}</td></tr>}
         </tbody>
       </table>
 

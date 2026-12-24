@@ -5,12 +5,13 @@ import { telefonGoster, tl } from "@/lib/bicim";
 import { cariBakiyeleri } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 
 const SATIR_SINIRI = 200;
 const DURUMLAR = [["", "Tümü"], ["borclu", "Borçlular"], ["alacakli", "Alacaklılar"]] as const;
 
 export default async function Musteriler({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("cari.gor");
   const bakiyeGorur = cariBakiyeGorur(k);
   const p = await searchParams;
   const q = (p.q ?? "").trim();
@@ -55,7 +56,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <SayfaBaslik baslik="Müşteriler" sag={<BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>} />
+      <SayfaBaslik baslik="Müşteriler" sag={yetkiVar(k, "cari.duzenle") && <BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>} />
       {bakiyeGorur && (
         <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Kart><p className="text-xs text-zinc-500">Müşterilerin borcu, alacağımız ({borclular.length} cari)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-600">{tl(alacagimiz)}</p></Kart>

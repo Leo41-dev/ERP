@@ -6,11 +6,12 @@ import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/compon
 import { SATIS_DURUM_AD, tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
 import { cariEkstre } from "@/lib/cari";
 import { db } from "@/lib/db";
-import { yetkiIste } from "@/lib/oturum";
+import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function MusteriDetay({ params }: { params: Promise<{ id: string }> }) {
-  const k = await yetkiIste();
+  const k = await yetkiIste("cari.gor");
   const id = Number((await params).id);
   const c = Number.isInteger(id)
     ? await db.cari.findUnique({
@@ -23,9 +24,11 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
       })
     : null;
   if (!c) notFound();
-  const ekstre = await cariEkstre(c.id);
-  const bakiye = ekstre.kapanis;
-  const tahsilatYetki = k.rol !== "DEPO";
+  // yetkisi olmayana bakiye hiç hesaplanmaz; satış ve teklifler yetkisinin kapsadığı kadar listelenir
+  const ekstre = cariBakiyeGorur(k) ? await cariEkstre(c.id) : null;
+  const bakiye = ekstre?.kapanis ?? 0;
+  const satislar = yetkiVar(k, "satis.gor") ? c.satislar.filter((s) => !kendiDisi(k, s.saticiId)) : null;
+  const teklifler = yetkiVar(k, "teklif") ? c.teklifler.filter((t) => !kendiDisi(k, t.saticiId)) : [];
   const bilgi: [string, string][] = [
     ["TCKN / VKN", c.tckn ?? c.vkn ?? "-"],
     ["Vergi dairesi", c.vergiDairesi ?? "-"],
@@ -39,18 +42,18 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
     <>
       <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={
           <div className="flex gap-2">
-            {tahsilatYetki && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`}>Tahsilat al</BaglantiButon>}
-            {(k.rol === "YONETICI" || k.rol === "MUHASEBE") && (
+            {yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`}>Tahsilat al</BaglantiButon>}
+            {yetkiVar(k, "finans.islem") && (
               <BaglantiButon href={`/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Ödeme yap</BaglantiButon>
             )}
-            {(k.rol === "YONETICI" || k.rol === "MUHASEBE") && <SilButonu tur="cari" id={c.id} ad={c.unvan} />}
-            <BaglantiButon href={`/musteriler/${c.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Düzenle</BaglantiButon>
+            {yetkiVar(k, "kayit.sil") && <SilButonu tur="cari" id={c.id} ad={c.unvan} />}
+            {yetkiVar(k, "cari.duzenle") && <BaglantiButon href={`/musteriler/${c.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Düzenle</BaglantiButon>}
           </div>
         }
       />
       <div className="grid items-start gap-4 xl:grid-cols-[24rem_1fr]">
       <div className="space-y-4 xl:sticky xl:top-20">
-      <div className="grid grid-cols-2 gap-3">
+      {ekstre && <div className="grid grid-cols-2 gap-3">
         <Kart><p className="text-xs text-zinc-500">Toplam borç</p><p className="mt-1 text-lg font-semibold">{tl(ekstre.satirlar.reduce((t, x) => t + x.borc, 0))}</p></Kart>
         <Kart><p className="text-xs text-zinc-500">Toplam ödeme</p><p className="mt-1 text-lg font-semibold">{tl(ekstre.satirlar.reduce((t, x) => t + x.alacak, 0))}</p></Kart>
         <Kart className="col-span-2">
@@ -59,7 +62,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
             {tl(Math.abs(bakiye))} {bakiye > 0.004 ? "borçlu" : bakiye < -0.004 ? "alacaklı" : ""}
           </p>
         </Kart>
-      </div>
+      </div>}
       <Kart baslik="Bilgiler">
         <dl className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
           {bilgi.map(([k, v]) => (
@@ -70,9 +73,10 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
       </Kart>
       </div>
       <div className="min-w-0">
+      {satislar && <>
       <h2 className="mb-2 text-sm font-semibold">Satışlar</h2>
-      <Tablo basliklar={["Form no", "Tarih", "Araç / ürün", "Tutar", "Durum", "Satıcı"]} bos={!c.satislar.length}>
-        {c.satislar.map((s) => (
+      <Tablo basliklar={["Form no", "Tarih", "Araç / ürün", "Tutar", "Durum", "Satıcı"]} bos={!satislar.length}>
+        {satislar.map((s) => (
           <tr key={s.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
@@ -83,12 +87,13 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
           </tr>
         ))}
       </Tablo>
+      </>}
 
-      {c.teklifler.length > 0 && k.rol !== "DEPO" && (
+      {teklifler.length > 0 && (
         <>
           <h2 className="mb-2 mt-6 text-sm font-semibold">Teklifler</h2>
           <Tablo basliklar={["No", "Tarih", "Kalemler", "Tutar", "Durum"]}>
-            {c.teklifler.filter((t) => k.rol !== "SATIS" || t.saticiId === k.id).map((t) => {
+            {teklifler.map((t) => {
               const d = teklifDurum(t);
               return (
                 <tr key={t.id}>
@@ -106,6 +111,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
 
       <ServisGecmisi cariId={c.id} />
 
+      {ekstre && <>
       <div className="mb-2 mt-6 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Cari ekstre</h2>
         <Link href={`/yazdir/ekstre/${c.id}`} target="_blank" className="text-sm text-zinc-600 hover:underline">Ekstreyi yazdır</Link>
@@ -121,6 +127,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
           </tr>
         ))}
       </Tablo>
+      </>}
       </div>
       </div>
     </>
