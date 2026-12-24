@@ -12,6 +12,7 @@ import { stokHareketYaz } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { tahsilatHesabaYaz } from "@/lib/finans";
+import { satisiSureceBagla } from "@/lib/akis";
 import { belgeNoAl } from "@/lib/belgeSeri";
 
 export type HizliSatisDurum = { hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean; eksiUyari?: string; eksiOnay?: boolean } | undefined;
@@ -49,6 +50,11 @@ export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Prom
     if (form.get("eksiOnay") !== "1") return { eksiUyari: `Stok yetersiz:\n${liste}\nOnaylarsanız bu ürünler eksi stoğa düşer. Onaylamak için tekrar Kaydet'e basın.`, eksiOnay: true, onayIste: form.get("farkOnay") === "1" };
   }
   if (v.firmaId && !(await db.firma.findFirst({ where: { id: v.firmaId, aktif: true } }))) return { genel: "Firma geçersiz." };
+
+  const teklifId = Number(form.get("teklifId")) || null;
+  const surecId = Number(form.get("surecId")) || (teklifId ? ((await db.teklif.findFirst({ where: { id: teklifId, ...yalnizKendi(k) }, select: { surecId: true } }))?.surecId ?? null) : null);
+  // süreç gerçek bir müşteriye bağlanır; perakende müşteri kaydına bağlanırsa izinler karışır
+  if (surecId && !v.musteri.kimlikNo && !v.musteri.telefon) return { hatalar: { telefon: "İş akışından yapılan satışta telefon ya da kimlik no gerekli." } };
 
   const id = await db.$transaction(async (tx) => {
     // müşteri: kimlik no ile, yoksa telefonla bulunur; hiçbiri yoksa perakende müşteri. Var olan bilgilerin üzerine yazılmaz.
@@ -103,13 +109,13 @@ export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Prom
       if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, tarih: s.tarih, kaydeden: k.adSoyad });
     }
     await tx.cariHareket.create({ data: { cariId: cari.id, tarih: s.tarih, borc: dec(h.tahsilEdilecek), aciklama: `Hızlı satış ${s.belgeNo ?? s.formNo}`, satisId: s.id } });
-    const teklifId = Number(form.get("teklifId")) || null;
     if (teklifId) {
       await tx.teklif.updateMany({
         where: { id: teklifId, durum: "ACIK", satisId: null, ...yalnizKendi(k) },
         data: { durum: "KABUL", satisId: s.id, cariId: cari.id },
       });
     }
+    if (surecId) await satisiSureceBagla(tx, k, { satisId: s.id, no: String(s.belgeNo ?? s.formNo), cariId: cari.id, teklifId, surecId, otomatik: false });
     for (const o of v.odemeler) {
       const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: cari.id, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
       await tx.cariHareket.create({ data: { cariId: cari.id, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id, tahsilatId: t.id } });
@@ -120,5 +126,6 @@ export async function hizliSatisKaydet(_: HizliSatisDurum, form: FormData): Prom
   });
   revalidatePath("/satislar");
   revalidatePath("/teklifler");
+  revalidatePath("/akis", "layout");
   redirect(`/satislar/hizli?kayit=${id}`);
 }

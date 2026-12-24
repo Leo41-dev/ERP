@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 export const AYAR_BOLUMLERI = [
   { href: "/ayarlar", ad: "Genel", yollar: ["/ayarlar"] },
   { href: "/ayarlar/satis", ad: "Satış", yollar: ["/ayarlar/satis", "/ayarlar/hedefler"] },
+  { href: "/ayarlar/akis", ad: "İş akışı ve izinler", yollar: ["/ayarlar/akis"] },
   { href: "/ayarlar/stok", ad: "Stok", yollar: ["/ayarlar/stok"] },
   { href: "/ayarlar/araclar", ad: "Araçlar", yollar: ["/ayarlar/araclar"] },
   { href: "/ayarlar/finans", ad: "Finans", yollar: ["/ayarlar/finans"] },

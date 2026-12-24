@@ -9,6 +9,7 @@ import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { odemeFarki, vergiKirilimi } from "@/lib/satis/hesap";
 import { satisStoguGeriAl } from "@/lib/stok";
 import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { akisAyarlari, satisiSureceBagla, surecNotu } from "@/lib/akis";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -43,10 +44,11 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
     return { uyari: `Ödemeler satış tutarından ${Math.abs(fark).toLocaleString("tr-TR")} ₺ ${yon}. Yine de kaydetmek için tekrar Kaydet'e basın.`, onayIste: true };
   }
   try {
-    const id = await satisOlustur(k, musteri.veri, v, Number(form.get("teklifId")) || null);
+    const id = await satisOlustur(k, musteri.veri, v, Number(form.get("teklifId")) || null, Number(form.get("surecId")) || null);
     revalidatePath("/satislar");
     revalidatePath("/araclar");
     revalidatePath("/teklifler");
+    revalidatePath("/akis", "layout");
     return tamamla(form, `/satislar/${id}`, {
       mesaj: "Satış kaydedildi, araç rezerve edildi.",
       baglantilar: [{ ad: "Satış formunu yazdır", href: `/yazdir/satis/${id}`, yeniSekme: true }, { ad: "Satışı aç", href: `/satislar/${id}` }],
@@ -57,7 +59,8 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   }
 }
 
-async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula>["veri"], v: ReturnType<typeof satisDogrula>["veri"], teklifId: number | null) {
+async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula>["veri"], v: ReturnType<typeof satisDogrula>["veri"], teklifId: number | null, surecId: number | null) {
+  const { otomatik } = await akisAyarlari();
   const vergi = vergiKirilimi(v.genelToplam, v.kdvOrani, v.otvOrani);
   return db.$transaction(async (tx) => {
     // aracı yalnızca hâlâ stoktaysa rezerve et (aynı aracın iki kez satılmasını önler)
@@ -116,6 +119,7 @@ async function satisOlustur(k: OturumKullanici, m: ReturnType<typeof cariDogrula
       });
       if (t.count !== 1) throw new Error("ARAC:Teklif artık açık değil; başka bir satışa dönüşmüş olabilir.");
     }
+    await satisiSureceBagla(tx, k, { satisId: s.id, no: String(s.belgeNo ?? s.formNo), cariId, teklifId, surecId, otomatik });
     for (const o of v.odemeler) {
       const t = await tx.tahsilat.create({
         data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad },
@@ -156,9 +160,12 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     const alacak = hareketler.reduce((t, h) => t + Number(h.alacak), 0);
     await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: new Date(), borc: dec(alacak), alacak: dec(borc), aciklama: `Satış ${s.belgeNo ?? s.formNo} iptali: ${neden}`, satisId: id } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Satis", kayitId: String(id), detay: { neden } } });
+    // kapanmış süreç yeniden açılır: müşteriyle iş bitmemiştir
+    if (s.surecId) await surecNotu(tx, s.surecId, k.adSoyad, `Satış ${s.belgeNo ?? s.formNo} iptal edildi: ${neden}`, { durum: "ACIK", kapanisNedeni: null, kapanisZamani: null });
   });
   revalidatePath(`/satislar/${id}`);
   revalidatePath("/stok");
+  revalidatePath("/akis", "layout");
   return undefined;
 }
 

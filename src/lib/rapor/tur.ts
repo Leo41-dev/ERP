@@ -40,6 +40,7 @@ export type Rapor = {
 };
 
 export const RAPOR_MODULLERI = {
+  akis: "İş akışı ve müşteri izinleri",
   satis: "Satış",
   teklif: "Teklif",
   servis: "Teknik servis",

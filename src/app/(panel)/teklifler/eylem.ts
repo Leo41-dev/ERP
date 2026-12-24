@@ -7,6 +7,7 @@ import { teklifDogrula } from "@/lib/dogrulama/teklif";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
 import { teklifHesapla } from "@/lib/satis/hesap";
+import { surecNotu, surecSuzgeci } from "@/lib/akis";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -40,6 +41,9 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
     : v.telefon
       ? await db.cari.findFirst({ where: { telefon: v.telefon }, orderBy: { id: "asc" } })
       : null;
+  const istenen = teklifId ? null : Number(form.get("surecId")) || null;
+  const surec = istenen ? await db.surec.findFirst({ where: { id: istenen, durum: "ACIK", ...surecSuzgeci(k) }, select: { id: true } }) : null;
+  if (istenen && !surec) return { genel: "Bu teklifin bağlanacağı süreç kapalı ya da üzerinde yetkiniz yok." };
   const hs = teklifHesapla(v.kalemler);
   const firmaId = v.firmaId ?? (await db.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } }))?.id ?? null;
   const veri = {
@@ -74,12 +78,15 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
       await tx.teklifKalemi.deleteMany({ where: { teklifId } });
       id = (await tx.teklif.update({ where: { id: teklifId }, data: { ...veri, kalemler: { create: kalemler } } })).id;
     } else {
-      id = (await tx.teklif.create({ data: { belgeNo: await belgeNoAl(tx, "TEKLIF"), ...veri, saticiId: k.id, kalemler: { create: kalemler } } })).id;
+      const y = await tx.teklif.create({ data: { belgeNo: await belgeNoAl(tx, "TEKLIF"), ...veri, surecId: surec?.id, saticiId: k.id, kalemler: { create: kalemler } } });
+      id = y.id;
+      if (surec) await surecNotu(tx, surec.id, k.adSoyad, `Teklif ${y.belgeNo ?? y.teklifNo} verildi`);
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: teklifId ? "GUNCELLE" : "TEKLIF", tablo: "Teklif", kayitId: String(id), detay: { tutar: hs.genelToplam } } });
     return id;
   });
   revalidatePath("/teklifler");
+  revalidatePath("/akis", "layout");
   return tamamla(form, `/teklifler/${id}`, {
     mesaj: "Teklif kaydedildi.",
     baglantilar: [{ ad: "Yazdır / PDF", href: `/yazdir/teklif/${id}`, yeniSekme: true }, ...(teklifId ? [] : [{ ad: "Teklifi aç", href: `/teklifler/${id}` }])],

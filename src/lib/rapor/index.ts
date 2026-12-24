@@ -3,6 +3,7 @@ import type { OturumKullanici } from "../oturum";
 import { yetkiVar } from "../yetki";
 import { RAPOR_DONEM_AD, raporAraligi } from "./donem";
 import { grupSecenekleri, hazirUygun, istekOku, izinliKolonlar, raporHesapla, suzgecOzeti } from "./hesap";
+import { AKIS_RAPORLARI } from "./kaynak/akis";
 import { ARAC_RAPORLARI } from "./kaynak/arac";
 import { CARI_RAPORLARI } from "./kaynak/cari";
 import { FINANS_RAPORLARI } from "./kaynak/finans";
@@ -13,7 +14,7 @@ import { YONETIM_RAPORLARI } from "./kaynak/yonetim";
 import type { Rapor } from "./tur";
 
 /** Yeni modül raporlarını kaynak/ altında tanımlayıp buraya ekler; ekran, Excel ve yazdırma kendiliğinden çalışır. */
-export const RAPORLAR: readonly Rapor[] = [...SATIS_RAPORLARI, ...SERVIS_RAPORLARI, ...CARI_RAPORLARI, ...FINANS_RAPORLARI, ...ARAC_RAPORLARI, ...STOK_RAPORLARI, ...YONETIM_RAPORLARI];
+export const RAPORLAR: readonly Rapor[] = [...AKIS_RAPORLARI, ...SATIS_RAPORLARI, ...SERVIS_RAPORLARI, ...CARI_RAPORLARI, ...FINANS_RAPORLARI, ...ARAC_RAPORLARI, ...STOK_RAPORLARI, ...YONETIM_RAPORLARI];
 
 export const raporGorur = (k: Pick<OturumKullanici, "rol" | "yetkiler">, r: Rapor) => r.yetki.every((y) => yetkiVar(k, y));
 

@@ -18,7 +18,8 @@ export type TekliftenSatis = {
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 const yuzde = (o: number) => `%${(o * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
 
-export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, hesaplar }: { hesaplar?: OdemeHesaplari; araclar: Arac[]; secili?: number; otvOranlari: number[]; kdvOranlari: string[]; teklif?: TekliftenSatis }) {
+export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, surec, hesaplar }: { hesaplar?: OdemeHesaplari; araclar: Arac[]; secili?: number; otvOranlari: number[]; kdvOranlari: string[]; teklif?: TekliftenSatis; surec?: { id: number; ad: string; musteri: TekliftenSatis["musteri"] } }) {
+  const musteri = teklif?.musteri ?? surec?.musteri;
   const [durum, gonder, bekliyor] = useFormEylemi(satisKaydet);
   const h = durum?.hatalar ?? {};
   const ilk = araclar.find((a) => a.id === secili);
@@ -70,6 +71,7 @@ export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, 
           {teklif.digerler && ` Diğer kalemler aksesuar alanına yazıldı${teklif.digerTutar ? `; fiyatlı olanlar (${teklif.digerTutar.toLocaleString("tr-TR", { style: "currency", currency: "TRY" })}) satış tutarına dahil değil, ayrıca hızlı satışla girilebilir` : ""}.`}
         </div>
       )}
+      {surec && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900"><input type="hidden" name="surecId" value={surec.id} />{surec.ad} ile yürüyen iş akışından. Satış kaydedilince süreç kendiliğinden ilerler.</p>}
       <div className="grid items-start gap-4 xl:grid-cols-2">
       <div className="space-y-4">
       <Kart baslik="Araç">
@@ -96,14 +98,14 @@ export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, 
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="TCKN / VKN" hata={h.kimlikNo}>
             <div className="flex gap-2">
-              <Girdi name="kimlikNo" defaultValue={teklif?.musteri.kimlikNo} inputMode="numeric" required />
+              <Girdi name="kimlikNo" defaultValue={musteri?.kimlikNo} inputMode="numeric" required />
               <Buton type="button" tur="ikincil" onClick={musteriGetir}>Getir</Buton>
             </div>
             {bulMesaj && <span className="mt-1 block text-xs text-zinc-500">{bulMesaj}</span>}
           </Alan>
-          <Alan etiket="Ad soyad / ünvan" hata={h.unvan} className="md:col-span-2"><Girdi name="unvan" defaultValue={teklif?.musteri.unvan} required /></Alan>
-          <Alan etiket="Cep telefonu" hata={h.telefon}><Girdi name="telefon" defaultValue={teklif?.musteri.telefon} inputMode="tel" placeholder="5xx xxx xx xx" required /></Alan>
-          <Alan etiket="E-posta" hata={h.eposta}><Girdi name="eposta" defaultValue={teklif?.musteri.eposta} type="email" /></Alan>
+          <Alan etiket="Ad soyad / ünvan" hata={h.unvan} className="md:col-span-2"><Girdi name="unvan" defaultValue={musteri?.unvan} required /></Alan>
+          <Alan etiket="Cep telefonu" hata={h.telefon}><Girdi name="telefon" defaultValue={musteri?.telefon} inputMode="tel" placeholder="5xx xxx xx xx" required /></Alan>
+          <Alan etiket="E-posta" hata={h.eposta}><Girdi name="eposta" defaultValue={musteri?.eposta} type="email" /></Alan>
           <Alan etiket="Vergi dairesi (kurumsal)"><Girdi name="vergiDairesi" /></Alan>
           <Alan etiket="TCKK seri no"><Girdi name="tckkSeriNo" /></Alan>
           <Alan etiket="Doğum tarihi" hata={h.dogumTarihi}><Girdi name="dogumTarihi" type="date" /></Alan>
@@ -114,7 +116,7 @@ export function SatisFormu({ araclar, secili, otvOranlari, kdvOranlari, teklif, 
         </div>
         <div className="mt-4 flex flex-wrap gap-6 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" name="eTebligat" /> E-tebligat adresi var</label>
-          <label className="flex items-center gap-2"><input type="checkbox" name="kvkkOnay" /> KVKK aydınlatma onayı alındı</label>
+          <label className="flex items-center gap-2"><input type="checkbox" name="kvkkOnay" /> KVKK aydınlatma metni verildi</label>
         </div>
       </Kart>
 

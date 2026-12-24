@@ -1,4 +1,5 @@
 import { SilButonu } from "@/components/SilButonu";
+import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
@@ -17,12 +18,13 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
   const k = await yetkiIste("teklif");
   const id = Number((await params).id);
   const t = Number.isInteger(id)
-    ? await db.teklif.findUnique({ where: { id }, include: { cari: true, satici: true, firma: true, satis: true, kalemler: { orderBy: { sira: "asc" } } } })
+    ? await db.teklif.findUnique({ where: { id }, include: { cari: true, satici: true, firma: true, satis: true, surec: { select: { saticiId: true } }, kalemler: { orderBy: { sira: "asc" } } } })
     : null;
   if (!t || (kendiDisi(k, t.saticiId))) notFound();
   const ayar = await belgeAyarlari();
   const d = teklifDurum(t);
   const acik = t.durum === "ACIK";
+  const surecAcilir = !!t.surec && (yetkiVar(k, "akis.tumu") || t.surec.saticiId === k.id);
   const aracli = t.kalemler.some((x) => x.modelId);
 
   const mesaj = [
@@ -43,6 +45,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
         sag={
           <div className="flex flex-wrap items-center gap-2">
             <Etiket renk={d.renk}>{d.ad}</Etiket>
+            {yetkiVar(k, "akis") && (t.surec ? surecAcilir : acik) && <IsAkisiDugmesi tur="teklif" id={t.id} surecId={t.surecId} />}
             <BaglantiButon href={`/yazdir/teklif/${t.id}`} target="_blank" className={ikincil}>Yazdır / PDF</BaglantiButon>
             {whatsapp && <BaglantiButon href={whatsapp} target="_blank" className={ikincil}>WhatsApp ile gönder</BaglantiButon>}
             <BaglantiButon href={`/teklifler/yeni?kopya=${t.id}`} className={ikincil}>Kopyala</BaglantiButon>
