@@ -137,8 +137,8 @@ export function vergiOranlari(satir: unknown) {
   return { kdv, otv };
 }
 
-export function saticiVknBul(kok: Dugum): string {
-  const parti = yol(kok, "AccountingSupplierParty/Party") as Dugum | undefined;
+export function saticiVknBul(kok: Dugum, taraf = "AccountingSupplierParty"): string {
+  const parti = yol(kok, `${taraf}/Party`) as Dugum | undefined;
   for (const pi of liste(parti?.PartyIdentification)) {
     const id = (pi as Dugum).ID as Dugum | string | undefined;
     const sema = typeof id === "object" && id ? String(id["@schemeID"] ?? "") : "";

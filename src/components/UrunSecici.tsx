@@ -9,11 +9,13 @@ export type { UrunBulunan };
  * tek ve tam eşleşen ürün doğrudan seçilir. Seçilmeden yazılan metin serbest satır olarak kalır.
  */
 export function UrunSecici({
-  deger, onYazi, onSec, secili, placeholder, autoFocus, name, className,
+  deger, onYazi, onSec, onKod, secili, placeholder, autoFocus, name, className,
 }: {
   deger: string;
   onYazi: (s: string) => void;
   onSec: (u: UrunBulunan) => void;
+  /** Seri okutma: barkod/kod görünümlü metin Enter ile aramadan doğrudan buraya verilir; aramada sonuç çıkmayan metin de buraya düşer */
+  onKod?: (kod: string) => void;
   secili: boolean;
   placeholder?: string;
   autoFocus?: boolean;
@@ -26,11 +28,11 @@ export function UrunSecici({
   const sira = useRef(0);
 
   useEffect(() => {
+    const no = ++sira.current; // kutu boşaltılınca da artar: yoldaki eski aramanın sonucu listeye düşmez
     if (secili || deger.trim().length < 2) {
       setListe([]);
       return;
     }
-    const no = ++sira.current;
     const t = setTimeout(async () => {
       const r = await fetch(`/stok/ara?q=${encodeURIComponent(deger.trim())}`).catch(() => null);
       const l: UrunBulunan[] = r?.ok ? await r.json() : [];
@@ -69,11 +71,13 @@ export function UrunSecici({
           else if (e.key === "Enter" && !secili && deger.trim()) {
             e.preventDefault();
             if (acik && liste[imlec]) return sec(liste[imlec]);
+            if (onKod && /\d/.test(deger) && !/\s/.test(deger.trim())) return onKod(deger.trim());
             // barkod okuyucu metni yazıp hemen Enter gönderir; listeyi beklemeden tam eşleşme aranır
             const r = await fetch(`/stok/ara?q=${encodeURIComponent(deger.trim())}`).catch(() => null);
             const l: UrunBulunan[] = r?.ok ? await r.json() : [];
             const tam = l.find((u) => u.barkod === deger.trim() || u.kod === deger.trim().toLocaleUpperCase("tr-TR"));
             if (tam) sec(tam);
+            else if (!l.length && onKod) onKod(deger.trim());
             else { setListe(l); setAcik(true); }
           }
         }}

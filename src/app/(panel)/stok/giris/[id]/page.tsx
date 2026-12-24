@@ -12,7 +12,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
   const id = Number((await params).id);
   const p = await searchParams;
   const g = Number.isInteger(id)
-    ? await db.stokGiris.findUnique({ where: { id }, include: { tedarikci: true, kalemler: { orderBy: { sira: "asc" }, include: { urun: true } } } })
+    ? await db.stokGiris.findUnique({ where: { id }, include: { tedarikci: true, malKabuller: { select: { id: true, belgeNo: true } }, kalemler: { orderBy: { sira: "asc" }, include: { urun: true } } } })
     : null;
   if (!g) notFound();
   return (
@@ -30,6 +30,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
           {maliyet && <><div><dt className="text-xs text-zinc-500">KDV hariç / KDV</dt><dd className="tabular-nums">{tl(g.araToplam)} · {tl(g.kdvToplam)}</dd></div>
           <div><dt className="text-xs text-zinc-500">Toplam</dt><dd className="text-base font-semibold tabular-nums">{tl(g.genelToplam)}</dd></div></>}
         </dl>
+        {g.malKabuller.length > 0 && <p className="mt-3 text-sm text-zinc-600">Mal kabul: {g.malKabuller.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/stok/kabul/${x.id}`} className="underline">{x.belgeNo}</Link></span>)} (stok miktarı kabulde işlendi)</p>}
         {g.not && <p className="mt-3 text-sm text-zinc-600">{g.not}</p>}
       </Kart>
       <Tablo basliklar={["#", "Kod", "Ürün", "Faturadaki ad", "Miktar", ...(maliyet ? ["Birim fiyat", "KDV", "Tutar (KDV hariç)"] : [])]}>
