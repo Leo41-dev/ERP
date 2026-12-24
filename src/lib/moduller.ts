@@ -75,6 +75,7 @@ export const MODULLER: Modul[] = [
       { href: "/stok/giris/yeni", ad: "Stok girişi", yetki: ["stok.giris"] },
       { href: "/stok/yeni", ad: "Yeni ürün / hizmet", yetki: ["stok.kart"] },
       { href: "/stok/sayim", ad: "Sayım", yetki: ["stok.sayim"] },
+      { href: "/stok/etiket", ad: "Etiket bas", yetki: ["stok.gor"] },
     ],
   },
   {

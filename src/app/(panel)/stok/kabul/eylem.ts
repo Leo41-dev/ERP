@@ -11,6 +11,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { okutmaSatiri, teslimAlinmayan } from "@/lib/kabulHesap";
 import { KOR_SAYIM, KabulHatasi, faturaIslenmis, kabulIptalEt, kabulKilitle, kabulTamamla, korSayimMi } from "@/lib/malKabul";
 import { metin, sayi } from "@/lib/normalize";
+import { okutulanKod } from "@/lib/okutma";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -99,7 +100,7 @@ export async function kabulOkut(kabulId: number, f: FormData): Promise<NonNullab
     if (urunId) return { tamam: await satiraEkle(tx, kabulId, urunId, miktar) };
     const s = await tx.malKabulSatiri.findFirst({ where: { kabulId, barkod: kod }, orderBy: { sira: "asc" } });
     if (!s) {
-      const u = await tx.urun.findFirst({ where: { tur: { not: "ARAC" }, OR: [{ barkod: kod }, { kod: kod.toLocaleUpperCase("tr-TR") }] }, orderBy: { aktif: "desc" }, select: { id: true } });
+      const u = await tx.urun.findFirst({ where: { tur: { not: "ARAC" }, OR: [{ barkod: kod }, { kod: kod.toLocaleUpperCase("tr-TR") }, { kod: okutulanKod(kod) }] }, orderBy: { aktif: "desc" }, select: { id: true } });
       return u ? { tamam: await satiraEkle(tx, kabulId, u.id, miktar) } : { tanimsiz: kod };
     }
     if (s.urunId) return { tamam: await satiraEkle(tx, kabulId, s.urunId, miktar) };

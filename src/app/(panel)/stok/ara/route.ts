@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { okutulanKod } from "@/lib/okutma";
 import { buyukHarfler } from "@/lib/stokTanim";
 import { kodAnahtari } from "@/lib/urunDetay";
 import { maliyetGorur, mevcutKullanici } from "@/lib/oturum";
@@ -20,19 +21,20 @@ export async function GET(istek: Request) {
   if (!ham) return Response.json([]);
   const q = ham.toLocaleUpperCase("tr-TR");
   const parcaKodu = kodAnahtari(ham); // üretici, eşdeğer ya da tedarikçi kodu, noktalama farkına bakılmadan
+  const okunan = okutulanKod(ham);
   const kelimeler = ham.split(/\s+/).filter(Boolean).slice(0, 5);
   const urunler = await db.urun.findMany({
     where: {
       aktif: true,
       tur: { not: "ARAC" },
-      OR: [{ barkod: ham }, { kod: q }, ...(parcaKodu.length >= 3 ? [{ kodArama: { contains: parcaKodu } }] : []), { AND: kelimeler.map((w) => ({ OR: buyukHarfler(w).flatMap((b) => [{ ad: { contains: b } }, { kod: { contains: b } }]) })) }],
+      OR: [{ barkod: ham }, { kod: q }, { kod: okunan }, ...(parcaKodu.length >= 3 ? [{ kodArama: { contains: parcaKodu } }] : []), { AND: kelimeler.map((w) => ({ OR: buyukHarfler(w).flatMap((b) => [{ ad: { contains: b } }, { kod: { contains: b } }]) })) }],
     },
     include: URUN_VERGILERI,
     orderBy: { ad: "asc" },
     take: 30,
   });
   const maliyet = maliyetGorur(k);
-  const oncelik = (u: { barkod: string | null; kod: string; ureticiKodu?: string | null }) => (u.barkod === ham || u.kod === q ? 2 : parcaKodu && kodAnahtari(u.ureticiKodu) === parcaKodu ? 1 : 0);
+  const oncelik = (u: { barkod: string | null; kod: string; ureticiKodu?: string | null }) => (u.barkod === ham || u.kod === q || u.kod === okunan ? 2 : parcaKodu && kodAnahtari(u.ureticiKodu) === parcaKodu ? 1 : 0);
   const sonuc: UrunBulunan[] = urunler
     .map((u) => ({
       id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), barkod: u.barkod, ureticiKodu: u.ureticiKodu,

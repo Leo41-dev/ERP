@@ -7,6 +7,7 @@ import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { kritikDurum } from "@/lib/stokHesap";
 import { aracModelleri, urunFiltresi } from "@/lib/stokTanim";
+import { EtiketSecim } from "./EtiketSecim";
 
 export const metadata = { title: "Stok" };
 
@@ -85,14 +86,15 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
       </form>
       <div className="mb-2 flex justify-between text-xs text-zinc-500">
         <span>{urunler.length} ürün{urunler.length === 300 ? " (ilk 300, aramayı daraltın)" : ""}</span>
-        {maliyet && <a href={`/stok/csv${sorgu({ ...(p.tur ? { tur: p.tur } : {}), ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}
+        <div className="flex gap-4"><EtiketSecim />{maliyet && <a href={`/stok/csv${sorgu({ ...(p.tur ? { tur: p.tur } : {}), ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}</div>
       </div>
-      <Tablo basliklar={["Kod", "Ürün", "Grup", "Marka", "Raf", "Miktar", "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : [])]} bos={!urunler.length}>
+      <Tablo basliklar={[" ", "Kod", "Ürün", "Grup", "Marka", "Raf", "Miktar", "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : [])]} bos={!urunler.length}>
         {urunler.map((u) => {
           const m = Number(u.miktar);
           const d = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
           return (
             <tr key={u.id} className={`hover:bg-zinc-50 ${u.aktif ? "" : "text-zinc-400"}`}>
+              <Hucre className="w-6"><input type="checkbox" name="u" value={u.id} form="etiket" aria-label={`${u.ad} seç`} /></Hucre>
               <Hucre><Link href={`/stok/${u.id}`} className="font-mono font-medium hover:underline">{u.kod}</Link></Hucre>
               <Hucre className="max-w-80 truncate"><Link href={`/stok/${u.id}`} className="hover:underline">{u.ad}</Link>{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-2 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}</Hucre>
               <Hucre>{u.grup?.ad ?? "-"}</Hucre>
