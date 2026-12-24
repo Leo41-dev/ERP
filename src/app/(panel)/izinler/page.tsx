@@ -25,11 +25,12 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
     ...(p.durum === "gecerli" ? { onay: true, geriZamani: null } : p.durum === "ret" ? { onay: false } : p.durum === "geri" ? { geriZamani: { not: null } } : {}),
     ...(q ? { OR: [{ adSoyad: { contains: q.toLocaleUpperCase("tr-TR") } }, { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } }, ...(rakam.length >= 4 ? [{ telefon: { contains: rakam } }] : [])] } : {}),
   };
-  const [liste, adet, bekleyen, izinliSayisi, eksikMusteri, { tatiller }] = await Promise.all([
+  const [liste, adet, bekleyen, izinliSayisi, iletiVar, eksikMusteri, { tatiller }] = await Promise.all([
     db.izinKaydi.findMany({ where, orderBy: { zaman: "desc" }, take: SINIR, omit: { imza: true, belge: true, icerik: true }, include: { cari: { select: { id: true, unvan: true } }, surec: { select: { id: true, musteriAd: true } } } }),
     db.izinKaydi.count({ where }),
     db.izinKaydi.findMany({ where: { tur: "TICARI_ILETI", onay: true, OR: [{ iysZamani: null, geriZamani: null }, { iysZamani: { not: null }, geriZamani: { not: null }, iysGeriZamani: null }] }, omit: { imza: true, belge: true, icerik: true }, orderBy: { zaman: "asc" } }),
     db.izinKaydi.count({ where: { tur: "TICARI_ILETI", onay: true, geriZamani: null } }),
+    db.izinKaydi.count({ where: { tur: "TICARI_ILETI", onay: true } }),
     db.cari.count({ where: { satislar: { some: { tur: "ARAC", durum: { in: ["KAYITLI", "FATURALANDI"] } } }, izinler: { none: { tur: "AYDINLATMA" } } } }),
     servisAyarlari(),
   ]);
@@ -48,7 +49,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
         <Kart><p className="text-xs text-zinc-500">Geçerli ticari ileti izni</p><p className="text-xl font-semibold">{izinliSayisi}</p></Kart>
         <Kart><p className="text-xs text-zinc-500">Araç almış, aydınlatma kaydı olmayan müşteri</p><p className="text-xl font-semibold">{eksikMusteri}</p></Kart>
       </div>
-      {iys.length > 0 && (
+      {iletiVar > 0 && (
         <Kart baslik="İYS'ye işlenecekler" className="mb-4" sag={<a href="https://iys.org.tr" target="_blank" rel="noreferrer" className="text-sm text-zinc-600 hover:underline">iys.org.tr</a>}>
           <p className="mb-3 text-sm text-zinc-600">Alınan onay ve ret 3 iş günü içinde İleti Yönetim Sistemi&apos;ne kaydedilmeli; süresinde kaydedilmeyen onay geçersiz sayılır. Program İYS&apos;ye kendisi göndermez: işlemi İYS&apos;de yapıp burada işaretleyin.</p>
           <IysListesi satirlar={iys.map((x) => ({ id: x.id, islem: x.islem, ad: x.ad, iletisim: x.iletisim, kanallar: x.kanallar, tarih: x.tarih, son: x.son, gecti: x.gecti }))} />

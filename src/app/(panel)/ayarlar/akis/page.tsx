@@ -23,7 +23,7 @@ export default async function AkisAyarlari() {
     return (
       <>
         {x && <Girdi name="sira" type="number" min={1} defaultValue={x.sira} className="!w-16" aria-label="Sıra" />}
-        <Girdi name="ad" defaultValue={x?.ad} placeholder="Yeni adım" className={`!w-auto min-w-48 flex-1 ${x && !x.aktif ? "text-zinc-400 line-through" : ""}`} required aria-label="Adım" />
+        <Girdi name="ad" defaultValue={x?.ad} placeholder={x ? undefined : "Yeni adım"} className={`!w-auto min-w-48 flex-1 ${x && !x.aktif ? "text-zinc-400 line-through" : ""}`} required aria-label="Adım" />
         <Secim key={tur} name="tur" defaultValue={tur} className="!w-60" aria-label="Nasıl tamamlanır">
           {Object.entries(ADIM_TUR_AD).filter(([a]) => a !== "IZIN").map(([a, b]) => <option key={a} value={a}>{b}</option>)}
           <optgroup label="Metin sunulup cevabı alınınca">{metinler.map((m) => <option key={m.id} value={`IZIN:${m.id}`}>{m.ad}</option>)}</optgroup>

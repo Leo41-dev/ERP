@@ -122,7 +122,7 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
               ) : <p className="text-sm text-zinc-500">Bekleyen iş yok.</p>}
             </Kart>
             <div className="overflow-x-auto pb-2">
-              <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${asamalar.length}, minmax(12.5rem, 1fr))` }}>
+              <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${asamalar.length}, minmax(10.5rem, 1fr))` }}>
                 {asamalar.map((a, i) => {
                   const kartlar = l.filter((g) => g.akis.sira === i);
                   return (

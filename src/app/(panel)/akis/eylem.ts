@@ -128,7 +128,7 @@ export async function surecKapat(id: number, durum: "TAMAMLANDI" | "KAYBEDILDI",
     if (!neden) return { hata: `Eksik zorunlu adım var: ${liste}. Yine de kapatmak için nedenini yazın.` };
   }
   await db.$transaction((tx) => surecNotu(tx, id, k.adSoyad, `Süreç kapatıldı: ${SUREC_DURUM_AD[durum]}${neden ? ` (${neden})` : ""}`, { durum, kapanisNedeni: neden || null, kapanisZamani: new Date(), sonrakiTarih: null, sonrakiNot: null }));
-  tazele();
+  // burada tazelenmez: açık süreç düğmesi pencereyle birlikte kalkar, bilgi gösterilemezdi. Pencere kapanınca ekranı kendisi yeniler.
   return tamamla(f, `/akis/${id}`, { mesaj: durum === "TAMAMLANDI" ? "Süreç tamamlandı." : "Süreç kapatıldı." });
 }
 
