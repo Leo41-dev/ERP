@@ -1,0 +1,29 @@
+import "server-only";
+import { db } from "../../db";
+import type { Rapor, Satir } from "../tur";
+
+const ISLEM_AD: Record<string, string> = {
+  EKLE: "Ekleme", GUNCELLE: "Güncelleme", SIL: "Silme", IPTAL: "İptal", YETKI: "Yetki değişikliği", SATIS: "Araç satışı", HIZLI_SATIS: "Hızlı satış", FATURA: "Fatura işleme", FATURA_GIRIS: "Faturayla araç girişi", IADE: "İade", TAHSILAT: "Tahsilat", SENET_TAHSIL: "Senet / çek tahsili",
+  RET: "Teklif reddi", STOK_GIRIS: "Stok girişi", STOK_ACILIS: "Stok açılışı", STOK_CIKIS: "Stok çıkışı", STOK_ALIS: "Stok ekleme", SAYIM_KAPAT: "Sayım kapatma", BARKOD_VER: "Barkod verme", MAL_KABUL_AC: "Mal kabul açma", MAL_KABUL_TAMAMLA: "Mal kabul tamamlama", MAL_KABUL_IPTAL: "Mal kabul iptali",
+  SERVIS_KABUL: "Servis kabul", SERVIS_TESLIM: "Servis teslimi", SERVIS_IPTAL: "Servis iptali", SERVIS_KALEM_SIL: "Servis kalemi silme", HESAP_GIRIS: "Hesaba giriş", HESAP_CIKIS: "Hesaptan çıkış", HESAP_VIRMAN: "Virman", EFATURA_TEST: "E-fatura testi", RAPOR_AKTAR: "Rapor aktarma",
+};
+const TABLO_AD: Record<string, string> = {
+  Satis: "Satış", Cari: "Müşteri / cari", Arac: "Araç", Urun: "Ürün", Teklif: "Teklif", Tahsilat: "Tahsilat", Kullanici: "Kullanıcı", FinansHesabi: "Finans hesabı", HesapHareketi: "Hesap hareketi", StokGiris: "Alış faturası", MalKabul: "Mal kabul", Sayim: "Sayım", ServisKaydi: "Servis kaydı", Ayar: "Ayar", Rapor: "Rapor", EtiketSablonu: "Etiket şablonu", SatisHedefi: "Satış hedefi", ServisKalemi: "Servis kalemi", UrunGrubu: "Ürün grubu", UrunMarkasi: "Ürün markası", finansKategori: "Gelir / gider türü",
+};
+
+const denetim: Rapor = {
+  a: "islem-gecmisi", modul: "yonetim", ad: "Kullanıcı işlem geçmişi", yetki: ["kullanici.yonet"], donem: { ad: "Zaman", varsayilan: "30" }, sirala: "-zaman",
+  aciklama: "Kim, ne zaman, hangi kayıtta ne yaptı. Tutar ve içerik yazılmaz.",
+  kolonlar: [
+    { a: "zaman", ad: "Zaman", tur: "zaman" },
+    { a: "kullanici", ad: "Kullanıcı", tur: "metin", suz: true, grup: true },
+    { a: "islem", ad: "İşlem", tur: "metin", suz: true, grup: true },
+    { a: "tablo", ad: "Kayıt türü", tur: "metin", suz: true, grup: true },
+    { a: "kayit", ad: "Kayıt no", tur: "metin" },
+  ],
+  hazir: [{ ad: "İşlem listesi", sorgu: "" }, { ad: "Kullanıcıya göre", sorgu: "g1=kullanici&g2=islem&gor=ozet" }, { ad: "Silme ve iptaller", sorgu: "donem=365&s_islem=Silme&s_islem=İptal&s_islem=Mal kabul iptali&s_islem=Servis iptali" }],
+  veri: async (b) =>
+    (await db.denetimKaydi.findMany({ where: { zaman: { gte: b.bas, lt: b.bit } }, select: { zaman: true, kullanici: true, islem: true, tablo: true, kayitId: true } })).map((d): Satir => ({ zaman: d.zaman, kullanici: d.kullanici, islem: ISLEM_AD[d.islem] ?? d.islem, tablo: TABLO_AD[d.tablo] ?? d.tablo, kayit: d.kayitId })),
+};
+
+export const YONETIM_RAPORLARI = [denetim];

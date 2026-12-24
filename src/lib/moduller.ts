@@ -16,6 +16,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/satislar/yeni", ad: "Araç satışı", yetki: ["satis.arac"] },
       { href: "/satislar/hizli", ad: "Hızlı satış", yetki: ["satis.hizli"] },
+      { href: "/raporlar?modul=satis", ad: "Raporlar", yetki: ["satis.gor"] },
     ],
   },
   {
@@ -26,20 +27,27 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/servis/yeni", ad: "Servis kabul", yetki: ["servis.islem"] },
       { href: "/servis?durum=HAZIR", ad: "Teslime hazırlar", yetki: ["servis.islem"] },
+      { href: "/raporlar?modul=servis", ad: "Raporlar", yetki: ["servis.islem"] },
     ],
   },
   {
     ad: "Teklif",
     aciklama: "Fiyat teklifi, satışa dönüşüm",
     ana: { href: "/teklifler", ad: "Teklifler", yetki: ["teklif"] },
-    islemler: [{ href: "/teklifler/yeni", ad: "Yeni teklif", yetki: ["teklif"] }],
+    islemler: [
+      { href: "/teklifler/yeni", ad: "Yeni teklif", yetki: ["teklif"] },
+      { href: "/raporlar?modul=teklif", ad: "Raporlar", yetki: ["teklif"] },
+    ],
   },
   {
     ad: "Tahsilat ve cari",
     menuAd: "Tahsilat",
     aciklama: "Tahsilat, senet/çek, açık alacaklar",
     ana: { href: "/tahsilat", ad: "Tahsilat", yetki: ["tahsilat.al"] },
-    islemler: [{ href: "/tahsilat/yeni", ad: "Tahsilat al", yetki: ["tahsilat.al"] }],
+    islemler: [
+      { href: "/tahsilat/yeni", ad: "Tahsilat al", yetki: ["tahsilat.al"] },
+      { href: "/raporlar?modul=tahsilat", ad: "Raporlar", yetki: ["tahsilat.al"] },
+    ],
   },
   {
     ad: "Banka ve kasa",
@@ -49,13 +57,17 @@ export const MODULLER: Modul[] = [
       { href: "/finans/hareket?tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
       { href: "/finans/cariler", ad: "Cari bakiyeler", yetki: ["cari.bakiye"] },
       { href: "/finans/hareket?tur=VIRMAN", ad: "Virman", yetki: ["finans.islem"] },
+      { href: "/raporlar?modul=finans", ad: "Raporlar", yetki: ["finans.gor"] },
     ],
   },
   {
     ad: "Müşteriler",
     aciklama: "Cari kartlar, ekstre",
     ana: { href: "/musteriler", ad: "Müşteriler", yetki: ["cari.gor"] },
-    islemler: [{ href: "/musteriler/yeni", ad: "Yeni müşteri", yetki: ["cari.duzenle"] }],
+    islemler: [
+      { href: "/musteriler/yeni", ad: "Yeni müşteri", yetki: ["cari.duzenle"] },
+      { href: "/raporlar?modul=cari", ad: "Raporlar", yetki: ["cari.gor"] },
+    ],
   },
   {
     ad: "Araçlar",
@@ -64,6 +76,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/araclar/fatura", ad: "Faturayla araç girişi", yetki: ["arac.yonet"] },
       { href: "/araclar/yeni", ad: "Elle araç girişi", yetki: ["arac.yonet"] },
+      { href: "/raporlar?modul=arac", ad: "Raporlar", yetki: ["arac.gor"] },
     ],
   },
   {
@@ -76,6 +89,7 @@ export const MODULLER: Modul[] = [
       { href: "/stok/yeni", ad: "Yeni ürün / hizmet", yetki: ["stok.kart"] },
       { href: "/stok/sayim", ad: "Sayım", yetki: ["stok.sayim"] },
       { href: "/stok/etiket", ad: "Etiket bas", yetki: ["stok.gor"] },
+      { href: "/raporlar?modul=stok", ad: "Raporlar", yetki: ["stok.gor"] },
     ],
   },
   {
@@ -83,6 +97,12 @@ export const MODULLER: Modul[] = [
     aciklama: "Gelen faturalar, stok ve araç girişine aktarma",
     ana: { href: "/efatura", ad: "Gelen e-faturalar", yetki: ["efatura.gelen"] },
     islemler: [{ href: "/ayarlar/efatura", ad: "E-fatura ayarları", yetki: ["ayarlar"] }],
+  },
+  {
+    ad: "Raporlar",
+    aciklama: "Her modülün ayrıntılı raporları, Excel ve yazdırma",
+    ana: { href: "/raporlar", ad: "Raporlar", yetki: ["satis.gor", "teklif", "servis.islem", "tahsilat.al", "cari.gor", "finans.gor", "arac.gor", "stok.gor", "kullanici.yonet"] },
+    islemler: [],
   },
   {
     ad: "Analiz",
