@@ -35,12 +35,13 @@ export default async function GelenFaturalar({ searchParams }: { searchParams: P
   // daha önce girilmiş faturalar: tedarikçi kimliği + fatura no
   const nolar = faturalar.map((f) => f.belgeNo).filter(Boolean);
   const kimlik = { select: { vkn: true, tckn: true } };
-  const [girisler, araclar] = nolar.length
+  const [girisler, araclar, kabuller] = nolar.length
     ? await Promise.all([
         db.stokGiris.findMany({ where: { faturaNo: { in: nolar } }, select: { id: true, girisNo: true, faturaNo: true, tedarikci: kimlik } }),
         db.arac.findMany({ where: { alisFaturaNo: { in: nolar } }, select: { alisFaturaNo: true, tedarikci: kimlik } }),
+        db.malKabul.findMany({ where: { faturaNo: { in: nolar }, stokGirisId: null, durum: { not: "IPTAL" } }, select: { id: true, belgeNo: true, faturaNo: true, tedarikci: kimlik } }),
       ])
-    : [[], []];
+    : [[], [], []];
   const ayni = (f: GelenFatura, no: string | null, t: { vkn: string | null; tckn: string | null } | null) => no === f.belgeNo && !!t && [t.vkn, t.tckn].includes(f.gonderenVkn);
 
   return (
@@ -61,6 +62,7 @@ export default async function GelenFaturalar({ searchParams }: { searchParams: P
             <Tablo basliklar={["Tarih", "Gönderen", "Fatura no", "Tutar", "Durum", ""]} bos={!faturalar.length}>
               {faturalar.map((f) => {
                 const giris = girisler.find((g) => ayni(f, g.faturaNo, g.tedarikci));
+                const kabul = kabuller.find((x) => ayni(f, x.faturaNo, x.tedarikci));
                 const adet = araclar.filter((a) => ayni(f, a.alisFaturaNo, a.tedarikci)).length;
                 return (
                   <tr key={f.uuid} className="hover:bg-zinc-50">
@@ -68,9 +70,10 @@ export default async function GelenFaturalar({ searchParams }: { searchParams: P
                     <Hucre>{f.gonderenUnvan || "-"}<span className="block text-xs text-zinc-500">{f.gonderenVkn}</span></Hucre>
                     <Hucre className="font-mono text-xs">{f.belgeNo}</Hucre>
                     <Hucre className="text-right tabular-nums">{f.tutar === null ? "-" : `${f.tutar.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${f.paraBirimi ?? ""}`}</Hucre>
-                    <Hucre>{giris ? (yetkiVar(k, "stok.giris") ? <Link href={`/stok/giris/${giris.id}`} className="hover:underline"><Etiket renk="yesil">Stok girişi {giris.girisNo}</Etiket></Link> : <Etiket renk="yesil">Stok girişi {giris.girisNo}</Etiket>) : adet ? <Etiket renk="yesil">{adet} araç girildi</Etiket> : <Etiket>Girilmedi</Etiket>}</Hucre>
+                    <Hucre>{giris ? (yetkiVar(k, "stok.giris") ? <Link href={`/stok/giris/${giris.id}`} className="hover:underline"><Etiket renk="yesil">Stok girişi {giris.girisNo}</Etiket></Link> : <Etiket renk="yesil">Stok girişi {giris.girisNo}</Etiket>) : kabul ? <Link href={`/stok/kabul/${kabul.id}`} className="hover:underline"><Etiket renk="sari">Mal kabul {kabul.belgeNo}</Etiket></Link> : adet ? <Etiket renk="yesil">{adet} araç girildi</Etiket> : <Etiket>Girilmedi</Etiket>}</Hucre>
                     <Hucre>
                       <span className="flex gap-3 whitespace-nowrap text-sm">
+                        {yetkiVar(k, "stok.kabul") && <Link href={`/stok/kabul/yeni?efatura=${f.uuid}`} prefetch={false} className="text-zinc-600 hover:underline">Mal kabul</Link>}
                         {yetkiVar(k, "stok.giris") && <Link href={`/stok/giris/yeni?efatura=${f.uuid}`} prefetch={false} className="text-zinc-600 hover:underline">Stok girişi</Link>}
                         {yetkiVar(k, "arac.yonet") && <Link href={`/araclar/fatura?efatura=${f.uuid}`} prefetch={false} className="text-zinc-600 hover:underline">Araç girişi</Link>}
                       </span>

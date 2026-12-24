@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { istekYaz } from "@/lib/etiketHesap";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 
@@ -12,7 +13,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
   const id = Number((await params).id);
   const p = await searchParams;
   const g = Number.isInteger(id)
-    ? await db.stokGiris.findUnique({ where: { id }, include: { tedarikci: true, kalemler: { orderBy: { sira: "asc" }, include: { urun: true } } } })
+    ? await db.stokGiris.findUnique({ where: { id }, include: { tedarikci: true, malKabuller: { select: { id: true, belgeNo: true } }, kalemler: { orderBy: { sira: "asc" }, include: { urun: true } } } })
     : null;
   if (!g) notFound();
   return (
@@ -20,7 +21,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
       <SayfaBaslik
         baslik={`Stok girişi ${g.girisNo}`}
         aciklama={`${tarih(g.tarih)} · ${g.kaynak === "XML" ? "e-fatura" : "elle"} · ${g.kaydeden}, ${tarihSaat(g.olusturma)}`}
-        sag={<BaglantiButon href="/stok/giris/yeni">Yeni giriş</BaglantiButon>}
+        sag={<div className="flex gap-2"><BaglantiButon href={`/stok/etiket?${istekYaz(g.kalemler.filter((x) => x.urun.tur !== "HIZMET").map((x) => ({ id: x.urunId, adet: Number(x.miktar) })))}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon><BaglantiButon href="/stok/giris/yeni">Yeni giriş</BaglantiButon></div>}
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Giriş kaydedildi, stoklar güncellendi.</p>}
       <Kart className="mb-4">
@@ -30,6 +31,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
           {maliyet && <><div><dt className="text-xs text-zinc-500">KDV hariç / KDV</dt><dd className="tabular-nums">{tl(g.araToplam)} · {tl(g.kdvToplam)}</dd></div>
           <div><dt className="text-xs text-zinc-500">Toplam</dt><dd className="text-base font-semibold tabular-nums">{tl(g.genelToplam)}</dd></div></>}
         </dl>
+        {g.malKabuller.length > 0 && <p className="mt-3 text-sm text-zinc-600">Mal kabul: {g.malKabuller.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/stok/kabul/${x.id}`} className="underline">{x.belgeNo}</Link></span>)} (stok miktarı kabulde işlendi)</p>}
         {g.not && <p className="mt-3 text-sm text-zinc-600">{g.not}</p>}
       </Kart>
       <Tablo basliklar={["#", "Kod", "Ürün", "Faturadaki ad", "Miktar", ...(maliyet ? ["Birim fiyat", "KDV", "Tutar (KDV hariç)"] : [])]}>

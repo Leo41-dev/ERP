@@ -53,6 +53,9 @@ export const YETKI_GRUPLARI = [
       "arac.konum": { ad: "Araç konumunu değiştirme", gerek: ["arac.gor"] },
       "stok.gor": { ad: "Stok ve satış fiyat listesini görme" },
       "stok.kart": { ad: "Ürün kartı ekleme, düzenleme, stok düzeltme", gerek: ["stok.gor"] },
+      "stok.kabul": { ad: "Mal kabul açma ve sayma", aciklama: "Gelen malı sayar; stok değişmez, tutar görünmez", gerek: ["stok.gor"] },
+      "stok.kabulTamamla": { ad: "Mal kabulü stoğa işleme", gerek: ["stok.gor", "stok.kabul"] },
+      "stok.kabulIptal": { ad: "Stoğa işlenmiş mal kabulü iptal etme", gerek: ["stok.gor", "stok.kabul"] },
       "stok.giris": { ad: "Stok girişi yapma", aciklama: "Girerken kendi faturasındaki fiyatı yazar; sonradan alış tutarını görmez", gerek: ["stok.gor"] },
       "stok.sayim": { ad: "Stok sayımı yapma", gerek: ["stok.gor"] },
       "stok.eksi": { ad: "Stoğu eksiye düşüren işlemi onaylama", gerek: ["stok.gor"] },
@@ -110,7 +113,7 @@ export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
   SATIS: yetkiTemizle(["satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
   MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet"].includes(y)),
-  DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.giris", "stok.sayim"]),
+  DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim"]),
   SERVIS: yetkiTemizle(["satis.teslim", "servis.islem", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };
 

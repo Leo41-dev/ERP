@@ -71,9 +71,11 @@ export const MODULLER: Modul[] = [
     aciklama: "Parça, aksesuar, hizmet kartları",
     ana: { href: "/stok", ad: "Stok", yetki: ["stok.gor"] },
     islemler: [
+      { href: "/stok/kabul", ad: "Mal kabul", yetki: ["stok.kabul"] },
       { href: "/stok/giris/yeni", ad: "Stok girişi", yetki: ["stok.giris"] },
       { href: "/stok/yeni", ad: "Yeni ürün / hizmet", yetki: ["stok.kart"] },
       { href: "/stok/sayim", ad: "Sayım", yetki: ["stok.sayim"] },
+      { href: "/stok/etiket", ad: "Etiket bas", yetki: ["stok.gor"] },
     ],
   },
   {

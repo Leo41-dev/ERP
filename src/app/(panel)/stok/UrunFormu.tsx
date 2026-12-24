@@ -11,14 +11,15 @@ import { secenekli } from "@/lib/vergi";
 import { vergiDegerYaz, vergiDegerYazi, vergiDegerOku, type EkVergi } from "@/lib/vergiHesap";
 import { sayi } from "@/lib/normalize";
 import { tl, yuzde } from "@/lib/bicim";
+import { AcilisStogu, Fotograflar, OzellikSatirlari, TanimSecimi, UyumluModeller } from "./UrunDetayAlanlari";
 import type { UrunDurum } from "./eylem";
 
 type Eylem = (d: UrunDurum, f: FormData) => Promise<UrunDurum>;
-type Alanlar = "ad" | "tur" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" | "kritikStok" | "satisFiyati" | "kdvOrani" | "otvOrani" | "fiyatTipi" | "karOrani" | "alisFiyati" | "not";
+type Alanlar = "ad" | "tur" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" | "kritikStok" | "satisFiyati" | "kdvOrani" | "otvOrani" | "fiyatTipi" | "karOrani" | "alisFiyati" | "not" | "aciklama" | "ureticiKodu" | "esdegerKodlar" | "tedarikciId" | "tedarikciKodu" | "garantiAy" | "mensei";
 export type UrunVarsayilan = Partial<Record<Alanlar, string>> & { aktif?: boolean };
 
 
-export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [] }: {
+export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [] }: {
   eylem: Eylem;
   v?: UrunVarsayilan;
   gruplar: Tanim[];
@@ -31,48 +32,79 @@ export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoste
   otvOranlari: string[];
   vergiTanimlari: VergiSecenek[];
   seciliVergiler?: { vergiId: number; deger: number }[];
+  tedarikciler: { id: number; unvan: string }[];
+  modeller: { id: number; ad: string }[];
+  ozellikAdlari: string[];
+  ozellikler?: { ad: string; deger: string }[];
+  uyumlar?: number[];
+  resimler?: number[];
 }) {
+  const [tur, setTur] = useState(v.tur ?? "YEDEK_PARCA");
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={durum?.genel} />
       {yeni && <input type="hidden" name="yeni" value="1" />}
+      {durum?.benzer && (
+        <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <input type="hidden" name="benzerOnay" value={durum.benzer.id} />
+          Bu ürün için kart açılmış olabilir: <a href={`/stok/${durum.benzer.id}`} target="_blank" className="font-medium underline">{durum.benzer.kod} · {durum.benzer.ad}</a>. Yine de ayrı kart açmak için yeniden Kaydet&apos;e basın.
+        </div>
+      )}
       <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="space-y-4">
       <Kart baslik="Ürün">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Ürün adı" hata={h.ad} className="md:col-span-2"><Girdi name="ad" defaultValue={v.ad} required className="uppercase" autoFocus={yeni} /></Alan>
           <Alan etiket="Tür" hata={h.tur}>
-            <Secim name="tur" defaultValue={v.tur ?? "YEDEK_PARCA"}>
+            <Secim name="tur" value={tur} onChange={(e) => setTur(e.target.value)}>
               {["YEDEK_PARCA", "AKSESUAR", "HIZMET", "DIGER"].map((t) => <option key={t} value={t}>{URUN_TUR_AD[t]}</option>)}
             </Secim>
           </Alan>
-          <Alan etiket="Stok kodu" hata={h.kod}><Girdi name="kod" defaultValue={v.kod} placeholder="Boş bırakılırsa otomatik verilir" className="font-mono uppercase" /></Alan>
+          <Alan etiket="Stok kodu" hata={h.kod}><Girdi name="kod" defaultValue={v.kod} placeholder="Boşsa otomatik" className="font-mono uppercase placeholder:normal-case" /></Alan>
           <Alan etiket="Barkod" hata={h.barkod}><Girdi name="barkod" defaultValue={v.barkod} className="font-mono" /></Alan>
-          {([["grupId", "Grup", gruplar], ["markaId", "Marka", markalar]] as const).map(([ad, etiket, liste]) => (
-            <Alan key={ad} etiket={etiket} hata={h[ad]}>
-              <Secim name={ad} defaultValue={v[ad] ?? ""}>
-                <option value="">Seçilmedi</option>
-                {liste.map((x) => <option key={x.id} value={x.id}>{x.ad}{x.aktif ? "" : " (pasif)"}</option>)}
-              </Secim>
-            </Alan>
-          ))}
+          <Alan etiket="Üretici / OEM kodu"><Girdi name="ureticiKodu" defaultValue={v.ureticiKodu} placeholder="ör. 0800-011300" className="font-mono uppercase" /></Alan>
+          <TanimSecimi etiket="Grup" ad="grupId" yeniAd="yeniGrup" liste={gruplar} secili={v.grupId} hata={h.grupId} eklenebilir={yonetici} />
+          <TanimSecimi etiket="Marka" ad="markaId" yeniAd="yeniMarka" liste={markalar} secili={v.markaId} hata={h.markaId} eklenebilir={yonetici} />
           <Alan etiket="Birim">
             <Secim name="birim" defaultValue={v.birim ?? "Adet"}>{BIRIMLER.map((b) => <option key={b}>{b}</option>)}</Secim>
           </Alan>
           <Alan etiket="Raf / yer"><Girdi name="raf" defaultValue={v.raf} className="uppercase" /></Alan>
           <Alan etiket="Kritik stok seviyesi" hata={h.kritikStok}><Girdi name="kritikStok" inputMode="decimal" defaultValue={v.kritikStok} placeholder="Bu miktara düşünce uyarır" /></Alan>
         </div>
-        <p className="mt-2 text-xs text-zinc-500">
-          Grup ve marka listesi Ayarlar&apos;dan yönetilir{yonetici ? <> (<a href="/ayarlar" className="underline" target="_blank">listeyi aç</a>)</> : ", yöneticiye eklettirin"}.
-        </p>
+        {!yonetici && <p className="mt-2 text-xs text-zinc-500">Listede olmayan grup ve markayı yöneticiye eklettirin.</p>}
       </Kart>
+      <Kart baslik="Açıklama ve özellikler">
+        <div className="space-y-4">
+          <Alan etiket="Ürün açıklaması" hata={h.aciklama}><MetinAlani name="aciklama" rows={5} defaultValue={v.aciklama} placeholder="Ürünün ne olduğu, nerede kullanıldığı, kutu içeriği" /></Alan>
+          <OzellikSatirlari ilk={ozellikler} adlar={ozellikAdlari} hata={h.ozellikler} />
+        </div>
+      </Kart>
+      <Kart baslik="Fotoğraflar"><Fotograflar ilk={resimler} hata={h.resimler} /></Kart>
+      </div>
       <div className="space-y-4">
       <Kart baslik="Fiyat ve vergiler">
         <FiyatAlanlari v={v} h={h} maliyetGoster={maliyetGoster} bazMaliyet={bazMaliyet} kdvOranlari={kdvOranlari} otvOranlari={otvOranlari} vergiTanimlari={vergiTanimlari} seciliVergiler={seciliVergiler} />
       </Kart>
+      {yeni && tur !== "HIZMET" && <Kart baslik="Açılış stoğu"><AcilisStogu hatalar={h} alisVar={maliyetGoster} /></Kart>}
+      {tur !== "HIZMET" && <Kart baslik="Uyumlu araçlar"><UyumluModeller modeller={modeller} ilk={uyumlar} hata={h.uyum} /></Kart>}
+      <Kart baslik="Tedarik ve garanti">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Alan etiket="Tedarikçi" hata={h.tedarikciId} className="md:col-span-2">
+            <Secim name="tedarikciId" defaultValue={v.tedarikciId ?? ""}>
+              <option value="">Seçilmedi</option>
+              {tedarikciler.map((t) => <option key={t.id} value={t.id}>{t.unvan}</option>)}
+            </Secim>
+          </Alan>
+          <Alan etiket="Tedarikçideki kodu"><Girdi name="tedarikciKodu" defaultValue={v.tedarikciKodu} className="font-mono uppercase" /></Alan>
+          <Alan etiket="Eşdeğer / eski kodlar" className="md:col-span-3"><Girdi name="esdegerKodlar" defaultValue={v.esdegerKodlar} placeholder="Virgülle ayırın; aramada bu kodlarla da bulunur" className="font-mono uppercase placeholder:normal-case" /></Alan>
+          <Alan etiket="Garanti (ay)" hata={h.garantiAy}><Girdi name="garantiAy" inputMode="numeric" defaultValue={v.garantiAy} /></Alan>
+          <Alan etiket="Menşei"><Girdi name="mensei" defaultValue={v.mensei} className="uppercase" /></Alan>
+        </div>
+      </Kart>
       <Kart>
-        <Alan etiket="Not"><MetinAlani name="not" defaultValue={v.not} /></Alan>
+        <Alan etiket="İç not (yalnızca program içinde görünür)"><MetinAlani name="not" defaultValue={v.not} /></Alan>
         {!yeni && (
           <label className="mt-3 flex items-center gap-2 text-sm">
             <input type="checkbox" name="aktif" defaultChecked={v.aktif ?? true} /> Aktif (pasif ürünler satışta listelenmez)

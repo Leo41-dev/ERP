@@ -83,7 +83,7 @@ enum StokHareketTur {
   IADE
   SAYIM
   CIKIS // fire, kayıp, iç kullanım
-  IPTAL // iptal edilen satışın stoğa dönüşü
+  IPTAL // iptal edilen belgenin ters hareketi (satışta stoğa dönüş, mal kabulde stoktan çıkış)
   SERVIS // teknik serviste kullanılan parça
 }
 
@@ -104,6 +104,13 @@ enum FiyatTipi {
 enum SayimDurum {
   ACIK
   KAPALI
+}
+
+/// Mal kabul: sayım sürerken stok değişmez, tamamlanınca kabul edilen miktar stoğa girer
+enum KabulDurum {
+  SAYILIYOR
+  TAMAMLANDI
+  IPTAL
 }
 
 enum SatisTur {
@@ -302,6 +309,7 @@ model AracModeli {
   araclar         Arac[]
   eslemeler       FaturaEsleme[]
   teklifKalemleri TeklifKalemi[]
+  uyumluUrunler   UrunUyum[]
 
   @@unique([markaId, model, altModel])
 }
@@ -352,6 +360,8 @@ model Cari {
   tedarikEdilen    Arac[]          @relation("Tedarikci")
   hesapHareketleri HesapHareketi[]
   stokGirisleri    StokGiris[]     @relation("StokGirisTedarikci")
+  tedarikUrunleri  Urun[]          @relation("UrunTedarikci")
+  malKabuller      MalKabul[]
   servisler        ServisKaydi[]
 
   @@index([tckn])
@@ -411,8 +421,20 @@ model Urun {
   // hareketlerden türeyen önbellek: her hareket aynı işlemde günceller
   miktar          Decimal           @default(0) @db.Decimal(14, 3)
   ortMaliyet      Decimal?          @db.Decimal(14, 4) // ağırlıklı ortalama birim maliyet, KDV hariç TL
-  not             String?
+  not             String? // iç not
+  aciklama        String? // ürünün tanıtıcı açıklaması, çok satırlı
+  ureticiKodu     String? // OEM / üretici parça numarası
+  esdegerKodlar   String? // muadil ve eski kodlar, virgülle ayrılmış
+  tedarikciId     Int? // varsayılan tedarikçi
+  tedarikci       Cari?             @relation("UrunTedarikci", fields: [tedarikciId], references: [id])
+  tedarikciKodu   String? // tedarikçinin bu ürüne verdiği kod
+  kodArama        String? // üretici, eşdeğer ve tedarikçi kodlarının noktalamasız hali (lib/urunDetay.ts)
+  garantiAy       Int?
+  mensei          String?
   olusturma       DateTime          @default(now())
+  ozellikler      UrunOzellik[]
+  uyumlar         UrunUyum[]
+  resimler        UrunResim[]
   hareketler      StokHareketi[]
   kalemler        SatisKalemi[]
   esleme          UrunEsleme[]
@@ -420,9 +442,45 @@ model Urun {
   sayimlar        SayimSatiri[]
   vergiler        UrunVergi[]
   servisKalemleri ServisKalemi[]
+  kabulSatirlari  MalKabulSatiri[]
 
   @@index([barkod])
   @@index([ad])
+}
+
+/// Karta serbestçe eklenen özellikler: "Beden: L", "Viskozite: 10W-40"
+model UrunOzellik {
+  id     Int    @id @default(autoincrement())
+  urunId Int
+  urun   Urun   @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  ad     String
+  deger  String
+  sira   Int
+
+  @@index([urunId])
+}
+
+/// Parçanın uyduğu araç modelleri
+model UrunUyum {
+  urunId  Int
+  urun    Urun       @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  modelId Int
+  model   AracModeli @relation(fields: [modelId], references: [id])
+
+  @@id([urunId, modelId])
+  @@index([modelId])
+}
+
+/// Ürün fotoğrafları. Veritabanı yedeğine girsin diye dosya yerine burada; tarayıcı yüklemeden önce küçültür.
+model UrunResim {
+  id     Int    @id @default(autoincrement())
+  urunId Int
+  urun   Urun   @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  tur    String // image/jpeg, image/png, image/webp
+  veri   Bytes
+  sira   Int // en küçük sıra kapak fotoğrafı
+
+  @@index([urunId, sira])
 }
 
 /// Ürün grupları ve markaları Ayarlar'dan tanımlanır; silinmez, pasif yapılır.
@@ -461,12 +519,15 @@ model StokHareketi {
   servisId       Int?
   servis         ServisKaydi?   @relation(fields: [servisId], references: [id])
   servisKalemiId Int?
+  malKabulId     Int?
+  malKabul       MalKabul?      @relation(fields: [malKabulId], references: [id])
   aciklama       String?
   kaydeden       String?
 
   @@index([urunId, tarih])
   @@index([satisId])
   @@index([servisId])
+  @@index([malKabulId])
 }
 
 /// Tedarikçiden mal girişi (alış faturası ya da irsaliye). Elle ya da e-fatura XML'inden.
@@ -487,6 +548,7 @@ model StokGiris {
   kalemler    StokGirisKalemi[]
   hareketler  StokHareketi[]
   cariHareket CariHareket?
+  malKabuller MalKabul[] // malı önceden kabul edilmişse: fatura stoğu artırmaz, maliyeti kesinleştirir
 
   @@index([tedarikciId, faturaNo])
 }
@@ -503,6 +565,63 @@ model StokGirisKalemi {
   birimFiyat Decimal   @db.Decimal(14, 4) // KDV hariç, iskonto düşülmüş
   kdvOrani   Decimal   @db.Decimal(6, 4)
   tutar      Decimal   @db.Decimal(14, 2) // KDV hariç satır toplamı
+}
+
+/// Tedarikçiden gelen malın teslim alınıp sayılması. Fatura bilgisi varsa (e-fatura ile açıldıysa) tamamlanırken
+/// faturası da işlenir; irsaliyeyle geldiyse faturası sonradan bir ya da birkaç kabul için birlikte işlenir (stokGiris).
+model MalKabul {
+  id           Int              @id @default(autoincrement())
+  belgeNo      String           @unique
+  durum        KabulDurum       @default(SAYILIYOR)
+  tedarikciId  Int
+  tedarikci    Cari             @relation(fields: [tedarikciId], references: [id])
+  kaynak       String           @default("ELLE") // ELLE | E_FATURA | E_IRSALIYE | EKSIK (önceki kabulün eksikleri)
+  tarih        DateTime         @db.Date // malın geldiği gün
+  irsaliyeNo   String?
+  faturaNo     String?
+  faturaTarihi DateTime?        @db.Date
+  teslimEden   String? // nakliyeci, sürücü, plaka
+  bedelsiz     Boolean          @default(false) // garanti parçası, numune: faturası beklenmez, maliyeti 0
+  not          String?
+  acan         String
+  olusturma    DateTime         @default(now())
+  tamamlayan   String?
+  tamamlanma   DateTime?
+  iptalNedeni  String?
+  iptalEden    String?
+  iptalZamani  DateTime?
+  oncekiId     Int?
+  onceki       MalKabul?        @relation("EksikKabul", fields: [oncekiId], references: [id])
+  sonrakiler   MalKabul[]       @relation("EksikKabul")
+  stokGirisId  Int?
+  stokGiris    StokGiris?       @relation(fields: [stokGirisId], references: [id])
+  satirlar     MalKabulSatiri[]
+  hareketler   StokHareketi[]
+
+  @@index([durum, tarih])
+  @@index([tedarikciId])
+}
+
+model MalKabulSatiri {
+  id         Int      @id @default(autoincrement())
+  kabulId    Int
+  kabul      MalKabul @relation(fields: [kabulId], references: [id], onDelete: Cascade)
+  sira       Int
+  urunId     Int? // boşsa tamamlanırken yeni ürün kartı açılır
+  urun       Urun?    @relation(fields: [urunId], references: [id], onDelete: Restrict)
+  belgeAdi   String? // tedarikçi belgesindeki ad ya da yeni ürünün adı
+  yeniTur    UrunTur  @default(YEDEK_PARCA)
+  birim      String   @default("Adet")
+  barkod     String?
+  anahtar    String? // tedarikçi eşleme anahtarı (UrunEsleme)
+  beklenen   Decimal? @db.Decimal(14, 3) // belgede yazan; boşsa belgede olmayan ürün
+  gelen      Decimal  @default(0) @db.Decimal(14, 3) // sayılan, hasarlı dahil
+  hasarli    Decimal  @default(0) @db.Decimal(14, 3) // stoğa alınmaz
+  birimFiyat Decimal? @db.Decimal(14, 4) // KDV hariç; e-faturadan
+  kdvOrani   Decimal? @db.Decimal(6, 4)
+  not        String?
+
+  @@index([kabulId])
 }
 
 /// Tedarikçi faturasındaki ürünün karşılığı olan stok kartı (anahtar: tedarikçi VKN | tedarikçi ürün kodu ya da adı)
@@ -839,6 +958,38 @@ model Ayar {
   guncelleme DateTime @updatedAt
 }
 
+enum EtiketKagit {
+  RULO // etiket yazıcısı: sayfa boyu = bir etiket sırası
+  TABAKA // A4 gibi yapışkan etiket kağıdı
+}
+
+/// Ürün barkod etiketi şablonu: ölçü, dizilim ve etikette görünecek alanlar (ölçüler mm)
+model EtiketSablonu {
+  id          Int         @id @default(autoincrement())
+  ad          String      @unique
+  kagit       EtiketKagit @default(RULO)
+  en          Decimal     @db.Decimal(6, 2)
+  boy         Decimal     @db.Decimal(6, 2)
+  sutun       Int         @default(1)
+  satir       Int         @default(1) // yalnız TABAKA
+  boslukX     Decimal     @default(0) @db.Decimal(6, 2) // etiketler arası
+  boslukY     Decimal     @default(0) @db.Decimal(6, 2)
+  kenarSol    Decimal     @default(0) @db.Decimal(6, 2)
+  kenarUst    Decimal     @default(0) @db.Decimal(6, 2)
+  sayfaEn     Decimal     @default(210) @db.Decimal(6, 2) // yalnız TABAKA
+  sayfaBoy    Decimal     @default(297) @db.Decimal(6, 2)
+  dondur      Boolean     @default(false) // sayfayı 90 derece çevirir (etiketi yan basan yazıcılar)
+  kaymaX      Decimal     @default(0) @db.Decimal(5, 2) // baskı kayıyorsa düzeltme
+  kaymaY      Decimal     @default(0) @db.Decimal(5, 2)
+  dpi         Int         @default(203) // çizgi kalınlığı yazıcı noktasına oturtulur
+  qr          Boolean     @default(false) // çizgi barkod yerine QR
+  yaziOlcek   Int         @default(100) // %
+  alanlar     String[] // etiketHesap.ts ETIKET_ALANLARI
+  serbestYazi String?
+  varsayilan  Boolean     @default(false)
+  guncelleme  DateTime    @updatedAt
+}
+
 /// Tedarikçi faturasındaki ürün adının onaylanmış model karşılığı (anahtar: tedarikçi VKN | ürün adı)
 model FaturaEsleme {
   anahtar    String     @id
@@ -1010,6 +1161,7 @@ enum BelgeTur {
   IADE
   SERVIS
   TEDIYE
+  MAL_KABUL
 }
 
 /// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.
