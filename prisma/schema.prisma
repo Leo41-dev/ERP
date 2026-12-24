@@ -85,6 +85,7 @@ enum StokHareketTur {
   CIKIS // fire, kayıp, iç kullanım
   IPTAL // iptal edilen belgenin ters hareketi (satışta stoğa dönüş, mal kabulde stoktan çıkış)
   SERVIS // teknik serviste kullanılan parça
+  ALIS_IADE // tedarikçiye geri gönderilen mal
 }
 
 /// Vergi motoru: hesap şekilleri (src/lib/vergiHesap.ts)
@@ -388,8 +389,10 @@ model CariHareket {
   geriOdeme       GeriOdeme?     @relation(fields: [geriOdemeId], references: [id])
   hesapHareketiId Int?           @unique // banka/kasa ekranından cariye bağlı girilen hareket
   hesapHareketi   HesapHareketi? @relation(fields: [hesapHareketiId], references: [id])
-  stokGirisId     Int?           @unique // alış faturası: tedarikçiye borcumuz (alacak)
+  stokGirisId     Int? // alış faturası: tedarikçiye borcumuz (alacak); iptalinde ters kayıt (borç)
   stokGiris       StokGiris?     @relation(fields: [stokGirisId], references: [id])
+  alisIadeId      Int? // tedarikçiye iade (borç); iptalinde ters kayıt (alacak)
+  alisIade        AlisIade?      @relation(fields: [alisIadeId], references: [id])
 
   @@index([cariId, tarih])
 }
@@ -521,6 +524,8 @@ model StokHareketi {
   servisKalemiId Int?
   malKabulId     Int?
   malKabul       MalKabul?      @relation(fields: [malKabulId], references: [id])
+  alisIadeId     Int?
+  alisIade       AlisIade?      @relation(fields: [alisIadeId], references: [id])
   aciklama       String?
   kaydeden       String?
 
@@ -532,39 +537,83 @@ model StokHareketi {
 
 /// Tedarikçiden mal girişi (alış faturası ya da irsaliye). Elle ya da e-fatura XML'inden.
 model StokGiris {
-  id          Int               @id @default(autoincrement())
-  girisNo     Int               @unique @default(autoincrement())
-  tedarikciId Int?
-  tedarikci   Cari?             @relation("StokGirisTedarikci", fields: [tedarikciId], references: [id])
-  faturaNo    String?
-  tarih       DateTime          @db.Date
-  araToplam   Decimal           @db.Decimal(14, 2) // KDV hariç
-  kdvToplam   Decimal           @db.Decimal(14, 2)
-  genelToplam Decimal           @db.Decimal(14, 2)
-  kaynak      String            @default("ELLE") // ELLE | XML
-  not         String?
-  kaydeden    String
-  olusturma   DateTime          @default(now())
-  kalemler    StokGirisKalemi[]
-  hareketler  StokHareketi[]
-  cariHareket CariHareket?
-  malKabuller MalKabul[] // malı önceden kabul edilmişse: fatura stoğu artırmaz, maliyeti kesinleştirir
+  id             Int               @id @default(autoincrement())
+  girisNo        Int               @unique @default(autoincrement())
+  tedarikciId    Int?
+  tedarikci      Cari?             @relation("StokGirisTedarikci", fields: [tedarikciId], references: [id])
+  faturaNo       String?
+  tarih          DateTime          @db.Date
+  araToplam      Decimal           @db.Decimal(14, 2) // KDV hariç
+  kdvToplam      Decimal           @db.Decimal(14, 2)
+  genelToplam    Decimal           @db.Decimal(14, 2)
+  kaynak         String            @default("ELLE") // ELLE | XML
+  not            String?
+  kaydeden       String
+  olusturma      DateTime          @default(now())
+  kalemler       StokGirisKalemi[]
+  hareketler     StokHareketi[]
+  cariHareketler CariHareket[]
+  malKabuller    MalKabul[] // malı önceden kabul edilmişse: fatura stoğu artırmaz, maliyeti kesinleştirir
+  iadeler        AlisIade[]
+  iptalNedeni    String?
+  iptalEden      String?
+  iptalZamani    DateTime?
 
   @@index([tedarikciId, faturaNo])
 }
 
 model StokGirisKalemi {
-  id         Int       @id @default(autoincrement())
-  girisId    Int
-  giris      StokGiris @relation(fields: [girisId], references: [id], onDelete: Cascade)
-  sira       Int
-  urunId     Int
-  urun       Urun      @relation(fields: [urunId], references: [id])
-  faturaAdi  String? // tedarikçi faturasındaki ad (XML'den)
-  miktar     Decimal   @db.Decimal(14, 3)
-  birimFiyat Decimal   @db.Decimal(14, 4) // KDV hariç, iskonto düşülmüş
-  kdvOrani   Decimal   @db.Decimal(6, 4)
-  tutar      Decimal   @db.Decimal(14, 2) // KDV hariç satır toplamı
+  id               Int              @id @default(autoincrement())
+  girisId          Int
+  giris            StokGiris        @relation(fields: [girisId], references: [id], onDelete: Cascade)
+  sira             Int
+  urunId           Int
+  urun             Urun             @relation(fields: [urunId], references: [id])
+  faturaAdi        String? // tedarikçi faturasındaki ad (XML'den)
+  miktar           Decimal          @db.Decimal(14, 3)
+  birimFiyat       Decimal          @db.Decimal(14, 4) // KDV hariç, iskonto düşülmüş
+  kdvOrani         Decimal          @db.Decimal(6, 4)
+  tutar            Decimal          @db.Decimal(14, 2) // KDV hariç satır toplamı
+  oncekiAlisFiyati Decimal?         @db.Decimal(14, 2) // ürün kartında faturadan önceki fiyat; fatura iptalinde geri yazılır
+  iadeler          AlisIadeKalemi[]
+}
+
+/// Tedarikçiye iade: alış faturasının satırlarından. Stoktan gönderilen miktar stoktan düşer; hiç teslim alınmamış
+/// (eksik, hasarlı) miktar yalnızca cariyi etkiler. Silinmez, iptal edilir.
+model AlisIade {
+  id             Int              @id @default(autoincrement())
+  belgeNo        String           @unique
+  stokGirisId    Int
+  stokGiris      StokGiris        @relation(fields: [stokGirisId], references: [id])
+  tarih          DateTime         @db.Date
+  faturaNo       String? // tedarikçiye kesilen iade faturası
+  neden          String
+  araToplam      Decimal          @db.Decimal(14, 2)
+  kdvToplam      Decimal          @db.Decimal(14, 2)
+  genelToplam    Decimal          @db.Decimal(14, 2)
+  kaydeden       String
+  olusturma      DateTime         @default(now())
+  iptalNedeni    String?
+  iptalEden      String?
+  iptalZamani    DateTime?
+  kalemler       AlisIadeKalemi[]
+  hareketler     StokHareketi[]
+  cariHareketler CariHareket[]
+
+  @@index([stokGirisId])
+}
+
+model AlisIadeKalemi {
+  id            Int             @id @default(autoincrement())
+  iadeId        Int
+  iade          AlisIade        @relation(fields: [iadeId], references: [id], onDelete: Cascade)
+  girisKalemiId Int
+  girisKalemi   StokGirisKalemi @relation(fields: [girisKalemiId], references: [id])
+  stoktan       Decimal         @default(0) @db.Decimal(14, 3) // geri gönderilen, stoktan düşen
+  alinmayan     Decimal         @default(0) @db.Decimal(14, 3) // hiç stoğa girmemiş
+  tutar         Decimal         @db.Decimal(14, 2) // KDV hariç
+
+  @@index([girisKalemiId])
 }
 
 /// Tedarikçiden gelen malın teslim alınıp sayılması. Fatura bilgisi varsa (e-fatura ile açıldıysa) tamamlanırken
@@ -1162,6 +1211,7 @@ enum BelgeTur {
   SERVIS
   TEDIYE
   MAL_KABUL
+  ALIS_IADE
 }
 
 /// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.

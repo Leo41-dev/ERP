@@ -57,6 +57,8 @@ export const YETKI_GRUPLARI = [
       "stok.kabulTamamla": { ad: "Mal kabulü stoğa işleme", gerek: ["stok.gor", "stok.kabul"] },
       "stok.kabulIptal": { ad: "Stoğa işlenmiş mal kabulü iptal etme", gerek: ["stok.gor", "stok.kabul"] },
       "stok.giris": { ad: "Stok girişi yapma", aciklama: "Girerken kendi faturasındaki fiyatı yazar; sonradan alış tutarını görmez", gerek: ["stok.gor"] },
+      "alis.iade": { ad: "Tedarikçiye iade yapma", aciklama: "Stoktan düşer, tedarikçiye borcu azaltır", finansal: true, gerek: ["stok.gor", "stok.giris", "maliyet"] },
+      "alis.iptal": { ad: "Alış faturası iptal etme", finansal: true, gerek: ["stok.gor", "stok.giris", "maliyet"] },
       "stok.sayim": { ad: "Stok sayımı yapma", gerek: ["stok.gor"] },
       "stok.eksi": { ad: "Stoğu eksiye düşüren işlemi onaylama", gerek: ["stok.gor"] },
       "efatura.gelen": { ad: "Gelen e-faturaları görme", finansal: true },

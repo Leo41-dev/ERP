@@ -37,7 +37,7 @@ export async function xmlOku(form: FormData): Promise<XmlSonuc> {
 
   const tedarikci = s.saticiVkn ? await db.cari.findFirst({ where: s.saticiVkn.length === 11 ? { tckn: s.saticiVkn } : { vkn: s.saticiVkn }, select: { id: true, unvan: true, rol: true } }) : null;
   if (tedarikci && s.faturaNo) {
-    const once = await db.stokGiris.findFirst({ where: { tedarikciId: tedarikci.id, faturaNo: s.faturaNo }, select: { girisNo: true } });
+    const once = await db.stokGiris.findFirst({ where: { tedarikciId: tedarikci.id, faturaNo: s.faturaNo, iptalZamani: null }, select: { girisNo: true } });
     if (once) uyarilar.unshift(`Bu fatura daha önce ${once.girisNo} numaralı girişle kaydedilmiş.`);
   }
   const anahtarlar = s.satirlar.map((x) => urunEslemeAnahtari(s.saticiVkn, x));
@@ -88,7 +88,7 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
   if (form.get("tekrarOnay") !== "1") {
     const uyarilar: string[] = [];
     if (tedarikciId && v.faturaNo) {
-      const once = await db.stokGiris.findFirst({ where: { tedarikciId, faturaNo: v.faturaNo }, select: { girisNo: true } });
+      const once = await db.stokGiris.findFirst({ where: { tedarikciId, faturaNo: v.faturaNo, iptalZamani: null }, select: { girisNo: true } });
       if (once) uyarilar.push(`Bu tedarikçinin ${v.faturaNo} numaralı faturası ${once.girisNo} numaralı girişle zaten kaydedilmiş.`);
     }
     if (kabuller) {
