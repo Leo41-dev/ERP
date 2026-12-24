@@ -1,0 +1,127 @@
+import "server-only";
+import { HESAP_TUR_AD } from "../../finans";
+import { yuzde } from "../../bicim";
+import { belgeNoGoster } from "../../belgeSeriHesap";
+import { db } from "../../db";
+import { para } from "../../normalize";
+import type { Rapor, Satir } from "../tur";
+import { GECERLI, KALEM_VERGI, evet, kalemVergisi, s0, topla } from "./ortak";
+
+const KAYNAK_AD = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu" } as const;
+
+const hareketler: Rapor = {
+  a: "hesap-hareketleri", modul: "finans", ad: "Kasa ve banka hareketleri", yetki: ["finans.gor"], donem: { ad: "Tarih", varsayilan: "ay" }, sirala: "-tarih", olcu: "giris", paraBirimi: "para",
+  aciklama: "Bütün hesapların giriş ve çıkışları: tahsilat, masraf, gelir, ödeme, virman. İptal edilen hareketler girmez. Virman bir hesaptan çıkıp diğerine girdiği için toplam girişi ve çıkışı şişirir; gerçek gelir gider için virmanı süzün.",
+  kolonlar: [
+    { a: "tarih", ad: "Tarih", tur: "tarih" },
+    { a: "hesap", ad: "Hesap", tur: "metin", suz: true, grup: true },
+    { a: "hesapTuru", ad: "Hesap türü", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "yon", ad: "Yön", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "kaynak", ad: "Kaynak", tur: "metin", suz: true, grup: true },
+    { a: "kategori", ad: "Gelir / gider türü", tur: "metin", suz: true, grup: true },
+    { a: "cari", ad: "Cari", tur: "metin", grup: true },
+    { a: "belge", ad: "Belge / dekont no", tur: "metin", gizli: true },
+    { a: "aciklama", ad: "Açıklama", tur: "metin" },
+    { a: "kaydeden", ad: "Kaydeden", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "para", ad: "Para birimi", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "giris", ad: "Giriş", tur: "tutar", top: "toplam" },
+    { a: "cikis", ad: "Çıkış", tur: "tutar", top: "toplam" },
+    { a: "net", ad: "Net", tur: "tutar", top: "toplam" },
+  ],
+  hazir: [
+    { ad: "Hareket listesi", sorgu: "" },
+    { ad: "Masraflar, türüne göre", sorgu: "s_kaynak=Elle girilen&s_yon=Çıkış&g1=kategori&gor=ozet&sirala=-cikis" },
+    { ad: "Aylık nakit akışı (12 ay)", sorgu: "donem=365&s_kaynak=Elle girilen&s_kaynak=Tahsilat&s_kaynak=İade ödemesi&s_kaynak=Banka entegrasyonu&g1=tarih@ay&gor=ozet" },
+    { ad: "Hesap ve güne göre", sorgu: "g1=hesap&g2=tarih@gun&gor=ozet" },
+    { ad: "Aya ve gider türüne göre", sorgu: "donem=365&s_kaynak=Elle girilen&g1=tarih@ay&g2=kategori&gor=ozet" },
+  ],
+  veri: async (b) =>
+    (await db.hesapHareketi.findMany({ where: { iptalZamani: null, tarih: { gte: b.bas, lt: b.bit } }, include: { hesap: { select: { ad: true, tur: true, paraBirimi: true } }, kategori: { select: { ad: true } }, cari: { select: { unvan: true } } } })).map((h): Satir => {
+      const giris = s0(h.giris), cikis = s0(h.cikis);
+      return { _yol: `/finans/${h.hesapId}`, tarih: h.tarih, hesap: h.hesap.ad, hesapTuru: HESAP_TUR_AD[h.hesap.tur], yon: giris > 0 ? "Giriş" : "Çıkış", kaynak: KAYNAK_AD[h.kaynak], kategori: h.kategori?.ad ?? null, cari: h.cari?.unvan ?? null, belge: h.belgeSeriNo ?? h.belgeNo, aciklama: h.aciklama, kaydeden: h.kaydeden, para: h.hesap.paraBirimi, giris, cikis, net: para(giris - cikis) };
+    }),
+};
+
+const bakiyeler: Rapor = {
+  a: "hesap-bakiyeleri", modul: "finans", ad: "Hesap bakiyeleri", yetki: ["finans.gor"], donem: { ad: "Dönem", varsayilan: "ay" }, sirala: "hesap", olcu: "kapanis", paraBirimi: "para",
+  aciklama: "Her hesabın dönem başı bakiyesi, dönemdeki giriş ve çıkışı, dönem sonu bakiyesi.",
+  kolonlar: [
+    { a: "hesap", ad: "Hesap", tur: "metin" },
+    { a: "tur", ad: "Tür", tur: "metin", suz: true, grup: true },
+    { a: "banka", ad: "Banka", tur: "metin", suz: true, grup: true },
+    { a: "iban", ad: "IBAN / hesap no", tur: "metin", gizli: true },
+    { a: "aktif", ad: "Aktif", tur: "metin", suz: true, gizli: true },
+    { a: "para", ad: "Para birimi", tur: "metin", suz: true, grup: true },
+    { a: "devreden", ad: "Dönem başı", tur: "tutar", top: "toplam" },
+    { a: "giris", ad: "Giriş", tur: "tutar", top: "toplam" },
+    { a: "cikis", ad: "Çıkış", tur: "tutar", top: "toplam" },
+    { a: "kapanis", ad: "Dönem sonu", tur: "tutar", top: "toplam" },
+  ],
+  hazir: [{ ad: "Hesap bakiyeleri", sorgu: "" }, { ad: "Hesap türüne göre", sorgu: "g1=tur&gor=ozet" }],
+  veri: async (b) => {
+    const grupla = (tarih: { lt: Date; gte?: Date }) => db.hesapHareketi.groupBy({ by: ["hesapId"], where: { iptalZamani: null, tarih }, _sum: { giris: true, cikis: true } });
+    const [hesaplar, once, donem] = await Promise.all([db.finansHesabi.findMany(), grupla({ lt: b.bas }), grupla({ gte: b.bas, lt: b.bit })]);
+    return hesaplar.map((h): Satir => {
+      const o = once.find((x) => x.hesapId === h.id)?._sum, d = donem.find((x) => x.hesapId === h.id)?._sum;
+      const devreden = para(s0(h.acilisBakiye) + s0(o?.giris) - s0(o?.cikis)), giris = s0(d?.giris), cikis = s0(d?.cikis);
+      return { _yol: `/finans/${h.id}`, hesap: h.ad, tur: HESAP_TUR_AD[h.tur], banka: h.banka, iban: h.iban ?? h.hesapNo, aktif: evet(h.aktif), para: h.paraBirimi, devreden, giris, cikis, kapanis: para(devreden + giris - cikis) };
+    });
+  },
+};
+
+const kdv: Rapor = {
+  a: "kdv", modul: "finans", ad: "KDV ve ÖTV dökümü", yetki: ["satis.tumu", "maliyet"], donem: { ad: "Belge tarihi", varsayilan: "gecenay" }, sirala: "tarih", olcu: "hesaplanan",
+  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok alış faturalarının indirilecek KDV'si, orana göre. Fatura tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Araç alış faturalarının ve masrafların KDV'si programda tutulmadığı için burada yoktur; beyanname öncesi kontrol içindir.",
+  kolonlar: [
+    { a: "tarih", ad: "Belge tarihi", tur: "tarih" },
+    { a: "tur", ad: "Belge türü", tur: "metin", suz: true, grup: true },
+    { a: "belge", ad: "Belge no", tur: "metin" },
+    { a: "fatura", ad: "Fatura no", tur: "metin" },
+    { a: "faturali", ad: "Faturalı", tur: "metin", suz: true, grup: true },
+    { a: "cari", ad: "Cari", tur: "metin", grup: true },
+    { a: "kimlik", ad: "TCKN / VKN", tur: "metin", gizli: true },
+    { a: "firma", ad: "Firma", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "oran", ad: "KDV oranı", tur: "metin", suz: true, grup: true },
+    { a: "matrah", ad: "Vergisiz tutar", tur: "tl", top: "toplam" },
+    { a: "otv", ad: "ÖTV", tur: "tl", top: "toplam" },
+    { a: "ekVergi", ad: "Diğer vergiler", tur: "tl", top: "toplam", gizli: true },
+    { a: "hesaplanan", ad: "Hesaplanan KDV", tur: "tl", top: "toplam" },
+    { a: "indirilecek", ad: "İndirilecek KDV", tur: "tl", top: "toplam" },
+    { a: "toplam", ad: "Vergiler dahil", tur: "tl", top: "toplam" },
+  ],
+  hazir: [
+    { ad: "Tür ve orana göre özet", sorgu: "g1=tur&g2=oran&gor=ozet" },
+    { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=tarih@ay&g2=tur&gor=ozet" },
+    { ad: "Belge belge döküm", sorgu: "" },
+    { ad: "Faturası olmayan satışlar", sorgu: "s_tur=Satış&s_faturali=Hayır" },
+  ],
+  veri: async (b) => {
+    const aralik = { gte: b.bas, lt: b.bit };
+    const kimlik = (c: { tckn: string | null; vkn: string | null } | null) => c?.vkn ?? c?.tckn ?? null;
+    const CARI = { select: { unvan: true, tckn: true, vkn: true } } as const;
+    const [satislar, iadeler, alislar] = await Promise.all([
+      db.satis.findMany({ where: { durum: { in: [...GECERLI] }, OR: [{ faturaTarihi: aralik }, { faturaTarihi: null, tarih: aralik }] }, include: { cari: CARI, firma: { select: { unvan: true } }, kalemler: { include: { vergiler: KALEM_VERGI } } } }),
+      db.iade.findMany({ where: { tarih: aralik }, include: { satis: { select: { id: true, cari: CARI, firma: { select: { unvan: true } } } }, kalemler: { include: { satisKalemi: { include: { vergiler: KALEM_VERGI } } } } } }),
+      db.stokGiris.findMany({ where: { tarih: aralik }, include: { tedarikci: CARI, kalemler: true } }),
+    ]);
+    const satir = (ortak: Satir, oran: unknown, v: { matrah: number; otv: number; kdv: number; ekVergi: number }, tutar: number, yon: number): Satir => ({ ...ortak, oran: yuzde(Number(oran)), matrah: yon * v.matrah, otv: yon * v.otv, ekVergi: yon * v.ekVergi, hesaplanan: yon * v.kdv, indirilecek: 0, toplam: yon * tutar });
+    return [
+      ...satislar.flatMap((s) => s.kalemler.map((k) => satir({ _yol: `/satislar/${s.id}`, tarih: s.faturaTarihi ?? s.tarih, tur: "Satış", belge: belgeNoGoster(s.belgeNo, s.formNo), fatura: s.faturaNo, faturali: evet(!!s.faturaNo || s.durum === "FATURALANDI"), cari: s.cari.unvan, kimlik: kimlik(s.cari), firma: s.firma?.unvan ?? null }, k.kdvOrani, kalemVergisi(k, s0(k.tutar)), s0(k.tutar), 1))),
+      ...iadeler.flatMap((i) => {
+        const kalemToplam = topla(i.kalemler, (x) => x.tutar);
+        return i.kalemler.map((x) => {
+          const tutar = kalemToplam ? para((s0(x.tutar) * s0(i.tutar)) / kalemToplam) : 0;
+          return satir({ _yol: `/satislar/${i.satis.id}`, tarih: i.tarih, tur: "Satıştan iade", belge: belgeNoGoster(i.belgeNo, i.iadeNo), fatura: i.faturaNo, faturali: evet(!!i.faturaNo), cari: i.satis.cari.unvan, kimlik: kimlik(i.satis.cari), firma: i.satis.firma?.unvan ?? null }, x.satisKalemi.kdvOrani, kalemVergisi(x.satisKalemi, tutar, s0(x.miktar)), tutar, -1);
+        });
+      }),
+      ...alislar.flatMap((g) => {
+        // KDV satır satır değil belgede yuvarlanır; aynı orandaki satırlar toplanıp hesaplanır
+        const oranlar = new Map<number, number>();
+        for (const k of g.kalemler) oranlar.set(s0(k.kdvOrani), (oranlar.get(s0(k.kdvOrani)) ?? 0) + s0(k.tutar));
+        return [...oranlar].map(([oran, matrah]): Satir => ({ _yol: `/stok/giris/${g.id}`, tarih: g.tarih, tur: "Alış", belge: `Giriş ${g.girisNo}`, fatura: g.faturaNo, faturali: evet(!!g.faturaNo), cari: g.tedarikci?.unvan ?? null, kimlik: kimlik(g.tedarikci), firma: null, oran: yuzde(oran), matrah: para(matrah), otv: 0, ekVergi: 0, hesaplanan: 0, indirilecek: para(matrah * oran), toplam: para(matrah * (1 + oran)) }));
+      }),
+    ];
+  },
+};
+
+export const FINANS_RAPORLARI = [hareketler, bakiyeler, kdv];

@@ -1,0 +1,53 @@
+import type { Yetki, Yetkili } from "../yetki";
+import type { RaporDonem } from "./donem";
+
+/**
+ * Raporun sütunu. Satırlar sunucuda tam üretilir; yetki isteyen sütun, yetkisi olmayana hiç gönderilmez
+ * (süzme, sıralama, gruplama ve aramada da kullanılamaz).
+ */
+export type KolonTur = "metin" | "adet" | "miktar" | "tl" | "tutar" | "yuzde" | "gun" | "tarih" | "zaman"; // tutar: para birimi yazılmayan para
+export type Kolon = {
+  a: string; // satırdaki alan ve adresteki ad
+  ad: string;
+  tur: KolonTur;
+  top?: "toplam" | "ort"; // alt toplam ve genel toplamda
+  oran?: readonly [pay: string, payda: string]; // yüzde sütununun toplamı bu iki toplamdan bulunur
+  suz?: true; // değerleri süzgeçte seçilir (az sayıda farklı değeri olan sütunlar)
+  grup?: true; // gruplanabilir; tarih sütunları her zaman gruplanabilir
+  yetki?: Yetki;
+  gizli?: true; // baştan kapalı gelir, "Sütunlar"dan açılır
+};
+
+export type Deger = string | number | Date | null;
+/** _yol: satırın açacağı ekran */
+export type Satir = Record<string, Deger> & { _yol?: string };
+
+export type Baglam = { k: Yetkili & { adSoyad: string }; bas: Date; bit: Date };
+
+export type Rapor = {
+  a: string;
+  modul: ModulAnahtari;
+  ad: string;
+  aciklama: string;
+  yetki: readonly Yetki[]; // hepsi gerekir
+  donem?: { ad: string; varsayilan: RaporDonem }; // yoksa rapor bugünkü durumu gösterir
+  kolonlar: readonly Kolon[];
+  sirala: string; // varsayılan sıra; başında - varsa azalan
+  olcu?: string; // grafik ve grup sırasında kullanılan toplam; yoksa kayıt sayısı
+  paraBirimi?: string; // bu sütunda birden çok para birimi varsa tutarlar toplanmaz
+  hazir: readonly { ad: string; sorgu: string }[]; // tek tıkla açılan hazır görünümler
+  veri: (b: Baglam) => Promise<Satir[]>;
+};
+
+export const RAPOR_MODULLERI = {
+  satis: "Satış",
+  teklif: "Teklif",
+  servis: "Teknik servis",
+  tahsilat: "Tahsilat ve alacaklar",
+  cari: "Müşteriler ve cariler",
+  finans: "Banka, kasa ve vergi",
+  arac: "Araçlar",
+  stok: "Stok ve alış",
+  yonetim: "Yönetim",
+} as const;
+export type ModulAnahtari = keyof typeof RAPOR_MODULLERI;
