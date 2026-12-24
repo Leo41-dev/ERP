@@ -9,11 +9,12 @@ export type { UrunBulunan };
  * tek ve tam eşleşen ürün doğrudan seçilir. Seçilmeden yazılan metin serbest satır olarak kalır.
  */
 export function UrunSecici({
-  deger, onYazi, onSec, secili, placeholder, autoFocus, name, className,
+  deger, onYazi, onSec, onBulunamadi, secili, placeholder, autoFocus, name, className,
 }: {
   deger: string;
   onYazi: (s: string) => void;
   onSec: (u: UrunBulunan) => void;
+  onBulunamadi?: (yazi: string) => void; // Enter'a basıldı, hiçbir ürün çıkmadı (ör. tanımsız barkod)
   secili: boolean;
   placeholder?: string;
   autoFocus?: boolean;
@@ -74,6 +75,7 @@ export function UrunSecici({
             const l: UrunBulunan[] = r?.ok ? await r.json() : [];
             const tam = l.find((u) => u.barkod === deger.trim() || u.kod === deger.trim().toLocaleUpperCase("tr-TR"));
             if (tam) sec(tam);
+            else if (!l.length && onBulunamadi) onBulunamadi(deger.trim());
             else { setListe(l); setAcik(true); }
           }
         }}

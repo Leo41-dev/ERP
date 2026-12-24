@@ -44,6 +44,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
         sag={yonetebilir && (
           <div className="flex flex-wrap gap-2">
             <BaglantiButon href="/stok/sayim" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sayım</BaglantiButon>
+            <BaglantiButon href="/stok/kabul" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Mal kabul</BaglantiButon>
             <BaglantiButon href="/stok/giris" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Stok girişi</BaglantiButon>
             <BaglantiButon href="/stok/yeni">Yeni ürün</BaglantiButon>
           </div>

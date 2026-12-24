@@ -83,7 +83,7 @@ enum StokHareketTur {
   IADE
   SAYIM
   CIKIS // fire, kayıp, iç kullanım
-  IPTAL // iptal edilen satışın stoğa dönüşü
+  IPTAL // iptal edilen belgenin ters hareketi (satışta stoğa dönüş, mal kabulde stoktan çıkış)
   SERVIS // teknik serviste kullanılan parça
 }
 
@@ -104,6 +104,13 @@ enum FiyatTipi {
 enum SayimDurum {
   ACIK
   KAPALI
+}
+
+/// Mal kabul: sayım sürerken stok değişmez, tamamlanınca kabul edilen miktar stoğa girer
+enum KabulDurum {
+  SAYILIYOR
+  TAMAMLANDI
+  IPTAL
 }
 
 enum SatisTur {
@@ -350,6 +357,7 @@ model Cari {
   tedarikEdilen    Arac[]          @relation("Tedarikci")
   hesapHareketleri HesapHareketi[]
   stokGirisleri    StokGiris[]     @relation("StokGirisTedarikci")
+  malKabuller      MalKabul[]
   servisler        ServisKaydi[]
 
   @@index([tckn])
@@ -418,6 +426,7 @@ model Urun {
   sayimlar        SayimSatiri[]
   vergiler        UrunVergi[]
   servisKalemleri ServisKalemi[]
+  kabulSatirlari  MalKabulSatiri[]
 
   @@index([barkod])
   @@index([ad])
@@ -459,12 +468,15 @@ model StokHareketi {
   servisId       Int?
   servis         ServisKaydi?   @relation(fields: [servisId], references: [id])
   servisKalemiId Int?
+  malKabulId     Int?
+  malKabul       MalKabul?      @relation(fields: [malKabulId], references: [id])
   aciklama       String?
   kaydeden       String?
 
   @@index([urunId, tarih])
   @@index([satisId])
   @@index([servisId])
+  @@index([malKabulId])
 }
 
 /// Tedarikçiden mal girişi (alış faturası ya da irsaliye). Elle ya da e-fatura XML'inden.
@@ -485,6 +497,7 @@ model StokGiris {
   kalemler    StokGirisKalemi[]
   hareketler  StokHareketi[]
   cariHareket CariHareket?
+  malKabuller MalKabul[] // malı önceden kabul edilmişse: fatura stoğu artırmaz, maliyeti kesinleştirir
 
   @@index([tedarikciId, faturaNo])
 }
@@ -501,6 +514,63 @@ model StokGirisKalemi {
   birimFiyat Decimal   @db.Decimal(14, 4) // KDV hariç, iskonto düşülmüş
   kdvOrani   Decimal   @db.Decimal(6, 4)
   tutar      Decimal   @db.Decimal(14, 2) // KDV hariç satır toplamı
+}
+
+/// Tedarikçiden gelen malın teslim alınıp sayılması. Fatura bilgisi varsa (e-fatura ile açıldıysa) tamamlanırken
+/// faturası da işlenir; irsaliyeyle geldiyse faturası sonradan bir ya da birkaç kabul için birlikte işlenir (stokGiris).
+model MalKabul {
+  id           Int              @id @default(autoincrement())
+  belgeNo      String           @unique
+  durum        KabulDurum       @default(SAYILIYOR)
+  tedarikciId  Int
+  tedarikci    Cari             @relation(fields: [tedarikciId], references: [id])
+  kaynak       String           @default("ELLE") // ELLE | E_FATURA | E_IRSALIYE | EKSIK (önceki kabulün eksikleri)
+  tarih        DateTime         @db.Date // malın geldiği gün
+  irsaliyeNo   String?
+  faturaNo     String?
+  faturaTarihi DateTime?        @db.Date
+  teslimEden   String? // nakliyeci, sürücü, plaka
+  bedelsiz     Boolean          @default(false) // garanti parçası, numune: faturası beklenmez, maliyeti 0
+  not          String?
+  acan         String
+  olusturma    DateTime         @default(now())
+  tamamlayan   String?
+  tamamlanma   DateTime?
+  iptalNedeni  String?
+  iptalEden    String?
+  iptalZamani  DateTime?
+  oncekiId     Int?
+  onceki       MalKabul?        @relation("EksikKabul", fields: [oncekiId], references: [id])
+  sonrakiler   MalKabul[]       @relation("EksikKabul")
+  stokGirisId  Int?
+  stokGiris    StokGiris?       @relation(fields: [stokGirisId], references: [id])
+  satirlar     MalKabulSatiri[]
+  hareketler   StokHareketi[]
+
+  @@index([durum, tarih])
+  @@index([tedarikciId])
+}
+
+model MalKabulSatiri {
+  id         Int      @id @default(autoincrement())
+  kabulId    Int
+  kabul      MalKabul @relation(fields: [kabulId], references: [id], onDelete: Cascade)
+  sira       Int
+  urunId     Int? // boşsa tamamlanırken yeni ürün kartı açılır
+  urun       Urun?    @relation(fields: [urunId], references: [id], onDelete: Restrict)
+  belgeAdi   String? // tedarikçi belgesindeki ad ya da yeni ürünün adı
+  yeniTur    UrunTur  @default(YEDEK_PARCA)
+  birim      String   @default("Adet")
+  barkod     String?
+  anahtar    String? // tedarikçi eşleme anahtarı (UrunEsleme)
+  beklenen   Decimal? @db.Decimal(14, 3) // belgede yazan; boşsa belgede olmayan ürün
+  gelen      Decimal  @default(0) @db.Decimal(14, 3) // sayılan, hasarlı dahil
+  hasarli    Decimal  @default(0) @db.Decimal(14, 3) // stoğa alınmaz
+  birimFiyat Decimal? @db.Decimal(14, 4) // KDV hariç; e-faturadan
+  kdvOrani   Decimal? @db.Decimal(6, 4)
+  not        String?
+
+  @@index([kabulId])
 }
 
 /// Tedarikçi faturasındaki ürünün karşılığı olan stok kartı (anahtar: tedarikçi VKN | tedarikçi ürün kodu ya da adı)
@@ -1008,6 +1078,7 @@ enum BelgeTur {
   IADE
   SERVIS
   TEDIYE
+  MAL_KABUL
 }
 
 /// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.

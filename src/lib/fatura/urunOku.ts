@@ -20,7 +20,7 @@ export type FaturaUrun = {
 
 export type FaturaUrunSonuc =
   | { ok: false; hata: string }
-  | { ok: true; faturaNo: string; faturaTarihi: string; saticiUnvan: string; saticiVkn: string; paraBirimi: string; satirlar: FaturaUrun[]; uyarilar: string[] };
+  | { ok: true; tur: "FATURA" | "IRSALIYE"; faturaNo: string; faturaTarihi: string; saticiUnvan: string; saticiVkn: string; paraBirimi: string; satirlar: FaturaUrun[]; uyarilar: string[] };
 
 // UN/ECE birim kodlarının sık görülenleri
 const BIRIM: Record<string, string> = { C62: "Adet", NIU: "Adet", EA: "Adet", H87: "Adet", PR: "Çift", SET: "Takım", LTR: "Litre", KGM: "Kg", MTR: "Metre", PA: "Paket", HUR: "Saat" };
@@ -33,8 +33,9 @@ export function faturaUrunOku(xml: string): FaturaUrunSonuc {
   } catch (e) {
     return { ok: false, hata: `XML okunamadı: ${(e as Error).message}` };
   }
+  if (doc.DespatchAdvice && typeof doc.DespatchAdvice === "object") return irsaliyeOku(doc.DespatchAdvice as Dugum);
   const kok = doc.Invoice as Dugum | undefined;
-  if (!kok || typeof kok !== "object") return { ok: false, hata: "Bu bir e-Fatura (Invoice) dosyası değil." };
+  if (!kok || typeof kok !== "object") return { ok: false, hata: "Bu bir e-Fatura ya da e-İrsaliye dosyası değil." };
 
   const uyarilar: string[] = [];
   const paraBirimi = yy(kok, "DocumentCurrencyCode") || "TRY";
@@ -69,11 +70,46 @@ export function faturaUrunOku(xml: string): FaturaUrunSonuc {
   if (carpan !== 1) uyarilar.push(`Fatura altı iskonto (${altIskonto.toLocaleString("tr-TR")} ₺) satırlara dağıtıldı.`);
   return {
     ok: true,
+    tur: "FATURA",
     faturaNo: yy(kok, "ID"),
     faturaTarihi: yy(kok, "IssueDate"),
     saticiUnvan: yy(kok, "AccountingSupplierParty/Party/PartyName/Name") || yy(kok, "AccountingSupplierParty/Party/PartyLegalEntity/RegistrationName"),
     saticiVkn: saticiVknBul(kok),
     paraBirimi,
+    satirlar,
+    uyarilar,
+  };
+}
+
+/** e-İrsaliye (UBL-TR DespatchAdvice): satırlarda miktar vardır, fiyat genellikle yoktur (0 döner). */
+function irsaliyeOku(kok: Dugum): FaturaUrunSonuc {
+  const uyarilar: string[] = [];
+  const satirlar: FaturaUrun[] = liste(kok.DespatchLine).map((sat, si) => {
+    const s = sat as Dugum;
+    const m = s.DeliveredQuantity;
+    const miktar = sayi(yazi(m)) ?? 0;
+    const ad = yy(s, "Item/Name") || yy(s, "Item/Description");
+    if (!miktar) uyarilar.push(`Satır ${si + 1} (${ad}): miktar okunamadı.`);
+    return {
+      satirNo: yy(s, "ID") || String(si + 1),
+      ad: ad.replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR"),
+      saticiKodu: yy(s, "Item/SellersItemIdentification/ID"),
+      barkod: yy(s, "Item/StandardItemIdentification/ID") || yy(s, "Item/ManufacturersItemIdentification/ID"),
+      miktar,
+      birim: BIRIM[typeof m === "object" && m ? String((m as Dugum)["@unitCode"] ?? "") : ""] ?? "Adet",
+      birimFiyat: 0,
+      kdvOrani: null,
+      tutar: 0,
+    };
+  });
+  return {
+    ok: true,
+    tur: "IRSALIYE",
+    faturaNo: yy(kok, "ID"),
+    faturaTarihi: yy(kok, "IssueDate"),
+    saticiUnvan: yy(kok, "DespatchSupplierParty/Party/PartyName/Name") || yy(kok, "DespatchSupplierParty/Party/PartyLegalEntity/RegistrationName"),
+    saticiVkn: saticiVknBul(kok, "DespatchSupplierParty"),
+    paraBirimi: "TRY",
     satirlar,
     uyarilar,
   };
