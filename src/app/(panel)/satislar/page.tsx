@@ -41,8 +41,8 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
       <SayfaBaslik baslik={!tutar ? "Araç teslimleri" : yetkiVar(k, "satis.tumu") ? "Satışlar" : "Satışlarım"} sag={
           (
             <div className="flex gap-2">
-              {yetkiVar(k, "satis.hizli") && <BaglantiButon href="/satislar/hizli" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Hızlı satış</BaglantiButon>}
-              {yetkiVar(k, "satis.arac") && <BaglantiButon href="/satislar/yeni">Araç satışı</BaglantiButon>}
+              {yetkiVar(k, "satis.fatura") && p.durum !== "KAYITLI" && <BaglantiButon href="/satislar?durum=KAYITLI" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Fatura kesilecekler</BaglantiButon>}
+              {yetkiVar(k, "satis.arac", "satis.hizli") && <BaglantiButon href="/satislar/yeni">Yeni satış</BaglantiButon>}
             </div>
           )
         }
@@ -51,13 +51,13 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
         <Girdi name="q" defaultValue={q} placeholder="Form no, müşteri, şase, ürün veya fatura no" className="md:col-span-2" />
         {tutar && <Secim name="tur" defaultValue={p.tur ?? ""}>
           <option value="">Tüm satışlar</option>
-          <option value="ARAC">Araç satışları</option>
-          <option value="HIZLI">Hızlı satışlar</option>
+          <option value="ARAC">Araçlı satışlar</option>
+          <option value="HIZLI">Parça ve hizmet</option>
           <option value="SERVIS">Servis</option>
         </Secim>}
         <Secim name="durum" defaultValue={p.durum ?? ""}>
           <option value="">Tüm durumlar</option>
-          {Object.entries(SATIS_DURUM_AD).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}
+          {Object.entries(SATIS_DURUM_AD).map(([kod, ad]) => <option key={kod} value={kod}>{kod === "KAYITLI" ? "Kayıtlı, faturası kesilmedi" : ad}</option>)}
         </Secim>
         <button className="hidden" />
       </form>
@@ -66,9 +66,9 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
           <tr key={s.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
-            <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Hızlı</Etiket> : s.tur === "SERVIS" ? <Etiket renk="sari">Servis</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
+            <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Parça / hizmet</Etiket> : s.tur === "SERVIS" ? <Etiket renk="sari">Servis</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
             <Hucre>{s.cari.unvan}</Hucre>
-            <Hucre className="max-w-72 truncate">{s.kalemler.map((x) => x.arac?.sase ?? x.aciklama).join(", ")}</Hucre>
+            <Hucre className="max-w-72 truncate">{s.kalemler.map((x) => (x.arac ? `${x.aciklama} ${x.arac.sase}` : x.aciklama)).join(", ")}</Hucre>
             {tutar && <Hucre>{tl(s.genelToplam)}</Hucre>}
             <Hucre><Etiket renk={SATIS_DURUM_RENK[s.durum]}>{SATIS_DURUM_AD[s.durum]}</Etiket></Hucre>
             <Hucre>{s.satici?.adSoyad ?? "-"}</Hucre>

@@ -102,8 +102,8 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
       {satisGorur && (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Gosterge ad={satisRolu ? "Cirom" : "Ciro"} deger={kisa(o.ciro)} alt={`Araç ${kisa(o.aracCiro)} · hızlı ${kisa(o.hizliCiro)}`} href="/satislar" />
-            <Gosterge ad="Satılan araç" deger={sayi(o.aracAdet)} alt={`${sayi(o.hizliAdet)} hızlı satış`} />
+            <Gosterge ad={satisRolu ? "Cirom" : "Ciro"} deger={kisa(o.ciro)} alt={`Araç ${kisa(o.aracCiro)} · parça ve hizmet ${kisa(o.hizliCiro)}`} href="/satislar" />
+            <Gosterge ad="Satılan araç" deger={sayi(o.aracAdet)} alt={`${sayi(o.hizliAdet)} parça / hizmet satışı`} />
             {maliyet ? (
               <Gosterge ad="Kâr (araç)" deger={kisa(o.kar ?? 0)} alt={`Kârlılık ${yuzde(o.marj)} · maliyeti girilmiş araçlar`} />
             ) : teklifGorur && (
@@ -163,7 +163,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
           {!satisRolu && (
             <div className="min-w-0">
               <h2 className="mb-2 mt-6 text-sm font-semibold">Personel</h2>
-              <Tablo basliklar={["Satıcı", "Araç", "Ciro", "Hızlı satış", ...(maliyet ? ["Kâr"] : []), "Ort. satış süresi"]} bos={!v.personel.length}>
+              <Tablo basliklar={["Satıcı", "Araç", "Ciro", "Parça ve hizmet", ...(maliyet ? ["Kâr"] : []), "Ort. satış süresi"]} bos={!v.personel.length}>
                 {v.personel.map((x) => (
                   <tr key={x.ad}>
                     <Hucre>{x.ad}</Hucre><Hucre>{x.adet}</Hucre><Hucre>{tl(x.ciro)}</Hucre><Hucre>{tl(x.hizliCiro)}</Hucre>

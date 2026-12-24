@@ -72,3 +72,7 @@ describe("menü ve servis metinleri", () => {
     expect(gecmisMetni("Müşteri onayı: 2.400 TL", true)).toBe("Müşteri onayı: 2.400 TL");
   });
 });
+
+it("satışçı rolü fatura kesemez, yönetici ve muhasebe kesebilir", () => {
+  expect(Object.entries(ROL_YETKILERI).filter(([, y]) => y.includes("satis.fatura")).map(([r]) => r).sort()).toEqual(["MUHASEBE", "YONETICI"]);
+});

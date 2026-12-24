@@ -66,6 +66,11 @@ export function adimSonucu(a: Adim, k: Kayitlar): AdimSonucu {
 /** Kayıttan okunan ve sürecin ilerlediğini gösteren adımlar (ödeme ve izin tek başına aşama atlatmaz) */
 const ILERLETEN: AkisAdimTur[] = ["TEKLIF", "SATIS", "FATURA", "TESCIL", "TESLIM"];
 
+/** Satış yapılmadan başlayamayan işler */
+const SATISTAN_SONRA: AkisAdimTur[] = ["ODEME", "FATURA", "TESCIL", "TESLIM"];
+/** Atlanmaması gereken iş: zorunlu adımlar ve kayda bağlı işlemler. Kalanı (isteğe bağlı izin, hatırlatma notu) süreci bekletmez. */
+const asilIs = (a: Adim) => a.zorunlu || a.tur === "TEKLIF" || a.tur === "SATIS" || SATISTAN_SONRA.includes(a.tur);
+
 export type AkisGorunumu = {
   asamalar: { id: number; ad: string; adimlar: AdimSonucu[]; tamam: boolean }[];
   sira: number; // bulunulan aşamanın dizideki yeri
@@ -84,11 +89,29 @@ export function akisGorunumu(asamalar: readonly Asama[], asamaId: number, k: Kay
     const adimlar = a.adimlar.map((x) => adimSonucu(x, k));
     return { id: a.id, ad: a.ad, adimlar, tamam: adimlar.every((x) => x.tamam || !x.zorunlu) };
   });
-  const kayittan = l.reduce((s, a, i) => (a.adimlar.some((x) => x.tamam && !x.not && ILERLETEN.includes(x.tur)) ? i : s), 0);
+  let kayittan = l.reduce((s, a, i) => (a.adimlar.some((x) => x.tamam && !x.not && ILERLETEN.includes(x.tur)) ? i : s), 0);
+  // satıştan sonra işi biten aşamada beklenmez: ödeme ve fatura tamamsa kart teslime geçer
+  while (k.satis && kayittan < l.length - 1 && l[kayittan].adimlar.length > 0 && l[kayittan].adimlar.every((x) => x.tamam || !asilIs(x))) kayittan++;
   const sira = Math.max(0, l.findIndex((a) => a.id === asamaId), kayittan);
   const eksik = (dizi: typeof l) => dizi.flatMap((a) => a.adimlar.filter((x) => x.zorunlu && !x.tamam));
   const hepsi = l.flatMap((a) => a.adimlar);
   return { asamalar: l, sira, kayittan, eksikler: eksik(l.slice(0, sira + 1)), kalan: eksik(l), ilerleme: hepsi.length ? hepsi.filter((x) => x.tamam).length / hepsi.length : 0 };
+}
+
+/**
+ * Kullanıcının şimdi yapacağı iş ile başkasını bekleyen işler. Yetkisi olmayan adım kullanıcıyı durdurmaz:
+ * ör. satışçı fatura kesemez, faturayı beklerken araç teslimine hazırlanabilir.
+ */
+export function siradakiIs(g: AkisGorunumu, satisVar: boolean, yapabilir: (a: Adim) => boolean): { simdi: AdimSonucu | null; bekleyen: AdimSonucu[] } {
+  let adimlar = g.asamalar.flatMap((a, i) => a.adimlar.map((x) => ({ x, gecildi: i < g.sira })));
+  if (satisVar) adimlar = adimlar.filter(({ x }) => x.tur !== "TEKLIF");
+  else {
+    const son = adimlar.findIndex(({ x }) => x.tur === "SATIS");
+    if (son >= 0) adimlar = adimlar.slice(0, son + 1);
+    adimlar = adimlar.filter(({ x, gecildi }) => !SATISTAN_SONRA.includes(x.tur) && (x.zorunlu || !gecildi));
+  }
+  const isler = adimlar.map(({ x }) => x).filter((x) => !x.tamam && asilIs(x));
+  return { simdi: isler.find(yapabilir) ?? null, bekleyen: isler.filter((x) => !yapabilir(x)) };
 }
 
 /** Metindeki yer tutucuları doldurur; kaydedilen kopya da budur. */

@@ -1,159 +1,135 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { Prisma } from "@prisma/client";
-import { BaglantiButon, Buton, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { BaglantiButon, Buton, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { SUREC_KAYITLARI, akisAyarlari, surecGorunumleri, surecSuzgeci } from "@/lib/akis";
 import { SUREC_DURUM_AD, SUREC_DURUM_RENK } from "@/lib/akisHesap";
+import { adimBaglantisi, adimYapabilir, beklemeAdi, isAdi, isDurumu } from "@/lib/akisIslem";
 import { tarih, telefonGoster } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { hedefTablosu } from "@/lib/hedef";
 import { yetkiIste } from "@/lib/oturum";
-import { buAy, gunFarki, trKunye } from "@/lib/panoHesap";
+import { gunFarki, trKunye } from "@/lib/panoHesap";
 import { yetkiVar } from "@/lib/yetki";
 
 export const metadata = { title: "İş akışı" };
 
-type Gorunum = Awaited<ReturnType<typeof surecGorunumleri>>[number];
+type Satir = { g: Awaited<ReturnType<typeof surecGorunumleri>>[number]; is: string; renk: string; dugme: { href: string; ad: string } | null };
 
-function Sayi({ ad, deger, alt, uyari }: { ad: string; deger: string | number; alt?: string; uyari?: boolean }) {
-  return (
-    <div className="rounded-lg border border-zinc-200 bg-white px-4 py-3">
-      <p className="text-xs text-zinc-500">{ad}</p>
-      <p className={`mt-0.5 text-xl font-semibold ${uyari ? "text-red-600" : ""}`}>{deger}</p>
-      {alt && <p className="text-xs text-zinc-500">{alt}</p>}
-    </div>
-  );
-}
-
-export default async function Akis({ searchParams }: { searchParams: Promise<{ q?: string; satici?: string; durum?: string }> }) {
+export default async function Akis({ searchParams }: { searchParams: Promise<{ q?: string; satici?: string; asama?: string; durum?: string }> }) {
   const k = await yetkiIste("akis");
   const p = await searchParams;
   const tumu = yetkiVar(k, "akis.tumu");
   const q = (p.q ?? "").trim();
-  const durum = p.durum === "TAMAMLANDI" || p.durum === "KAYBEDILDI" ? p.durum : "ACIK";
+  const kapali = p.durum === "kapali";
   const rakam = q.replace(/\D/g, "").replace(/^0/, "");
   const where: Prisma.SurecWhereInput = {
-    durum,
+    durum: kapali ? { not: "ACIK" } : "ACIK",
     ...(q ? { OR: [{ musteriAd: { contains: q.toLocaleUpperCase("tr-TR") } }, { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } }, { ilgi: { contains: q, mode: "insensitive" } }, ...(rakam.length >= 4 ? [{ telefon: { contains: rakam } }] : [])] } : {}),
     ...(Number(p.satici) ? { saticiId: Number(p.satici) } : {}),
     ...surecSuzgeci(k), // en sonda: adresteki süzgeç yetki sınırını aşamaz
   };
-  const [surecler, ayar, saticilar, hedef] = await Promise.all([
-    db.surec.findMany({ where, include: SUREC_KAYITLARI, orderBy: durum === "ACIK" ? [{ sonrakiTarih: { sort: "asc", nulls: "last" } }, { guncelleme: "desc" }] : { kapanisZamani: "desc" }, ...(durum === "ACIK" ? {} : { take: 100 }) }),
+  const [surecler, ayar, saticilar, asamalar] = await Promise.all([
+    db.surec.findMany({ where, include: SUREC_KAYITLARI, orderBy: kapali ? { kapanisZamani: "desc" } : { guncelleme: "desc" }, ...(kapali ? { take: 100 } : {}) }),
     akisAyarlari(),
     tumu ? db.kullanici.findMany({ where: { surecler: { some: {} } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }) : [],
-    durum === "ACIK" && yetkiVar(k, "satis.gor") ? hedefTablosu(buAy()).then((t) => t.satirlar.find((x) => x.id === k.id) ?? null) : null,
+    db.akisAsama.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true } }),
   ]);
   const l = await surecGorunumleri(surecler);
-  const adres = (d: string) => `/akis?${new URLSearchParams({ ...(q ? { q } : {}), ...(p.satici ? { satici: p.satici } : {}), ...(d === "ACIK" ? {} : { durum: d }) })}`;
+  const asama = asamalar.find((a) => a.id === Number(p.asama)) ?? null;
+  const adres = (d: { asama?: number; kapali?: boolean }) => `/akis?${new URLSearchParams({ ...(q ? { q } : {}), ...(p.satici ? { satici: p.satici } : {}), ...(d.asama ? { asama: String(d.asama) } : {}), ...(d.kapali ? { durum: "kapali" } : {}) })}`;
 
+  // her süreç tek satırda ve tek grupta: önce kesilecek faturalar ve günü gelenler, sonra sırası gelenler, en altta başkasını bekleyenler
   const bugun = trKunye(new Date());
-  const gecikme = (g: Gorunum) => (g.surec.sonrakiTarih ? Math.round((bugun.getTime() - g.surec.sonrakiTarih.getTime()) / 86_400_000) : null);
-  const duran = (g: Gorunum) => gunFarki(g.surec.guncelleme, new Date());
-  // yapılacaklar: günü gelen hatırlatmalar, zorunlu adımı eksik kalanlar, uzun süredir işlem görmeyenler
-  const isler = l.flatMap((g) => {
-    const gec = gecikme(g);
-    if (gec !== null && gec >= 0) return [{ g, oncelik: 2000 + gec, renk: gec > 0 ? "text-red-700" : "text-amber-700", yazi: `${gec > 0 ? `${gec} gün gecikti` : "Bugün"}: ${g.surec.sonrakiNot ?? "müşteri aranacak"}` }];
-    if (g.akis.eksikler.length && g.satis) return [{ g, oncelik: 1000, renk: "text-amber-700", yazi: `Eksik: ${g.akis.eksikler.map((x) => x.ad).join(", ")}` }];
-    if (gec === null && duran(g) >= ayar.hareketsizGun) return [{ g, oncelik: duran(g), renk: "text-zinc-600", yazi: `${duran(g)} gündür işlem yok` }];
-    return [];
-  }).sort((a, b) => b.oncelik - a.oncelik);
-  const gunu = l.filter((g) => (gecikme(g) ?? -1) >= 0).length;
-  const asamalar = l[0]?.akis.asamalar ?? (await db.akisAsama.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true } }));
+  const fatura: Satir[] = [], gunu: (Satir & { gec: number })[] = [], sirada: Satir[] = [], bekleyen: Satir[] = [];
+  for (const g of kapali ? [] : l) {
+    if (asama && g.akis.asamalar[g.akis.sira]?.id !== asama.id) continue;
+    const s = g.surec;
+    const { simdi, bekleyen: bekler } = isDurumu(k, g);
+    const dugme = simdi ? adimBaglantisi(k, s, simdi) : null;
+    const gec = s.sonrakiTarih ? Math.round((bugun.getTime() - s.sonrakiTarih.getTime()) / 86_400_000) : null;
+    const duran = gunFarki(s.guncelleme, new Date());
+    // faturayı kesecek kişi, satıcının eksik işi ya da hatırlatması olsa da bekleyen her faturayı burada görür
+    const faturaAdimi = g.satis ? g.akis.asamalar.flatMap((a) => a.adimlar).find((x) => x.tur === "FATURA" && !x.tamam) : undefined;
+    if (faturaAdimi && adimYapabilir(k, s, faturaAdimi)) fatura.push({ g, dugme: adimBaglantisi(k, s, faturaAdimi), renk: "", is: isAdi(faturaAdimi) });
+    else if (gec !== null && gec >= 0) gunu.push({ g, gec, dugme, renk: gec > 0 ? "text-red-700" : "text-amber-700", is: `${gec > 0 ? `${gec} gün gecikti` : "Bugün"}: ${s.sonrakiNot ?? "müşteri aranacak"}` });
+    else if (simdi) sirada.push({ g, dugme, renk: "", is: `${isAdi(simdi)}${gec !== null ? ` · ${tarih(s.sonrakiTarih)} ${s.sonrakiNot ?? "aranacak"}` : duran >= ayar.hareketsizGun ? ` · ${duran} gündür işlem yok` : ""}` });
+    else if (bekler.length) bekleyen.push({ g, dugme: null, renk: "text-zinc-500", is: beklemeAdi(bekler) });
+    else sirada.push({ g, dugme: null, renk: "text-green-700", is: "Bütün işler bitti, kapatılabilir" });
+  }
+  gunu.sort((a, b) => b.gec - a.gec);
+  const sayi = (id: number) => l.filter((g) => g.akis.asamalar[g.akis.sira]?.id === id).length;
+  const bos = !fatura.length && !gunu.length && !sirada.length && !bekleyen.length;
+
+  const grup = (baslik: string, satirlar: Satir[], aciklama?: string): ReactNode => satirlar.length > 0 && (
+    <section aria-label={baslik} className="mb-5">
+      <h2 className="mb-2 text-sm font-semibold">{baslik} <span className="font-normal text-zinc-500">{satirlar.length}{aciklama && ` · ${aciklama}`}</span></h2>
+      <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white">
+        {satirlar.map(({ g, is, renk, dugme }) => {
+          const s = g.surec;
+          return (
+            <li key={s.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-zinc-50 md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_6rem_12rem]">
+              <div className="min-w-0 flex-1">
+                <Link href={`/akis/${s.id}`} className="block truncate font-medium after:absolute after:inset-0">{s.cari?.unvan ?? s.musteriAd}</Link>
+                <p className="truncate text-xs text-zinc-500">{[s.telefon && telefonGoster(s.telefon), s.ilgi, tumu && (s.satici?.adSoyad ?? "satıcı yok")].filter(Boolean).join(" · ")}</p>
+              </div>
+              <p className={`w-full text-sm md:w-auto ${renk}`}>{is}</p>
+              <span><Etiket renk="gri">{g.akis.asamalar[g.akis.sira]?.ad ?? "-"}</Etiket></span>
+              <span className="ml-auto">{dugme && <BaglantiButon href={dugme.href} className="relative z-10 border border-zinc-300 !bg-white !py-1.5 !text-zinc-800 hover:!bg-zinc-100">{dugme.ad}</BaglantiButon>}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+  const sekme = (ad: string, href: string, secili: boolean, adet?: number) => (
+    <Link key={ad} href={href} aria-current={secili ? "page" : undefined} className={`rounded-full px-3 py-1.5 text-sm ${secili ? "bg-zinc-900 text-white" : "border border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && <span className={`ml-1.5 text-xs ${secili ? "text-zinc-300" : "text-zinc-500"}`}>{adet}</span>}</Link>
+  );
 
   return (
     <>
       <SayfaBaslik
-        baslik={tumu ? "İş akışı" : "İş akışım"}
-        aciklama="Görüşmeden teslime her müşterinin nerede olduğu, neyin eksik kaldığı."
-        sag={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex overflow-hidden rounded-md border border-zinc-300 text-sm">
-              {(["ACIK", "TAMAMLANDI", "KAYBEDILDI"] as const).map((d) => <Link key={d} href={adres(d)} className={`px-3 py-2 ${d === durum ? "bg-zinc-900 text-white" : "bg-white hover:bg-zinc-50"}`}>{SUREC_DURUM_AD[d]}</Link>)}
-            </div>
-            <BaglantiButon href="/akis/yeni">Yeni görüşme</BaglantiButon>
-          </div>
-        }
+        baslik={tumu ? "İş akışı" : "Müşterilerim"}
+        aciklama="Hangi müşteride sırada ne var. Yanındaki düğme işin ekranını açar."
+        sag={<BaglantiButon href="/akis/yeni">Yeni görüşme</BaglantiButon>}
       />
-      <form className="mb-4 flex flex-wrap gap-2">
-        <Girdi name="q" defaultValue={q} placeholder="Müşteri, telefon ya da araç" className="!w-72" />
-        {tumu && saticilar.length > 0 && (
-          <Secim name="satici" defaultValue={p.satici ?? ""} className="!w-52" aria-label="Satıcı"><option value="">Bütün satıcılar</option>{saticilar.map((x) => <option key={x.id} value={x.id}>{x.adSoyad}</option>)}</Secim>
-        )}
-        {durum !== "ACIK" && <input type="hidden" name="durum" value={durum} />}
-        <Buton tur="ikincil">Süz</Buton>
-      </form>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Aşamalar" className="flex flex-wrap gap-1.5">
+          {sekme("Hepsi", adres({}), !kapali && !asama, kapali ? undefined : l.length)}
+          {asamalar.map((a) => sekme(a.ad, adres({ asama: a.id }), !kapali && asama?.id === a.id, kapali ? undefined : sayi(a.id)))}
+          {sekme("Kapananlar", adres({ kapali: true }), kapali)}
+        </nav>
+        <form className="flex flex-wrap gap-2">
+          {tumu && saticilar.length > 0 && (
+            <Secim name="satici" defaultValue={p.satici ?? ""} className="!w-44" aria-label="Satıcı"><option value="">Bütün satıcılar</option>{saticilar.map((x) => <option key={x.id} value={x.id}>{x.adSoyad}</option>)}</Secim>
+          )}
+          <Girdi name="q" defaultValue={q} placeholder="Müşteri, telefon ya da araç" className="!w-60" />
+          {kapali && <input type="hidden" name="durum" value="kapali" />}
+          {asama && !kapali && <input type="hidden" name="asama" value={asama.id} />}
+          <Buton tur="ikincil">Ara</Buton>
+        </form>
+      </div>
 
-      {durum !== "ACIK" ? (
-        <Tablo basliklar={["Müşteri", "İlgilendiği", "Satıcı", "Kapanış", "Neden", "Durum"]} bos={!l.length}>
+      {kapali ? (
+        <Tablo basliklar={["Müşteri", "İlgilendiği", ...(tumu ? ["Satıcı"] : []), "Kapanış", "Neden", "Sonuç"]} bos={!l.length}>
           {l.map(({ surec: s }) => (
             <tr key={s.id} className="hover:bg-zinc-50">
               <Hucre><Link href={`/akis/${s.id}`} className="font-medium hover:underline">{s.cari?.unvan ?? s.musteriAd}</Link></Hucre>
               <Hucre>{s.ilgi ?? "-"}</Hucre>
-              <Hucre>{s.satici?.adSoyad ?? "-"}</Hucre>
+              {tumu && <Hucre>{s.satici?.adSoyad ?? "-"}</Hucre>}
               <Hucre>{tarih(s.kapanisZamani)}</Hucre>
               <Hucre className="max-w-80 truncate">{s.kapanisNedeni ?? "-"}</Hucre>
               <Hucre><Etiket renk={SUREC_DURUM_RENK[s.durum]}>{SUREC_DURUM_AD[s.durum]}</Etiket></Hucre>
             </tr>
           ))}
         </Tablo>
+      ) : bos ? (
+        <p className="rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-500">{q || asama || p.satici ? "Aramaya uyan müşteri yok." : "Henüz açık görüşme yok. Müşteri geldiğinde ya da aradığında \"Yeni görüşme\" ile başlayın."}</p>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Sayi ad="Açık süreç" deger={l.length} />
-            <Sayi ad="Günü gelen iş" deger={gunu} uyari={gunu > 0} />
-            <Sayi ad="Satışı yapılmış, teslimi bekleyen" deger={l.filter((g) => g.satis && g.akis.kalan.length).length} />
-            {hedef
-              ? <Sayi ad="Bu ay araç satışım" deger={hedef.kayit ? `${hedef.gerceklesen.adet} / ${hedef.kayit.adet}` : hedef.gerceklesen.adet} alt={hedef.kayit ? "hedef" : "hedef girilmemiş"} />
-              : <Sayi ad="Zorunlu adımı eksik" deger={l.filter((g) => g.akis.eksikler.length).length} />}
-          </div>
-          <div className="grid items-start gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
-            <Kart baslik="Bugün yapılacaklar" sag={<span className="text-xs text-zinc-500">{isler.length}</span>}>
-              {isler.length ? (
-                <ul className="-my-1 divide-y divide-zinc-100">
-                  {isler.slice(0, 15).map(({ g, renk, yazi }) => (
-                    <li key={g.surec.id} className="py-2 text-sm">
-                      <Link href={`/akis/${g.surec.id}`} className="font-medium hover:underline">{g.surec.cari?.unvan ?? g.surec.musteriAd}</Link>
-                      <p className={`text-xs ${renk}`}>{yazi}</p>
-                      {(g.surec.telefon || tumu) && <p className="text-xs text-zinc-500">{[g.surec.telefon && telefonGoster(g.surec.telefon), tumu && g.surec.satici?.adSoyad].filter(Boolean).join(" · ")}</p>}
-                    </li>
-                  ))}
-                  {isler.length > 15 && <li className="py-2 text-xs text-zinc-500">ve {isler.length - 15} iş daha</li>}
-                </ul>
-              ) : <p className="text-sm text-zinc-500">Bekleyen iş yok.</p>}
-            </Kart>
-            <div className="overflow-x-auto pb-2">
-              <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${asamalar.length}, minmax(10.5rem, 1fr))` }}>
-                {asamalar.map((a, i) => {
-                  const kartlar = l.filter((g) => g.akis.sira === i);
-                  return (
-                    <section key={a.id} aria-label={a.ad} className="min-h-40 rounded-lg bg-zinc-100 p-2">
-                      <h2 className="flex items-center justify-between px-1 pb-2 text-sm font-semibold">{a.ad}<span className="text-xs font-normal text-zinc-500">{kartlar.length}</span></h2>
-                      <div className="space-y-2">
-                        {kartlar.map((g) => {
-                          const s = g.surec, gec = gecikme(g);
-                          return (
-                            <Link key={s.id} href={`/akis/${s.id}`} className="block rounded-md border border-zinc-200 bg-white p-2.5 text-sm shadow-sm hover:border-zinc-400">
-                              <p className="font-medium leading-tight">{s.cari?.unvan ?? s.musteriAd}</p>
-                              {s.ilgi && <p className="mt-0.5 truncate text-xs text-zinc-600">{s.ilgi}</p>}
-                              {tumu && <p className="text-xs text-zinc-500">{s.satici?.adSoyad ?? "satıcı yok"}</p>}
-                              <div className="mt-2 h-1 overflow-hidden rounded bg-zinc-100"><div className="h-full bg-zinc-700" style={{ width: `${Math.round(g.akis.ilerleme * 100)}%` }} /></div>
-                              {(g.akis.eksikler.length > 0 || gec !== null) && (
-                                <p className="mt-1.5 flex flex-wrap gap-1">
-                                  {g.akis.eksikler.length > 0 && <span title={g.akis.eksikler.map((x) => x.ad).join("\n")}><Etiket renk="sari">{g.akis.eksikler.length} eksik</Etiket></span>}
-                                  {gec !== null && <Etiket renk={gec > 0 ? "kirmizi" : gec === 0 ? "sari" : "gri"}>{gec > 0 ? `${gec} gün gecikti` : gec === 0 ? "bugün" : tarih(s.sonrakiTarih)}</Etiket>}
-                                </p>
-                              )}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-          {!l.length && !q && <p className="mt-4 text-sm text-zinc-500">Açık süreç yok. Müşteriyle ilk görüşmede &quot;Yeni görüşme&quot; ile başlayın; teklif, satış, fatura ve teslim yapıldıkça kart kendiliğinden ilerler.</p>}
+          {grup("Bugün", gunu)}
+          {grup("Fatura kesilecekler", fatura)}
+          {grup("Sırada", sirada)}
+          {grup("Beklemede", bekleyen, "sizin yapacağınız iş yok")}
         </>
       )}
     </>

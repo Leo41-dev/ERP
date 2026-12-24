@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { akisGorunumu, iysBekleyen, metniDoldur, sonIzin, type Asama, type IzinOzeti, type Kayitlar } from "../src/lib/akisHesap";
+import { akisGorunumu, iysBekleyen, siradakiIs, metniDoldur, sonIzin, type Asama, type IzinOzeti, type Kayitlar } from "../src/lib/akisHesap";
 import { imzaOku, izinDogrula, surecDogrula } from "../src/lib/dogrulama/akis";
 
 const adim = (id: number, tur: Asama["adimlar"][number]["tur"], zorunlu = false, izinMetniId: number | null = null) => ({ id, ad: `adım ${id}`, tur, zorunlu, izinMetniId });
@@ -27,10 +27,11 @@ describe("iş akışı", () => {
     expect(akisGorunumu(ASAMALAR, 5, kayit({ teklif: true }))).toMatchObject({ sira: 4, kayittan: 1 });
   });
   it("pasif yapılmış aşamadaki süreç ilk aşamadan başlar", () => expect(akisGorunumu(ASAMALAR, 99, kayit()).sira).toBe(0));
-  it("araçsız satışta tescil ve teslim listesi istenmez ama aşama da atlamaz", () => {
+  it("araçsız satışta tescil ve teslim listesi istenmez; ödeme bitince sıra faturaya gelir", () => {
     const g = akisGorunumu(ASAMALAR, 1, kayit({ satis: { ...SATIS, aracli: false, kalan: 0 } }));
     expect([bul(g, 6).tamam, bul(g, 8).tamam, bul(g, 9).tamam]).toEqual([true, true, true]);
-    expect(g.sira).toBe(2);
+    expect(g.sira).toBe(3);
+    expect(akisGorunumu(ASAMALAR, 1, kayit({ satis: { ...SATIS, aracli: false } })).sira).toBe(2);
   });
   it("izin vermemek süreci durdurmaz; beyan yalnız imzalıysa tamamdır", () => {
     const g = akisGorunumu(ASAMALAR, 1, kayit({ izinler: [izin(1, "AYDINLATMA", false), izin(2, "TICARI_ILETI", false), izin(4, "BEYAN", false)] }));
@@ -38,6 +39,30 @@ describe("iş akışı", () => {
     expect(bul(g, 2).not).toBe("izin vermedi");
   });
   it("son cevap geçerlidir", () => expect(sonIzin([izin(1, "ACIK_RIZA", true, false, 3), izin(1, "ACIK_RIZA", false, false, 5), izin(2, "ACIK_RIZA", true, false, 9)], 1)?.onay).toBe(false));
+});
+
+describe("sıradaki iş", () => {
+  const satici = (a: { tur: string }) => a.tur !== "FATURA" && a.tur !== "TESCIL";
+  const izinli = [izin(1, "AYDINLATMA")];
+  const bak = (k: Partial<Kayitlar>, asama = 1, yapabilir: (a: { tur: string }) => boolean = satici) => {
+    const r = siradakiIs(akisGorunumu(ASAMALAR, asama, kayit(k)), !!k.satis, yapabilir);
+    return [r.simdi?.id ?? null, r.bekleyen.map((x) => x.id)];
+  };
+  it("görüşmede sırasıyla KVKK, teklif ve satış; isteğe bağlı izin araya girmez", () => {
+    expect(bak({})).toEqual([1, []]);
+    expect(bak({ izinler: izinli })).toEqual([4, []]);
+    expect(bak({ izinler: izinli, teklif: true })).toEqual([5, []]);
+    expect(bak({ izinler: izinli }, 3)).toEqual([5, []]);
+  });
+  it("satışçı faturayı beklerken teslime devam eder, yetkili faturayı görür", () => {
+    const k = { izinler: izinli, satis: { ...SATIS, kalan: 0 } };
+    expect(bak(k)).toEqual([9, [7, 8]]);
+    expect(bak(k, 1, () => true)).toEqual([7, []]);
+  });
+  it("satış yetkisi yoksa satış başkasını bekler; her şey bitince iş kalmaz", () => {
+    expect(bak({ izinler: izinli, teklif: true }, 1, (a) => a.tur !== "SATIS")).toEqual([null, [5]]);
+    expect(bak({ izinler: izinli, isaretli: new Set([10]), satis: { faturali: true, kalan: 0, aracli: true, tescilli: true, pdi: true } })).toEqual([null, []]);
+  });
 });
 
 describe("İYS bekleyenler", () => {

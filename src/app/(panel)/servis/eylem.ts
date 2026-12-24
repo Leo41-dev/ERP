@@ -122,7 +122,7 @@ export async function servisOnayKaydet(id: number, _: ServisDurumu, f: FormData)
 
 /**
  * Parça ya da işçilik ekler. Stok kartlı ve hizmet olmayan ürün o anda stoktan düşer.
- * Stok yetmiyorsa yalnızca yönetici onaylayarak eksiye düşürebilir (hızlı satıştaki kural).
+ * Stok yetmiyorsa yalnızca yönetici onaylayarak eksiye düşürebilir (satış ekranındaki kural).
  */
 export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");

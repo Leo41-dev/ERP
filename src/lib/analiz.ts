@@ -1,5 +1,7 @@
 import "server-only";
 import { db } from "./db";
+import { para } from "./normalize";
+import { KALEM_VERGI, kalemIadeleri, kalemVergisi } from "./rapor/kaynak/ortak";
 import { analizHesapla, type AracVeri } from "./analizHesap";
 
 /** Analiz merkezi: araçlar, satışları ve dönemdeki teklifler veritabanından okunup hesaplanır. */
@@ -13,7 +15,7 @@ export async function analizVerisi(bas: Date, bit: Date) {
         maliyetler: { select: { tutar: true } },
         kalemler: {
           where: { satis: { durum: { in: ["KAYITLI", "FATURALANDI"] } } },
-          include: { satis: { select: { tarih: true, genelToplam: true, otvToplam: true, satici: { select: { adSoyad: true } }, iadeler: { select: { tutar: true } } } } },
+          include: { vergiler: KALEM_VERGI, satis: { select: { tarih: true, satici: { select: { adSoyad: true } }, iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } },
           orderBy: { id: "desc" },
           take: 1,
         },
@@ -23,8 +25,9 @@ export async function analizVerisi(bas: Date, bit: Date) {
   ]);
   const veri: AracVeri[] = araclar.map((a) => {
     const k = a.kalemler[0];
-    const genel = k ? Number(k.satis.genelToplam) : 0;
-    const net = k ? genel - k.satis.iadeler.reduce((t, i) => t + Number(i.tutar), 0) : 0;
+    // satışta başka satırlar da olabilir: yalnız bu aracın satırı sayılır
+    const tutar = k ? Number(k.tutar) : 0;
+    const net = k ? para(tutar - (kalemIadeleri(k.satis.iadeler).get(k.id)?.tutar ?? 0)) : 0;
     return {
       id: a.id,
       marka: a.model?.marka.ad ?? "Markasız",
@@ -36,7 +39,7 @@ export async function analizVerisi(bas: Date, bit: Date) {
       maliyet: a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0),
       stokta: a.durum === "STOKTA" || a.durum === "REZERVE",
       satis: k && net > 0.01 && !(a.durum === "STOKTA")
-        ? { tarih: k.satis.tarih, net, otv: genel ? Number(k.satis.otvToplam ?? 0) * (net / genel) : 0, otvOrani: Number(k.otvOrani), satici: k.satis.satici?.adSoyad ?? "-" }
+        ? { tarih: k.satis.tarih, net, otv: tutar ? kalemVergisi(k, tutar).otv * (net / tutar) : 0, otvOrani: Number(k.otvOrani), satici: k.satis.satici?.adSoyad ?? "-" }
         : null,
     };
   });

@@ -236,8 +236,8 @@ function FiyatAlanlari({ v, h, maliyetGoster, bazMaliyet, kdvOranlari, otvOranla
           : tip === "MARJ"
             ? "Fiyat, son alış fiyatına kâr oranı eklenip üzerine ÖTV ve KDV konarak hesaplanır. Yeni stok girişinde alış fiyatı değişince satış fiyatı da kendiliğinden güncellenir."
             : mevcutKar !== null && maliyetGoster
-              ? `Bu fiyatla maliyet üzerine kâr ${yuzde(mevcutKar)}. Satış fiyatı hızlı satışta ürün seçilince gelir, satışta değiştirilebilir.`
-              : "Satış fiyatı hızlı satışta ürün seçilince otomatik gelir, satışta değiştirilebilir."}
+              ? `Bu fiyatla maliyet üzerine kâr ${yuzde(mevcutKar)}. Satış fiyatı satışta ürün seçilince gelir, orada değiştirilebilir.`
+              : "Satış fiyatı satışta ürün seçilince otomatik gelir, orada değiştirilebilir."}
       </p>
     </div>
   );

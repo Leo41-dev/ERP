@@ -4,11 +4,13 @@ import type { Hatalar } from "./cari";
 
 const YONTEMLER = ["HAVALE", "KART", "NAKIT", "SENET", "CEK", "DIGER"] as const;
 
+/** Satış satırı: araç (aracId), stok kartı (urunId) ya da serbest yazılan ürün/hizmet. Birim fiyat vergiler dahildir. */
+export type SatisKalemVeri = { aracId: number | null; urunId: number | null; aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani: number };
+
 export type SatisVeri = {
-  aracId: number;
-  genelToplam: number;
-  kdvOrani: number;
-  otvOrani: number;
+  firmaId: number | null;
+  kalemler: SatisKalemVeri[];
+  aracli: boolean;
   teslimTarihi: Date | null;
   aksesuarlar: string | null;
   hizmetler: string | null;
@@ -16,35 +18,49 @@ export type SatisVeri = {
   odemeler: OdemeSatiri[];
 };
 
+/**
+ * Satış ekranının satır, ödeme ve teslim bilgileri (müşteri: satisMusterisi.ts).
+ * Her satır bütün alanları sırayla gönderir: kalem_tur (ARAC | URUN), kalem_arac, kalem_urun, kalem_aciklama, kalem_miktar,
+ * kalem_fiyat, kalem_kdv, kalem_otv. Araç satırında ÖTV oranı elle seçilir ve zorunludur; stok kartında kartın oranı geçerlidir.
+ */
 export function satisDogrula(f: FormData): { veri: SatisVeri; hatalar: Hatalar } {
   const h: Hatalar = {};
   const s = (k: string) => String(f.get(k) ?? "").trim();
-  const aracId = Number(s("aracId"));
-  if (!Number.isInteger(aracId) || aracId <= 0) h.aracId = "Araç seçilmeli.";
-  const genelToplam = sayi(s("genelToplam")) ?? 0;
-  if (!(genelToplam > 0)) h.genelToplam = "Satış tutarı girilmeli.";
-  const kdvOrani = oran(s("kdvOrani"));
-  if (kdvOrani === null) h.kdvOrani = "KDV oranı seçilmeli.";
-  const otvOrani = s("otvOrani") === "" ? null : oran(s("otvOrani"));
-  if (otvOrani === null) h.otvOrani = "ÖTV oranı seçilmeli (ÖTV yoksa %0).";
+  const dizi = (k: string) => f.getAll(k).map((x) => String(x).trim());
+  const turler = dizi("kalem_tur"), araclar = dizi("kalem_arac"), urunler = dizi("kalem_urun"), adlar = dizi("kalem_aciklama");
+  const miktarlar = dizi("kalem_miktar"), fiyatlar = dizi("kalem_fiyat"), kdvler = dizi("kalem_kdv"), otvler = dizi("kalem_otv");
+  const kalemler: SatisKalemVeri[] = [];
+  turler.forEach((tur, i) => {
+    const arac = tur === "ARAC";
+    const aracId = arac ? Number(araclar[i]) || null : null;
+    const aciklama = (adlar[i] ?? "").replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
+    if (!arac && !aciklama && !fiyatlar[i]) return; // boş satır
+    const miktar = arac ? 1 : sayi(miktarlar[i] || "1");
+    const birimFiyat = sayi(fiyatlar[i]);
+    const kdvOrani = oran(kdvler[i] ?? "");
+    const otvOrani = (otvler[i] ?? "") === "" ? null : oran(otvler[i]);
+    const no = `${i + 1}. satırda`;
+    if (arac && !aracId) h.kalemler ??= `${no} araç seçilmeli.`;
+    else if (!arac && !aciklama) h.kalemler ??= `${no} ürün/hizmet adı yazılmalı.`;
+    else if (!miktar || miktar <= 0) h.kalemler ??= `${no} adet geçersiz.`;
+    else if (!birimFiyat || birimFiyat <= 0) h.kalemler ??= `${no} fiyat geçersiz.`;
+    else if (kdvOrani === null) h.kalemler ??= `${no} KDV oranı geçersiz.`;
+    else if (arac && otvOrani === null) h.kalemler ??= `${no} ÖTV oranı seçilmeli (ÖTV yoksa %0).`;
+    else if (aracId && kalemler.some((k) => k.aracId === aracId)) h.kalemler ??= `${no} aynı araç ikinci kez seçilmiş.`;
+    else kalemler.push({ aracId, urunId: arac ? null : Number(urunler[i]) || null, aciklama, miktar, birimFiyat, kdvOrani, otvOrani: otvOrani ?? 0 });
+  });
+  if (!kalemler.length) h.kalemler ??= "En az bir araç, ürün ya da hizmet girilmeli.";
+
   let teslimTarihi: Date | null = null;
   if (s("teslimTarihi")) {
     teslimTarihi = new Date(`${s("teslimTarihi")}T00:00:00Z`);
     if (Number.isNaN(teslimTarihi.getTime())) h.teslimTarihi = "Tarih geçersiz.";
   }
-
   const odemeler = odemeSatirlari(f, h);
   return {
     veri: {
-      aracId,
-      genelToplam: Math.round(genelToplam * 100) / 100,
-      kdvOrani: kdvOrani ?? 0.2,
-      otvOrani: otvOrani ?? 0,
-      teslimTarihi,
-      aksesuarlar: s("aksesuarlar") || null,
-      hizmetler: s("hizmetler") || null,
-      not: s("not") || null,
-      odemeler,
+      firmaId: Number(s("firmaId")) || null, kalemler, aracli: turler.includes("ARAC"), teslimTarihi,
+      aksesuarlar: s("aksesuarlar") || null, hizmetler: s("hizmetler") || null, not: s("not") || null, odemeler,
     },
     hatalar: h,
   };
