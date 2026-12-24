@@ -37,6 +37,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
       include: { cari: { select: { unvan: true } }, kalemler: { orderBy: { id: "asc" }, select: { aciklama: true, arac: { select: { sase: true } } } }, tahsilatlar: { where: { iptalZamani: null }, select: { yontem: true } } },
     }),
   ]);
+  const donus = kayit?.surecId && yetkiVar(k, "akis") ? await db.surec.findFirst({ where: { id: kayit.surecId, ...surecSuzgeci(k) }, select: { id: true } }) : null;
   const formAraclari = araclar.map((a) => ({
     id: a.id,
     modelId: a.modelId,
@@ -83,6 +84,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
                 {kayit.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${kayit.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
                 <BaglantiButon href={`/yazdir/fis/${kayit.id}`} target="_blank" className={kayit.tur === "ARAC" ? ikincil : ""}>Fişi yazdır</BaglantiButon>
                 <BaglantiButon href={`/satislar/${kayit.id}`} className={ikincil}>Satışı aç</BaglantiButon>
+                {donus && <BaglantiButon href={`/akis/${donus.id}`} className={ikincil}>İş akışına dön</BaglantiButon>}
               </div>
             </div>
             {faturaKeser && kayit.durum === "KAYITLI" && (
