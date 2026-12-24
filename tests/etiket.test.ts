@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { cizgiBarkod, code128Simgeler, eanDenetim, eanGecerli, icBarkod } from "../src/lib/barkod";
 import { sablonFormdan } from "../src/lib/dogrulama/etiket";
-import { EN_INCE_MODUL, istekOku, istekYaz, modulGenisligi, sablonHatasi, sayfala, sayfaOlcusu, yerlestir, type EtiketUrun, type Sablon } from "../src/lib/etiketHesap";
+import { EN_INCE_MODUL, aracEtiketi, sablonAdi, istekOku, istekYaz, modulGenisligi, sablonHatasi, sayfala, sayfaOlcusu, yerlestir, type EtiketUrun, type Sablon } from "../src/lib/etiketHesap";
 import { okutulanKod } from "../src/lib/okutma";
 
-const S: Sablon = { id: 1, ad: "Rulo", kagit: "RULO", en: 58, boy: 40, sutun: 1, satir: 1, boslukX: 0, boslukY: 0, kenarSol: 0, kenarUst: 0, sayfaEn: 210, sayfaBoy: 297, dondur: false, kaymaX: 0, kaymaY: 0, dpi: 203, qr: false, yaziOlcek: 100, alanlar: ["FIRMA", "AD", "KOD", "RAF", "BARKODNO", "FIYAT", "KDV"], serbestYazi: null, varsayilan: true };
+const S: Sablon = { id: 1, ad: "Rulo", kagit: "RULO", en: 58, boy: 40, sutun: 1, satir: 1, boslukX: 0, boslukY: 0, kenarSol: 0, kenarUst: 0, sayfaEn: 210, sayfaBoy: 297, dondur: false, kaymaX: 0, kaymaY: 0, dpi: 203, qr: false, yaziOlcek: 100, alanlar: ["FIRMA", "AD", "KOD", "RAF", "BARKODNO", "FIYAT", "KDV"], serbestYazi: null, varsayilan: true, aracVarsayilan: false };
 const U: EtiketUrun = { id: 5, kod: "YP-00005", ad: "YAĞ FİLTRESİ", barkod: "2000000000053", marka: null, raf: "A1", fiyat: 100, birim: "Adet", miktar: 3, hizmet: false };
 
 describe("barkod", () => {
@@ -70,6 +70,29 @@ describe("etiket yerleşimi", () => {
     expect(y.cizgi).toBeNull();
     expect(y.qr).not.toBeNull();
   });
+});
+
+describe("araç etiketi", () => {
+  const A = aracEtiketi({ id: 1, ad: "CFMOTO CFORCE 1000 OVERLAND TOURING", sase: "LCELDTZ30P6000123", adres: "http://192.168.1.100:3100/araclar/12345" });
+  it("çizgi barkod şablonunda da QR basılır, şase kesilmez, fiyat ve kod tekrarı olmaz", () => {
+    for (const o of [{ en: 58, boy: 40 }, { en: 40, boy: 58 }, { en: 50, boy: 30 }, { en: 70, boy: 37 }, { en: 100, boy: 50 }]) {
+      const y = yerlestir({ ...S, ...o }, A);
+      expect(y.uyari).toBeNull();
+      expect(y.cizgi).toBeNull();
+      expect(y.dikey).toBe(o.boy > o.en);
+      const yaziEn = o.en - 2 * y.pay - (y.dikey ? 0 : y.qr!.kenar + 1.5);
+      expect(9 * 0.6 * y.sase).toBeLessThanOrEqual(yaziEn);
+      expect([y.no, y.fiyat, y.altYazi]).toEqual([0, 0, ""]);
+    }
+  });
+  it("çok küçük etikette uyarır", () => {
+    expect(yerlestir({ ...S, en: 20, boy: 10 }, A).uyari).not.toBeNull();
+  });
+});
+
+it("şablon listesinde ölçü görünür", () => {
+  expect(sablonAdi({ ad: "Raf etiketi", en: 50, boy: 30.5 })).toBe("Raf etiketi (50×30,5 mm)");
+  expect(sablonAdi({ ad: "Rulo 58x40 mm", en: 58, boy: 40 })).toBe("Rulo 58x40 mm");
 });
 
 describe("etiket sayfası", () => {

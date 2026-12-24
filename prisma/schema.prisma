@@ -1014,29 +1014,30 @@ enum EtiketKagit {
 
 /// Ürün barkod etiketi şablonu: ölçü, dizilim ve etikette görünecek alanlar (ölçüler mm)
 model EtiketSablonu {
-  id          Int         @id @default(autoincrement())
-  ad          String      @unique
-  kagit       EtiketKagit @default(RULO)
-  en          Decimal     @db.Decimal(6, 2)
-  boy         Decimal     @db.Decimal(6, 2)
-  sutun       Int         @default(1)
-  satir       Int         @default(1) // yalnız TABAKA
-  boslukX     Decimal     @default(0) @db.Decimal(6, 2) // etiketler arası
-  boslukY     Decimal     @default(0) @db.Decimal(6, 2)
-  kenarSol    Decimal     @default(0) @db.Decimal(6, 2)
-  kenarUst    Decimal     @default(0) @db.Decimal(6, 2)
-  sayfaEn     Decimal     @default(210) @db.Decimal(6, 2) // yalnız TABAKA
-  sayfaBoy    Decimal     @default(297) @db.Decimal(6, 2)
-  dondur      Boolean     @default(false) // sayfayı 90 derece çevirir (etiketi yan basan yazıcılar)
-  kaymaX      Decimal     @default(0) @db.Decimal(5, 2) // baskı kayıyorsa düzeltme
-  kaymaY      Decimal     @default(0) @db.Decimal(5, 2)
-  dpi         Int         @default(203) // çizgi kalınlığı yazıcı noktasına oturtulur
-  qr          Boolean     @default(false) // çizgi barkod yerine QR
-  yaziOlcek   Int         @default(100) // %
-  alanlar     String[] // etiketHesap.ts ETIKET_ALANLARI
-  serbestYazi String?
-  varsayilan  Boolean     @default(false)
-  guncelleme  DateTime    @updatedAt
+  id             Int         @id @default(autoincrement())
+  ad             String      @unique
+  kagit          EtiketKagit @default(RULO)
+  en             Decimal     @db.Decimal(6, 2)
+  boy            Decimal     @db.Decimal(6, 2)
+  sutun          Int         @default(1)
+  satir          Int         @default(1) // yalnız TABAKA
+  boslukX        Decimal     @default(0) @db.Decimal(6, 2) // etiketler arası
+  boslukY        Decimal     @default(0) @db.Decimal(6, 2)
+  kenarSol       Decimal     @default(0) @db.Decimal(6, 2)
+  kenarUst       Decimal     @default(0) @db.Decimal(6, 2)
+  sayfaEn        Decimal     @default(210) @db.Decimal(6, 2) // yalnız TABAKA
+  sayfaBoy       Decimal     @default(297) @db.Decimal(6, 2)
+  dondur         Boolean     @default(false) // sayfayı 90 derece çevirir (etiketi yan basan yazıcılar)
+  kaymaX         Decimal     @default(0) @db.Decimal(5, 2) // baskı kayıyorsa düzeltme
+  kaymaY         Decimal     @default(0) @db.Decimal(5, 2)
+  dpi            Int         @default(203) // çizgi kalınlığı yazıcı noktasına oturtulur
+  qr             Boolean     @default(false) // çizgi barkod yerine QR
+  yaziOlcek      Int         @default(100) // %
+  alanlar        String[] // etiketHesap.ts ETIKET_ALANLARI
+  serbestYazi    String?
+  varsayilan     Boolean     @default(false)
+  aracVarsayilan Boolean     @default(false) // araç QR etiketinde ilk gelen şablon
+  guncelleme     DateTime    @updatedAt
 }
 
 /// Tedarikçi faturasındaki ürün adının onaylanmış model karşılığı (anahtar: tedarikçi VKN | ürün adı)

@@ -34,12 +34,12 @@ export default async function StokAyarlari() {
             <label className="flex flex-1 items-start gap-2 text-sm"><input type="checkbox" name="korSayim" defaultChecked={kor?.deger === "1"} className="mt-1" /><span>Kör sayım: alış fiyatı görme yetkisi olmayan personel (varsayılan: depo) belgede yazan miktarı sayım bitene kadar görmez, gerçekten saymış olur</span></label>
           </AyarFormu>
         </Kart>
-        <Kart baslik="Barkod etiketi şablonları" sag={<Link href="/ayarlar/stok/etiket/yeni" className="text-sm font-medium hover:underline">Yeni şablon</Link>}>
+        <Kart baslik="Etiket şablonları" sag={<Link href="/ayarlar/stok/etiket/yeni" className="text-sm font-medium hover:underline">Yeni şablon</Link>}>
           <ul className="divide-y divide-zinc-100 text-sm">
             {sablonlar.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 py-2">
-                <span><Link href={`/ayarlar/stok/etiket/${s.id}`} className="font-medium hover:underline">{s.ad}</Link> <span className="text-xs text-zinc-500">{s.kagit === "RULO" ? "rulo" : `yapraklı, sayfada ${sayfadaki(s)}`}{s.qr ? ", QR" : ""}</span> {s.varsayilan && <Etiket renk="yesil">Varsayılan</Etiket>}</span>
-                <span className="flex gap-3"><Link href={`/ayarlar/stok/etiket/${s.id}`} className="text-xs text-zinc-500 hover:text-zinc-900">Düzenle</Link><SilButonu kucuk tur="etiketSablonu" id={s.id} ad={s.ad} /></span>
+                <span><Link href={`/ayarlar/stok/etiket/${s.id}`} className="font-medium hover:underline">{s.ad}</Link> <span className="text-xs text-zinc-500">{s.kagit === "RULO" ? "rulo" : `yapraklı, sayfada ${sayfadaki(s)}`}{s.qr ? ", QR" : ""}</span> {s.varsayilan && <Etiket renk="yesil">Ürün varsayılanı</Etiket>} {s.aracVarsayilan && <Etiket renk="mavi">Araç varsayılanı</Etiket>}</span>
+                <span className="flex items-center gap-3"><Link href={`/ayarlar/stok/etiket/${s.id}`} className="text-xs text-zinc-500 hover:text-zinc-900">Düzenle</Link><Link href={`/ayarlar/stok/etiket/yeni?kopya=${s.id}`} className="text-xs text-zinc-500 hover:text-zinc-900">Kopyala</Link><SilButonu kucuk tur="etiketSablonu" id={s.id} ad={s.ad} /></span>
               </li>
             ))}
             {!sablonlar.length && <li className="text-zinc-500">Şablon yok; etiket basmak için ekleyin.</li>}
