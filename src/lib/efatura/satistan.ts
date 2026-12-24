@@ -1,6 +1,6 @@
 import { para } from "../normalize";
 import { otvEk, satirVergi, type EkVergi, type VergiHesapTuru } from "../vergiHesap";
-import { faturaDenetle, faturaToplamlari, OTV_KODU_ARAC, type FaturaGirdisi, type FaturaSatiri, type Profil } from "./ubl";
+import { faturaDenetle, faturaDikkat, faturaToplamlari, OTV_KODU_ARAC, type FaturaGirdisi, type FaturaSatiri, type Profil, type Taraf } from "./ubl";
 
 /** Satış kaydından e-Fatura / e-Arşiv belgesi (saf; veritabanı okuması çağıranda) */
 
@@ -53,7 +53,45 @@ export type SatisKaynagi = {
   }[];
 };
 
-export type FaturaHazirlik = { girdi: FaturaGirdisi; uyarilar: string[] };
+type Firma = SatisKaynagi["firma"];
+type Cari = SatisKaynagi["cari"];
+/** uyarilar varsa fatura kesilemez; dikkat, kesen kişinin onayıyla geçilir */
+export type FaturaHazirlik = { girdi: FaturaGirdisi; uyarilar: string[]; dikkat: string[] };
+
+const saticiTaraf = (f: Firma, ayar: EfaturaAyarlari): Taraf => ({
+  unvan: f?.unvan ?? "",
+  vkn: f && f.vkn.length === 10 ? f.vkn : null,
+  tckn: f && f.vkn.length === 11 ? f.vkn : null,
+  vergiDairesi: f?.vergiDairesi,
+  adres: f?.adres,
+  il: ayar.il,
+  ilce: ayar.ilce,
+  postaKodu: ayar.postaKodu,
+  telefon: f?.telefon,
+  eposta: f?.eposta,
+  webSitesi: ayar.webSitesi,
+  mersisNo: ayar.mersisNo,
+  ticaretSicilNo: ayar.ticaretSicilNo,
+});
+const aliciTaraf = (c: Cari): Taraf => ({
+  unvan: c.unvan,
+  vkn: c.vkn,
+  tckn: c.tckn,
+  vergiDairesi: c.vergiDairesi,
+  adres: c.acikAdres,
+  il: c.il,
+  ilce: c.ilce,
+  telefon: c.telefon ? `0${c.telefon}` : null,
+  eposta: c.eposta,
+});
+
+function hazirlik(girdi: FaturaGirdisi, firma: Firma, beklenen: { ad: string; toplam: number }, uyarilar: string[] = []): FaturaHazirlik {
+  if (!firma) uyarilar.push("Varsayılan firma tanımlı değil (Ayarlar → Genel).");
+  const t = faturaToplamlari(girdi);
+  if (Math.abs(t.vergilerDahil - para(beklenen.toplam)) > 0.01)
+    uyarilar.push(`Fatura toplamı (${t.vergilerDahil.toFixed(2)}) ${beklenen.ad} toplamından (${beklenen.toplam.toFixed(2)}) farklı; satırları kontrol edin.`);
+  return { girdi, uyarilar: [...faturaDenetle(girdi), ...uyarilar], dikkat: faturaDikkat(girdi) };
+}
 
 export function satistanFatura(s: SatisKaynagi, ayar: EfaturaAyarlari, o: { uuid: string; aliciMukellef: boolean; tarih?: Date; belgeNo?: string | null }): FaturaHazirlik {
   const uyarilar: string[] = [];
@@ -94,7 +132,6 @@ export function satistanFatura(s: SatisKaynagi, ayar: EfaturaAyarlari, o: { uuid
     };
   });
 
-  const f = s.firma;
   const girdi: FaturaGirdisi = {
     uuid: o.uuid,
     belgeNo: o.belgeNo ?? null,
@@ -103,42 +140,55 @@ export function satistanFatura(s: SatisKaynagi, ayar: EfaturaAyarlari, o: { uuid
     tarih: o.tarih ?? s.tarih,
     paraBirimi: s.paraBirimi,
     kur: s.paraBirimi === "TRY" ? null : s.kur,
-    satici: {
-      unvan: f?.unvan ?? "",
-      vkn: f && f.vkn.length === 10 ? f.vkn : null,
-      tckn: f && f.vkn.length === 11 ? f.vkn : null,
-      vergiDairesi: f?.vergiDairesi,
-      adres: f?.adres,
-      il: ayar.il,
-      ilce: ayar.ilce,
-      postaKodu: ayar.postaKodu,
-      telefon: f?.telefon,
-      eposta: f?.eposta,
-      webSitesi: ayar.webSitesi,
-      mersisNo: ayar.mersisNo,
-      ticaretSicilNo: ayar.ticaretSicilNo,
-    },
-    alici: {
-      unvan: s.cari.unvan,
-      vkn: s.cari.vkn,
-      tckn: s.cari.tckn,
-      vergiDairesi: s.cari.vergiDairesi,
-      adres: s.cari.acikAdres,
-      il: s.cari.il,
-      ilce: s.cari.ilce,
-      telefon: s.cari.telefon ? `0${s.cari.telefon}` : null,
-      eposta: s.cari.eposta,
-    },
+    satici: saticiTaraf(s.firma, ayar),
+    alici: aliciTaraf(s.cari),
     satirlar,
     // fatura görüntüsünde satır notu çıkmadığı için şase ve motor no belge notuna da yazılır
     notlar: [...satirlar.filter((x) => x.sase).map((x) => `${x.aciklama} - Şase No: ${x.sase}${x.motorNo ? ` - Motor No: ${x.motorNo}` : ""}`), s.belgeNo ? `Satış belgesi: ${s.belgeNo}` : "", ayar.faturaNotu].filter(Boolean),
   };
 
-  if (!f) uyarilar.push("Varsayılan firma tanımlı değil (Ayarlar → Genel).");
-  const t = faturaToplamlari(girdi);
-  if (Math.abs(t.vergilerDahil - para(s.genelToplam)) > 0.01)
-    uyarilar.push(`Fatura toplamı (${t.vergilerDahil.toFixed(2)}) satış toplamından (${s.genelToplam.toFixed(2)}) farklı; satırları kontrol edin.`);
-  return { girdi, uyarilar: [...faturaDenetle(girdi), ...uyarilar] };
+  return hazirlik(girdi, s.firma, { ad: "satış", toplam: s.genelToplam }, uyarilar);
+}
+
+export type AlisIadeKaynagi = {
+  belgeNo: string;
+  genelToplam: number;
+  alisFaturasi: { no: string | null; tarih: Date };
+  firma: Firma;
+  cari: Cari;
+  kalemler: { aciklama: string; urunKodu: string | null; miktar: number; tutar: number /* KDV hariç */; kdvOrani: number }[];
+};
+
+/**
+ * Tedarikçiye iade faturası (IADE tipi). Müşterinin bize iadesinde bu belge kesilmez: alıcı mükellefse iade faturasını o keser,
+ * nihai tüketiciyse gider pusulası düzenlenir. İade faturası ticari senaryoda gönderilemediği için her zaman temeldir.
+ */
+export function alisIadesinden(s: AlisIadeKaynagi, ayar: EfaturaAyarlari, o: { uuid: string; aliciMukellef: boolean; tarih: Date }): FaturaHazirlik {
+  const girdi: FaturaGirdisi = {
+    uuid: o.uuid,
+    profil: o.aliciMukellef ? "TEMELFATURA" : "EARSIVFATURA",
+    tip: "IADE",
+    tarih: o.tarih,
+    paraBirimi: "TRY",
+    satici: saticiTaraf(s.firma, ayar),
+    alici: aliciTaraf(s.cari),
+    satirlar: s.kalemler.map((k) => {
+      const kdv = para(k.tutar * k.kdvOrani);
+      return {
+        aciklama: k.aciklama,
+        miktar: k.miktar,
+        matrah: k.tutar,
+        kdvOrani: k.kdvOrani,
+        kdv,
+        kdvIstisnaKodu: kdv === 0 ? ayar.kdvIstisnaKodu : null,
+        kdvIstisnaAciklama: kdv === 0 ? ayar.kdvIstisnaAciklama : null,
+        saticiKodu: k.urunKodu,
+      };
+    }),
+    notlar: [`İade belgesi: ${s.belgeNo}`, ayar.faturaNotu].filter(Boolean),
+    iadeReferans: s.alisFaturasi.no ? { belgeNo: s.alisFaturasi.no, tarih: s.alisFaturasi.tarih } : null,
+  };
+  return hazirlik(girdi, s.firma, { ad: "iade", toplam: s.genelToplam });
 }
 
 /**

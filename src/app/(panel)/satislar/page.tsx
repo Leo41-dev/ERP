@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Prisma, SatisDurum, SatisTur } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { SATIS_DURUM_AD, SATIS_DURUM_RENK, tarih, tl } from "@/lib/bicim";
+import { DurumTazele } from "@/components/FaturaKes";
+import { SORUNLU } from "@/lib/efatura/durum";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { satisSuzgeci, yetkiVar } from "@/lib/yetki";
@@ -30,6 +32,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
     ...satisSuzgeci(k), // en sonda: adresteki süzgeçler yetki sınırını aşamaz
   };
   const tutar = yetkiVar(k, "satis.gor");
+  const sorunlu = yetkiVar(k, "satis.fatura") ? await db.eBelge.count({ where: { kilit: { not: null }, durum: { in: SORUNLU } } }) : 0;
   const satislar = await db.satis.findMany({
     where,
     orderBy: { formNo: "desc" },
@@ -47,6 +50,8 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
           )
         }
       />
+      {yetkiVar(k, "satis.fatura") && <DurumTazele />}
+      {sorunlu > 0 && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{sorunlu} e-faturanın sonucuyla ilgilenmeniz gerekiyor. <Link href="/efatura/giden?durum=SORUNLU" className="underline">Göster</Link></p>}
       <form className="mb-4 grid gap-2 md:grid-cols-4">
         <Girdi name="q" defaultValue={q} placeholder="Form no, müşteri, şase, ürün veya fatura no" className="md:col-span-2" />
         {tutar && <Secim name="tur" defaultValue={p.tur ?? ""}>
