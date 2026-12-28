@@ -92,6 +92,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Masraf girme", yetki: ["finans.islem"],
+    adimlar: [
+      <><b>Kasa</b> ya da <b>Banka</b>&apos;da paranın çıktığı hesabı açıp para çıkışı girin, <b>kategori</b> seçin (kira, elektrik gibi).</>,
+      <>Faturası varsa <b>KDV oranı</b>nı seçin; KDV kendiliğinden ayrılır. Boş bırakırsanız tutarın tamamı gider sayılır.</>,
+      <>Ne kazandığınızı <b>Raporlar → Gelir gider özeti</b>, önünüzdeki ödemeleri <b>Nakit akışı</b> gösterir.</>,
+    ],
+  },
+  {
     ad: "İade alma", yetki: ["satis.iade"],
     adimlar: [
       <><b>Satışlar</b>&apos;dan satışı açın, <b>İade al</b>&apos;a basın.</>,

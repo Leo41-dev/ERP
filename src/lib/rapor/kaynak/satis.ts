@@ -22,7 +22,7 @@ const KAR: Kolon[] = [
 const KAR_NOTU = "Araçta kâr, panodaki gibi KDV hariç net satıştan aracın kayıtlı maliyetleri çıkarılarak (KDV farkı kalemi sayılmaz, KDV zaten düşülmüştür); parça ve serviste vergiler hariç net satıştan ortalama stok maliyeti çıkarılarak bulunur. Maliyeti bilinmeyen satışta kâr boş kalır. Kesintiyle geri alınan araçta maliyet sayılmaz, kesinti kâra yazılır.";
 
 /** Dönemin satışları, kalem bazında net tutar, vergi, maliyet ve kârıyla */
-async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
+export async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
   const satislar = await db.satis.findMany({
     where: { ...ek, durum: { in: [...GECERLI] }, tarih: { gte: b.bas, lt: b.bit }, ...yalnizKendi(b.k) },
     orderBy: { tarih: "asc" },

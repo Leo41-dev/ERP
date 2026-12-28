@@ -5,6 +5,8 @@ import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { sifirlamadan } from "@/components/form";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
+import { icindekiKdv } from "@/lib/masrafKdv";
+import { sayi } from "@/lib/normalize";
 import { HESAP_BOLUMLERI, HESAP_TUR_AD, bolumTurleri, hesapBolumu, type HesapBolumu } from "@/lib/hesapBolum";
 import type { HesapTur } from "@prisma/client";
 import { hareketIptal, hareketKaydet, type FinansDurum } from "./eylem";
@@ -68,11 +70,16 @@ type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
 type HesapSecenegi = Secenek & { tur: HesapTur };
 
 /** bolum: Kasa ya da Banka'dan açıldıysa giriş ve çıkış yalnız o bölümün hesaplarından; virmanda bütün hesaplar */
-export function HareketFormu({ bolum, hesaplar, yontemler, kategoriler, hesapId, tur: ilkTur, bugun, cari, tutar }: { bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
+export function HareketFormu({ bolum, hesaplar, yontemler, kategoriler, kdvOranlari, hesapId, tur: ilkTur, bugun, cari, tutar: ilkTutar }: { bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; kdvOranlari: number[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(hareketKaydet);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(ilkTur && ["GIRIS", "CIKIS", "VIRMAN"].includes(ilkTur) ? ilkTur : "CIKIS");
   const [yontem, setYontem] = useState("");
+  const [kategori, setKategori] = useState("");
+  const [tutar, setTutar] = useState(ilkTutar ?? "");
+  const [oran, setOran] = useState("");
+  const [elleKdv, setElleKdv] = useState<string | null>(null); // elle değiştirilmediyse orandan hesaplanır
+  const kdv = elleKdv ?? (oran && sayi(tutar) ? icindekiKdv(sayi(tutar)!, Number(oran)).toFixed(2).replace(".", ",") : "");
   const bolumHesaplari = bolum ? hesaplar.filter((x) => hesapBolumu(x.tur) === bolum) : hesaplar;
   const [hesap, setHesap] = useState(String(hesapId ?? (bolum ? tekHesap(bolumHesaplari) : "")));
   const cikanlar = tur === "VIRMAN" ? hesaplar : bolumHesaplari;
@@ -89,7 +96,7 @@ export function HareketFormu({ bolum, hesaplar, yontemler, kategoriler, hesapId,
       <div className="flex gap-2 md:col-span-3" role="radiogroup" aria-label="İşlem">
         {[["CIKIS", "Çıkış (masraf, ödeme)"], ["GIRIS", "Giriş (gelir)"], ["VIRMAN", "Virman (hesaplar arası)"]].map(([k, v]) => (
           <label key={k} className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm ${tur === k ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>
-            <input type="radio" name="tur" value={k} checked={tur === k} onChange={() => setTur(k)} className="sr-only" /> {v}
+            <input type="radio" name="tur" value={k} checked={tur === k} onChange={() => { setTur(k); setKategori(""); }} className="sr-only" /> {v}
           </label>
         ))}
       </div>
@@ -116,15 +123,27 @@ export function HareketFormu({ bolum, hesaplar, yontemler, kategoriler, hesapId,
         </Alan>
       ) : (
         <Alan etiket="Kategori" hata={h.kategoriId}>
-          <Secim name="kategoriId" key={tur} defaultValue="">
+          <Secim name="kategoriId" value={kategori} onChange={(e) => setKategori(e.target.value)}>
             <option value="">Kategorisiz (cariye bağlı)</option>
             {kats.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
           </Secim>
         </Alan>
       )}
-      <Alan etiket="Tutar" hata={h.tutar}><Girdi name="tutar" inputMode="decimal" defaultValue={tutar} required /></Alan>
+      <Alan etiket="Tutar" hata={h.tutar}><Girdi name="tutar" inputMode="decimal" value={tutar} onChange={(e) => setTutar(e.target.value)} required /></Alan>
       <Alan etiket="Tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
       <Alan etiket="Belge no (dekont, fatura)"><Girdi name="belgeNo" /></Alan>
+      {tur === "CIKIS" && kategori && (
+        <>
+          <Alan etiket="KDV oranı (isteğe bağlı)">
+            <Secim name="kdvOrani" value={oran} onChange={(e) => { setOran(e.target.value); setElleKdv(null); }}>
+              <option value="">KDV girilmeyecek</option>
+              {kdvOranlari.map((x) => <option key={x} value={x}>%{(x * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}</option>)}
+            </Secim>
+          </Alan>
+          {oran && <Alan etiket="Tutarın içindeki KDV" hata={h.kdvTutar}><Girdi name="kdvTutar" inputMode="decimal" value={kdv} onChange={(e) => setElleKdv(e.target.value)} /></Alan>}
+          <p className="self-end pb-2 text-xs text-zinc-500">Faturası olan masrafta KDV, KDV raporunda indirilecek sayılır; gelir gider özetine KDV&apos;siz tutar yazılır.</p>
+        </>
+      )}
       {tur !== "VIRMAN" && <CariSecici placeholder="Tedarikçi, müşteri, personel..." hata={h.cariId} ilk={cari ?? null} />}
       <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-3">

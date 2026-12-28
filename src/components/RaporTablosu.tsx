@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { degerYaz, istekYaz, ozetKolonlari, sagaYasli, tabloSatirlari, type Grup, type TabloSatiri, type Toplamlar } from "@/lib/rapor/hesap";
+import { degerYaz, istekYaz, ozetKolonlari, sagaYasli, tabloSatirlari, toplamli, type Grup, type TabloSatiri, type Toplamlar } from "@/lib/rapor/hesap";
 import type { CalisanRapor } from "@/lib/rapor";
 import type { Kolon } from "@/lib/rapor/tur";
 
@@ -12,7 +12,7 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
   const satirlar = tabloSatirlari(s, ozet).slice(...dilim);
   const kolonlar = ozet ? ozetKolonlari(s) : s.gorunen;
   // toplam satırının başlığı ilk toplamlı sütuna kadar uzanır; ilk sütun toplamlıysa başlık için boş sütun açılır
-  const ilkToplam = kolonlar.findIndex((k) => k.top || k.oran);
+  const ilkToplam = kolonlar.findIndex(toplamli);
   const etiketKolonu = !ozet && ilkToplam === 0;
   const uzunluk = etiketKolonu ? 1 : ilkToplam < 0 ? kolonlar.length : ilkToplam;
   const hucre = yazdir ? "border border-zinc-400 px-1.5 py-0.5 align-top" : "px-3 py-1.5";
@@ -25,7 +25,7 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
     const yeni = secili ? (azalan ? k.a : `-${k.a}`) : sagaYasli(k) ? `-${k.a}` : k.a;
     return <Link href={`/raporlar/${v.rapor.a}?${istekYaz({ ...istek, sirala: yeni })}`} scroll={false} className="hover:text-zinc-900" title="Sırala">{k.ad}{secili ? (azalan ? " ↓" : " ↑") : ""}</Link>;
   };
-  const toplamHucreleri = (t: Toplamlar, l: readonly Kolon[]) => l.map((k) => <td key={k.a} className={cx(hucre, sayi, eksi(t[k.a]))}>{k.top || k.oran ? degerYaz(t[k.a], k.tur) : ""}</td>);
+  const toplamHucreleri = (t: Toplamlar, l: readonly Kolon[]) => l.map((k) => <td key={k.a} className={cx(hucre, sayi, eksi(t[k.a]))}>{toplamli(k) ? degerYaz(t[k.a], k.tur) : ""}</td>);
 
   const grupAdi = (g: Grup, duzey: number) => {
     const a = istek.gruplar[duzey];
