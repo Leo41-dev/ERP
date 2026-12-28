@@ -51,26 +51,35 @@ async function main() {
     await db.hesapHareketi.create({ data: { ...ortak, hesapId: banka.id, giris: dec(tutar) } });
     await db.hesapHareketi.create({ data: { hesapId: pos.id, tarih: gunOnce(3), cikis: dec(Math.round(tutar * 0.019)), aciklama: "POS komisyonu", kategoriId: await kat("Banka masrafı ve komisyon"), kaydeden: "Demo" } });
   }
-  const masraflar: [number, number, string, string, number][] = [
-    [banka.id, 25, "Kira", "Ekim kirası", 45_000],
-    [banka.id, 12, "Elektrik, su, doğalgaz", "Elektrik faturası", 6_850],
-    [kasa.id, 6, "Kargo ve nakliye", "Parça kargosu", 740],
+  // KDV'li yazılanlar KDV raporunda indirilecek KDV'ye girer
+  const masraflar: [number, number, string, string, number, number?][] = [
+    [banka.id, 25, "Kira", "Dükkân kirası", 45_000, 0.2],
+    [banka.id, 12, "Elektrik, su, doğalgaz", "Elektrik faturası", 6_850, 0.2],
+    [kasa.id, 6, "Kargo ve nakliye", "Parça kargosu", 740, 0.2],
     [banka.id, 2, "Personel", "Maaş ödemeleri", 98_000],
   ];
-  for (const [hesapId, g, k, aciklama, tutar] of masraflar) {
-    await db.hesapHareketi.create({ data: { hesapId, tarih: gunOnce(g), cikis: dec(tutar), aciklama, kategoriId: await kat(k), kaydeden: "Demo" } });
+  for (const [hesapId, g, k, aciklama, tutar, kdv] of masraflar) {
+    await db.hesapHareketi.create({ data: { hesapId, tarih: gunOnce(g), cikis: dec(tutar), aciklama, kategoriId: await kat(k), kaydeden: "Demo", ...(kdv ? { kdvOrani: dec(kdv), kdvTutar: dec(Math.round((tutar * kdv * 100) / (1 + kdv)) / 100) } : {}) } });
   }
   // tedarikçiye verilmiş, ödenmeyi bekleyen örnek çekler
   const tedarikci = await db.cari.findFirst({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] } }, orderBy: { id: "asc" } });
   const cek = await db.odemeTanimi.findFirst({ where: { tur: "CEK", aktif: true } });
   if (tedarikci && cek) {
     if (!(await db.cariHareket.count({ where: { acilisCariId: tedarikci.id } }))) await db.cariHareket.create({ data: { cariId: tedarikci.id, acilisCariId: tedarikci.id, tarih: acilisTarihi, alacak: dec(120_000), aciklama: "Açılış bakiyesi" } });
+    const odeme = await db.hesapHareketi.create({ data: { belgeSeriNo: "DEMO-TDY-1", hesapId: banka.id, tarih: gunOnce(10), cikis: dec(25_000), aciklama: "Alış faturasına mahsuben", cariId: tedarikci.id, kaydeden: "Demo" } });
+    await db.cariHareket.create({ data: { cariId: tedarikci.id, tarih: odeme.tarih, borc: odeme.cikis, aciklama: `Hesaptan ödeme (${banka.ad}): ${odeme.aciklama}`, hesapHareketiId: odeme.id } });
     for (const [i, gun] of [[1, 2], [2, 32], [3, 62]]) {
       const vade = new Date(new Date(Date.now() + gun * 86_400_000).toISOString().slice(0, 10));
       const e = await db.verilenEvrak.create({ data: { belgeNo: "DEMO-CEK-1", cariId: tedarikci.id, tarih: gunOnce(5), yontem: "CEK", tanimId: cek.id, tutar: dec(15_000), vade, evrakNo: `000${i}`, hesapId: banka.id, kaydeden: "Demo" } });
       await db.cariHareket.create({ data: { cariId: tedarikci.id, tarih: e.tarih, borc: e.tutar, aciklama: `${cek.ad} ${e.evrakNo} verildi`, verilenEvrakId: e.id } });
     }
   }
+  // hazır verideki eksikler: açıklamasız tahsilat satırları ve vergisi ayrılmamış teklif toplamları (fiyatlar vergiler dahil)
+  await db.$executeRaw`UPDATE "CariHareket" h SET aciklama = 'Tahsilat' || coalesce(' (satış ' || s."formNo" || ')', '') FROM "Tahsilat" t LEFT JOIN "Satis" s ON s.id = t."satisId" WHERE t.id = h."tahsilatId" AND h.aciklama IS NULL`;
+  await db.$executeRaw`
+    UPDATE "Teklif" t SET "araToplam" = x.matrah, "otvToplam" = x.otv, "kdvToplam" = t."genelToplam" - x.matrah - x.otv
+    FROM (SELECT "teklifId", round(sum(tutar / (1 + "otvOrani") / (1 + "kdvOrani")), 2) AS matrah, round(sum(tutar / (1 + "otvOrani") / (1 + "kdvOrani") * "otvOrani"), 2) AS otv FROM "TeklifKalemi" GROUP BY 1) x
+    WHERE x."teklifId" = t.id AND t."otvToplam" = 0 AND t."kdvToplam" = 0`;
   // ödemesi kalan satışlara vade: üçte biri vadesiz kalır, kalanların bir bölümünün vadesi geçmiştir
   await db.$executeRaw`
     UPDATE "Satis" s SET vade = (s.tarih + make_interval(days => 15 + (s.id % 5) * 15))::date

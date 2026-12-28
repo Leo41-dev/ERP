@@ -26,7 +26,7 @@ export default async function AlisIadeleri({ searchParams }: { searchParams: Pro
       <SayfaBaslik baslik="Alış iadeleri" aciklama="Tedarikçiye yapılan iadeler. Yeni iade, ilgili stok girişinin ekranından yapılır." sag={<Link href="/stok/giris" className="text-sm text-zinc-600 hover:underline">Stok girişleri</Link>} />
       <SuzgecFormu yol="/stok/alis-iade" p={p} suz={["q"]} tarih="İade tarihi"><Girdi name="q" defaultValue={q} placeholder="İade no, tedarikçi ya da fatura no" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
       <ListeOzeti d={d} birim="iade" toplamlar={[`Toplam ${tl(toplam._sum.genelToplam ?? 0)} (iptaller hariç)`]} />
-      <Tablo basliklar={["No", "Tarih", "Tedarikçi", "Alış faturası", "İade faturası", "Neden", "Tutar (KDV dahil)", "Durum"]} bos={!liste.length}>
+      <Tablo sagaYasli={["Tutar (KDV dahil)"]} basliklar={["No", "Tarih", "Tedarikçi", "Alış faturası", "İade faturası", "Neden", "Tutar (KDV dahil)", "Durum"]} bos={!liste.length}>
         {liste.map((x) => (
           <tr key={x.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/stok/alis-iade/${x.id}`} className="font-medium hover:underline">{x.belgeNo}</Link></Hucre>

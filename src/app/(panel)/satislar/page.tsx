@@ -97,7 +97,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Parça / hizmet</Etiket> : s.tur === "SERVIS" ? <Etiket renk="sari">Servis</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
-            <Hucre>{s.cari.unvan}</Hucre>
+            <Hucre className="max-w-64 truncate" baslik={s.cari.unvan}>{s.cari.unvan}</Hucre>
             <Hucre className="max-w-72 truncate">{s.kalemler.map((x) => (x.arac ? `${x.aciklama} ${x.arac.sase}` : x.aciklama)).join(", ")}</Hucre>
             {tutar && <Hucre>{tl(s.genelToplam)}</Hucre>}
             <Hucre><Etiket renk={SATIS_DURUM_RENK[s.durum]}>{satisDurumAd(s)}</Etiket></Hucre>

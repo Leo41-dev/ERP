@@ -90,7 +90,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
           const b = bakiyeler?.get(c.id) ?? { borc: 0, alacak: 0, bakiye: 0 };
           return (
             <tr key={c.id} className="hover:bg-zinc-50">
-              <Hucre><Link href={`/musteriler/${c.id}`} className="font-medium hover:underline">{c.unvan}</Link></Hucre>
+              <Hucre className="max-w-80 truncate" baslik={c.unvan}><Link href={`/musteriler/${c.id}`} className="font-medium hover:underline">{c.unvan}</Link></Hucre>
               <Hucre>{c.tckn ?? c.vkn ?? "-"}</Hucre>
               <Hucre>{telefonGoster(c.telefon)}</Hucre>
               <Hucre>{[c.il, c.ilce].filter(Boolean).join(" / ") || "-"}</Hucre>

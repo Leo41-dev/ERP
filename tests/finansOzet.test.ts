@@ -45,7 +45,7 @@ describe("mutabakat mektubu ve bordro", () => {
   it("bakiyeyi karşı tarafın yönünden yazar, bilinmeyen alana dokunmaz", () => {
     expect(mektupMetni(SABLON, { cari: "A$& LTD", tarih: "28.12.2026", bakiye: 1500 })).toMatch(/^A\$& LTD: 28\.12\.2026 itibarıyla .*1\.500,00.* borç bakiyesi\. \{BASKA\}$/);
     expect(mektupMetni(SABLON, { cari: "B", tarih: "x", bakiye: -10 })).toContain("alacak bakiyesi");
-    expect(mektupMetni(SABLON, { cari: "B", tarih: "x", bakiye: 0.001 })).toContain("0,00 ₺ bakiye.");
+    expect(mektupMetni(SABLON, { cari: "B", tarih: "x", bakiye: 0.001 })).toContain("₺0,00 bakiye.");
   });
   it("ortalama vade tutarla ağırlıklıdır, vadesi eksikse yazılmaz", () => {
     expect(ortalamaVade([{ vade: g("2027-01-01"), tutar: 100 }, { vade: g("2027-01-11"), tutar: 300 }])).toEqual(g("2027-01-09"));

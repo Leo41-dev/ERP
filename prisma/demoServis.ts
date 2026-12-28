@@ -8,6 +8,9 @@ import { stokHareketYaz } from "../src/lib/stok";
 
 const db = new PrismaClient();
 const dec = (n: number) => new Prisma.Decimal(n);
+// fişlerde görünen örnek imza (elle atılmış gibi duran bir çizgi, kimsenin imzası değil)
+const IMZA = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAUAAAABaAQAAAADh0bJOAAACm0lEQVR42u2WPW7cMBCFKTCAmgBMmY4+SBCdJRcxtdhiS19JCxe+BoVcgCULgszMG8qivFrLZYrdQj+7n8mZN2+GVuWLH/UAH+AD/AQMwxfB6RBM8sV4CI7K0jWrIzApZXBzd8BzffUq9nSL90Cv+rqzKfwU1B15lJIlMr1eGOz2QYoMoZWgS3njHfQ+SHF5rDEZASezDwZb8xydgKPdB72T3zIv+7boHc0NOPGqBiEIiOV9dwNeOSEtMLLuRDP3ETzXJ1iBwIyk/abgAC/Y35WR77R9gvxzsM26K+it7GigAoPJwCXdCr5ATIOFMv3qsafPvRTNbMHcQ49sFzcGx7FrKtsWLBr+TwSqBjTkELsFT6x7iUNJ3wBG+0pX3qDbgtNUBIzfASYzS25wZwNKJYIr/tcgQVcQFmhAFLB4+v5ZlNazyMp/zODfBTQC5i4LOM5NkxA4VzBZqXvSWVw2/eEUV9C7S7PimaxRQQR9XcEwCBgQoyZrZHFi1BLzAkYroO/FE5Sj9CQ7D4lUMJlXCemMUrPNa/N2ousC5l7AK/xrWSVJNbPQ0a5+1AKeZ9SN7Ibe4C62vN8KnmY8XgAObB1UvcSfPe+3gpOAfeDYn1VZnOt/d5DhHQxPiMgw6KGJSDo6LvJpBeMPgBagx9jr5MIv0wrKlMg2curibrYu6crL+7W5IENJQ6TbJONt6pAzT7fQdCGsX0GJPSiZhDRoquIAMZOSS+59jmXitMw/MVWdPfwcBaylDTJaKfzcgMhUwI+f0bQgDBZd3AG9Kg2IERHLHkjt34CYXvsg6dWAYjwX9k7FuAHH++D2nGFRovPHINczDddjkOdYst0xyI2RlT4GuTHycnB+BqLjd46r2/PaNDPh8b/ZA/z/wX9qgOErU4F6dQAAAABJRU5ErkJggg==", "base64");
+const SORUMLULUK = "Ürününüz kabul tarihinden itibaren en geç yasal azami tamir süresi içinde onarılarak teslim edilir. Garanti süresi içindeki onarımlarda işçilik ve parça ücreti alınmaz. Garanti dışı işlemlerde ücret, onayınız alınmadan işleme başlanmaz.";
 const gunOnce = (g: number, saat = 10) => { const d = new Date(Date.now() - g * 86_400_000); d.setUTCHours(saat - 3, 0, 0, 0); return d; };
 
 type Ornek = {
@@ -35,10 +38,33 @@ const ORNEKLER: Ornek[] = [
   { gun: 0, durum: "KABUL", arac: 20, cihaz: "ATV", sayac: 1200, sikayet: "Vinç montajı ve periyodik bakım." },
 ];
 
+/** Parası ödenmiş ilk servis satışından fazla gelen filtre geri alınır; ödemesi aynı yöntemle geri verilir */
+async function parcaIadesi() {
+  const s = await db.satis.findFirst({
+    where: { tur: "SERVIS", tahsilatlar: { some: { hesapId: { not: null } } }, kalemler: { some: { urun: { kod: "YP-00005" } } } }, orderBy: { id: "asc" },
+    include: { kalemler: { where: { urun: { kod: "YP-00005" } }, take: 1 }, tahsilatlar: { take: 1 } },
+  });
+  const kalem = s?.kalemler[0], tahsilat = s?.tahsilatlar[0];
+  if (!s || !kalem || !tahsilat) return;
+  const tarih = gunOnce(2, 15), tutar = Number(kalem.tutar), ortak = { cariId: s.cariId, tarih, satisId: s.id };
+  await db.$transaction(async (tx) => {
+    const iade = await tx.iade.create({ data: { satisId: s.id, tarih, tutar: dec(tutar), otvToplam: dec(0), kdvToplam: dec(Math.round((tutar - tutar / (1 + Number(kalem.kdvOrani))) * 100) / 100), neden: "Müşteri kendi filtresini taktırdı", kaydeden: "Demo", kalemler: { create: { satisKalemiId: kalem.id, miktar: kalem.miktar, tutar: dec(tutar) } } } });
+    const geri = await tx.geriOdeme.create({ data: { iadeId: iade.id, yontem: tahsilat.yontem, tanimId: tahsilat.tanimId, tutar: dec(tutar), hesapId: tahsilat.hesapId } });
+    await tx.cariHareket.create({ data: { ...ortak, alacak: dec(tutar), aciklama: `İade ${iade.iadeNo} (satış ${s.formNo})`, iadeId: iade.id } });
+    await tx.cariHareket.create({ data: { ...ortak, borc: dec(tutar), aciklama: `İade ödemesi ${iade.iadeNo} (satış ${s.formNo})`, iadeId: iade.id, geriOdemeId: geri.id } });
+    await tx.hesapHareketi.create({ data: { hesapId: tahsilat.hesapId!, tarih, cikis: dec(tutar), cariId: s.cariId, geriOdemeId: geri.id, kaynak: "GERI_ODEME", aciklama: `İade ödemesi ${iade.iadeNo}, satış ${s.formNo}`, kaydeden: "Demo" } });
+    const cikis = await tx.stokHareketi.findFirst({ where: { urunId: kalem.urunId!, tur: "SERVIS" }, orderBy: { id: "asc" }, select: { birimMaliyet: true } });
+    await stokHareketYaz(tx, { urunId: kalem.urunId!, tur: "IADE", miktar: Number(kalem.miktar), birimMaliyet: cikis?.birimMaliyet ? Number(cikis.birimMaliyet) : null, satisId: s.id, satisKalemiId: kalem.id, iadeId: iade.id, tarih, kaydeden: "Demo" });
+  });
+}
+
 async function main() {
   if (await db.servisKaydi.count()) return console.log("Servis kaydı var, örnek servis verisi eklenmedi.");
   const teknisyen = (await db.kullanici.findUnique({ where: { kullaniciAdi: "mehmet" } }))
     ?? await db.kullanici.create({ data: { kullaniciAdi: "mehmet", adSoyad: "Mehmet Usta", rol: "SERVIS", sifreOzet: await sifreOzetle("servis12345") } });
+  // öbür rollerin ekranını görmek isteyen için; giriş ekranında yazar
+  for (const [kullaniciAdi, adSoyad, rol, sifre] of [["zeynep", "Zeynep Muhasebe", "MUHASEBE", "muhasebe12345"], ["deniz", "Deniz Depo", "DEPO", "depo12345"]] as const)
+    if (!(await db.kullanici.findUnique({ where: { kullaniciAdi } }))) await db.kullanici.create({ data: { kullaniciAdi, adSoyad, rol, sifreOzet: await sifreOzetle(sifre) } });
   const kabulEden = (await db.kullanici.findFirst({ where: { rol: "SATIS" }, orderBy: { id: "asc" } })) ?? teknisyen;
   const firma = await db.firma.findFirst({ where: { varsayilan: true } });
   if (firma && !firma.telefon) await db.firma.update({ where: { id: firma.id }, data: { telefon: "0262 000 00 00" } });
@@ -75,6 +101,11 @@ async function main() {
       },
     });
     n++;
+    const imzala = async (teslim: boolean, zaman: Date) => {
+      const { unvan } = await db.cari.findUniqueOrThrow({ where: { id: cariId } });
+      await db.servisImza.create({ data: { servisId: s.id, teslim, adSoyad: unvan, imza: IMZA, metin: SORUMLULUK, alan: kabulEden.adSoyad, zaman } });
+    };
+    if (o.odeme || o.durum === "HAZIR") await imzala(false, kabul);
     // kalemler: stok kartından ya da serbest; parça stoktan düşer
     const eklenen: { aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; urunId: number | null; garanti: boolean }[] = [];
     for (const k of o.kalemler ?? []) {
@@ -137,7 +168,9 @@ async function main() {
       data: { durum: "TESLIM", hazirTarihi: new Date(zaman), teslimTarihi: teslim, teslimAlan: (await db.cari.findUniqueOrThrow({ where: { id: cariId } })).unvan, satisId, ...(o.bakimGun ? { sonrakiBakimTarihi: new Date(new Date(Date.now() + o.bakimGun * 86_400_000).toISOString().slice(0, 10)), sonrakiBakimSayac: (o.sayac ?? 0) + 1000 } : {}) },
     });
     await db.servisGecmisi.create({ data: { servisId: s.id, zaman: teslim, durum: "TESLIM", aciklama: "Teslim edildi", kullanici: kabulEden.adSoyad } });
+    if (o.odeme) await imzala(true, teslim);
   }
+  await parcaIadesi();
   // randevular: bugün, yarın ve önceki günler; saatler Türkiye saatiyle
   const randevu = (gun: number, saat: string, r: { ad: string; tel: string; cihaz: string; marka: string; model: string; konu: string; teknisyen?: boolean; durum?: "GELMEDI" }) => ({
     tarih: new Date(`${new Date(Date.now() + 3 * 3_600_000 + gun * 86_400_000).toISOString().slice(0, 10)}T${saat}:00+03:00`), musteriAd: r.ad, telefon: r.tel, cihaz: r.cihaz, marka: r.marka, model: r.model, konu: r.konu,
@@ -149,7 +182,7 @@ async function main() {
     randevu(1, "10:00", { ad: "HAKAN ŞEN", tel: "5419990011", cihaz: "UTV", marka: "POLARIS", model: "RZR 1000", konu: "Varyatör kayışı değişimi", teknisyen: true }),
     randevu(1, "14:00", { ad: "GİZEM ARSLAN", tel: "5073334455", cihaz: "ATV", marka: "CFMOTO", model: "CFORCE 625", konu: "1.000 km bakımı" }),
   ] });
-  console.log(`Örnek servis verisi: ${n} kayıt, teknisyen girişi mehmet / servis12345.`);
+  console.log(`Örnek servis verisi: ${n} kayıt, girişler mehmet / servis12345, zeynep / muhasebe12345, deniz / depo12345.`);
 }
 
 main().finally(() => db.$disconnect());

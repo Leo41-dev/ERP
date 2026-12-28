@@ -15,7 +15,8 @@ export function GirisFormu({ ad, deneme }: { ad: string; deneme: boolean }) {
         {deneme && (
           <div className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-950">
             <p className="font-semibold">Deneme programı, örnek veriler</p>
-            <p>Yönetici olarak hazır dolu, <b>Giriş yap</b>&apos;a basın. Servis teknisyeninin ne gördüğüne bakmak için: mehmet / servis12345</p>
+            <p>Yönetici olarak hazır dolu, <b>Giriş yap</b>&apos;a basın. Başkalarının ne gördüğüne bakmak için:</p>
+            <p>ali / satis12345 (satış)<br />mehmet / servis12345 (servis)<br />zeynep / muhasebe12345 (muhasebe)<br />deniz / depo12345 (depo)</p>
           </div>
         )}
         <HataKutusu mesaj={durum?.hata} />

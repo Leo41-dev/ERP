@@ -27,7 +27,7 @@ export function tarih(d: Date | null | undefined): string {
 export const saat = (d: Date) => d.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
 
 export function tarihSaat(d: Date | null | undefined): string {
-  return d ? d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }) : "-";
+  return d ? `${tarih(d)} ${saat(d)}` : "-";
 }
 
 /** Belge zamanı: geçmiş güne girilen işlem saatsizdir (tam 12:00 UTC yazılır, lib/satis/vade.ts), yalnız günü gösterilir */
@@ -36,6 +36,9 @@ export const islemZamani = (d: Date) => (d.getTime() % 86_400_000 === 43_200_000
 export function telefonGoster(t: string | null | undefined): string {
   return t && t.length === 10 ? `0${t.slice(0, 3)} ${t.slice(3, 6)} ${t.slice(6, 8)} ${t.slice(8)}` : (t ?? "-");
 }
+
+/** Müşterinin kimlik numarası ve telefonu tek satırda; olmayanın yeri boş bırakılmaz */
+export const kimlikTelefon = (c: { tckn: string | null; vkn: string | null; telefon: string | null }) => [c.tckn ?? c.vkn, c.telefon && telefonGoster(c.telefon)].filter(Boolean).join(" · ") || "-";
 
 export const ROL_AD: Record<string, string> = { YONETICI: "Yönetici", SATIS: "Satış", DEPO: "Depo", SERVIS: "Servis", MUHASEBE: "Muhasebe" };
 export const KONDISYON_AD: Record<string, string> = { SIFIR: "Sıfır", IKINCI_EL: "2. el", KONSINYE: "Konsinye" };

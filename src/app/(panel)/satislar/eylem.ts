@@ -19,9 +19,9 @@ import { tamamla, type Bitti } from "@/lib/pencere";
 import { islemTarihi, vadeOku } from "@/lib/satis/vade";
 import { LimitHatasi, limitDenetle } from "@/lib/satis/risk";
 import { satisRiski } from "@/lib/satis/riskHesap";
-import { tarih as tarihYaz } from "@/lib/bicim";
+import { tarih as tarihYaz, tl } from "@/lib/bicim";
 import { servisTeslimiGeriAl } from "@/lib/servis";
-import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
+import { satisStoguGeriAl, stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
@@ -109,7 +109,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   const { fark } = odemeFarki(h.tahsilEdilecek, v.odemeler);
   if (fark > 0.005 && !musteri.veri) return { hatalar: { odemeler: "Perakende satışta ödemenin tamamı girilmeli. Borca yazmak için müşteri seçin ya da telefonunu girin." } };
   if (Math.abs(fark) >= (v.aracli ? 0.5 : 0.01) && !onay.onayIste) {
-    const tutar = `${Math.abs(fark).toLocaleString("tr-TR")} ₺`;
+    const tutar = tl(Math.abs(fark));
     return { uyari: `${!v.odemeler.length ? `Ödeme girilmedi; ${tutar} müşterinin borcuna yazılacak.${vade.vade ? ` Vade ${tarihYaz(vade.vade)}.` : ""}` : fark > 0 ? `Ödemeler toplamdan ${tutar} eksik; kalan müşterinin borcuna yazılacak.${vade.vade ? ` Vade ${tarihYaz(vade.vade)}.` : ""}` : `Ödemeler toplamdan ${tutar} fazla.`} Yine de kaydetmek için tekrar Kaydet'e basın.`, onayIste: true, eksiOnay: onay.eksiOnay };
   }
   // yetmeyen stok yalnızca yetkilinin onayıyla eksiye düşer
@@ -117,16 +117,21 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
     v.kalemler.flatMap((x) => (x.urunId ? [{ urunId: x.urunId, miktar: x.miktar }] : [])),
     urunler.map((u) => ({ id: u.id, ad: u.ad, miktar: Number(u.miktar), birim: u.birim, hizmet: u.tur === "HIZMET" })),
   );
-  if (yetmeyen.length) {
-    const liste = yetmeyen.map((x) => `${x.ad}: istenen ${x.istenen.toLocaleString("tr-TR")}, stokta ${x.mevcut.toLocaleString("tr-TR")} ${x.birim}`).join("\n");
+  const stokYanit = (liste: string): SatisDurum | null => {
     if (!yetkiVar(k, "stok.eksi")) return { genel: `Stok yetersiz:\n${liste}\nÖnce stok girişi yapılmalı ya da yetkili birinin onaylaması gerekir.` };
     if (!onay.eksiOnay) return { eksiUyari: `Stok yetersiz:\n${liste}\nOnaylarsanız bu ürünler eksi stoğa düşer. Onaylamak için tekrar Kaydet'e basın.`, eksiOnay: true, onayIste: onay.onayIste };
+    return null;
+  };
+  if (yetmeyen.length) {
+    const yanit = stokYanit(yetmeyen.map((x) => `${x.ad}: istenen ${x.istenen.toLocaleString("tr-TR")}, stokta ${x.mevcut.toLocaleString("tr-TR")} ${x.birim}`).join("\n"));
+    if (yanit) return yanit;
   }
 
   let id: number;
   try {
-    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, fisli: fisSecimi(form), islem, vade: fark > 0.005 ? vade.vade : null, limitOnay: String(form.get("limitOnay") ?? "") });
+    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, fisli: fisSecimi(form), islem, vade: fark > 0.005 ? vade.vade : null, limitOnay: String(form.get("limitOnay") ?? ""), eksiyeDusme: !(onay.eksiOnay && yetkiVar(k, "stok.eksi")) });
   } catch (e) {
+    if (e instanceof StokYetmedi) return stokYanit(e.message) ?? { genel: `Stok yetersiz:\n${e.message}` };
     if (e instanceof FisHatasi) return { genel: `Satış kaydedilmedi: bu satışa fatura şart. ${e.message} Yeniden kaydedin.`, fisEngel: e.message };
     if (e instanceof LimitHatasi) return e.onay ? { uyari: `${e.message} Onaylamak için tekrar Kaydet'e basın.`, limitOnay: e.onay, ...onay } : { genel: e.message };
     if (e instanceof SatisHatasi) return { genel: e.message };
@@ -140,7 +145,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
 type Kayit = {
   v: SatisVeri; h: ReturnType<typeof kalemHesapla<SatisKalemVeri & KalemGirdisi>>; urunler: { id: number; tur: string }[];
   musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null; fisli: boolean;
-  islem: { tarih: Date; gecmis: boolean }; vade: Date | null; limitOnay: string;
+  islem: { tarih: Date; gecmis: boolean }; vade: Date | null; limitOnay: string; eksiyeDusme: boolean;
 };
 
 /** Seçilen müşteri, yoksa kimlik no, o da yoksa telefonu ve adı tutan müşteri; bulunamazsa yeni kart (aynı telefonu aileden biri de kullanabilir). Dolu bilgilerin üzerine yazılmaz, yalnız boşlar tamamlanır. */
@@ -158,7 +163,7 @@ async function satisCarisi(tx: Prisma.TransactionClient, { veri: m }: SatisMuste
   return c.id;
 }
 
-async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId, fisli, islem, vade, limitOnay }: Kayit) {
+async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId, fisli, islem, vade, limitOnay, eksiyeDusme }: Kayit) {
   const gunu = gun(gunTr(islem.tarih));
   const [{ otomatik }, sinir] = await Promise.all([akisAyarlari(), fisSiniri()]);
   return db.$transaction(async (tx) => {
@@ -211,9 +216,10 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       include: { kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, miktar: true } } },
     });
     const no = String(s.belgeNo ?? s.formNo);
-    for (const x of s.kalemler) {
+    // ürünler hep aynı sırayla kilitlenir; aynı parçaları satan iki kişi birbirini beklerken kilitlenmez
+    for (const x of [...s.kalemler].sort((a, b) => (a.urunId ?? 0) - (b.urunId ?? 0))) {
       const u = urunler.find((y) => y.id === x.urunId);
-      if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, tarih: s.tarih, kaydeden: k.adSoyad });
+      if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, tarih: s.tarih, kaydeden: k.adSoyad, eksiyeDusme });
     }
     await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(h.tahsilEdilecek), aciklama: `Satış ${no}`, satisId: s.id } });
     if (teklifId) {

@@ -83,7 +83,7 @@ export function KabulFormu({ randevu, fotoSinir, sorumluluk, ucret, cihazlar, te
           <Alan etiket="Şase / seri no"><Girdi {...alan("seriNo")} className="font-mono" /></Alan>
           <Alan etiket="Plaka"><Girdi {...alan("plaka")} /></Alan>
           <div className="grid grid-cols-[1fr_6rem] gap-2">
-            <Alan etiket="Kilometre / çalışma saati" hata={h.sayac}><Girdi name="sayac" inputMode="numeric" /></Alan>
+            <Alan etiket="Km / saat" hata={h.sayac}><Girdi name="sayac" inputMode="numeric" /></Alan>
             <Alan etiket="Birim"><Secim name="sayacBirim"><option value="km">km</option><option value="saat">saat</option></Secim></Alan>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { tl } from "../bicim";
 import { sayi } from "../normalize";
 
 /**
@@ -17,7 +18,7 @@ export const fisSiniriOku = (deger: string) => sayi(deger) || null;
 export function fisEngeli(s: { aracli: boolean; vkn: string | null | undefined; tutar: number; sinir: number | null }): string | null {
   if (s.aracli) return "Araç satışına fatura kesilir.";
   if (s.vkn) return "VKN'li müşteriye (vergi mükellefi) fatura kesilir.";
-  if (s.sinir !== null && s.tutar > s.sinir) return `${s.sinir.toLocaleString("tr-TR")} ₺ üzerindeki satışa fatura kesilir.`;
+  if (s.sinir !== null && s.tutar > s.sinir) return `${tl(s.sinir)} üzerindeki satışa fatura kesilir.`;
   return null;
 }
 

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
+import { tarih, tarihSaat, kimlikTelefon, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
@@ -44,7 +44,7 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
           </tr>
           <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>İADE BELGESİ{x.iptalZamani ? " (İPTAL)" : ""}</th></tr>
           <tr><td className={etiket}>MÜŞTERİ</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
-          <tr><td className={etiket}>TCKN / VKN</td><td className={kenar} colSpan={2}>{c.tckn ?? c.vkn ?? "-"}{c.telefon ? ` · ${telefonGoster(c.telefon)}` : ""}</td></tr>
+          <tr><td className={etiket}>TCKN / VKN</td><td className={kenar} colSpan={2}>{kimlikTelefon(c)}</td></tr>
           <tr><td className={etiket}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {belgeNoGoster(s.belgeNo, s.formNo)} · {tarih(s.tarih)}{s.faturaNo ? ` · fatura ${s.faturaNo}` : s.fisTarihi ? ` · KDV'li fiş, ${tarih(s.fisTarihi)}` : ""}</td></tr>
           {x.faturaNo && <tr><td className={etiket}>İADE FATURASI</td><td className={kenar} colSpan={2}>{x.faturaNo}</td></tr>}
           <tr><td className={etiket}>İADE NEDENİ</td><td className={kenar} colSpan={2}>{x.neden}</td></tr>

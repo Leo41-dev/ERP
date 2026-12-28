@@ -129,7 +129,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
           <tr key={s.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
-            <Hucre>{s.kalemler.map((k) => (k.arac ? `${k.aciklama} (${k.arac.sase})` : k.aciklama)).join(", ")}</Hucre>
+            <Hucre className="max-w-96 truncate">{s.kalemler.map((k) => (k.arac ? `${k.aciklama} (${k.arac.sase})` : k.aciklama)).join(", ")}</Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>
             <Hucre><Etiket renk={s.durum === "IPTAL" ? "kirmizi" : s.durum === "FATURALANDI" ? "yesil" : "sari"}>{satisDurumAd(s)}</Etiket></Hucre>
             <Hucre>{s.satici?.adSoyad ?? "-"}</Hucre>

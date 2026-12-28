@@ -50,7 +50,7 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
       <div className="mb-3 flex gap-2">{sekme("alacagimiz", "Bize borçlular", alacak.length)}{sekme("borcumuz", "Borçlu olduklarımız", borc.length)}</div>
       <SuzgecFormu yol="/tahsilat/cariler" p={p} suz={["q"]} koru={["yon"]} className="mb-3 max-w-xl"><Girdi name="q" defaultValue={q} placeholder="Cari adı" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
       <ListeOzeti d={d} birim="cari" toplamlar={[`Toplam ${tl(suzulen.reduce((t, s) => t + Math.abs(s.bakiye), 0))}`]} />
-      <Tablo basliklar={["Cari", "Telefon", "Son hareket", "Bakiye", ""]} bos={!gosterilen.length}>
+      <Tablo sagaYasli={["Bakiye"]} basliklar={["Cari", "Telefon", "Son hareket", "Bakiye", ""]} bos={!gosterilen.length}>
         {gosterilen.map((s) => (
           <tr key={s.id}>
             <Hucre><Link href={`/musteriler/${s.id}`} className="font-medium hover:underline">{s.unvan}</Link></Hucre>

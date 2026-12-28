@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
+import { BelgeLogosu } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
+import { belgeKimligi } from "@/lib/belgeKimligi";
 import { tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { dokumAl } from "@/lib/kisiselDokum";
@@ -25,7 +27,7 @@ export default async function KisiselVeriDokumu({ params }: { params: Promise<{ 
       </div>
       <header className="mb-3 flex items-end justify-between gap-4 border-b-2 border-zinc-800 pb-2">
         <div><p>{ayar["belge.baslik"]}</p><h1 className="text-[15px] font-bold">Kişisel veri dökümü</h1><p className="text-[12px]">{d.unvan}</p></div>
-        <p className="whitespace-nowrap text-right">{tarih(new Date())}</p>
+        <div className="flex shrink-0 items-end gap-4"><p className="whitespace-nowrap">{tarih(new Date())}</p><BelgeLogosu kimlik={await belgeKimligi(null)} className="max-h-[14mm] max-w-[45mm]" /></div>
       </header>
       <p className="mb-3">6698 sayılı Kişisel Verilerin Korunması Kanunu&apos;nun 11. maddesi kapsamında, hakkınızda kayıtlı kişisel veriler aşağıdadır. Bilgilerinizde yanlışlık varsa düzeltilmesini, saklama nedeni kalmayanların silinmesini isteyebilirsiniz.{f && ` Veri sorumlusu: ${[f.unvan, f.adres, f.telefon, f.eposta].filter(Boolean).join(", ")}.`}</p>
       {d.bolumler.map((b) => (
