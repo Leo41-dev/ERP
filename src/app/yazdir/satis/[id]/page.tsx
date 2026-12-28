@@ -6,6 +6,7 @@ import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 
 export const metadata = { title: "Satış formu" };
@@ -37,13 +38,12 @@ function Tablo({ children }: { children: ReactNode }) {
   return <table className="mb-2 w-full table-fixed border-collapse"><tbody>{children}</tbody></table>;
 }
 
-function UstBilgi({ baslik, firma, belgeBaslik, formNo, tarihMetni }: { baslik: string; firma: { unvan: string; adres: string | null; vergiDairesi: string | null; vkn: string } | null; belgeBaslik: string; formNo: number | string; tarihMetni: string }) {
+function UstBilgi({ firmaId, belgeBaslik, formNo, tarihMetni }: { firmaId: number | null; belgeBaslik: string; formNo: number | string; tarihMetni: string }) {
   return (
     <Tablo>
       <tr>
         <td className={`${kenar} px-2 py-2`} colSpan={3}>
-          <p className="text-[15px] font-bold">{baslik}</p>
-          {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+          <BelgeKimligi firmaId={firmaId} />
         </td>
         <td className={`${kenar} px-2 py-1 text-[11px]`}>
           <p><b>Form No:</b> {formNo}</p>
@@ -81,7 +81,6 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
     ? await db.satis.findUnique({
         where: { id },
         include: {
-          firma: true,
           cari: true,
           satici: true,
           kalemler: { orderBy: { id: "asc" }, include: { arac: { include: { model: { include: { marka: true } } } } } },
@@ -91,8 +90,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
       })
     : null;
   if (!s || (tutar ? kendiDisi(k, s.saticiId) : s.tur !== "ARAC")) notFound();
-  const [firma, maddeler, ayar] = await Promise.all([
-    s.firma ? Promise.resolve(s.firma) : db.firma.findFirst({ where: { varsayilan: true } }),
+  const [maddeler, ayar] = await Promise.all([
     db.kontrolMaddesi.findMany({ where: { aktif: true }, orderBy: { sira: "asc" } }),
     belgeAyarlari(),
   ]);
@@ -107,7 +105,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
   const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar), 0) >= 0.01;
   const satisFormu = secim !== "pdi";
   const pdi = secim !== "satis";
-  const ust = { baslik: ayar["belge.baslik"], firma, formNo: s.belgeNo ?? s.formNo, tarihMetni: tarih(s.tarih) };
+  const ust = { firmaId: s.firmaId, formNo: s.belgeNo ?? s.formNo, tarihMetni: tarih(s.tarih) };
   const sekme = (deger: string | undefined, ad: string) => (
     <Link href={deger ? `?belge=${deger}` : "?"} className={`rounded px-2 py-1 ${secim === deger ? "bg-zinc-900 text-white" : "border border-zinc-300"}`}>{ad}</Link>
   );
