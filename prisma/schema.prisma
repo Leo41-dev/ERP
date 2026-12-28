@@ -105,6 +105,7 @@ enum FiyatTipi {
 enum SayimDurum {
   ACIK
   KAPALI
+  IPTAL // vazgeçildi: sayılanlar kayıtta kalır, stok değişmez
 }
 
 /// Mal kabul: sayım sürerken stok değişmez, tamamlanınca kabul edilen miktar stoğa girer
@@ -794,15 +795,19 @@ model UrunEsleme {
 }
 
 model Sayim {
-  id         Int            @id @default(autoincrement())
-  sayimNo    Int            @unique @default(autoincrement())
-  aciklama   String
-  durum      SayimDurum     @default(ACIK)
-  baslangic  DateTime       @default(now())
-  kapanis    DateTime?
-  kaydeden   String
-  satirlar   SayimSatiri[]
-  hareketler StokHareketi[]
+  id          Int            @id @default(autoincrement())
+  sayimNo     Int            @unique @default(autoincrement())
+  aciklama    String
+  durum       SayimDurum     @default(ACIK)
+  baslangic   DateTime       @default(now())
+  kapanis     DateTime?
+  kaydeden    String
+  satirlar    SayimSatiri[]
+  hareketler  StokHareketi[]
+  kapatan     String?
+  iptalNedeni String?
+  iptalEden   String?
+  iptalZamani DateTime?
 }
 
 model SayimSatiri {
@@ -851,10 +856,13 @@ model Arac {
   kalemler     SatisKalemi[]
   garanti      Garanti?
   servisler    ServisKaydi[]
+  yuklemeId    Int?
+  yukleme      TopluYukleme?    @relation(fields: [yuklemeId], references: [id], onDelete: SetNull) // Excel'den yüklendiyse
   alisKalemi   AracAlisKalemi? // boşsa tedarikçi borcu yazılmamıştır (açılış stoğu, eski kayıt)
 
   @@index([durum])
   @@index([plaka])
+  @@index([yuklemeId])
 }
 
 /// Araç alış faturası: tedarikçiye borcumuz. Yalnız borç yazılan girişte açılır; tutarı silinmemiş kalemlerin toplamıdır.
@@ -864,7 +872,7 @@ model AracAlisFaturasi {
   tedarikci      Cari             @relation(fields: [tedarikciId], references: [id])
   faturaNo       String?
   tarih          DateTime         @db.Date
-  kaynak         String           @default("ELLE") // ELLE | XML
+  kaynak         String           @default("ELLE") // ELLE | XML | EXCEL
   kaydeden       String
   olusturma      DateTime         @default(now())
   kalemler       AracAlisKalemi[]
@@ -1762,24 +1770,29 @@ model EBelge {
 enum YuklemeTur {
   URUN
   CARI
+  ARAC
 }
 
 /// Excel'den toplu yükleme; açtığı kayıtlar yuklemeId ile bağlıdır, hiçbiri kullanılmadıysa hepsi birden geri alınır
 model TopluYukleme {
-  id           Int            @id @default(autoincrement())
-  tur          YuklemeTur
-  dosyaAdi     String
-  adet         Int // açılan kayıt sayısı
-  zaman        DateTime       @default(now())
-  kaydedenId   Int
-  kaydeden     String
-  yeniGruplar  Int[] // yüklemenin açtığı tanımlar; geri alınınca kullanılmıyorsa silinir
-  yeniMarkalar Int[]
-  geriAlma     DateTime?
-  geriAlan     String?
-  urunler      Urun[]
-  cariler      Cari[]
-  hareketler   StokHareketi[]
+  id                Int            @id @default(autoincrement())
+  tur               YuklemeTur
+  dosyaAdi          String
+  adet              Int // açılan kayıt sayısı
+  zaman             DateTime       @default(now())
+  kaydedenId        Int
+  kaydeden          String
+  yeniGruplar       Int[] // yüklemenin açtığı tanımlar; geri alınınca kullanılmıyorsa silinir
+  yeniMarkalar      Int[]
+  yeniModeller      Int[] // araç yüklemesinin açtığı model, marka ve tedarikçiler
+  yeniAracMarkalari Int[]
+  yeniTedarikciler  Int[]
+  geriAlma          DateTime?
+  geriAlan          String?
+  urunler           Urun[]
+  cariler           Cari[]
+  araclar           Arac[]
+  hareketler        StokHareketi[]
 }
 
 enum SmsOlay {

@@ -1,0 +1,40 @@
+# Her birleştirme isteğinde ve ana dallara gelen değişiklikte kendiliğinden kontrol. Dağıtım yapmaz, gizli bilgi kullanmaz.
+name: Kontrol
+on:
+  pull_request:
+  push:
+    branches: [main, claude/project-thread-runalk]
+permissions:
+  contents: read
+concurrency:
+  group: kontrol-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: erp, POSTGRES_PASSWORD: erp, POSTGRES_DB: erp } # yalnız bu çalışma için açılan boş veritabanı
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U erp" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://erp:erp@localhost:5432/erp
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm --prefix masaustu ci --omit=dev # yedek ve deneme testleri pg paketini buradan kullanır
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Göçler boş veritabanında uygulanır ve şemayla aynıdır
+        run: |
+          npx prisma migrate deploy
+          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+          npm run db:seed
+      - run: npm run build
