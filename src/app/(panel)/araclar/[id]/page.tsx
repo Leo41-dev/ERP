@@ -27,7 +27,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
           tedarikci: true,
           maliyetler: true,
           transferler: { orderBy: { tarih: "desc" }, include: { eskiKonum: true, yeniKonum: true } },
-          kalemler: { include: { satis: { include: { cari: true, iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } } },
+          kalemler: { include: { satis: { include: { cari: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } } },
           garanti: true,
           alisKalemi: { include: { fatura: { select: { id: true, iptalZamani: true } } } },
         },

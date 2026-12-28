@@ -29,6 +29,7 @@ export const YETKI_GRUPLARI = [
       "satis.gecmis": { ad: "Geçmiş tarihli satış girme", aciklama: "Satış, ödemesi ve stok çıkışı yazılan güne işlenir; ileri tarih girilemez", gerek: ["satis.gor"] },
       "satis.iptal": { ad: "Satış iptal etme", gerek: ["satis.gor"] },
       "satis.iade": { ad: "İade alma", gerek: ["satis.gor"] },
+      "satis.iadeIptal": { ad: "İade iptal etme", aciklama: "Yanlış girilen iadeyi geri alır: stok, müşteri hesabı, kasa ve araç iadeden önceki haline döner", finansal: true, gerek: ["satis.gor", "satis.iade"] },
       "satis.fatura": { ad: "Fatura kesme", aciklama: "Bu yetki yoksa satış kaydedilir, faturasını yetkili kişi keser", finansal: true, gerek: ["satis.gor", "satis.tumu"] },
       "satis.teslim": { ad: "Araç teslim kontrolünü doldurma", aciklama: "Tutarlar satışları görme yetkisi yoksa gizlenir" },
       teklif: { ad: "Teklif hazırlama" },

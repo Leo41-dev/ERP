@@ -7,6 +7,8 @@ import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
+import { KabulHatasi } from "@/lib/malKabul";
+import { satisIadeIptalEt } from "@/lib/satis/iadeIptal";
 import { alinanOdemeler, iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
 import { KALEM_VERGI, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
@@ -24,7 +26,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   const k = await yetkiIste("satis.iade");
   const s = await db.satis.findUnique({
     where: { id: satisId },
-    include: { kalemler: { orderBy: { id: "asc" }, include: { iadeler: true, vergiler: KALEM_VERGI, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
+    include: { kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, vergiler: KALEM_VERGI, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
   });
   if (!s) return { genel: "Satış bulunamadı." };
   if (kendiDisi(k, s.saticiId)) return { genel: "Bu satış üzerinde yetkiniz yok." };
@@ -66,7 +68,8 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     if (son.gonderimSuruyor) return { hata: GONDERIM_SURUYOR };
     if (son.durum !== s.durum) return { hata: "Satışın durumu bu sırada değişti; sayfayı yenileyin." };
     // kalan miktar ve geri ödeme sınırı kilitten önce okunan iadelere göre hesaplandı
-    if ((await tx.iade.count({ where: { satisId } })) !== s.iadeler.length) return { hata: "Bu satıştan bu sırada başka bir iade alındı; sayfayı yenileyip kontrol edin." };
+    if ((await tx.iade.count({ where: { satisId, iptalZamani: null } })) !== s.iadeler.length) return { hata: "Bu satıştan bu sırada başka bir iade alındı; sayfayı yenileyip kontrol edin." };
+    const eskiler = ikinciEl && aracIdler.length ? new Map((await tx.arac.findMany({ where: { id: { in: aracIdler } }, select: { id: true, kondisyon: true } })).map((a) => [a.id, a.kondisyon])) : null;
     const iade = await tx.iade.create({
       data: { belgeNo: await belgeNoAl(tx, "IADE"),
         satisId,
@@ -76,7 +79,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
         neden,
         faturaNo,
         kaydeden: k.adSoyad,
-        kalemler: { create: kalem.satirlar.map((x) => ({ satisKalemiId: x.satisKalemiId, miktar: dec(x.miktar), tutar: dec(x.tutar) })) },
+        kalemler: { create: kalem.satirlar.map((x) => ({ satisKalemiId: x.satisKalemiId, miktar: dec(x.miktar), tutar: dec(x.tutar), oncekiKondisyon: eskiler?.get(s.kalemler.find((y) => y.id === x.satisKalemiId)?.aracId ?? 0) })) },
       },
     });
     await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, alacak: dec(iadeCariTutari(tutar, Number(s.genelToplam), Number(s.kesintiToplam))), aciklama: `İade ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id } });
@@ -114,4 +117,19 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   revalidatePath("/araclar");
   revalidatePath("/stok");
   return tamamla(form, `/satislar/${satisId}?iade=${iadeId}`, { mesaj: "İade kaydedildi.", baglantilar: [{ ad: "İade belgesini yazdır", href: `/yazdir/iade/${iadeId}`, yeniSekme: true }] });
+}
+
+export async function iadeIptal(id: number, neden: string): Promise<{ hata?: string }> {
+  const k = await yetkiIste("satis.iadeIptal");
+  if (!neden.trim()) return { hata: "Neden yazılmalı." };
+  const x = await db.iade.findUnique({ where: { id }, select: { satis: { select: { saticiId: true } } } });
+  if (!x || kendiDisi(k, x.satis.saticiId)) return { hata: "Bu iade üzerinde yetkiniz yok." };
+  try {
+    await db.$transaction((tx) => satisIadeIptalEt(tx, id, neden.trim(), k));
+  } catch (e) {
+    if (e instanceof KabulHatasi) return { hata: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return {};
 }

@@ -167,7 +167,7 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       if (rez.count !== 1 || !a) throw new SatisHatasi(`${a?.sase ?? "Seçilen"} şaseli araç artık stokta değil; başka bir satışa bağlanmış olabilir.`);
       if (islem.gecmis) {
         // araç o gün elimizde olmalı: stoğa sonradan girmiş ya da başka satıştan sonradan dönmüş olabilir
-        const donus = await tx.iade.findFirst({ where: { kalemler: { some: { satisKalemi: { aracId: a.id } } } }, orderBy: { tarih: "desc" }, select: { tarih: true } });
+        const donus = await tx.iade.findFirst({ where: { iptalZamani: null, kalemler: { some: { satisKalemi: { aracId: a.id } } } }, orderBy: { tarih: "desc" }, select: { tarih: true } });
         const enErken = Math.max(a.gelisTarihi?.getTime() ?? 0, donus ? gun(gunTr(donus.tarih)).getTime() : 0);
         if (gunu.getTime() < enErken) throw new SatisHatasi(`${a.sase} şaseli araç ${tarihYaz(new Date(enErken))} tarihinde stoğa girmiş; satış tarihi bundan önce olamaz.`);
       }
@@ -250,7 +250,7 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     const son = await satisKilitle(tx, id);
     if (son.gonderimSuruyor) return GONDERIM_SURUYOR;
     if (son.durum !== "KAYITLI") return "Satışın durumu bu sırada değişti; sayfayı yenileyin.";
-    if (await tx.iade.count({ where: { satisId: id } })) return "İade alınmış satış iptal edilemez.";
+    if (await tx.iade.count({ where: { satisId: id, iptalZamani: null } })) return "İade alınmış satış iptal edilemez.";
     // ciro edilmiş çek / senet artık bizde değildir; kilit, bu sırada ciro edilmesini de önler
     const evraklar = await tx.$queryRaw<{ ciro: boolean }[]>`SELECT "ciroTarihi" IS NOT NULL AS ciro FROM "Tahsilat" WHERE "satisId" = ${id} AND "iptalZamani" IS NULL FOR UPDATE`;
     if (evraklar.some((x) => x.ciro)) return "Bu satışta alınan çek ya da senet ciro edilmiş; önce Çek ve senet ekranından ciroyu iptal edin.";

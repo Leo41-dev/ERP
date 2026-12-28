@@ -87,6 +87,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Satışlar</b>&apos;dan satışı açın, <b>İade al</b>&apos;a basın.</>,
       <>Geri gelen adedi, nedeni ve müşteriye ödenen parayı yazıp <b>İadeyi kaydet</b>&apos;e basın. Ürün stoğa geri girer.</>,
+      <>Yanlış girdiyseniz satışın altındaki iade satırında <b>İptal</b>&apos;e basıp nedenini yazın; stok, müşteri hesabı ve kasa eski haline döner. İade faturası kesildiyse iptal edilemez.</>,
     ],
   },
   {

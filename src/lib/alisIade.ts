@@ -22,12 +22,12 @@ async function girisKilitle(tx: Tx, id: number) {
 }
 
 /** Malı verilen maliyetle stoktan çıkarır; ortalama maliyet, o mal hiç girmemiş gibi düzelir. Stok yetmiyorsa hata verir. */
-async function stoktanCikar(tx: Tx, h: { urunId: number; miktar: number; maliyet: number | null; tur: "ALIS_IADE" | "IPTAL"; stokGirisId?: number; alisIadeId?: number; aciklama: string; kaydeden: string }) {
+export async function stoktanCikar(tx: Tx, h: { urunId: number; miktar: number; maliyet: number | null; tur: "ALIS_IADE" | "IPTAL"; stokGirisId?: number; alisIadeId?: number; satisId?: number; satisKalemiId?: number; iadeId?: number; aciklama: string; kaydeden: string }) {
   const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;
   const stok = Number(u.miktar);
   if (stok < h.miktar) throw new KabulHatasi(`${u.ad}: stoktan ${sayiYaz(h.miktar)} çıkması gerekiyor, stokta ${sayiYaz(stok)} var.`);
   const ort = ortalamadanCikar(stok, u.ortMaliyet === null ? null : Number(u.ortMaliyet), h.miktar, h.maliyet);
-  await stokHareketYaz(tx, { urunId: h.urunId, tur: h.tur, miktar: -h.miktar, birimMaliyet: h.maliyet, stokGirisId: h.stokGirisId, alisIadeId: h.alisIadeId, aciklama: h.aciklama, kaydeden: h.kaydeden });
+  await stokHareketYaz(tx, { urunId: h.urunId, tur: h.tur, miktar: -h.miktar, birimMaliyet: h.maliyet, stokGirisId: h.stokGirisId, alisIadeId: h.alisIadeId, satisId: h.satisId, satisKalemiId: h.satisKalemiId, iadeId: h.iadeId, aciklama: h.aciklama, kaydeden: h.kaydeden });
   if (ort !== null) await tx.urun.update({ where: { id: h.urunId }, data: { ortMaliyet: dec(Math.round(ort * 10000) / 10000) } });
 }
 

@@ -929,6 +929,9 @@ model Iade {
   neden           String
   faturaNo        String? // iade faturası
   kaydeden        String
+  iptalZamani     DateTime?
+  iptalEden       String?
+  iptalNedeni     String?
   kalemler        IadeKalemi[]
   geriOdemeler    GeriOdeme[]
   cariHareketler  CariHareket[]
@@ -938,13 +941,14 @@ model Iade {
 }
 
 model IadeKalemi {
-  id            Int         @id @default(autoincrement())
-  iadeId        Int
-  iade          Iade        @relation(fields: [iadeId], references: [id], onDelete: Cascade)
-  satisKalemiId Int
-  satisKalemi   SatisKalemi @relation(fields: [satisKalemiId], references: [id])
-  miktar        Decimal     @db.Decimal(14, 3)
-  tutar         Decimal     @db.Decimal(14, 2)
+  id              Int         @id @default(autoincrement())
+  iadeId          Int
+  iade            Iade        @relation(fields: [iadeId], references: [id], onDelete: Cascade)
+  satisKalemiId   Int
+  satisKalemi     SatisKalemi @relation(fields: [satisKalemiId], references: [id])
+  miktar          Decimal     @db.Decimal(14, 3)
+  tutar           Decimal     @db.Decimal(14, 2)
+  oncekiKondisyon Kondisyon? // araç 2. el olarak alındıysa iadeden önceki hali; iptalde geri yazılır
 }
 
 /// İade nedeniyle müşteriye ödenen para
