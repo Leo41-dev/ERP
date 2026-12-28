@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
+import { BelgeLogosu } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
+import { belgeKimligi } from "@/lib/belgeKimligi";
 import { tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { silmeKaydi } from "@/lib/kisiselVeri";
@@ -22,7 +24,7 @@ export default async function SilmeYaniti({ params }: { params: Promise<{ id: st
       <div className="mb-4 flex justify-end print:hidden"><YazdirButon /></div>
       <header className="mb-6 flex justify-between gap-6 border-b border-zinc-800 pb-3">
         <div><p className="text-[14px] font-bold">{ayar["belge.baslik"]}</p>{f && <p className="text-[10px] text-zinc-600">{[f.adres, f.telefon, f.eposta].filter(Boolean).join(" · ")}</p>}</div>
-        <p className="whitespace-nowrap">{tarih(s.zaman)}<br />İşlem no {s.id}</p>
+        <div className="flex shrink-0 items-start gap-6"><p className="whitespace-nowrap">{tarih(s.zaman)}<br />İşlem no {s.id}</p><BelgeLogosu kimlik={await belgeKimligi(null)} className="max-h-[14mm] max-w-[45mm]" /></div>
       </header>
       <p className="mb-4">Sayın ......................................................,</p>
       <p className="mb-3">{s.basvuru ? `${tarih(new Date(`${s.basvuru}T12:00:00Z`))} tarihli isteğiniz üzerine k` : "K"}işisel verileriniz 6698 sayılı Kişisel Verilerin Korunması Kanunu&apos;nun 7. ve 11. maddeleri kapsamında değerlendirilmiş, {tarih(s.zaman)} tarihinde aşağıdaki işlem yapılmıştır.</p>

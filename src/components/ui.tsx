@@ -92,8 +92,9 @@ export function Tablo({ basliklar, sagaYasli, children, bos }: { basliklar: stri
   );
 }
 
-export function Hucre({ children, className }: { children: ReactNode; className?: string }) {
-  return <td className={cx("whitespace-nowrap px-3 py-2", className)}>{children}</td>;
+/** baslik: kısaltılan yazının tamamı, üstüne gelince görünür */
+export function Hucre({ children, className, baslik }: { children: ReactNode; className?: string; baslik?: string }) {
+  return <td title={baslik} className={cx("whitespace-nowrap px-3 py-2", className)}>{children}</td>;
 }
 
 const ETIKET_RENK: Record<string, string> = {

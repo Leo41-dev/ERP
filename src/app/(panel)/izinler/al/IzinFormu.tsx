@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { DosyaSec } from "@/components/DosyaSec";
 import { useState } from "react";
 import type { IzinTur } from "@prisma/client";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
@@ -16,8 +17,8 @@ function BelgeSecici({ ad }: { ad: string }) {
   const [mesaj, setMesaj] = useState("");
   return (
     <Alan etiket="İmzalı kâğıdın fotoğrafı (önerilir)">
-      <input
-        type="file" name={ad} accept="image/*" className="block text-sm"
+      <DosyaSec
+        yazi="Fotoğraf seç" name={ad} accept="image/*"
         onChange={async (e) => {
           const el = e.currentTarget, f = el.files?.[0];
           if (!f) return setMesaj("");

@@ -77,8 +77,8 @@ async function aracHazirligi(k: Kisi, simdi: Date): Gruplar {
   const satisGorur = yetkiVar(k, "satis.gor");
   const bugun = trKunye(simdi);
   const [satislar, araclar] = await Promise.all([
-    teslim ? db.satis.findMany({ where: { AND: [guncelSatis(simdi), { kalemler: { some: { aracId: { not: null } } } }, satisGorur ? yalnizKendi(k) : { tur: "ARAC" }] }, orderBy: [{ teslimTarihi: { sort: "asc", nulls: "last" } }, { tarih: "asc" }], select: { id: true, teslimTarihi: true, tarih: true, cari: { select: { unvan: true } }, teslimKontrol: { select: { maddeler: true } } } }) : [],
-    tescil ? db.arac.findMany({ where: { tescilDurum: { not: "TESCILLI" }, kalemler: { some: { satis: guncelSatis(simdi) } } }, orderBy: { id: "asc" }, select: { id: true, sase: true, tescilDurum: true, model: { select: { model: true, marka: { select: { ad: true } } } } } }) : [],
+    teslim ? db.satis.findMany({ where: { AND: [guncelSatis(simdi), { kalemler: { some: { aracId: { not: null }, iadeler: { none: { iade: { iptalZamani: null } } } } } }, satisGorur ? yalnizKendi(k) : { tur: "ARAC" }] }, orderBy: [{ teslimTarihi: { sort: "asc", nulls: "last" } }, { tarih: "asc" }], select: { id: true, teslimTarihi: true, tarih: true, cari: { select: { unvan: true } }, teslimKontrol: { select: { maddeler: true } } } }) : [],
+    tescil ? db.arac.findMany({ where: { durum: { in: ["REZERVE", "SATILDI"] }, tescilDurum: { not: "TESCILLI" }, kalemler: { some: { satis: guncelSatis(simdi) } } }, orderBy: { id: "asc" }, select: { id: true, sase: true, tescilDurum: true, model: { select: { model: true, marka: { select: { ad: true } } } } } }) : [],
   ]);
   const eksik = satislar.filter((s) => { const m = (s.teslimKontrol?.maddeler ?? []) as { tamam: boolean }[]; return !m.length || m.some((x) => !x.tamam); });
   return [
@@ -100,11 +100,13 @@ async function tahsilat(k: Kisi, simdi: Date): Gruplar {
     acikSatislar(yalnizKendi(k)),
     db.tahsilat.findMany({ where: { ...PORTFOYDE, vade: { lte: bugun }, ...(yetkiVar(k, "tahsilat.yonet") ? {} : { kaydeden: k.adSoyad }) }, orderBy: { vade: "asc" }, select: { id: true, yontem: true, vade: true, cari: { select: { unvan: true } } } }),
   ]);
+  // satışa bağlanmadan alınan ödeme borcu kapatmış olabilir: hesabı borçlu olmayan müşteri aranmaz
+  const borclu = new Set((await db.cariHareket.groupBy({ by: ["cariId"], where: { cariId: { in: [...new Set(acik.map((s) => s.cariId))] } }, _sum: { borc: true, alacak: true } })).filter((x) => Number(x._sum.borc ?? 0) - Number(x._sum.alacak ?? 0) >= 0.01).map((x) => x.cariId));
   return [
     isGrubu({ kod: "senet", modul: "Tahsilat ve cari", ad: "Senet / çek vadesi geldi", isler: senet.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/tahsilat", gec: !!t.vade && t.vade < bugun, not: `${t.yontem === "SENET" ? "senet" : "çek"} · vade ${tarih(t.vade)}` })) }),
     isGrubu({ kod: "kalan", modul: "Tahsilat ve cari", ad: "Kalan ödeme alınacak",
       // vadesi gelmemiş satış henüz iş değildir
-      isler: acik.filter((s) => !s.vade || s.vade <= bugun).map((s) => ({ id: s.id, ad: s.unvan, href: `/tahsilat/yeni?satis=${s.id}`, gec: !!s.vade && s.vade < bugun, not: yaz(belgeNoGoster(s.belgeNo, s.formNo), s.vade ? `vade ${tarih(s.vade)}` : sure(s.tarih, simdi)) })) }),
+      isler: acik.filter((s) => borclu.has(s.cariId) && (!s.vade || s.vade <= bugun)).map((s) => ({ id: s.id, ad: s.unvan, href: `/tahsilat/yeni?satis=${s.id}`, gec: !!s.vade && s.vade < bugun, not: yaz(belgeNoGoster(s.belgeNo, s.formNo), s.vade ? `vade ${tarih(s.vade)}` : sure(s.tarih, simdi)) })) }),
   ];
 }
 

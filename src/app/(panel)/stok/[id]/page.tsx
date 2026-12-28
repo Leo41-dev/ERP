@@ -123,7 +123,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         <SuzgecFormu yol={`/stok/${u.id}`} p={p} suz={[]} tarih="Tarih" capa="hareketler" className="" />
       </div>
       <ListeOzeti d={sayfa} birim="hareket" />
-      <Tablo basliklar={["Tarih", "İşlem", "Belge / açıklama", "Giriş", "Çıkış", "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
+      <Tablo sagaYasli={["Giriş", "Çıkış", "Kalan", "Birim maliyet"]} basliklar={["Tarih", "İşlem", "Belge / açıklama", "Giriş", "Çıkış", "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
         {hareketler.map((h) => {
           const x = Number(h.miktar);
           return (

@@ -35,7 +35,8 @@ export const SUREC_KAYITLARI = {
     orderBy: { id: "desc" },
     select: {
       id: true, formNo: true, belgeNo: true, tur: true, durum: true, faturaNo: true, fisTarihi: true, genelToplam: true, kesintiToplam: true, saticiId: true, tarih: true, teslimTarihi: true,
-      kalemler: { select: { aciklama: true, arac: { select: { id: true, sase: true, tescilDurum: true } } } },
+      // iade edilen araç artık teslim ve tescil beklemez
+      kalemler: { where: { OR: [{ aracId: null }, { iadeler: { none: { iade: { iptalZamani: null } } } }] }, select: { aciklama: true, arac: { select: { id: true, sase: true, tescilDurum: true } } } },
       tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } },
       iadeler: { where: { iptalZamani: null }, select: { tutar: true, geriOdemeler: { select: { tutar: true } } } },
       teslimKontrol: { select: { maddeler: true } },

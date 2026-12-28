@@ -86,7 +86,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
                 <Hucre>{tarih(x.tarih)}</Hucre>
                 <Hucre><Link href={hesapYolu(x.hesap)} className="hover:underline">{x.hesap.ad}</Link></Hucre>
                 <Hucre>{x.aciklama}</Hucre>
-                <Hucre><HareketIlgisi x={x} /></Hucre>
+                <Hucre className="max-w-64 truncate"><HareketIlgisi x={x} /></Hucre>
                 <Hucre className="text-right tabular-nums text-green-700">{x.giris ? paraYaz(x.giris, x.hesap.paraBirimi) : ""}</Hucre>
                 <Hucre className="text-right tabular-nums text-red-700">{x.cikis ? paraYaz(x.cikis, x.hesap.paraBirimi) : ""}</Hucre>
               </tr>

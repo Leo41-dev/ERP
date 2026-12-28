@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { SATIS_DURUM_RENK, islemZamani, satisDurumAd, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
+import { SATIS_DURUM_RENK, islemZamani, satisDurumAd, tarih, tarihSaat, kimlikTelefon, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { aracKari } from "@/lib/aracKar";
@@ -135,7 +135,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
         <Kart baslik="Müşteri">
           <p className="text-sm font-medium"><Link href={`/musteriler/${s.cari.id}`} className="hover:underline">{s.cari.unvan}</Link></p>
-          <p className="mt-1 text-sm text-zinc-600">{s.cari.tckn ?? s.cari.vkn ?? "-"} · {telefonGoster(s.cari.telefon)}</p>
+          <p className="mt-1 text-sm text-zinc-600">{kimlikTelefon(s.cari)}</p>
           <p className="text-sm text-zinc-600">{[s.cari.acikAdres, [s.cari.ilce, s.cari.il].filter(Boolean).join("/")].filter(Boolean).join(" ")}</p>
           {s.tur === "ARAC" && s.durum !== "IPTAL" && !aydinlatma && (
             <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">KVKK aydınlatma kaydı yok.{yetkiVar(k, "izin.al") && yetkiVar(k, "cari.gor") && <Link href={`/izinler/al?cari=${s.cari.id}`} className="ml-1 font-medium underline">Şimdi al</Link>}</p>
@@ -216,16 +216,14 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       {s.iadeler.length > 0 && (
         <>
           <h2 className="mb-2 mt-6 text-sm font-semibold">İadeler · {tl(iadeToplam)}</h2>
-          <Tablo basliklar={["No", "Tarih", "Kalemler", "Neden", "Tutar", "Geri ödeme", "Kaydeden", ""]}>
+          <Tablo basliklar={["No", "Tarih", "Kalemler ve neden", "Tutar", "Geri ödeme", ""]}>
             {s.iadeler.map((x) => (
               <tr key={x.id} className={x.iptalZamani ? "text-zinc-400 line-through" : ""}>
                 <Hucre>{belgeNoGoster(x.belgeNo, x.iadeNo)}</Hucre>
-                <Hucre>{tarih(x.tarih)}</Hucre>
-                <Hucre className="max-w-64 truncate">{x.kalemler.map((y) => `${y.satisKalemi.aciklama}${Number(y.miktar) !== 1 ? ` x${Number(y.miktar).toLocaleString("tr-TR")}` : ""}`).join(", ")}</Hucre>
-                <Hucre className="max-w-48 truncate">{x.neden}</Hucre>
+                <Hucre>{tarih(x.tarih)}<div className="text-xs text-zinc-500">{x.kaydeden}</div></Hucre>
+                <Hucre className="max-w-64 truncate">{x.kalemler.map((y) => `${y.satisKalemi.aciklama}${Number(y.miktar) !== 1 ? ` x${Number(y.miktar).toLocaleString("tr-TR")}` : ""}`).join(", ")}<div className="truncate text-xs text-zinc-500">{x.neden}</div></Hucre>
                 <Hucre>{tl(x.tutar)}</Hucre>
                 <Hucre>{x.geriOdemeler.length ? x.geriOdemeler.map((g) => `${g.tanim.ad} ${tl(g.tutar)}`).join(", ") : "-"}</Hucre>
-                <Hucre>{x.kaydeden}</Hucre>
                 <Hucre>
                   {x.iptalZamani ? <span className="text-xs">İptal: {x.iptalNedeni}</span> : (
                     <span className="grid justify-items-start gap-1">

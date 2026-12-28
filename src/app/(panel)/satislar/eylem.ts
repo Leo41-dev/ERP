@@ -19,7 +19,7 @@ import { tamamla, type Bitti } from "@/lib/pencere";
 import { islemTarihi, vadeOku } from "@/lib/satis/vade";
 import { LimitHatasi, limitDenetle } from "@/lib/satis/risk";
 import { satisRiski } from "@/lib/satis/riskHesap";
-import { tarih as tarihYaz } from "@/lib/bicim";
+import { tarih as tarihYaz, tl } from "@/lib/bicim";
 import { servisTeslimiGeriAl } from "@/lib/servis";
 import { satisStoguGeriAl, stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
@@ -109,7 +109,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   const { fark } = odemeFarki(h.tahsilEdilecek, v.odemeler);
   if (fark > 0.005 && !musteri.veri) return { hatalar: { odemeler: "Perakende satışta ödemenin tamamı girilmeli. Borca yazmak için müşteri seçin ya da telefonunu girin." } };
   if (Math.abs(fark) >= (v.aracli ? 0.5 : 0.01) && !onay.onayIste) {
-    const tutar = `${Math.abs(fark).toLocaleString("tr-TR")} ₺`;
+    const tutar = tl(Math.abs(fark));
     return { uyari: `${!v.odemeler.length ? `Ödeme girilmedi; ${tutar} müşterinin borcuna yazılacak.${vade.vade ? ` Vade ${tarihYaz(vade.vade)}.` : ""}` : fark > 0 ? `Ödemeler toplamdan ${tutar} eksik; kalan müşterinin borcuna yazılacak.${vade.vade ? ` Vade ${tarihYaz(vade.vade)}.` : ""}` : `Ödemeler toplamdan ${tutar} fazla.`} Yine de kaydetmek için tekrar Kaydet'e basın.`, onayIste: true, eksiOnay: onay.eksiOnay };
   }
   // yetmeyen stok yalnızca yetkilinin onayıyla eksiye düşer

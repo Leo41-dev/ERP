@@ -341,9 +341,9 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   const tahsilEdilecek = hesap?.tahsilEdilecek ?? 0;
   if (!hesap && odemeler.length) return { genel: "Ücretli kalem yok; ödeme alınamaz." };
   const { fark } = odemeFarki(tahsilEdilecek, odemeler);
-  if (hesap && fark < -0.009) return { genel: `Ödemeler tutardan ${Math.abs(fark).toLocaleString("tr-TR")} ₺ fazla.` };
+  if (hesap && fark < -0.009) return { genel: `Ödemeler tutardan ${tl(Math.abs(fark))} fazla.` };
   if (hesap && fark > 0.009 && f.get("acikOnay") !== "1") {
-    return { uyari: `${fark.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
+    return { uyari: `${tl(fark)} tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
   }
 
   const fisli = !!hesap && fisSecimi(f);

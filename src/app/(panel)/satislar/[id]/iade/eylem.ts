@@ -1,6 +1,7 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
@@ -47,14 +48,14 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   if (elle) {
     const t = sayi(elle);
     if (!t || t <= 0) h.tutar = "İade tutarı geçersiz.";
-    else if (t - tutar > 0.005) h.tutar = `İade tutarı seçilen kalemlerin tutarını (${tutar.toLocaleString("tr-TR")} ₺) aşamaz.`;
+    else if (t - tutar > 0.005) h.tutar = `İade tutarı seçilen kalemlerin tutarını (${tl(tutar)}) aşamaz.`;
     else tutar = para(t);
   }
   const geriOdemeler = odemeSatirlari(form, h, await odemeYontemleri());
   const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar);
   const oncekiGeri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const geriToplam = para(geriOdemeler.reduce((a, g) => a + g.tutar, 0));
-  if (geriToplam - (eldeki - oncekiGeri) > 0.005) h.odemeler = `Geri ödeme, müşteriden alınan tutarı (${para(eldeki - oncekiGeri).toLocaleString("tr-TR")} ₺) aşamaz.${bekleyen ? " Tahsil edilmemiş senet ve çek alınan paraya girmez." : ""}`;
+  if (geriToplam - (eldeki - oncekiGeri) > 0.005) h.odemeler = `Geri ödeme, müşteriden alınan tutarı (${tl(para(eldeki - oncekiGeri))}) aşamaz.${bekleyen ? " Tahsil edilmemiş senet ve çek alınan paraya girmez." : ""}`;
   if (Object.keys(h).length || "hata" in kalem) return { hatalar: h };
 
   // vergiler iade edilen kalemlerden hesaplanır; elle düşürülen tutar kalemlere oranla dağılır

@@ -66,7 +66,7 @@ export function UrunFormu({ id = null, eylem, v = {}, gruplar, markalar, yeni, m
             <Secim name="birim" defaultValue={v.birim ?? "Adet"}>{BIRIMLER.map((b) => <option key={b}>{b}</option>)}</Secim>
           </Alan>
           {!hizmet && <Alan etiket="Raf / yer"><Girdi name="raf" defaultValue={v.raf} className="uppercase" /></Alan>}
-          {!hizmet && <Alan etiket="Kritik stok seviyesi" hata={h.kritikStok}><Girdi name="kritikStok" inputMode="decimal" defaultValue={v.kritikStok} placeholder="Bu miktara düşünce uyarır" /></Alan>}
+          {!hizmet && <Alan etiket="Kritik stok seviyesi" hata={h.kritikStok}><Girdi name="kritikStok" inputMode="decimal" defaultValue={v.kritikStok} placeholder="Bu miktarda uyarır" /></Alan>}
         </div>
         <label className="mt-4 flex items-center gap-2 text-sm">
           <input type="checkbox" name="hizmet" checked={hizmet} onChange={(e) => setHizmet(e.target.checked)} /> Hizmet, stok tutulmaz

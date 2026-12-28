@@ -1,4 +1,5 @@
 "use client";
+import { DosyaSec } from "@/components/DosyaSec";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { useEffect, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
@@ -91,7 +92,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul }:
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_2fr]">
       <Kart baslik="E-fatura ile doldur (isteğe bağlı)">
         <div className="flex flex-wrap items-center gap-3">
-          <input type="file" accept=".xml,text/xml" onChange={(e) => e.target.files?.[0] && xmlYukle(e.target.files[0])} className="text-sm" disabled={okunuyor} />
+          <DosyaSec yazi="XML dosyası seç" accept=".xml,text/xml" onChange={(e) => e.target.files?.[0] && xmlYukle(e.target.files[0])} disabled={okunuyor} />
           {okunuyor && <span className="text-sm text-zinc-500">Okunuyor...</span>}
         </div>
         <p className="mt-2 text-xs text-zinc-500">Tedarikçinin gönderdiği e-fatura XML&apos;ini seçin; satırlar aşağıya dolar. Eşleşmeyen satırlar için yeni ürün kartı açılır ya da listeden ürün seçebilirsiniz. Seçiminiz bir sonraki faturada hatırlanır.</p>

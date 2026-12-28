@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { DosyaSec } from "@/components/DosyaSec";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
 import type { ModelSatiri } from "@/lib/fatura/esle";
@@ -18,7 +19,7 @@ const tl = (v: number) => v.toLocaleString("tr-TR", { style: "currency", currenc
 const modelAdi = (m: ModelSatiri) => [m.model, m.alt].filter(Boolean).join(" · ");
 
 export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number; ad: string }[]; tipler: { id: number; ad: string }[]; maliyetGorur: boolean; efatura?: string }) {
-  const dosyaRef = useRef<HTMLInputElement>(null);
+  const [dosyaSira, setDosyaSira] = useState(0);
   const [dosyalar, setDosyalar] = useState<File[]>([]);
   const [onizleme, setOnizleme] = useState<Onizleme | null>(null);
   const [modeller, setModeller] = useState(p.modeller);
@@ -80,7 +81,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
       setSonuc(s);
       setOnizleme(null);
       setDosyalar([]);
-      if (dosyaRef.current) dosyaRef.current.value = "";
+      setDosyaSira((n) => n + 1);
     });
   };
 
@@ -98,7 +99,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
     <div className="space-y-4">
       <Kart>
         <div className="flex flex-wrap items-center gap-3">
-          <input ref={dosyaRef} type="file" accept=".xml,text/xml,application/xml" multiple className="text-sm" onChange={(e) => oku([...(e.target.files ?? [])])} />
+          <DosyaSec key={dosyaSira} yazi="XML dosyalarını seç" accept=".xml,text/xml,application/xml" multiple disabled={bekliyor} onChange={(e) => oku([...(e.target.files ?? [])])} />
           {bekliyor && <span className="text-sm text-zinc-500">İşleniyor...</span>}
         </div>
       </Kart>

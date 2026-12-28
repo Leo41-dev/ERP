@@ -23,7 +23,7 @@ Next.js 15'in içindeki React'te, sayfa açılırken ara sıra ekranı baştan �
 
 ### Örnek verili deneme kurulumu
 
-Boş bir veritabanında `npm run demo` şemayı uygular ve örnek veriyi yükler (46 araç, 96 satış, teklifler, tahsilatlar). Giriş: `leo` / `deneme1234` (yönetici), `ali` / `satis12345` (satış). Dolu veritabanına dokunmaz.
+Boş bir veritabanında `npm run demo` şemayı uygular ve örnek veriyi yükler (46 araç, 96 satış, teklifler, tahsilatlar). Giriş: `leo` / `deneme1234` (yönetici), `ali` / `satis12345` (satış), `mehmet` / `servis12345` (servis), `zeynep` / `muhasebe12345` (muhasebe), `deniz` / `depo12345` (depo). Dolu veritabanına dokunmaz.
 
 ```bash
 npm install

@@ -82,7 +82,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{tarih(s.vade)}{s.vade && s.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
-            <Hucre><Link href={`/musteriler/${s.cariId}`} className="hover:underline">{s.unvan}</Link></Hucre>
+            <Hucre className="max-w-64 truncate" baslik={s.unvan}><Link href={`/musteriler/${s.cariId}`} className="hover:underline">{s.unvan}</Link></Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>
             <Hucre>{tl(s.tahsil)}</Hucre>
             <Hucre className="font-medium">{tl(s.kalan)}</Hucre>
@@ -102,7 +102,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
             <Hucre>{tarih(t.vade)}{t.vade && t.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
             <Hucre>{t.tanim.ad}</Hucre>
-            <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
+            <Hucre className="max-w-64 truncate" baslik={t.cari.unvan}><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
             <Hucre>{telefonGoster(t.cari.telefon)}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
             <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
@@ -122,7 +122,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           <Tablo basliklar={["Müşteri", "Telefon", "Bakiye", "Son hareket"]} bos={!borclu.length}>
             {kes(borclu, borcluDilim).map((c) => (
               <tr key={c.id}>
-                <Hucre><Link href={`/musteriler/${c.id}`} className="hover:underline">{c.unvan}</Link></Hucre>
+                <Hucre className="max-w-64 truncate" baslik={c.unvan}><Link href={`/musteriler/${c.id}`} className="hover:underline">{c.unvan}</Link></Hucre>
                 <Hucre>{telefonGoster(c.telefon)}</Hucre>
                 <Hucre className="font-medium">{tl(c.bakiye)}</Hucre>
                 <Hucre>{tarih(c.son)}</Hucre>
@@ -142,7 +142,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         {son.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
             <Hucre>{islemZamani(t.tarih)}</Hucre>
-            <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
+            <Hucre className="max-w-64 truncate" baslik={t.cari.unvan}><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
             <Hucre>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
             <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>

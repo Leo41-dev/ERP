@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { islemZamani, tarih, telefonGoster, tl } from "@/lib/bicim";
+import { islemZamani, tarih, kimlikTelefon, tl } from "@/lib/bicim";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
@@ -45,7 +45,7 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
           </tr>
           <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>TAHSİLAT MAKBUZU{gecerli.length < liste.length ? " (İPTAL SATIR VAR)" : ""}</th></tr>
           <tr><td className={`${kenar} w-[28%] bg-zinc-50 font-semibold`}>ÖDEYEN</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
-          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar} colSpan={2}>{c.tckn ?? c.vkn ?? "-"}{c.telefon ? ` · ${telefonGoster(c.telefon)}` : ""}</td></tr>
+          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar} colSpan={2}>{kimlikTelefon(c)}</td></tr>
           {satis && <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {belgeNoGoster(satis.belgeNo, satis.formNo)} · {tl(satis.genelToplam)}</td></tr>}
         </tbody>
       </table>
@@ -81,7 +81,7 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
 
       <table className="mt-2 w-full border-collapse">
         <tbody>
-          <tr><th className={`${kenar} bg-zinc-200`}>ÖDEYEN</th><th className={`${kenar} bg-zinc-200`}>TAHSİL EDEN</th></tr>
+          <tr><th className={`${kenar} w-1/2 bg-zinc-200`}>ÖDEYEN</th><th className={`${kenar} bg-zinc-200`}>TAHSİL EDEN</th></tr>
           <tr>
             <td className={`${kenar} h-16 text-center align-bottom`}>{c.unvan}</td>
             <td className={`${kenar} h-16 text-center align-bottom`}>{liste[0].kaydeden ?? ""}</td>

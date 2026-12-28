@@ -78,7 +78,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni }: { ey
             </Secim>
           </Alan>
           <Alan etiket="Alış fatura no"><Girdi name="alisFaturaNo" defaultValue={v.alisFaturaNo} /></Alan>
-          <Alan etiket="Alış şekli"><Girdi name="alisSekli" defaultValue={v.alisSekli} placeholder="Fatura, noter, konsinye..." /></Alan>
+          <Alan etiket="Alış şekli"><Girdi name="alisSekli" defaultValue={v.alisSekli} placeholder="Fatura, noter..." /></Alan>
           <Alan etiket="KDV oranı" hata={h.kdvOrani}>
             <Secim name="kdvOrani" defaultValue={v.kdvOrani ?? "0.2"}>
               {secenekli(listeler.kdvOranlari, v.kdvOrani).map((o) => <option key={o} value={o}>{yuzdeYaz(Number(o))}</option>)}
