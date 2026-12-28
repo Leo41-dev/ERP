@@ -1,7 +1,8 @@
 import type { Hucre, Sayfa, Satir } from "./tablo";
 
 /** Toplu yüklemenin tanıdığı sütunlar. Şablon, sütun eşleme ve önizleme bu listelerden üretilir (saf modül). */
-export type YuklemeTuru = "URUN" | "CARI";
+export type YuklemeTuru = "URUN" | "CARI" | "ARAC";
+export const YUKLEME_AD: Record<YuklemeTuru, { ad: string; yol: string }> = { URUN: { ad: "ürün", yol: "/stok" }, CARI: { ad: "müşteri", yol: "/musteriler" }, ARAC: { ad: "araç", yol: "/araclar" } };
 export type Alan = {
   a: string;
   ad: string; // şablondaki başlık
@@ -48,7 +49,37 @@ export const CARI_ALANLARI: Alan[] = [
   { a: "not", ad: "Not", adlar: ["notlar", "açıklama", "özel not"], ornek: "", aciklama: "" },
 ];
 
-export const alanlari = (tur: YuklemeTuru, maliyet: boolean) => (tur === "URUN" ? URUN_ALANLARI.filter((x) => maliyet || !x.finansal) : CARI_ALANLARI);
+export const ARAC_ALANLARI: Alan[] = [
+  { a: "sase", ad: "Şase no", adlar: ["şase", "şasi", "şasi no", "şase numarası", "şasi numarası", "vin", "seri no"], zorunlu: true, metin: true, ornek: "LCELV1Z49R6000123", aciklama: "Zorunlu. Aynı şase programda varsa satır atlanır" },
+  { a: "motor", ad: "Motor no", adlar: ["motor", "motor numarası", "motor seri no"], metin: true, ornek: "1P72MM-B2100123", aciklama: "" },
+  { a: "marka", ad: "Marka", adlar: ["markası", "araç markası"], ornek: "CFMOTO", aciklama: "Programda yoksa marka ve model açılır" },
+  { a: "model", ad: "Model", adlar: ["modeli", "marka model", "araç", "araç adı", "araç modeli", "model adı", "ürün adı", "cinsi"], ornek: "CFORCE", aciklama: "Marka ile tek sütunda da olabilir: CFMOTO CFORCE 450" },
+  { a: "altModel", ad: "Alt model", adlar: ["tip", "model tipi", "versiyon", "paket", "donanım"], ornek: "450", aciklama: "" },
+  { a: "yil", ad: "Model yılı", adlar: ["yıl", "yılı", "üretim yılı"], ornek: "2026", aciklama: "" },
+  { a: "renk", ad: "Renk", adlar: ["rengi"], ornek: "SİYAH", aciklama: "" },
+  { a: "euro", ad: "Euro standardı", adlar: ["euro", "emisyon", "euro normu"], ornek: "EURO 5", aciklama: "" },
+  { a: "kondisyon", ad: "Kondisyon", adlar: ["durumu", "araç durumu", "sıfır ikinci el"], ornek: "Sıfır", aciklama: "Sıfır, 2. el ya da Konsinye; boşsa Sıfır" },
+  { a: "konum", ad: "Konum", adlar: ["yer", "yeri", "lokasyon", "depo", "şube"], ornek: "", aciklama: "Ayarlar → Araçlar'da tanımlı konumlardan biri" },
+  { a: "gelis", ad: "Geliş tarihi", adlar: ["giriş tarihi", "alış tarihi", "fatura tarihi", "stok giriş tarihi", "tarih"], ornek: "15.11.2026", aciklama: "Bekleme süresi bu günden sayılır. Yeni alışta borcun tarihi de budur, boşsa bugün" },
+  { a: "tedarikci", ad: "Tedarikçi", adlar: ["tedarikçi adı", "satıcı", "alınan firma", "firma", "tedarikçi ünvanı"], ornek: "ÖRNEK MOTOR A.Ş.", aciklama: "Programda yoksa tedarikçi olarak açılır" },
+  { a: "tedarikciNo", ad: "Tedarikçi VKN / TCKN", adlar: ["tedarikçi vkn", "vergi no", "vkn", "tedarikçi vergi no", "satıcı vkn"], metin: true, ornek: "1234567890", aciklama: "Yazılırsa tedarikçi önce bununla aranır" },
+  { a: "faturaNo", ad: "Alış fatura no", adlar: ["fatura no", "fatura numarası", "alış faturası", "alış fatura numarası"], metin: true, ornek: "ABC2026000000123", aciklama: "" },
+  { a: "tutar", ad: "Fatura tutarı (vergiler dahil)", adlar: ["fatura tutarı", "alış tutarı", "genel toplam", "ödenecek tutar", "toplam tutar"], ornek: "540.000,00", aciklama: "Aracın faturadaki payı, KDV ve ÖTV dahil TL. Yalnız Yeni alışta kullanılır, tedarikçi borcu olur" },
+  { a: "alisSekli", ad: "Alış şekli", adlar: [], ornek: "Fatura", aciklama: "Fatura, noter, konsinye..." },
+  { a: "alis", ad: "Alış fiyatı", adlar: ["alış", "alış bedeli", "maliyet", "alış maliyeti", "birim fiyat", "alış birim fiyatı"], finansal: true, ornek: "360.000,00", aciklama: "KDV ve ÖTV hariç, iskonto düşülmüş, TL. Araç maliyetine yazılır" },
+  { a: "otvTutari", ad: "ÖTV tutarı", adlar: ["ötv masrafı", "ödenen ötv"], finansal: true, ornek: "90.000,00", aciklama: "Araç maliyetine yazılır, TL" },
+  { a: "masraf", ad: "Diğer masraf", adlar: ["masraf", "masraflar", "nakliye", "ek maliyet"], finansal: true, ornek: "5.000,00", aciklama: "Nakliye, aksesuar gibi; araç maliyetine eklenir" },
+  { a: "kdv", ad: "KDV oranı", adlar: ["kdv", "kdv yüzdesi"], ornek: "20", aciklama: "Yüzde olarak" },
+  { a: "otv", ad: "ÖTV oranı", adlar: ["ötv", "ötv yüzdesi"], ornek: "25", aciklama: "Yüzde olarak. Boşsa araç tipinin önerilen oranı" },
+  { a: "tescil", ad: "Tescil durumu", adlar: ["tescil", "ruhsat durumu"], ornek: "Tescilsiz", aciklama: "Tescilsiz, Başvuruda ya da Tescilli; boşsa plakası olan tescilli sayılır" },
+  { a: "plaka", ad: "Plaka", adlar: ["plaka no", "plakası"], metin: true, ornek: "", aciklama: "" },
+  { a: "ruhsat", ad: "Ruhsat seri no", adlar: ["ruhsat no", "ruhsat seri", "belge seri no"], metin: true, ornek: "", aciklama: "" },
+  { a: "tescilTarihi", ad: "Tescil tarihi", adlar: ["ruhsat tarihi"], ornek: "", aciklama: "" },
+  { a: "not", ad: "Not", adlar: ["notlar", "açıklama"], ornek: "", aciklama: "" },
+];
+
+const ALANLAR: Record<YuklemeTuru, Alan[]> = { URUN: URUN_ALANLARI, CARI: CARI_ALANLARI, ARAC: ARAC_ALANLARI };
+export const alanlari = (tur: YuklemeTuru, maliyet: boolean) => ALANLAR[tur].filter((x) => maliyet || !x.finansal);
 
 /** Başlık karşılaştırması: Türkçe harf, büyük-küçük, noktalama, parantez içi ve "KDV dahil/hariç", "TL" ekleri sayılmaz */
 const HARF: Record<string, string> = { Ç: "C", Ğ: "G", İ: "I", Ö: "O", Ş: "S", Ü: "U", Â: "A", Î: "I", Û: "U" };

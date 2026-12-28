@@ -98,6 +98,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/araclar/fatura", ad: "Faturayla araç girişi", yetki: ["arac.yonet"] },
       { href: "/araclar/yeni", ad: "Elle araç girişi", yetki: ["arac.yonet"] },
+      { href: "/araclar/yukle", ad: "Excel'den araç yükle", yetki: ["arac.yonet"] },
       { href: "/raporlar?modul=arac", ad: "Raporlar", yetki: ["arac.gor"] },
     ],
   },

@@ -4,7 +4,7 @@ import type { Rapor, Satir } from "../tur";
 
 const ISLEM_AD: Record<string, string> = {
   EKLE: "Ekleme", GUNCELLE: "Güncelleme", SIL: "Silme", IPTAL: "İptal", YETKI: "Yetki değişikliği", SATIS: "Satış", HIZLI_SATIS: "Hızlı satış (eski)", FATURA: "Fatura işleme", FATURA_GIRIS: "Faturayla araç girişi", IADE: "İade", TAHSILAT: "Tahsilat", SENET_TAHSIL: "Senet / çek tahsili",
-  RET: "Teklif reddi", STOK_GIRIS: "Stok girişi", STOK_ACILIS: "Stok açılışı", STOK_CIKIS: "Stok çıkışı", STOK_ALIS: "Stok ekleme", SAYIM_KAPAT: "Sayım kapatma", BARKOD_VER: "Barkod verme", MAL_KABUL_AC: "Mal kabul açma", MAL_KABUL_TAMAMLA: "Mal kabul tamamlama", MAL_KABUL_IPTAL: "Mal kabul iptali", ALIS_IADE: "Alış iadesi", ALIS_IADE_IPTAL: "Alış iadesi iptali", ALIS_FATURA_IPTAL: "Alış faturası iptali", ARAC_ALIS_IPTAL: "Araç alış faturası iptali",
+  RET: "Teklif reddi", STOK_GIRIS: "Stok girişi", STOK_ACILIS: "Stok açılışı", STOK_CIKIS: "Stok çıkışı", STOK_ALIS: "Stok ekleme", SAYIM_KAPAT: "Sayım kapatma", SAYIM_IPTAL: "Sayım iptali", BARKOD_VER: "Barkod verme", MAL_KABUL_AC: "Mal kabul açma", MAL_KABUL_TAMAMLA: "Mal kabul tamamlama", MAL_KABUL_IPTAL: "Mal kabul iptali", ALIS_IADE: "Alış iadesi", ALIS_IADE_IPTAL: "Alış iadesi iptali", ALIS_FATURA_IPTAL: "Alış faturası iptali", ARAC_ALIS_IPTAL: "Araç alış faturası iptali",
   SERVIS_KABUL: "Servis kabul", SERVIS_TESLIM: "Servis teslimi", SERVIS_IPTAL: "Servis iptali", SERVIS_KALEM_SIL: "Servis kalemi silme", HESAP_GIRIS: "Hesaba giriş", HESAP_CIKIS: "Hesaptan çıkış", HESAP_VIRMAN: "Virman", EVRAK_VER: "Çek / senet verme", EVRAK_CIRO: "Çek / senet cirosu", EVRAK_ODE: "Verilen çek / senet ödemesi", EVRAK_ODEME_GERI: "Çek / senet ödemesini geri alma", CARI_ACILIS: "Cari açılış bakiyesi", EFATURA_TEST: "E-fatura testi", RAPOR_AKTAR: "Rapor aktarma", TOPLU_YUKLE: "Excel'den toplu yükleme", TOPLU_GERI_AL: "Toplu yüklemeyi geri alma",
   IZIN_AL: "İzin alma", IZIN_GERI: "İzin geri çekme", IYS_ISLENDI: "İYS işareti", DEVIR: "Süreç devri",
 };
@@ -22,7 +22,7 @@ const denetim: Rapor = {
     { a: "tablo", ad: "Kayıt türü", tur: "metin", suz: true, grup: true },
     { a: "kayit", ad: "Kayıt no", tur: "metin" },
   ],
-  hazir: [{ ad: "İşlem listesi", sorgu: "" }, { ad: "Kullanıcıya göre", sorgu: "g1=kullanici&g2=islem&gor=ozet" }, { ad: "Silme ve iptaller", sorgu: "donem=365&s_islem=Silme&s_islem=İptal&s_islem=Mal kabul iptali&s_islem=Servis iptali" }],
+  hazir: [{ ad: "İşlem listesi", sorgu: "" }, { ad: "Kullanıcıya göre", sorgu: "g1=kullanici&g2=islem&gor=ozet" }, { ad: "Silme ve iptaller", sorgu: "donem=365&s_islem=Silme&s_islem=İptal&s_islem=Mal kabul iptali&s_islem=Servis iptali&s_islem=Sayım iptali" }],
   veri: async (b) =>
     (await db.denetimKaydi.findMany({ where: { zaman: { gte: b.bas, lt: b.bit } }, select: { zaman: true, kullanici: true, islem: true, tablo: true, kayitId: true } })).map((d): Satir => ({ zaman: d.zaman, kullanici: d.kullanici, islem: ISLEM_AD[d.islem] ?? d.islem, tablo: TABLO_AD[d.tablo] ?? d.tablo, kayit: d.kayitId })),
 };

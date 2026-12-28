@@ -13,7 +13,7 @@ const dec = (n: number) => new Prisma.Decimal(n);
 const faturaAdi = (f: { id: number; faturaNo: string | null }) => `Araç alış faturası ${f.faturaNo ?? `kayıt ${f.id}`}`;
 
 /** Aynı tedarikçinin aynı numaralı faturası varsa araçlar ona eklenir (fatura birkaç seferde girilebilir). */
-export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML"; satirlar: AlisSatiri[] }, kaydeden: string) {
+export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML" | "EXCEL"; satirlar: AlisSatiri[] }, kaydeden: string) {
   const satirlar = v.satirlar.filter((x) => x.tutar > 0);
   if (!satirlar.length) return null;
   await tx.$queryRaw`SELECT 1 FROM "Cari" WHERE "id" = ${v.tedarikciId} FOR UPDATE`; // aynı fatura iki kez açılmasın
@@ -32,15 +32,19 @@ async function kilitle(tx: Tx, faturaId: number) {
   return tx.aracAlisFaturasi.findUniqueOrThrow({ where: { id: faturaId }, include: { kalemler: { where: { silinme: null } } } });
 }
 
-/** Araç silinirken faturadaki payı tedarikçi borcundan düşülür */
-export async function aracBorcunuGeriAl(tx: Tx, aracId: number) {
-  const kalem = await tx.aracAlisKalemi.findUnique({ where: { aracId } });
-  if (!kalem) return;
-  const f = await kilitle(tx, kalem.faturaId);
-  if (f.iptalZamani) return; // borç iptalde geri alındı
-  await tx.aracAlisKalemi.update({ where: { id: kalem.id }, data: { silinme: new Date() } });
-  await tx.cariHareket.create({ data: { cariId: f.tedarikciId, tarih: new Date(), borc: kalem.tutar, aciklama: `${faturaAdi(f)} iptali: ${kalem.sase} silindi`, aracAlisId: f.id } });
+/** Araçlar silinirken faturadaki payları tedarikçi borcundan düşülür; her faturaya tek ters kayıt */
+export async function araclarinBorcunuGeriAl(tx: Tx, aracIdler: number[]) {
+  const faturalar = await tx.aracAlisKalemi.findMany({ where: { aracId: { in: aracIdler } }, distinct: ["faturaId"], orderBy: { faturaId: "asc" }, select: { faturaId: true } });
+  for (const { faturaId } of faturalar) {
+    const f = await kilitle(tx, faturaId);
+    if (f.iptalZamani) continue; // borç iptalde geri alındı
+    const kalemler = f.kalemler.filter((x) => x.aracId && aracIdler.includes(x.aracId));
+    if (!kalemler.length) continue;
+    await tx.aracAlisKalemi.updateMany({ where: { id: { in: kalemler.map((x) => x.id) } }, data: { silinme: new Date() } });
+    await tx.cariHareket.create({ data: { cariId: f.tedarikciId, tarih: new Date(), borc: kalemler.reduce((t, x) => t.add(x.tutar), dec(0)), aciklama: `${faturaAdi(f)} iptali: ${kalemler.length === 1 ? kalemler[0].sase : `${kalemler.length} araç`} silindi`, aracAlisId: f.id } });
+  }
 }
+export const aracBorcunuGeriAl = (tx: Tx, aracId: number) => araclarinBorcunuGeriAl(tx, [aracId]);
 
 /** Faturanın kalan borcunu geri alır; hâlâ kayıtlı araçlarını döndürür (stoktan çıkarılacaksa çağıran siler). */
 export async function aracAlisIptalYaz(tx: Tx, id: number, neden: string, k: { kullaniciAdi: string; adSoyad: string }): Promise<{ hata: string } | { araclar: { id: number; sase: string }[] }> {
