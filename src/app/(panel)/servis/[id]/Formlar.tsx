@@ -5,6 +5,7 @@ import { FormAlt } from "@/components/Pencere";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { sifirlamadan } from "@/components/form";
 import { SatisBelgesi } from "@/components/SatisBelgesi";
+import { ServisImzasi } from "@/components/ServisImzasi";
 import { SmsYazi } from "@/components/SmsYazi";
 import { sablonDoldur, yaziHatasi, type SmsAlanlari } from "@/lib/sms/metin";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
@@ -130,7 +131,7 @@ export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number })
 }
 
 /** Teslim: ödeme alınır (bölünebilir); tahsil edilmeyen kısım müşterinin hesabına yazılır */
-export function TeslimFormu({ id, tutar, vkn, fisSiniri, hesaplar, musteri }: { id: number; vkn: string | null; fisSiniri: number | null; tutar: number; hesaplar: OdemeHesaplari; musteri: string }) {
+export function TeslimFormu({ sorumluluk, id, tutar, vkn, fisSiniri, hesaplar, musteri }: { sorumluluk: string; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; hesaplar: OdemeHesaplari; musteri: string }) {
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
   const [odemeler, setOdemeler] = useState<Odeme[]>(tutar > 0 ? [yeniOdeme(hesaplar, "NAKIT", virgul(tutar))] : []);
@@ -152,6 +153,10 @@ export function TeslimFormu({ id, tutar, vkn, fisSiniri, hesaplar, musteri }: { 
       ) : (
         <p className="text-sm text-zinc-600">Ücretli kalem yok; satış ve tahsilat oluşmaz.</p>
       )}
+      <details className="rounded-md border border-zinc-200 p-3" open={!!h.imza || undefined}>
+        <summary className="cursor-pointer text-sm font-medium">Teslim alan ekranda imzalasın (isteğe bağlı)</summary>
+        <div className="mt-3"><ServisImzasi metin={sorumluluk} etiket="Teslim alanın imzası" hatalar={h} /></div>
+      </details>
       {d?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{d.uyari}</p>}
       <FormAlt><Buton disabled={bekliyor}>{d?.onayIste ? "Onaylıyorum, teslim et" : "Teslim et"}</Buton></FormAlt>
     </form>

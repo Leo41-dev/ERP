@@ -207,27 +207,28 @@ model FirmaLogo {
 }
 
 model Kullanici {
-  id           Int           @id @default(autoincrement())
-  kullaniciAdi String        @unique
+  id           Int             @id @default(autoincrement())
+  kullaniciAdi String          @unique
   adSoyad      String
-  eposta       String?       @unique
+  eposta       String?         @unique
   sifreOzet    String? // boşsa kullanıcı giriş yapamaz (aktarılan personel için şifre sonradan belirlenir)
-  rol          Rol           @default(SATIS)
-  ozelYetki    Boolean       @default(false) // true ise rolün varsayılanı yerine yetkiler geçerli (src/lib/yetki.ts)
-  yetkiler     String[]      @default([])
-  menuSira     String[]      @default([]) // üst menüde modüllerin kişiye özel sırası (modül adları); boşsa varsayılan (src/lib/moduller.ts)
-  menuGizli    String[]      @default([]) // üst menüde "Diğer" altına alınan modüller
-  aktif        Boolean       @default(true)
+  rol          Rol             @default(SATIS)
+  ozelYetki    Boolean         @default(false) // true ise rolün varsayılanı yerine yetkiler geçerli (src/lib/yetki.ts)
+  yetkiler     String[]        @default([])
+  menuSira     String[]        @default([]) // üst menüde modüllerin kişiye özel sırası (modül adları); boşsa varsayılan (src/lib/moduller.ts)
+  menuGizli    String[]        @default([]) // üst menüde "Diğer" altına alınan modüller
+  aktif        Boolean         @default(true)
   sonGiris     DateTime?
-  hataliDeneme Int           @default(0)
+  hataliDeneme Int             @default(0)
   kilitBitis   DateTime?
   sifreDegismeli Boolean @default(false) // şifreyi yönetici verdiyse: girişte kişi kendi şifresini belirler (/giris/sifre)
   oturumlar    Oturum[]
-  olusturma    DateTime      @default(now())
-  satislar     Satis[]       @relation("Satici")
-  teklifler    Teklif[]      @relation("TeklifSatici")
+  olusturma    DateTime        @default(now())
+  satislar     Satis[]         @relation("Satici")
+  teklifler    Teklif[]        @relation("TeklifSatici")
   hedefler     SatisHedefi[]
-  servisler    ServisKaydi[] @relation("Teknisyen")
+  servisler    ServisKaydi[]   @relation("Teknisyen")
+  randevular   ServisRandevu[]
   surecler     Surec[]
   bildirimler  Bildirim[]
 }
@@ -401,6 +402,7 @@ model Cari {
   siparisler       SatinalmaSiparisi[]
   surecler         Surec[]
   izinler          IzinKaydi[]
+  randevular       ServisRandevu[]
   servisler        ServisKaydi[]
 
   @@index([tckn])
@@ -1411,6 +1413,9 @@ model ServisKaydi {
   gecmis             ServisGecmisi[]
   stokHareketleri    StokHareketi[]
   smsler             SmsMesaji[]
+  fotolar            ServisFoto[]
+  imzalar            ServisImza[]
+  randevu            ServisRandevu?
 
   @@index([durum])
   @@index([cariId])
@@ -1436,6 +1441,71 @@ model ServisKalemi {
   olusturma  DateTime    @default(now())
 
   @@index([servisId])
+}
+
+/// Kabulde ve onarım sırasında çekilen fotoğraflar; tarayıcıda küçültülür, yedeğe girer
+model ServisFoto {
+  id       Int         @id @default(autoincrement())
+  servisId Int
+  servis   ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  durum    ServisDurum // eklendiği andaki servis durumu
+  tur      String // image/jpeg, image/png, image/webp
+  veri     Bytes
+  ekleyen  String
+  zaman    DateTime    @default(now())
+
+  @@index([servisId, id])
+}
+
+/// Müşterinin ekranda attığı imza. Silinmez; yeniden alınırsa sonuncusu geçerlidir.
+model ServisImza {
+  id       Int         @id @default(autoincrement())
+  servisId Int
+  servis   ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  teslim   Boolean // false: kabul fişi, true: teslim fişi
+  adSoyad  String
+  imza     Bytes // PNG
+  metin    String // imzalanırken fişin altında yazan yükümlülük metni; ayar sonradan değişse de fiş bununla basılır
+  alan     String // imzayı alan personel
+  zaman    DateTime    @default(now())
+
+  @@index([servisId, id])
+}
+
+enum RandevuDurum {
+  BEKLIYOR
+  GELDI // servis kaydı açıldı
+  GELMEDI
+  IPTAL
+}
+
+/// Servis randevusu. Müşteri kayıtlı olmayabilir; cari kaydı araç gelip servis kabulü yapılınca açılır.
+model ServisRandevu {
+  id          Int          @id @default(autoincrement())
+  tarih       DateTime // gün ve saat
+  sureDk      Int          @default(60)
+  cariId      Int?
+  cari        Cari?        @relation(fields: [cariId], references: [id])
+  musteriAd   String
+  telefon     String?
+  cihaz       String
+  marka       String?
+  model       String?
+  seriNo      String?
+  plaka       String?
+  konu        String // yapılacak iş; kabulde bildirilen arıza alanına gelir
+  teknisyenId Int?
+  teknisyen   Kullanici?   @relation(fields: [teknisyenId], references: [id])
+  durum       RandevuDurum @default(BEKLIYOR)
+  iptalNedeni String?
+  servisId    Int?         @unique
+  servis      ServisKaydi? @relation(fields: [servisId], references: [id], onDelete: SetNull)
+  olusturan   String
+  olusturma   DateTime     @default(now())
+  guncelleme  DateTime     @updatedAt
+
+  @@index([durum, tarih])
+  @@index([tarih])
 }
 
 model ServisGecmisi {

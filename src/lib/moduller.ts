@@ -37,6 +37,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/servis", ad: "Teknik servis", yetki: ["servis.islem"] },
     islemler: [
       { href: "/servis/yeni", ad: "Servis kabul", yetki: ["servis.islem"] },
+      { href: "/servis/randevu", ad: "Randevular", yetki: ["servis.islem"] },
       { href: "/servis?durum=HAZIR", ad: "Teslime hazırlar", yetki: ["servis.islem"] },
       { href: "/raporlar?modul=servis", ad: "Raporlar", yetki: ["servis.islem"] },
     ],
