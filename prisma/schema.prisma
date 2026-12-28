@@ -221,6 +221,7 @@ model Kullanici {
   sonGiris     DateTime?
   hataliDeneme Int           @default(0)
   kilitBitis   DateTime?
+  sifreDegismeli Boolean @default(false) // şifreyi yönetici verdiyse: girişte kişi kendi şifresini belirler (/giris/sifre)
   oturumlar    Oturum[]
   olusturma    DateTime      @default(now())
   satislar     Satis[]       @relation("Satici")
@@ -953,6 +954,9 @@ model Iade {
   giderPusulasiNo     String?        @unique // tüketici iadesinde düzenlenen gider pusulasının seri ve sıra numarası
   giderPusulasiTarihi DateTime?
   kaydeden            String
+  iptalZamani         DateTime?
+  iptalEden           String?
+  iptalNedeni         String?
   kalemler            IadeKalemi[]
   geriOdemeler        GeriOdeme[]
   cariHareketler      CariHareket[]
@@ -963,13 +967,14 @@ model Iade {
 }
 
 model IadeKalemi {
-  id            Int         @id @default(autoincrement())
-  iadeId        Int
-  iade          Iade        @relation(fields: [iadeId], references: [id], onDelete: Cascade)
-  satisKalemiId Int
-  satisKalemi   SatisKalemi @relation(fields: [satisKalemiId], references: [id])
-  miktar        Decimal     @db.Decimal(14, 3)
-  tutar         Decimal     @db.Decimal(14, 2)
+  id              Int         @id @default(autoincrement())
+  iadeId          Int
+  iade            Iade        @relation(fields: [iadeId], references: [id], onDelete: Cascade)
+  satisKalemiId   Int
+  satisKalemi     SatisKalemi @relation(fields: [satisKalemiId], references: [id])
+  miktar          Decimal     @db.Decimal(14, 3)
+  tutar           Decimal     @db.Decimal(14, 2)
+  oncekiKondisyon Kondisyon? // araç 2. el olarak alındıysa iadeden önceki hali; iptalde geri yazılır
 
   @@index([iadeId])
 }

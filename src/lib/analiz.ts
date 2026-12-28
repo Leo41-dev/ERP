@@ -16,7 +16,7 @@ export async function analizVerisi(bas: Date, bit: Date) {
         maliyetler: { select: { tur: true, tutar: true } },
         kalemler: {
           where: { satis: { durum: { in: ["KAYITLI", "FATURALANDI"] } } },
-          include: { vergiler: KALEM_VERGI, satis: { select: { tarih: true, satici: { select: { adSoyad: true } }, iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } },
+          include: { vergiler: KALEM_VERGI, satis: { select: { tarih: true, satici: { select: { adSoyad: true } }, iadeler: { where: { iptalZamani: null }, select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } },
           orderBy: { id: "desc" },
           take: 1,
         },

@@ -26,7 +26,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
       where: { durum: { in: [...GECERLI] }, tarih: { gte: o.bas, lt: o.bit }, ...kendi },
       include: {
         satici: { select: { id: true, adSoyad: true } },
-        iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } },
+        iadeler: { where: { iptalZamani: null }, select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } },
         kalemler: { include: { arac: { include: { model: { include: { marka: true } }, maliyetler: { select: { tur: true, tutar: true } } } } } },
       },
       orderBy: { tarih: "asc" },
@@ -36,7 +36,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
       include: { model: { include: { marka: true } }, konum: true, maliyetler: { select: { tutar: true } } },
     }),
     db.tahsilat.aggregate({ where: { iptalZamani: null, tarih: { gte: o.bas, lt: o.bit }, ...(o.saticiId ? { satis: { saticiId: o.saticiId } } : {}) }, _sum: { tutar: true } }),
-    db.geriOdeme.aggregate({ where: { iade: { tarih: { gte: o.bas, lt: o.bit }, ...(o.saticiId ? { satis: { saticiId: o.saticiId } } : {}) } }, _sum: { tutar: true } }),
+    db.geriOdeme.aggregate({ where: { iade: { iptalZamani: null, tarih: { gte: o.bas, lt: o.bit }, ...(o.saticiId ? { satis: { saticiId: o.saticiId } } : {}) } }, _sum: { tutar: true } }),
     acikSatislar(o.saticiId ? { saticiId: o.saticiId } : {}),
     db.tahsilat.aggregate({ where: { ...PORTFOYDE, vade: { lt: trKunye(bugun) }, ...(o.saticiId ? { satis: { saticiId: o.saticiId } } : {}) }, _sum: { tutar: true }, _count: true }),
     db.teklif.aggregate({ where: { durum: "ACIK", gecerlilik: { gte: trKunye(bugun) }, ...kendi }, _sum: { genelToplam: true }, _count: true }),
@@ -44,14 +44,14 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     // hedef için son 3 tam ayın satışları
     db.satis.findMany({
       where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: ucAyOnce, lt: buAyBasi }, ...kendi },
-      select: { saticiId: true, kalemler: { where: { aracId: { not: null }, iadeler: { none: {} } }, select: { id: true } }, genelToplam: true, iadeler: { select: { tutar: true } } },
+      select: { saticiId: true, kalemler: { where: { aracId: { not: null }, iadeler: { none: { iade: { iptalZamani: null } } } }, select: { id: true } }, genelToplam: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true } } },
     }),
     db.satisHedefi.findMany({ where: { ay, ...(o.saticiId ? { kullaniciId: o.saticiId } : {}) } }),
     db.kullanici.findMany({ where: { aktif: true, rol: "SATIS", ...(o.saticiId ? { id: o.saticiId } : {}) }, select: { id: true, adSoyad: true } }),
     // hedef ilerlemesi dönem filtresinden bağımsız, bu ayın satışlarıyla
     db.satis.findMany({
       where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: buAyBasi }, ...kendi },
-      select: { saticiId: true, kalemler: { where: { aracId: { not: null }, iadeler: { none: {} } }, select: { id: true } }, genelToplam: true, iadeler: { select: { tutar: true } } },
+      select: { saticiId: true, kalemler: { where: { aracId: { not: null }, iadeler: { none: { iade: { iptalZamani: null } } } }, select: { id: true } }, genelToplam: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true } } },
     }),
   ]);
 

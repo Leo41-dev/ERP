@@ -103,7 +103,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
               <Hucre>{tarih(e.vade)}</Hucre>
               <Hucre>{e.tahsilat ? <>Alınan: {cariBag(e.tahsilat.cari)}</> : e.hesap?.ad ?? "-"}</Hucre>
               <Hucre className={`text-right tabular-nums ${e.iptalZamani ? "line-through" : ""}`}>{tl(e.tutar)}</Hucre>
-              <Hucre>{!e.iptalZamani && <div className="flex items-center gap-3">{makbuz(e.id)}{islem && (durum === "ODENDI" ? <OdemeGeriAlButonu id={e.id} /> : <EvrakIptalButonu id={e.id} ciro />)}</div>}</Hucre>
+              <Hucre>{!e.iptalZamani && <div className="flex items-center gap-3">{makbuz(e.id)}{islem && (durum === "ODENDI" ? <OdemeGeriAlButonu id={e.id} /> : yetkiVar(k, "tahsilat.yonet") && <EvrakIptalButonu id={e.id} ciro />)}</div>}</Hucre>
             </tr>
           );
         })}
