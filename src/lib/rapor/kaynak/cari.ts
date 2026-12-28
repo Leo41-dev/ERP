@@ -5,6 +5,7 @@ import { belgeNoGoster } from "../../belgeSeriHesap";
 import { acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
 import { gunFarki, trKunye } from "../../panoHesap";
+import { vadeDurumu } from "../../satis/vade";
 import { yalnizKendi, yetkiVar } from "../../yetki";
 import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
@@ -88,7 +89,7 @@ const senetCek: Rapor = {
 
 const acikAlacaklar: Rapor = {
   a: "acik-alacaklar", modul: "tahsilat", ad: "Açık alacak ve yaşlandırma", yetki: ["tahsilat.al"], sirala: "-gun", olcu: "kalan",
-  aciklama: "Bugün itibarıyla ödemesi tamamlanmamış satışlar, satış gününden bu yana geçen süreye göre. Vadesini bekleyen senet ve çek tahsil edilmiş sayılır.",
+  aciklama: "Bugün itibarıyla ödemesi tamamlanmamış satışlar. Süre, vade yazılmışsa vadeden, yazılmamışsa satış gününden sayılır. Vadesini bekleyen senet ve çek tahsil edilmiş sayılır.",
   kolonlar: [
     { a: "belge", ad: "Satış", tur: "metin" },
     { a: "tarih", ad: "Tarih", tur: "tarih" },
@@ -96,19 +97,21 @@ const acikAlacaklar: Rapor = {
     { a: "telefon", ad: "Telefon", tur: "metin" },
     { a: "tur", ad: "Satış türü", tur: "metin", suz: true, grup: true },
     { a: "satici", ad: "Satıcı", tur: "metin", suz: true, grup: true },
+    { a: "vade", ad: "Vade", tur: "tarih" },
+    { a: "vadeDurumu", ad: "Vade durumu", tur: "metin", suz: true, grup: true },
     { a: "gun", ad: "Geçen süre", tur: "gun", top: "ort" },
     { a: "yas", ad: "Yaş aralığı", tur: "metin", suz: true, grup: true },
     { a: "tutar", ad: "Satış tutarı", tur: "tl", top: "toplam" },
     { a: "tahsil", ad: "Tahsil edilen", tur: "tl", top: "toplam" },
     { a: "kalan", ad: "Kalan", tur: "tl", top: "toplam" },
   ],
-  hazir: [{ ad: "Yaşlandırma özeti", sorgu: "g1=yas&gor=ozet" }, { ad: "Müşteriye göre", sorgu: "g1=musteri&gor=ozet" }, { ad: "Satıcıya göre", sorgu: "g1=satici&gor=ozet" }, { ad: "Açık satış listesi", sorgu: "" }],
+  hazir: [{ ad: "Yaşlandırma özeti", sorgu: "g1=yas&gor=ozet" }, { ad: "Vadesi geçenler", sorgu: "s_vadeDurumu=Vadesi geçti" }, { ad: "Aylık vade takvimi", sorgu: "s_vadeDurumu=Vadesi gelmedi&s_vadeDurumu=Vadesi bugün&s_vadeDurumu=Vadesi geçti&g1=vade@ay&gor=ozet" }, { ad: "Müşteriye göre", sorgu: "g1=musteri&gor=ozet" }, { ad: "Satıcıya göre", sorgu: "g1=satici&gor=ozet" }, { ad: "Açık satış listesi", sorgu: "" }],
   veri: async (b) => {
     const l = await acikSatislar(yalnizKendi(b.k));
     const ek = new Map((await db.satis.findMany({ where: { id: { in: l.map((s) => s.id) } }, select: { id: true, tur: true, satici: { select: { adSoyad: true } }, cari: { select: { telefon: true } } } })).map((s) => [s.id, s]));
     return l.map((s): Satir => {
-      const gun = gunFarki(s.tarih, new Date()), x = ek.get(s.id);
-      return { _yol: `/satislar/${s.id}`, belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, musteri: s.unvan, telefon: tel(x?.cari.telefon ?? null), tur: x ? SATIS_TUR_AD[x.tur] : null, satici: x?.satici?.adSoyad ?? null, gun, yas: kova(gun), tutar: s.genelToplam, tahsil: s.tahsil, kalan: s.kalan };
+      const { gun, durum } = vadeDurumu(s), x = ek.get(s.id);
+      return { _yol: `/satislar/${s.id}`, belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, musteri: s.unvan, telefon: tel(x?.cari.telefon ?? null), tur: x ? SATIS_TUR_AD[x.tur] : null, satici: x?.satici?.adSoyad ?? null, vade: s.vade, vadeDurumu: durum, gun, yas: gun === null ? durum : kova(gun), tutar: s.genelToplam, tahsil: s.tahsil, kalan: s.kalan };
     });
   },
 };

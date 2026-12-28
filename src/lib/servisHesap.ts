@@ -150,6 +150,45 @@ export function durumMesaji(p: { firma: string; servisNo: number | string; cihaz
   }
 }
 
+/** Servis geçmişinde düzeltilen alan: ServisGecmisi.degisiklik bunların listesidir */
+export type Degisiklik = { alan: string; eski: string; yeni: string };
+
+type KabulKaydi = {
+  cihaz: string; marka: string | null; model: string | null; seriNo: string | null; plaka: string | null; sayac: number | null; sayacBirim: string;
+  sikayet: string; teslimAlinanlar: string | null; gorselDurum: string | null; cariId: number; firmaId: number | null;
+};
+/** Teslimden sonra yalnız bunlar düzeltilir: belge ve satış müşteriye verilmiştir, arıza ve müşteri değişmez */
+export const TESLIMDEN_SONRA = ["cihaz", "marka", "model", "seriNo", "plaka", "sayac", "sayacBirim"] as const;
+
+/** Form açıkken başkası düzeltmişse anlaşılsın diye kaydın o anki hali */
+export const kabulOzeti = (s: KabulKaydi) => JSON.stringify([s.cihaz, s.marka, s.model, s.seriNo, s.plaka, s.sayac, s.sayacBirim, s.sikayet, s.teslimAlinanlar, s.gorselDurum, s.cariId, s.firmaId]);
+
+/** İki değer listesinin farkı; boş değer "-" yazılır */
+export const degisiklikler = (alanlar: [alan: string, eski: string | null, yeni: string | null][]): Degisiklik[] => {
+  const duz = (s: string | null) => (s ?? "").replace(/\r\n/g, "\n").trim();
+  return alanlar.filter(([, e, y]) => duz(e) !== duz(y)).map(([alan, e, y]) => ({ alan, eski: duz(e) || "-", yeni: duz(y) || "-" }));
+};
+
+/** Kabul bilgisinin eski ve yeni hali arasındaki farklar, ekranda görünen adlarıyla. ad: müşteri ve firma adları */
+export function kabulFarki(eski: KabulKaydi, yeni: KabulKaydi, ad: { musteri: [string, string]; firma: [string, string] }): Degisiklik[] {
+  const sayac = (s: KabulKaydi) => (s.sayac === null ? null : `${s.sayac.toLocaleString("tr-TR")} ${s.sayacBirim}`);
+  const l = degisiklikler([
+    ["Cihaz türü", eski.cihaz, yeni.cihaz], ["Marka", eski.marka, yeni.marka], ["Model", eski.model, yeni.model], ["Şase / seri no", eski.seriNo, yeni.seriNo], ["Plaka", eski.plaka, yeni.plaka],
+    ["Sayaç", sayac(eski), sayac(yeni)], ["Bildirilen arıza", eski.sikayet, yeni.sikayet], ["Teslim alınanlar", eski.teslimAlinanlar, yeni.teslimAlinanlar], ["Kabuldeki durum", eski.gorselDurum, yeni.gorselDurum],
+  ]);
+  // aynı adlı iki müşteri olabilir: ad değil kayıt karşılaştırılır
+  if (eski.cariId !== yeni.cariId) l.unshift({ alan: "Müşteri", eski: ad.musteri[0], yeni: ad.musteri[1] });
+  if (eski.firmaId !== yeni.firmaId) l.push({ alan: "Firma", eski: ad.firma[0] || "-", yeni: ad.firma[1] || "-" });
+  return l;
+}
+
+/** Tutar taşıyan düzeltme satırı; ücreti göremeyene yalnız değiştiği yazılır */
+export const TAHMINI_UCRET = "Tahmini ücret";
+export function degisiklikOku(d: unknown, ucret: boolean): Degisiklik[] {
+  if (!Array.isArray(d)) return [];
+  return (d as Degisiklik[]).map((x) => (x.alan === TAHMINI_UCRET && !ucret ? { alan: x.alan, eski: "", yeni: "" } : x));
+}
+
 /** Geçmiş satırı: ücreti göremeyen kullanıcıya onay notu (tutar yazılmış olabilir) ve garanti tutarı gösterilmez */
 export const gecmisMetni = (aciklama: string | null, ucret: boolean) =>
   ucret || !aciklama ? aciklama : aciklama.startsWith("Müşteri onayı:") ? "Müşteri onayı alındı" : aciklama.replace(/ · garanti kapsamında [\d.,]+ ₺/, "");
