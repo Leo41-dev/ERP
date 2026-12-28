@@ -42,9 +42,11 @@ async function kaldir(exe) {
   yaz("kaldırıldı");
 }
 
-const ac = async (exe, { env = {}, args = [] } = {}) => {
+let acik = null;
+const ac = async (exe) => {
   const temiz = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^PG|^ERP_/i.test(k)));
-  const app = await _electron.launch({ executablePath: exe, args, env: { ...temiz, ...env }, timeout: 60_000 });
+  const app = await _electron.launch({ executablePath: exe, env: temiz, timeout: 60_000 });
+  acik = app;
   await app.evaluate(({ dialog }) => {
     global.kutular = []; global.cevap = 1; global.secilen = null;
     dialog.showMessageBox = async (...a) => { const o = a[a.length - 1]; global.kutular.push(`${o.message} | ${o.detail ?? ""}`); return { response: /başlatılamadı/.test(o.title ?? "") ? (o.buttons.length - 1) : global.cevap }; };
@@ -67,11 +69,13 @@ const pencere = (app, desen, ms) => bekle(`pencere ${desen}`, async () => {
   return w;
 }, ms);
 async function giris(p, ad, sifre) {
-  await p.waitForSelector("[name=kullaniciAdi]");
+  // oturum açık kaldıysa giriş ekranı gelmez
+  await p.waitForSelector("[name=kullaniciAdi], #ust-cubuk");
+  if (await p.locator("#ust-cubuk").count()) return yaz("oturum açık kalmış, giriş istenmedi");
   await p.fill("[name=kullaniciAdi]", ad);
   await p.fill("[name=sifre]", sifre);
   await p.press("[name=sifre]", "Enter");
-  await p.waitForURL((u) => !u.pathname.startsWith("/giris"), { timeout: 60_000 });
+  await p.waitForSelector("#ust-cubuk", { timeout: 60_000 });
 }
 async function kapat(app) {
   const s = app.process(), bitti = s.exitCode !== null ? Promise.resolve() : new Promise((c) => s.once("exit", c));
@@ -84,18 +88,26 @@ async function sorgu(db, sql, veritabani = db.veritabani) {
   try { return (await c.query(sql)).rows; } finally { await c.end(); }
 }
 
-/** Sıfırdan kurulum; kisi: USERPROFILE ve ayar klasörünün kökü (verilmezse gerçek kullanıcı) */
-async function temizKurulum(kisi, hedef) {
+/** Önceki denemenin bu kullanıcıda bıraktıkları; makine yalnız bu deneme içindir */
+async function temizle() {
+  const exe = path.join(process.env.LOCALAPPDATA, "Programs", AD, `${AD}.exe`);
+  if (fs.existsSync(exe)) await kaldir(exe);
+  for (const k of [path.join(process.env.APPDATA, AD), ...[" Veri", " Yedekleri"].map((x) => path.join(os.homedir(), AD + x))]) fs.rmSync(k, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+}
+
+/** Sıfırdan kurulum; hedef: kurulum klasörü (verilmezse kurulumun kendi seçtiği) */
+async function temizKurulum(hedef) {
   assert.ok(!fs.existsSync(PF_PG), "PostgreSQL kurulu olmamalı");
   assert.equal(calisan("postgres.exe").length, 0);
   assert.throws(() => cp.execFileSync("where", ["pg_dump"], { stdio: "pipe" }), "PATH'te pg_dump olmamalı");
+  await temizle();
   const exe = kur(yeniKurulum, hedef);
-  const ev = kisi ?? os.homedir(), ud = kisi ? path.join(kisi, "AppData", "Roaming", AD) : path.join(process.env.APPDATA, AD);
-  if (kisi) fs.mkdirSync(ud, { recursive: true });
-  const ortam = kisi ? { env: { USERPROFILE: kisi }, args: [`--user-data-dir=${ud}`] } : {};
+  const ev = os.homedir(), ud = path.join(process.env.APPDATA, AD), turkce = tur === "turkce";
+  yaz("kullanıcı klasörü:", ev);
+  if (turkce) assert.match(ev, /[^\x20-\x7e]/, "kullanıcı klasöründe Türkçe harf olmalı");
   const ayar = () => JSON.parse(fs.readFileSync(path.join(ud, "baglanti.json"), "utf8"));
 
-  let app = await ac(exe, ortam);
+  let app = await ac(exe);
   let w = await pencere(app, /kurulum\.html/);
   await w.waitForFunction(() => document.getElementById("baslik").textContent);
   assert.equal(await w.evaluate(() => document.getElementById("f").mod.value), "yeni");
@@ -113,7 +125,12 @@ async function temizKurulum(kisi, hedef) {
   await giris(p, "ornek", "ornek12345");
   const db = ayar().veritabani;
   yaz("veri klasörü:", db.paket, "| port", db.port);
-  if (kisi) assert.match(db.paket, /^[\x20-\x7e]+$/, "PostgreSQL yolu yalnız İngilizce harf içermeli");
+  if (turkce) {
+    assert.match(db.paket, /^[\x20-\x7e]+$/, "PostgreSQL yolu yalnız İngilizce harf içermeli");
+    const izin = cp.execFileSync("powershell", ["-NoProfile", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-Acl -LiteralPath '${db.paket}').Access.IdentityReference.Value`]).toString("utf8").trim().split(/\r?\n/);
+    yaz("klasörü açabilenler:", izin.join(", "));
+    assert.equal(izin.length, 2, "veri klasörünü yalnız bu kullanıcı ve sistem açabilmeli");
+  }
   assert.deepEqual((await sorgu(db, 'SELECT ad FROM "Konum"')).map((x) => x.ad), ["Merkez"]);
   assert.equal((await sorgu(db, 'SELECT unvan FROM "Firma"'))[0].unvan, "Örnek Şirket Ltd. Şti.");
   const [pg] = await sorgu(db, "SELECT version() AS s, (SELECT datcollate FROM pg_database WHERE datname = current_database()) AS d, current_setting('listen_addresses') AS l, (SELECT string_agg(x, ',' ORDER BY x) FROM unnest(ARRAY['zil','çam','cam','ılık','ibre','şase','sase']) x) AS sira");
@@ -164,7 +181,7 @@ async function temizKurulum(kisi, hedef) {
   assert.equal(calisan("postgres.exe").length, 0, "program kapanınca sunucu durmalı");
   assert.match(fs.readFileSync(path.join(db.paket, "gunluk.txt"), "latin1"), /database system is shut down\s*$/);
   yaz("kapandı, veritabanı düzgün durdu");
-  app = await ac(exe, ortam);
+  app = await ac(exe);
   await giris(await pencere(app, /^http/), "ornek", "ornek12345");
   yaz("ikinci açılış tamam");
 
@@ -172,7 +189,7 @@ async function temizKurulum(kisi, hedef) {
   const eskiAyar = ayar();
   kur(yeniKurulum, hedef);
   await app.close().catch(() => {});
-  app = await ac(exe, ortam);
+  app = await ac(exe);
   await giris(await pencere(app, /^http/), "ornek", "ornek12345");
   assert.deepEqual({ ...ayar().veritabani, port: 0 }, { ...eskiAyar.veritabani, port: 0 });
   yaz("program açıkken üstüne kuruldu, veriler yerinde");
@@ -184,8 +201,7 @@ async function temizKurulum(kisi, hedef) {
 
 /** 1.0.5 kendi PostgreSQL 16'sıyla (5433/kartepe) kullanılırken yeni sürüm üstüne kurulur */
 async function ustune() {
-  // önceki denemenin (temiz kurulum) artıkları; makine yalnız bu deneme içindir
-  for (const k of [path.join(process.env.APPDATA, AD), ...[" Veri", " Yedekleri"].map((x) => path.join(os.homedir(), AD + x))]) fs.rmSync(k, { recursive: true, force: true });
+  await temizle();
   const pgBin = path.join(PF_PG, "16", "bin");
   fs.cpSync(path.resolve("masaustu/pgsql"), path.join(PF_PG, "16"), { recursive: true });
   const veri = path.join(os.homedir(), "Kartepe ERP Veri", "data"), sifre = path.join(os.tmpdir(), "pw.txt");
@@ -237,14 +253,19 @@ async function ustune() {
 
 (async () => {
   if (tur === "temiz") await temizKurulum();
-  else if (tur === "turkce") await temizKurulum("C:\\Kişiler\\Şükrü Işık Ğ", "C:\\Programlar Şİ\\Örnek Klasör");
+  else if (tur === "turkce") await temizKurulum("C:\\Programlar Şİ\\Örnek Klasör");
   else if (tur === "ustune") await ustune();
   else throw new Error("tür: temiz, turkce, ustune");
   yaz("TAMAM");
   process.exit(0);
-})().catch((e) => {
+})().catch(async (e) => {
   console.error(e);
-  for (const k of [process.env.APPDATA, "C:\\Kişiler\\Şükrü Işık Ğ\\AppData\\Roaming"]) { try { console.error(fs.readFileSync(path.join(k, AD, "gunluk.txt"), "utf8").split("\n").slice(-60).join("\n")); } catch { /* yok */ } }
+  const goster = async () => {
+    console.error("iletiler:", await kutular(acik));
+    for (const w of acik.windows()) console.error("pencere:", w.url(), (await w.innerText("body").catch((h) => h.message)).slice(0, 1500));
+  };
+  if (acik) await Promise.race([goster().catch(() => {}), uyu(15_000)]);
+  try { console.error(fs.readFileSync(path.join(process.env.APPDATA, AD, "gunluk.txt"), "utf8").split("\n").slice(-60).join("\n")); } catch { /* yok */ }
   // yarıda kalan deneme sonrakini bozmasın: makinede yalnız bu denemenin açtığı program ve sunucu var
   for (const ad of [`${AD}.exe`, "postgres.exe"]) cp.spawnSync("taskkill", ["/F", "/T", "/IM", ad], { stdio: "ignore" });
   process.exit(1);

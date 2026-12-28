@@ -50,10 +50,10 @@ jobs:
       - name: Temiz kurulum
         shell: bash
         run: node tests/windows/deneme.cjs "$(cygpath -w "$PWD"/dist-masaustu/*Setup*.exe)" "" temiz
-      - name: Türkçe harfli ve boşluklu klasörler
+      - name: Adı Türkçe harfli Windows kullanıcısı
         if: always()
-        shell: bash
-        run: node tests/windows/deneme.cjs "$(cygpath -w "$PWD"/dist-masaustu/*Setup*.exe)" "" turkce
+        shell: pwsh
+        run: tests/windows/kullanici.ps1 -Kurulum (Get-Item dist-masaustu/*Setup*.exe).FullName
       - name: 1.0.5'in üstüne kurulum
         if: always()
         shell: bash
