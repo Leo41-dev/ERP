@@ -98,6 +98,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Şifrenizi değiştirme", yetki: [],
+    adimlar: [
+      <>Sağ üstte <b>adınıza</b> basın.</>,
+      <>Şu anki şifrenizi, sonra yeni şifrenizi iki kez yazıp <b>Şifreyi değiştir</b>&apos;e basın. En az 8 karakter olmalı, harf ve rakam içermeli.</>,
+      <>Bu bilgisayarda açık kalırsınız; başka bilgisayarda açık bıraktıysanız orası kapanır.</>,
+      <>Şifrenizi unuttuysanız yöneticiniz <b>Ayarlar → Kullanıcılar</b>&apos;dan yeni şifre verir; ilk girişte kendi şifrenizi belirlersiniz.</>,
+    ],
+  },
+  {
     ad: "Belgelere firma logosu ekleme", yetki: ["ayarlar"],
     adimlar: [
       <><b>Ayarlar → Genel</b>&apos;de firmanın altındaki <b>Logo seç</b>&apos;e basıp dosyayı seçin. Boş kenarlar kendiliğinden kırpılır.</>,

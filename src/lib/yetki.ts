@@ -79,7 +79,7 @@ export const YETKI_GRUPLARI = [
     ad: "Maliyet, rapor ve analiz",
     yetkiler: {
       maliyet: { ad: "Alış fiyatı, maliyet ve kâr görme", finansal: true },
-      "rapor.aktar": { ad: "Raporları Excel'e aktarma ve yazdırma", aciklama: "Raporlar ekranında herkes yalnız görebildiği bilgiyi görür; bu yetki toplu olarak dışarı almayı açar" },
+      "rapor.aktar": { ad: "Raporları Excel'e aktarma ve yazdırma", aciklama: "Raporlar ekranında herkes yalnız görebildiği bilgiyi görür; bu yetki toplu olarak dışarı almayı açar (stok listesi ve analiz tabloları dahil)" },
       analiz: { ad: "Analiz merkezi", finansal: true, gerek: ["satis.gor", "satis.tumu", "maliyet"] },
     },
   },
