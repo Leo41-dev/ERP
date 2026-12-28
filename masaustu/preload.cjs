@@ -7,3 +7,5 @@ contextBridge.exposeInMainWorld("kurulum", {
   kur: (a) => ipcRenderer.invoke("kurulum:kur", a),
   ilerleme: (is) => ipcRenderer.on("ilerleme", (_e, m) => is(m)),
 });
+// Destek dosyası penceresi (destek.html)
+contextBridge.exposeInMainWorld("destek", { oku: () => ipcRenderer.invoke("destek:oku"), kaydet: () => ipcRenderer.invoke("destek:kaydet") });

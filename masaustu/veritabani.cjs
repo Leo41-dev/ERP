@@ -66,6 +66,17 @@ async function veritabanlari(a) {
   } finally { await c.end(); }
 }
 
+/** Destek dosyası için veritabanının durumu: [ad, değer] satırları. Kayıt okunmaz */
+async function durumBilgisi(a) {
+  const c = new Client({ host: a.sunucu, port: Number(a.port), user: a.kullanici, password: a.sifre, database: a.veritabani, connectionTimeoutMillis: 5000 });
+  try {
+    await c.connect();
+    const r = (await c.query("SELECT split_part(version(), ',', 1) AS s, pg_size_pretty(pg_database_size(current_database())) AS b, (SELECT datcollate FROM pg_database WHERE datname = current_database()) AS d")).rows[0];
+    const g = (await c.query(`SELECT count(*) FILTER (WHERE finished_at IS NOT NULL)::int AS n, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL)::int AS y, max(migration_name) AS son FROM "_prisma_migrations"`)).rows[0];
+    return [["Veritabanı sürümü", r.s], ["Veritabanı boyutu", r.b], ["Dil", r.d], ["Şema güncellemesi", `${g.n} (son: ${g.son})${g.y ? `, YARIM KALAN: ${g.y}` : ""}`]];
+  } catch (e) { return [["Veritabanı bağlantısı", `kurulamadı (${e.code ?? "kod yok"})`]]; } finally { await c.end().catch(() => {}); }
+}
+
 /** Uygulanmayı bekleyen şema güncellemesi var mı */
 async function bekleyenVar(a, klasor) {
   const c = new Client({ host: a.sunucu, port: Number(a.port), user: a.kullanici, password: a.sifre, database: a.veritabani });
@@ -108,4 +119,4 @@ async function guncellemeleriUygula(a, klasor, gunluk = () => {}) {
   return uygulanan;
 }
 
-module.exports = { baglantiAdresi, sina, veritabaniAc, veriKlasoru, veritabanlari, bekleyenVar, guncellemeleriUygula, hataMetni };
+module.exports = { baglantiAdresi, sina, veritabaniAc, veriKlasoru, veritabanlari, durumBilgisi, bekleyenVar, guncellemeleriUygula, hataMetni };
