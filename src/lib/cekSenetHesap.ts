@@ -55,3 +55,11 @@ export function sonrakiNo(no: string): string {
   const m = /^(.*?)(\d{1,15})$/.exec(no.trim());
   return m ? m[1] + String(Number(m[2]) + 1).padStart(m[2].length, "0") : "";
 }
+
+/** Tutarla ağırlıklı ortalama vade; vadesi yazılmamış evrak varsa bulunamaz */
+export function ortalamaVade(l: { vade: Date | null; tutar: number }[]): Date | null {
+  const toplam = l.reduce((t, x) => t + x.tutar, 0);
+  if (!toplam || l.some((x) => !x.vade)) return null;
+  const gun = l.reduce((t, x) => t + (x.vade!.getTime() / 86_400_000) * x.tutar, 0) / toplam;
+  return new Date(Math.round(gun) * 86_400_000);
+}
