@@ -27,9 +27,9 @@ const yeniKalem = (x: Partial<IlkKalem> = {}): Kalem => ({
 });
 const SUTUNLAR = "md:grid-cols-[minmax(0,1fr)_4.5rem_8.5rem_6rem_5.5rem_7.5rem_3.5rem]";
 
-export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar }: {
+export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun }: {
   araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; fisSiniri: number | null;
-  ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string;
+  ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string; gecmisGirer: boolean; bugun: string;
 }) {
   const [durum, gonder, bekliyor] = useActionState(satisKaydet, undefined);
   const h = durum?.hatalar ?? {};
@@ -37,6 +37,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
   const aracli = kalemler.some((k) => k.tur === "ARAC");
   const [odemeler, setOdemeler] = useState<Odeme[]>(() => [yeniOdeme(hesaplar, ilkKalemler.some((k) => k.tur === "ARAC") ? "HAVALE" : "KART")]);
   const [tutarElle, setTutarElle] = useState(false);
+  const [satisGunu, setSatisGunu] = useState("");
 
   /* ---- müşteri ---- */
   const [musteri, setMusteri] = useState<FormMusterisi | null>(ilkMusteri);
@@ -260,19 +261,23 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
               <Buton type="button" tur="ikincil" onClick={() => { setTutarElle(true); setOdemeler([...odemeListesi, yeniOdeme(hesaplar, "NAKIT")]); }}>Ödemeyi böl</Buton>
               {kalan >= 0.01 && <Buton type="button" tur="ikincil" onClick={kalaniYaz}>Kalan {tl(kalan)} alındı</Buton>}
             </div>
+            {hesap.genelToplam > 0 && kalan >= 0.01 && (
+              <Alan etiket={`Borca kalan ${tl(kalan)} için vade`} hata={h.vade} className="mt-3 max-w-60"><Girdi name="vade" type="date" min={satisGunu || bugun} /></Alan>
+            )}
             {hesap.genelToplam > 0 && <div className="mt-3"><SatisBelgesi engel={fisEngel} /></div>}
           </Kart>
 
-          <Kart baslik={aracli ? "Teslim ve not" : "Not"}>
+          <Kart baslik={aracli ? "Teslim ve not" : gecmisGirer ? "Tarih ve not" : "Not"}>
             <div className="grid gap-3 md:grid-cols-2">
               {firmalar.length > 1 && (
                 <Alan etiket="Satışı yapan firma" className="md:col-span-2">
                   <Secim name="firmaId" defaultValue={String(firmalar.find((f) => f.varsayilan)?.id ?? firmalar[0].id)}>{firmalar.map((f) => <option key={f.id} value={f.id}>{f.unvan}</option>)}</Secim>
                 </Alan>
               )}
+              {gecmisGirer && <Alan etiket="Satış tarihi (boşsa bugün)" hata={h.tarih} className={aracli ? "" : "md:col-span-2"}><Girdi name="tarih" type="date" max={bugun} value={satisGunu} onChange={(e) => setSatisGunu(e.target.value)} /></Alan>}
               {aracli && (
                 <>
-                  <Alan etiket="Teslim tarihi" hata={h.teslimTarihi} className="md:col-span-2"><Girdi name="teslimTarihi" type="date" /></Alan>
+                  <Alan etiket="Teslim tarihi" hata={h.teslimTarihi} className={gecmisGirer ? "" : "md:col-span-2"}><Girdi name="teslimTarihi" type="date" /></Alan>
                   <Alan etiket="Ücretsiz verilen aksesuar"><Girdi name="aksesuarlar" defaultValue={ilkAksesuar} placeholder="Kask, çanta..." /></Alan>
                   <Alan etiket="Ücretsiz verilen hizmet"><Girdi name="hizmetler" placeholder="Tescil takibi, nakliye..." /></Alan>
                 </>

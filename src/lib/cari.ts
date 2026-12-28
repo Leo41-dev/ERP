@@ -32,20 +32,22 @@ export async function cariEkstre(cariId: number, basla?: Date, bitis?: Date) {
   const hareketler = await db.cariHareket.findMany({
     where: { cariId, tarih: { ...(basla ? { gte: basla } : {}), ...(bitis ? { lte: bitis } : {}) } },
     orderBy: [{ tarih: "asc" }, { id: "asc" }],
-    include: { satis: { select: { id: true, formNo: true, belgeNo: true } }, tahsilat: { select: { id: true, yontem: true, iptalZamani: true } } },
+    include: { satis: { select: { id: true, formNo: true, belgeNo: true, tarih: true, vade: true } }, tahsilat: { select: { id: true, yontem: true, iptalZamani: true } } },
   });
   const satirlar = hareketler.map((h) => {
     bakiye += Number(h.borc) - Number(h.alacak);
-    return { ...h, borc: Number(h.borc), alacak: Number(h.alacak), bakiye: para(bakiye) };
+    // vade yalnız satışın kendi borç satırında yazılır (iptal ve iade ödemesi satırları da satışa bağlıdır)
+    const vade = h.satis && Number(h.borc) > 0 && h.tarih.getTime() === h.satis.tarih.getTime() ? h.satis.vade : null;
+    return { ...h, vade, borc: Number(h.borc), alacak: Number(h.alacak), bakiye: para(bakiye) };
   });
   return { acilis, satirlar, kapanis: para(bakiye) };
 }
 
 /** İptal edilmemiş satışların tahsil edilmemiş kısmı (iadeler düşülür, müşteriye geri ödenen eklenir) */
 export async function acikSatislar(filtre: { cariId?: number; saticiId?: number } = {}) {
-  const rows = await db.$queryRaw<{ id: number; formNo: number; belgeNo: string | null; cariId: number; unvan: string; tarih: Date; genelToplam: Prisma.Decimal; tahsil: Prisma.Decimal; iade: Prisma.Decimal; geri: Prisma.Decimal; kesinti: Prisma.Decimal }[]>`
+  const rows = await db.$queryRaw<{ id: number; formNo: number; belgeNo: string | null; cariId: number; unvan: string; tarih: Date; vade: Date | null; genelToplam: Prisma.Decimal; tahsil: Prisma.Decimal; iade: Prisma.Decimal; geri: Prisma.Decimal; kesinti: Prisma.Decimal }[]>`
     SELECT * FROM (
-      SELECT s.id, s."formNo", s."belgeNo", s."cariId", c.unvan, s.tarih, s."genelToplam", s."kesintiToplam" AS kesinti,
+      SELECT s.id, s."formNo", s."belgeNo", s."cariId", c.unvan, s.tarih, s.vade, s."genelToplam", s."kesintiToplam" AS kesinti,
              (SELECT COALESCE(SUM(t.tutar), 0) FROM "Tahsilat" t WHERE t."satisId" = s.id AND t."iptalZamani" IS NULL) AS tahsil,
              (SELECT COALESCE(SUM(i.tutar), 0) FROM "Iade" i WHERE i."satisId" = s.id) AS iade,
              (SELECT COALESCE(SUM(g.tutar), 0) FROM "GeriOdeme" g JOIN "Iade" i ON i.id = g."iadeId" WHERE i."satisId" = s.id) AS geri

@@ -11,6 +11,8 @@ import { odemeYontemleri, tahsilatHesabaYaz } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { tarih as tarihYaz } from "@/lib/bicim";
+import { vadeOku } from "@/lib/satis/vade";
 import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
 import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
@@ -279,7 +281,9 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   const h: Hatalar = {};
   if (!teslimAlan) h.teslimAlan = "Teslim alan kişinin adı yazılmalı.";
   const odemeler = odemeSatirlari(f, h, await odemeYontemleri());
-  if (Object.keys(h).length) return { hatalar: h };
+  const vade = vadeOku(String(f.get("vade") ?? ""), new Date());
+  if ("hata" in vade) h.vade = vade.hata;
+  if (Object.keys(h).length || "hata" in vade) return { hatalar: h };
 
   const kayit = await db.servisKaydi.findUniqueOrThrow({
     where: { id },
@@ -298,7 +302,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   const { fark } = odemeFarki(tahsilEdilecek, odemeler);
   if (hesap && fark < -0.009) return { genel: `Ödemeler tutardan ${Math.abs(fark).toLocaleString("tr-TR")} ₺ fazla.` };
   if (hesap && fark > 0.009 && f.get("acikOnay") !== "1") {
-    return { uyari: `${fark.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ tahsil edilmeden müşterinin hesabına (açık) yazılacak. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
+    return { uyari: `${fark.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
   }
 
   const fisli = !!hesap && fisSecimi(f);
@@ -320,7 +324,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     if (hesap) {
       const s = await tx.satis.create({
         data: { belgeNo: await belgeNoAl(tx, "SATIS"),
-          tur: "SERVIS", firmaId: kayit.firmaId, cariId: kayit.cariId, saticiId: k.id, tarih: new Date(), durum: "KAYITLI",
+          tur: "SERVIS", firmaId: kayit.firmaId, cariId: kayit.cariId, saticiId: k.id, tarih: new Date(), vade: fark > 0.009 ? vade.vade : null, durum: "KAYITLI",
           araToplam: dec(hesap.matrah), otvToplam: dec(hesap.otv), kdvToplam: dec(hesap.kdv), ekVergiToplam: dec(hesap.ekVergi), kesintiToplam: dec(hesap.kesinti), genelToplam: dec(hesap.genelToplam),
           teslimTarihi: new Date(), not: `Servis ${kayit.belgeNo ?? kayit.servisNo}`,
           kalemler: {
