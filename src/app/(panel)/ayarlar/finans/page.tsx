@@ -7,7 +7,7 @@ import { ODEME_HESABI, PORTFOY } from "@/lib/finans";
 import { HESAP_TUR_AD } from "@/lib/hesapBolum";
 import { aktiflikDegistir, finansKategoriEkle, odemeTanimiKaydet } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
-import { Liste } from "../ortak";
+import { BelgeAyarKarti, Liste } from "../ortak";
 import { OdemeTanimiFormu } from "./OdemeTanimiFormu";
 import { yetkiIste } from "@/lib/oturum";
 
@@ -56,6 +56,7 @@ export default async function FinansAyarlari() {
             <AyarFormu eylem={finansKategoriEkle.bind(null, tur)}><Girdi name="ad" placeholder={tur === "GIDER" ? "Yeni gider (ör. Yakıt)" : "Yeni gelir (ör. Kira geliri)"} className="w-auto flex-1" required /></AyarFormu>
           </Kart>
         ))}
+        <BelgeAyarKarti baslik="Mutabakat mektubu" anahtarlar={["belge.mutabakatBaslik", "belge.mutabakatMetni"]} />
       </div>
     </>
   );
