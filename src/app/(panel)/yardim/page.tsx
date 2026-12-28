@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Kart, SayfaBaslik } from "@/components/ui";
+import { denemeMi } from "@/lib/deneme";
 import { DIGER_TUSLAR, KISAYOLLAR } from "@/lib/kisayol";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar, type Yetki } from "@/lib/yetki";
@@ -99,6 +100,11 @@ export default async function Yardim() {
           <div className="mt-4 border-t border-zinc-100 pt-4"><Tuslar liste={DIGER_TUSLAR} /></div>
         </Kart>
         <div className="grid gap-4 xl:grid-cols-2">
+          {process.env.ERP_MASAUSTU === "1" && !denemeMi() && (
+            <Kart baslik="Önce denemek isterseniz">
+              <p className="text-sm">Ana bilgisayarda sol üstteki <b>Dosya → Deneme programını aç</b> örnek verilerle ayrı bir pencere açar. Orada yaptıklarınız gerçek kayıtlarınıza geçmez.</p>
+            </Kart>
+          )}
           {KONULAR.filter((x) => yetkiVar(k, ...x.yetki)).map((x) => (
             <Kart key={x.ad} baslik={x.ad}>
               <ol className="list-decimal space-y-1.5 pl-5 text-sm">{x.adimlar.map((a, i) => <li key={i}>{a}</li>)}</ol>

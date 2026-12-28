@@ -5,6 +5,7 @@ import { BildirimSaglayici } from "@/components/Pencere";
 import { Tus } from "@/components/Tus";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { ROL_AD } from "@/lib/bicim";
+import { denemeMi } from "@/lib/deneme";
 import { isleriBul } from "@/lib/isler";
 import { KISAYOLLAR } from "@/lib/kisayol";
 import { YENI_SATIS, gorur, menuOgeleri } from "@/lib/moduller";
@@ -25,6 +26,7 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
       <IsSaglayici ilk={isler} sabitAcik={cerez.get("is_takibi")?.value !== "kapali"}>
       <div className="min-h-screen bg-zinc-50">
         <header id="ust-cubuk" className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
+          {denemeMi() && <p className="bg-amber-400 px-4 py-0.5 text-center text-xs font-semibold text-amber-950">DENEME: örnek veriler. Burada yaptıklarınız gerçek kayıtlarınıza geçmez. Çıkmak için Dosya → Gerçek programa dön.</p>}
           <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 lg:flex-nowrap lg:px-6">
             <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-semibold">{await uygulamaAdi()}</Link>
             <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k)} /></div>

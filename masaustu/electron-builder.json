@@ -13,6 +13,8 @@
     "veritabani.cjs",
     "yerelpg.cjs",
     "yedek.cjs",
+    "deneme.cjs",
+    "denemeAdi.cjs",
     "kurulum.html",
     "package.json",
     "node_modules/**"
