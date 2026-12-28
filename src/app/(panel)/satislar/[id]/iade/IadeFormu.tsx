@@ -13,7 +13,7 @@ const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currenc
 const virgul = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 /** alinan: müşteriden net alınan para (tahsilat − önceki geri ödemeler); acik: iade öncesi kalan alacak */
-export function IadeFormu({ eylem, kalemler, alinan, acik, tescilli, hesaplar }: { hesaplar?: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; acik: number; tescilli: boolean }) {
+export function IadeFormu({ eylem, kalemler, alinan, acik, tescilli, hesaplar }: { hesaplar: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; acik: number; tescilli: boolean }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const tekAracli = kalemler.length === 1 && kalemler[0].arac;
@@ -25,7 +25,7 @@ export function IadeFormu({ eylem, kalemler, alinan, acik, tescilli, hesaplar }:
   const tutar = sayi(tutarElle) ?? hesap;
   // müşterinin fazla ödediği kısım geri ödenir: alınan − (iade sonrası satış borcu)
   const oneri = Math.max(0, Math.min(alinan, tutar - acik));
-  const liste = odemeler ?? [yeniOdeme("HAVALE", oneri ? virgul(oneri) : "")];
+  const liste = odemeler ?? [yeniOdeme(hesaplar, "HAVALE", oneri ? virgul(oneri) : "")];
   const geriToplam = liste.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
   const aracSecili = kalemler.some((k) => k.arac && (sayi(secim[k.id]) ?? 0) > 0);
 
@@ -83,7 +83,7 @@ export function IadeFormu({ eylem, kalemler, alinan, acik, tescilli, hesaplar }:
         />
         {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <Buton type="button" tur="ikincil" onClick={() => setOdemeler([...liste, yeniOdeme("NAKIT")])}>Ödeme satırı ekle</Buton>
+          <Buton type="button" tur="ikincil" onClick={() => setOdemeler([...liste, yeniOdeme(hesaplar, "NAKIT")])}>Ödeme satırı ekle</Buton>
           <span className="text-xs text-zinc-500">Önerilen tutar, iadeden sonra müşterinin fazla ödediği kısımdır. Para iade edilmeyecekse (cariye mahsup) tutarı silin.</span>
         </div>
       </Kart>

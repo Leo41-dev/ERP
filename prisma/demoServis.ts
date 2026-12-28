@@ -42,8 +42,7 @@ async function main() {
   const kabulEden = (await db.kullanici.findFirst({ where: { rol: "SATIS" }, orderBy: { id: "asc" } })) ?? teknisyen;
   const firma = await db.firma.findFirst({ where: { varsayilan: true } });
   if (firma && !firma.telefon) await db.firma.update({ where: { id: firma.id }, data: { telefon: "0262 000 00 00" } });
-  const kasa = await db.ayar.findUnique({ where: { anahtar: "finans.hesap.NAKIT" } });
-  const pos = await db.ayar.findUnique({ where: { anahtar: "finans.hesap.KART" } });
+  const yontemler = await db.odemeTanimi.findMany({ orderBy: { sira: "asc" } });
 
   let n = 0;
   for (const o of ORNEKLER) {
@@ -122,13 +121,14 @@ async function main() {
       });
       satisId = sat.id;
       await db.cariHareket.create({ data: { cariId, tarih: teslim, borc: dec(h.genelToplam), aciklama: `Servis ${s.servisNo} (satış ${sat.formNo})`, satisId: sat.id } });
-      if (o.odeme && o.odeme !== "ACIK") {
-        const t = await db.tahsilat.create({ data: { cariId, satisId: sat.id, tarih: teslim, yontem: o.odeme, tutar: dec(h.genelToplam), kaydeden: teknisyen.adSoyad } });
+      const tanim = yontemler.find((y) => y.tur === o.odeme);
+      if (tanim) {
+        const t = await db.tahsilat.create({ data: { cariId, satisId: sat.id, tarih: teslim, yontem: tanim.tur, tanimId: tanim.id, tutar: dec(h.genelToplam), kaydeden: teknisyen.adSoyad } });
         await db.cariHareket.create({ data: { cariId, tarih: teslim, alacak: dec(h.genelToplam), aciklama: `Tahsilat (servis ${s.servisNo})`, satisId: sat.id, tahsilatId: t.id } });
-        const hesap = o.odeme === "NAKIT" ? kasa : pos;
-        if (hesap) {
-          await db.tahsilat.update({ where: { id: t.id }, data: { hesapId: Number(hesap.deger) } });
-          await db.hesapHareketi.create({ data: { hesapId: Number(hesap.deger), tarih: teslim, giris: dec(h.genelToplam), cariId, tahsilatId: t.id, kaynak: "TAHSILAT", aciklama: `Servis ${s.servisNo}`, kaydeden: teknisyen.adSoyad } });
+        const hesapId = tanim.hesapId;
+        if (hesapId) {
+          await db.tahsilat.update({ where: { id: t.id }, data: { hesapId } });
+          await db.hesapHareketi.create({ data: { hesapId, tarih: teslim, giris: dec(h.genelToplam), cariId, tahsilatId: t.id, kaynak: "TAHSILAT", aciklama: `Servis ${s.servisNo}`, kaydeden: teknisyen.adSoyad } });
         }
       }
     }

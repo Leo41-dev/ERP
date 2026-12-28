@@ -2,7 +2,8 @@ import { oran, sayi } from "../normalize";
 import type { OdemeSatiri } from "../satis/hesap";
 import type { Hatalar } from "./cari";
 
-const YONTEMLER = ["HAVALE", "KART", "NAKIT", "SENET", "CEK", "DIGER"] as const;
+/** Formda seçilebilen (aktif) ödeme yöntemleri */
+export type YontemSecenegi = { id: number; ad: string; tur: OdemeSatiri["yontem"] };
 
 /** Satış satırı: araç (aracId), stok kartı (urunId) ya da serbest yazılan ürün/hizmet. Birim fiyat vergiler dahildir. */
 export type SatisKalemVeri = { aracId: number | null; urunId: number | null; aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani: number };
@@ -23,7 +24,7 @@ export type SatisVeri = {
  * Her satır bütün alanları sırayla gönderir: kalem_tur (ARAC | URUN), kalem_arac, kalem_urun, kalem_aciklama, kalem_miktar,
  * kalem_fiyat, kalem_kdv, kalem_otv. Araç satırında ÖTV oranı elle seçilir ve zorunludur; stok kartında kartın oranı geçerlidir.
  */
-export function satisDogrula(f: FormData): { veri: SatisVeri; hatalar: Hatalar } {
+export function satisDogrula(f: FormData, yontemSecenekleri: YontemSecenegi[]): { veri: SatisVeri; hatalar: Hatalar } {
   const h: Hatalar = {};
   const s = (k: string) => String(f.get(k) ?? "").trim();
   const dizi = (k: string) => f.getAll(k).map((x) => String(x).trim());
@@ -56,7 +57,7 @@ export function satisDogrula(f: FormData): { veri: SatisVeri; hatalar: Hatalar }
     teslimTarihi = new Date(`${s("teslimTarihi")}T00:00:00Z`);
     if (Number.isNaN(teslimTarihi.getTime())) h.teslimTarihi = "Tarih geçersiz.";
   }
-  const odemeler = odemeSatirlari(f, h);
+  const odemeler = odemeSatirlari(f, h, yontemSecenekleri);
   return {
     veri: {
       firmaId: Number(s("firmaId")) || null, kalemler, aracli: turler.includes("ARAC"), teslimTarihi,
@@ -68,9 +69,10 @@ export function satisDogrula(f: FormData): { veri: SatisVeri; hatalar: Hatalar }
 
 /**
  * Formdaki ödeme satırları (odeme_yontem, odeme_tutar, odeme_taksit, odeme_vade, odeme_aciklama); boş satırlar atlanır.
+ * odeme_yontem tanımın numarasıdır (Ayarlar → Finans).
  * Taksit yalnızca kartta, vade yalnızca senet ve çekte alınır (senet/çekte zorunlu).
  */
-export function odemeSatirlari(f: FormData, h: Hatalar): OdemeSatiri[] {
+export function odemeSatirlari(f: FormData, h: Hatalar, secenekler: YontemSecenegi[]): OdemeSatiri[] {
   const yontemler = f.getAll("odeme_yontem").map(String);
   const tutarlar = f.getAll("odeme_tutar").map(String);
   const taksitler = f.getAll("odeme_taksit").map(String);
@@ -87,14 +89,19 @@ export function odemeSatirlari(f: FormData, h: Hatalar): OdemeSatiri[] {
       h.odemeler = `${i + 1}. ödeme satırında tutar geçersiz.`;
       return;
     }
-    const yontem = YONTEMLER.find((x) => x === y) ?? "DIGER";
+    const tanim = secenekler.find((x) => String(x.id) === y);
+    if (!tanim) {
+      h.odemeler = `${i + 1}. ödeme satırındaki yöntem artık kullanılmıyor; sayfayı yenileyip yeniden seçin.`;
+      return;
+    }
+    const yontem = tanim.tur;
     const taksit = Number(taksitler[i]);
     let vade: Date | null = null;
     if (yontem === "SENET" || yontem === "CEK") {
       vade = /^\d{4}-\d{2}-\d{2}$/.test(vadeler[i] ?? "") ? new Date(`${vadeler[i]}T00:00:00Z`) : null;
-      if (!vade) h.odemeler = `${i + 1}. ödeme satırında ${yontem === "SENET" ? "senet" : "çek"} vadesi girilmeli.`;
+      if (!vade) h.odemeler = `${i + 1}. ödeme satırında ${tanim.ad} için vade girilmeli.`;
     }
-    odemeler.push({ yontem, tutar, taksit: yontem === "KART" && taksit > 1 ? taksit : null, vade, aciklama, hesapId: hesaplar[i] || null });
+    odemeler.push({ tanimId: tanim.id, ad: tanim.ad, yontem, tutar, taksit: yontem === "KART" && taksit > 1 ? taksit : null, vade, aciklama, hesapId: hesaplar[i] || null });
   });
   return odemeler;
 }

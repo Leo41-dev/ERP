@@ -3,7 +3,7 @@ import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { surecSuzgeci } from "@/lib/akis";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
-import { ODEME_AD, SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarihSaat, tl } from "@/lib/bicim";
+import { SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
@@ -36,7 +36,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     db.satis.findMany({
       where: { tarih: { gte: gunBasi }, ...yalnizKendi(k) },
       orderBy: { tarih: "desc" },
-      include: { cari: { select: { unvan: true } }, kalemler: { orderBy: { id: "asc" }, select: { aciklama: true, arac: { select: { sase: true } } } }, tahsilatlar: { where: { iptalZamani: null }, select: { yontem: true } } },
+      include: { cari: { select: { unvan: true } }, kalemler: { orderBy: { id: "asc" }, select: { aciklama: true, arac: { select: { sase: true } } } }, tahsilatlar: { where: { iptalZamani: null }, select: { tanim: { select: { ad: true } } } } },
     }),
   ]);
   const donus = kayit?.surecId && yetkiVar(k, "akis") ? await db.surec.findFirst({ where: { id: kayit.surecId, ...surecSuzgeci(k) }, select: { id: true } }) : null;
@@ -121,7 +121,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             <Hucre>{tarihSaat(x.tarih).split(" ").pop()}</Hucre>
             <Hucre className="max-w-56 truncate">{x.cari.unvan}</Hucre>
             <Hucre className="max-w-80 truncate">{x.kalemler.map((y) => (y.arac ? `${y.aciklama} ${y.arac.sase}` : y.aciklama)).join(", ")}</Hucre>
-            <Hucre>{[...new Set(x.tahsilatlar.map((y) => ODEME_AD[y.yontem]))].join(", ") || "-"}</Hucre>
+            <Hucre>{[...new Set(x.tahsilatlar.map((y) => y.tanim.ad))].join(", ") || "-"}</Hucre>
             <Hucre>{tl(x.genelToplam)}</Hucre>
             <Hucre><Etiket renk={SATIS_DURUM_RENK[x.durum]}>{satisDurumAd(x)}</Etiket></Hucre>
             <Hucre><Link href={`/yazdir/fis/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Fiş</Link></Hucre>

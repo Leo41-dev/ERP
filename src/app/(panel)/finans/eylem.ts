@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { PORTFOY } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -69,6 +70,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   const tarih = gun(metin(f, "tarih"));
   const kategoriId = Number(f.get("kategoriId")) || null;
   const cariId = Number(f.get("cariId")) || null;
+  const tanimId = tur === "VIRMAN" ? null : Number(f.get("tanimId")) || null;
   const aciklama = metin(f, "aciklama") || null;
   const belgeNo = metin(f, "belgeNo") || null;
   if (!["GIRIS", "CIKIS", "VIRMAN"].includes(tur)) h.tur = "İşlem türü seçilmeli.";
@@ -83,6 +85,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
     else if (hesap && hedef.paraBirimi !== hesap.paraBirimi) h.hedefId = "Farklı para birimli hesaplar arasında virman henüz yapılamaz.";
   } else if (!kategoriId && !cariId) h.kategoriId = "Kategori ya da cari seçilmeli.";
   if (kategoriId && !(await db.finansKategori.findFirst({ where: { id: kategoriId, tur: tur === "GIRIS" ? "GELIR" : "GIDER" } }))) h.kategoriId = "Kategori bu işleme uymuyor.";
+  if (tanimId && !(await db.odemeTanimi.findFirst({ where: { id: tanimId, aktif: true, tur: { notIn: PORTFOY } } }))) h.tanimId = "Bu ödeme yöntemi kullanılamıyor, yeniden seçin.";
   const cari = cariId ? await db.cari.findUnique({ where: { id: cariId }, select: { id: true, unvan: true } }) : null;
   if (cariId && !cari) h.cariId = "Cari bulunamadı.";
   if (Object.keys(h).length) return { hatalar: h };
@@ -96,7 +99,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
       await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(tutar!) } });
       await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(tutar!) } });
     } else {
-      const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
+      const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, tanimId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
       hareketId = x.id;
       if (cari) {
         await tx.cariHareket.create({

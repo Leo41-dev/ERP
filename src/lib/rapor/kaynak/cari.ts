@@ -1,6 +1,6 @@
 import "server-only";
 import { YAS_KOVALARI } from "../../analizHesap";
-import { ODEME_AD, telefonGoster } from "../../bicim";
+import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
@@ -41,9 +41,9 @@ const tahsilatlar: Rapor = {
     (await db.tahsilat.findMany({
       // tahsilat ekranındaki kural: herkesinkini görme yetkisi yoksa yalnız kendi aldıkları
       where: { iptalZamani: null, tarih: { gte: b.bas, lt: b.bit }, ...(yetkiVar(b.k, "satis.tumu") ? {} : { kaydeden: b.k.adSoyad }) },
-      include: { cari: { select: { unvan: true } }, hesap: { select: { ad: true } }, satis: { select: { id: true, belgeNo: true, formNo: true, tur: true } } },
+      include: { tanim: { select: { ad: true } }, cari: { select: { unvan: true } }, hesap: { select: { ad: true } }, satis: { select: { id: true, belgeNo: true, formNo: true, tur: true } } },
     })).map((t): Satir => ({
-      _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, belge: t.belgeNo ?? String(t.id), tarih: t.tarih, musteri: t.cari.unvan, yontem: ODEME_AD[t.yontem], taksit: t.taksit, hesap: t.hesap?.ad ?? null, vade: t.vade,
+      _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, belge: t.belgeNo ?? String(t.id), tarih: t.tarih, musteri: t.cari.unvan, yontem: t.tanim.ad, taksit: t.taksit, hesap: t.hesap?.ad ?? null, vade: t.vade,
       satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, satisTuru: t.satis ? SATIS_TUR_AD[t.satis.tur] : null, kaydeden: t.kaydeden, aciklama: t.aciklama, tutar: s0(t.tutar),
     })),
 };
@@ -75,11 +75,11 @@ const senetCek: Rapor = {
     const tumu = b.bas.getUTCFullYear() === 1900;
     return (await db.tahsilat.findMany({
       where: { iptalZamani: null, yontem: { in: ["SENET", "CEK"] }, ...(tumu ? {} : { vade: gunAraligi(b) }), ...(yetkiVar(b.k, "tahsilat.yonet") ? {} : { kaydeden: b.k.adSoyad }) },
-      include: { cari: { select: { unvan: true, telefon: true } }, satis: { select: { id: true, belgeNo: true, formNo: true } } },
+      include: { tanim: { select: { ad: true } }, cari: { select: { unvan: true, telefon: true } }, satis: { select: { id: true, belgeNo: true, formNo: true } } },
     })).map((t): Satir => {
       const gecti = !t.tahsilTarihi && !!t.vade && t.vade < bugun;
       return {
-        _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, vade: t.vade, yontem: ODEME_AD[t.yontem], durum: t.tahsilTarihi ? "Tahsil edildi" : gecti ? "Vadesi geçti" : "Portföyde", musteri: t.cari.unvan, telefon: tel(t.cari.telefon),
+        _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, vade: t.vade, yontem: t.tanim.ad, durum: t.tahsilTarihi ? "Tahsil edildi" : gecti ? "Vadesi geçti" : "Portföyde", musteri: t.cari.unvan, telefon: tel(t.cari.telefon),
         alindi: t.tarih, tahsil: t.tahsilTarihi, gecikme: gecti ? gunFarki(t.vade!, new Date()) : null, satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, kaydeden: t.kaydeden, aciklama: t.aciklama, tutar: s0(t.tutar),
       };
     });

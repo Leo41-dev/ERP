@@ -12,12 +12,12 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string };
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
-export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { hesaplar?: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
+export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { hesaplar: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
   const [durum, gonder, bekliyor] = useFormEylemi(tahsilatKaydet);
   const h = durum?.hatalar ?? {};
   const ilk = satislar.find((s) => s.id === secili);
   const [satisId, setSatisId] = useState(ilk ? String(ilk.id) : "");
-  const [odemeler, setOdemeler] = useState<Odeme[]>([yeniOdeme("NAKIT", ilk ? String(ilk.kalan).replace(".", ",") : "")]);
+  const [odemeler, setOdemeler] = useState<Odeme[]>([yeniOdeme(hesaplar, "NAKIT", ilk ? String(ilk.kalan).replace(".", ",") : "")]);
   const toplam = odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
   const kalan = satislar.find((s) => String(s.id) === satisId)?.kalan;
 
@@ -50,7 +50,7 @@ export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { h
           sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))}
         />
         {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
-        <Buton type="button" tur="ikincil" className="mt-3" onClick={() => setOdemeler((l) => [...l, yeniOdeme("NAKIT")])}>Ödeme satırı ekle</Buton>
+        <Buton type="button" tur="ikincil" className="mt-3" onClick={() => setOdemeler((l) => [...l, yeniOdeme(hesaplar, "NAKIT")])}>Ödeme satırı ekle</Buton>
         <Alan etiket="Açıklama" className="mt-4"><Girdi name="aciklama" placeholder="Kapora, kalan ödeme, taksit..." /></Alan>
       </Kart>
       <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Tahsilatı kaydet · ${tl(toplam)}`}</Buton></FormAlt>

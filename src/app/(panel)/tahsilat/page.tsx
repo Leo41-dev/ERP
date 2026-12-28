@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { ODEME_AD, tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
+import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
@@ -20,7 +20,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       // portföyün tamamı yalnız yetkiliye; diğerleri kendi aldıkları senet ve çekleri görür
       where: { yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null, ...(yonet ? {} : { kaydeden: k.adSoyad }) },
       orderBy: { vade: "asc" },
-      include: { cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
+      include: { tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
     acikSatislar(kendi),
     bakiye ? borcluCariler() : Promise.resolve([]),
@@ -28,7 +28,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       where: yetkiVar(k, "satis.tumu") ? {} : { kaydeden: k.adSoyad },
       orderBy: { id: "desc" },
       take: 30,
-      include: { cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
+      include: { tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
   ]);
   const vadesiGecen = portfoy.filter((t) => t.vade && t.vade < bugun);
@@ -75,7 +75,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         {portfoy.map((t) => (
           <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
             <Hucre>{tarih(t.vade)}{t.vade && t.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
-            <Hucre>{ODEME_AD[t.yontem]}</Hucre>
+            <Hucre>{t.tanim.ad}</Hucre>
             <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
             <Hucre>{telefonGoster(t.cari.telefon)}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
@@ -110,7 +110,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
             <Hucre>{tarihSaat(t.tarih)}</Hucre>
             <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
-            <Hucre>{ODEME_AD[t.yontem]}{t.taksit ? ` · ${t.taksit} taksit` : ""}</Hucre>
+            <Hucre>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
             <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
             <Hucre>{t.kaydeden ?? "-"}</Hucre>

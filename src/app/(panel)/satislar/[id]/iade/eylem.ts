@@ -10,7 +10,7 @@ import { kendiDisi } from "@/lib/yetki";
 import { iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
 import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
 import { stokHareketYaz } from "@/lib/stok";
-import { geriOdemeHesabaYaz } from "@/lib/finans";
+import { geriOdemeHesabaYaz, odemeYontemleri } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -45,7 +45,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     else if (t - tutar > 0.005) h.tutar = `İade tutarı seçilen kalemlerin tutarını (${tutar.toLocaleString("tr-TR")} ₺) aşamaz.`;
     else tutar = para(t);
   }
-  const geriOdemeler = odemeSatirlari(form, h);
+  const geriOdemeler = odemeSatirlari(form, h, await odemeYontemleri());
   const tahsil = s.tahsilatlar.filter((t) => !t.iptalZamani).reduce((a, t) => a + Number(t.tutar), 0);
   const oncekiGeri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const geriToplam = para(geriOdemeler.reduce((a, g) => a + g.tutar, 0));
@@ -75,7 +75,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     });
     await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, alacak: dec(iadeCariTutari(tutar, Number(s.genelToplam), Number(s.kesintiToplam))), aciklama: `İade ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id } });
     for (const g of geriOdemeler) {
-      const go = await tx.geriOdeme.create({ data: { iadeId: iade.id, yontem: g.yontem, tutar: dec(g.tutar), aciklama: g.aciklama } });
+      const go = await tx.geriOdeme.create({ data: { iadeId: iade.id, yontem: g.yontem, tanimId: g.tanimId, tutar: dec(g.tutar), aciklama: g.aciklama } });
       await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, borc: dec(g.tutar), aciklama: `İade ödemesi ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id, geriOdemeId: go.id } });
       await geriOdemeHesabaYaz(tx, { ...go, tutar: g.tutar, cariId: s.cariId, tarih: iade.tarih }, g.hesapId, k.adSoyad, `İade ödemesi ${iade.belgeNo ?? iade.iadeNo}, satış ${s.belgeNo ?? s.formNo}`);
     }
