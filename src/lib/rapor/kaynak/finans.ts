@@ -115,7 +115,7 @@ const verilenEvrak: Rapor = {
 
 const kdv: Rapor = {
   a: "kdv", modul: "finans", ad: "KDV ve ÖTV dökümü", yetki: ["satis.tumu", "maliyet"], donem: { ad: "Belge tarihi", varsayilan: "gecenay" }, sirala: "tarih", olcu: "hesaplanan",
-  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok ile araç alış faturalarının indirilecek KDV'si, orana göre. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Masraf, girerken KDV'si yazıldıysa ödeme tarihiyle yer alır. KDV'si yazılmamış masrafların ve borcu programa yazılmadan girilmiş araçların KDV'si burada yoktur; beyanname öncesi kontrol içindir.",
+  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok ile araç alış faturalarının indirilecek KDV'si, orana göre. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Masraf, girerken KDV'si yazıldıysa ödeme tarihiyle yer alır. KDV'si yazılmamış masrafların ve borcu programa yazılmadan girilmiş araçların KDV'si burada yoktur; beyanname öncesi kontrol içindir. Tevkifatlı satışta ve iadesinde hesaplanan KDV yalnız bizim beyan edeceğimiz kısımdır; alıcının beyan edeceği kısım \"Tevkif edilen KDV\" sütunundadır.",
   kolonlar: [
     { a: "tarih", ad: "Belge tarihi", tur: "tarih" },
     { a: "tur", ad: "Belge türü", tur: "metin", suz: true, grup: true },
@@ -130,6 +130,7 @@ const kdv: Rapor = {
     { a: "otv", ad: "ÖTV", tur: "tl", top: "toplam" },
     { a: "ekVergi", ad: "Diğer vergiler", tur: "tl", top: "toplam", gizli: true },
     { a: "hesaplanan", ad: "Hesaplanan KDV", tur: "tl", top: "toplam" },
+    { a: "tevkifat", ad: "Tevkif edilen KDV", tur: "tl", top: "toplam", gizli: true },
     { a: "indirilecek", ad: "İndirilecek KDV", tur: "tl", top: "toplam" },
     { a: "toplam", ad: "Vergiler dahil", tur: "tl", top: "toplam" },
   ],
@@ -152,7 +153,7 @@ const kdv: Rapor = {
       db.aracAlisFaturasi.findMany({ where: { tarih: gunler, iptalZamani: null }, include: { tedarikci: CARI, kalemler: { where: { silinme: null } } } }),
       db.hesapHareketi.findMany({ where: { tarih: aralik, iptalZamani: null, kdvTutar: { not: null } }, include: { cari: CARI, kategori: { select: { ad: true } }, hesap: { select: { id: true, tur: true, firma: { select: { unvan: true } } } } } }),
     ]);
-    const satir = (ortak: Satir, oran: unknown, v: { matrah: number; otv: number; kdv: number; ekVergi: number }, tutar: number, yon: number): Satir => ({ ...ortak, oran: yuzde(Number(oran)), matrah: yon * v.matrah, otv: yon * v.otv, ekVergi: yon * v.ekVergi, hesaplanan: yon * v.kdv, indirilecek: 0, toplam: yon * tutar });
+    const satir = (ortak: Satir, oran: unknown, v: { matrah: number; otv: number; kdv: number; ekVergi: number; tevkifat: number }, tutar: number, yon: number): Satir => ({ ...ortak, oran: yuzde(Number(oran)), matrah: yon * v.matrah, otv: yon * v.otv, ekVergi: yon * v.ekVergi, hesaplanan: yon * para(v.kdv - v.tevkifat), tevkifat: yon * v.tevkifat, indirilecek: 0, toplam: yon * tutar });
     // KDV satır satır değil belgede yuvarlanır; aynı orandaki satırlar toplanıp hesaplanır
     const alisSatirlari = (ortak: Satir, kalemler: { oran: number; tutar: number }[], yon: number): Satir[] => {
       const oranlar = new Map<number, number>();

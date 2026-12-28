@@ -6,15 +6,15 @@ import type { OdemeHesaplari } from "@/lib/finans";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { Alan, Buton, Girdi, HataKutusu, Kart } from "@/components/ui";
 import { sayi } from "@/lib/normalize";
-import { geriOdemeOnerisi, iadeCariTutari } from "@/lib/satis/iade";
+import { geriOdemeOnerisi, iadeKesintisi } from "@/lib/satis/iade";
 import type { IadeDurumu } from "./eylem";
 
-export type IadeKalem = { id: number; aciklama: string; arac: boolean; stoklu: boolean; miktar: number; kalan: number; birim: number };
+export type IadeKalem = { id: number; aciklama: string; arac: boolean; stoklu: boolean; miktar: number; kalan: number; birim: number; kesinti: number };
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 const virgul = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 /** alinan: elde olan para (tahsilat − önceki geri ödemeler); bekleyen: tahsil edilmemiş senet / çek; acik: iade öncesi kalan alacak */
-export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, genelToplam, kesinti, tescilli, hesaplar }: { hesaplar: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; bekleyen: number; acik: number; genelToplam: number; kesinti: number; tescilli: boolean }) {
+export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, tescilli, hesaplar }: { hesaplar: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; bekleyen: number; acik: number; tescilli: boolean }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const tekAracli = kalemler.length === 1 && kalemler[0].arac;
@@ -24,7 +24,8 @@ export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, genelToplam
 
   const hesap = kalemler.reduce((t, k) => t + Math.min(sayi(secim[k.id]) ?? 0, k.kalan) * k.birim, 0);
   const tutar = sayi(tutarElle) ?? hesap;
-  const oneri = geriOdemeOnerisi({ cariIade: iadeCariTutari(tutar, genelToplam, kesinti), acik, eldeki: alinan, bekleyen });
+  const kesinti = iadeKesintisi(kalemler.map((k) => ({ kesinti: k.kesinti, miktar: k.miktar, iade: Math.min(sayi(secim[k.id]) ?? 0, k.kalan) })), hesap ? tutar / hesap : 0);
+  const oneri = geriOdemeOnerisi({ cariIade: tutar - kesinti, acik, eldeki: alinan, bekleyen });
   const liste = odemeler ?? [yeniOdeme(hesaplar, "HAVALE", oneri ? virgul(oneri) : "")];
   const geriToplam = liste.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
   const aracSecili = kalemler.some((k) => k.arac && (sayi(secim[k.id]) ?? 0) > 0);
@@ -73,6 +74,7 @@ export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, genelToplam
           <Alan etiket="İade faturası no (varsa)"><Girdi name="faturaNo" className="uppercase" /></Alan>
         </div>
         <p className="mt-2 text-xs text-zinc-500">İade tutarı müşterinin cari hesabına alacak yazılır. İadenin belgesini siz fatura olarak kesmezsiniz: müşteri vergi mükellefiyse iade faturasını o keser, numarasını buraya yazın; bireysel müşteriye gider pusulası düzenlenir, iadeyi kaydedince yazdırabilirsiniz.</p>
+        {kesinti > 0 && <p className="mt-1 text-xs text-zinc-500">Tevkifat ve stopaj alıcıda kaldığı için cariye {tl(tutar - kesinti)} alacak yazılır ({tl(kesinti)} kesinti payı düşülür).</p>}
       </Kart>
 
       <Kart baslik="Müşteriye geri ödeme" sag={<span className="text-sm text-zinc-600">{tl(geriToplam)} · alınan {tl(alinan)}</span>}>

@@ -12,7 +12,7 @@ import { KALEM_VERGI, kalemMaliyetleri, kalemVergisi } from "@/lib/rapor/kaynak/
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { giderPusulasiOlur } from "@/lib/satis/giderPusulasi";
-import { iadeCariTutari, satisKalani } from "@/lib/satis/iade";
+import { satisKalani } from "@/lib/satis/iade";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { iadeIptal } from "./iade/eylem";
 import { faturaIsle, fisGeriAl, satisIptal, teslimKontrolKaydet } from "../eylem";
@@ -72,9 +72,10 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const tahsil = s.tahsilatlar.filter((x) => !x.iptalZamani).reduce((t, x) => t + Number(x.tutar), 0);
   const iadeler = s.iadeler.filter((x) => !x.iptalZamani);
   const iadeToplam = iadeler.reduce((t, x) => t + Number(x.tutar), 0);
+  const iadeKesinti = iadeler.reduce((t, x) => t + Number(x.kesintiToplam), 0);
   const geriOdeme = iadeler.reduce((t, x) => t + x.geriOdemeler.reduce((a, g) => a + Number(g.tutar), 0), 0);
   // iptal edilen satıştan alacak kalmaz
-  const kalan = s.durum === "IPTAL" ? 0 : satisKalani({ genelToplam: Number(s.genelToplam), iade: iadeToplam, tahsil, geriOdeme, kesinti: Number(s.kesintiToplam) });
+  const kalan = s.durum === "IPTAL" ? 0 : satisKalani({ genelToplam: Number(s.genelToplam), iade: iadeToplam, tahsil, geriOdeme, kesinti: Number(s.kesintiToplam), iadeKesinti });
   const borcta = kalan >= 0.01 && (s.durum === "KAYITLI" || s.durum === "FATURALANDI");
   const iadeAlinir = yetkiVar(k, "satis.iade") && (s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"));
   const sonIade = iadeler.find((x) => x.id === yeniIade);
@@ -194,7 +195,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
 
       <div className="mb-2 mt-6 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">
-          Ödemeler · {tl(tahsil - geriOdeme)} / {tl(Number(s.genelToplam) - Number(s.kesintiToplam) - iadeCariTutari(iadeToplam, Number(s.genelToplam), Number(s.kesintiToplam)))}
+          Ödemeler · {tl(tahsil - geriOdeme)} / {tl(Number(s.genelToplam) - Number(s.kesintiToplam) - iadeToplam + iadeKesinti)}
           {s.durum !== "IPTAL" && kalan >= 0.01 && <span className="ml-2 text-amber-700">kalan {tl(kalan)}</span>}
           {s.durum !== "IPTAL" && kalan <= -0.01 && <span className="ml-2 text-red-700">müşteriye borç {tl(-kalan)}</span>}
         </h2>

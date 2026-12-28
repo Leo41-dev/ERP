@@ -4,7 +4,7 @@ import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
-import { alinanOdemeler, satisKalani } from "@/lib/satis/iade";
+import { alinanOdemeler, kalemKesintisi, satisKalani } from "@/lib/satis/iade";
 import { iadeKaydet } from "./eylem";
 import { IadeFormu } from "./IadeFormu";
 import { odemeHesapSecenekleri } from "@/lib/finans";
@@ -16,7 +16,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, arac: true, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true },
+        include: { cari: true, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, arac: true, vergiler: true, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true },
       })
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
@@ -33,9 +33,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
         eylem={iadeKaydet.bind(null, s.id)}
         alinan={Math.round((eldeki - geri) * 100) / 100}
         bekleyen={bekleyen}
-        genelToplam={Number(s.genelToplam)}
-        kesinti={Number(s.kesintiToplam)}
-        acik={satisKalani({ genelToplam: Number(s.genelToplam), iade, tahsil, geriOdeme: geri, kesinti: Number(s.kesintiToplam) })}
+        acik={satisKalani({ genelToplam: Number(s.genelToplam), iade, tahsil, geriOdeme: geri, kesinti: Number(s.kesintiToplam), iadeKesinti: s.iadeler.reduce((a, i) => a + Number(i.kesintiToplam), 0) })}
         tescilli={s.kalemler.some((x) => x.arac && (x.arac.tescilDurum !== "TESCILSIZ" || x.arac.plaka))}
         kalemler={s.kalemler.map((x) => {
           const miktar = Number(x.miktar);
@@ -47,6 +45,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
             miktar,
             kalan: Math.round((miktar - x.iadeler.reduce((a, i) => a + Number(i.miktar), 0)) * 1000) / 1000,
             birim: Number(x.tutar) / miktar,
+            kesinti: kalemKesintisi(x.vergiler),
           };
         })}
       />

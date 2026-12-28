@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { stoktanCikar } from "../alisIade";
 import { KabulHatasi } from "../malKabul";
 import { GONDERIM_SURUYOR, satisKilitle } from "./fatura";
-import { iadeCariTutari } from "./iade";
+import { para } from "../normalize";
 
 type Tx = Prisma.TransactionClient;
 const dec = (n: number) => new Prisma.Decimal(n);
@@ -19,7 +19,7 @@ export async function satisIadeIptalEt(tx: Tx, id: number, neden: string, k: { k
   const x = await tx.iade.findUniqueOrThrow({
     where: { id },
     include: {
-      satis: { select: { belgeNo: true, formNo: true, cariId: true, durum: true, genelToplam: true, kesintiToplam: true, faturaNo: true, faturaTarihi: true, fisTarihi: true, tur: true } },
+      satis: { select: { belgeNo: true, formNo: true, cariId: true, durum: true, faturaNo: true, faturaTarihi: true, fisTarihi: true, tur: true } },
       kalemler: { include: { satisKalemi: { select: { arac: { select: { id: true, sase: true } } } } } },
       stokHareketleri: { where: { tur: "IADE" } },
       geriOdemeler: { select: { id: true, tutar: true } },
@@ -48,7 +48,7 @@ export async function satisIadeIptalEt(tx: Tx, id: number, neden: string, k: { k
   await tx.iade.update({ where: { id }, data: { ...iptal, iptalNedeni: neden } });
   await tx.hesapHareketi.updateMany({ where: { geriOdemeId: { in: x.geriOdemeler.map((g) => g.id) }, iptalZamani: null }, data: { ...iptal, iptalNedeni } });
   const geri = x.geriOdemeler.reduce((t, g) => t + Number(g.tutar), 0);
-  await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iptal.iptalZamani, borc: dec(iadeCariTutari(Number(x.tutar), Number(s.genelToplam), Number(s.kesintiToplam))), alacak: dec(geri), aciklama: `İade ${no} iptali (satış ${s.belgeNo ?? s.formNo}): ${neden}`, satisId, iadeId: id } });
+  await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iptal.iptalZamani, borc: dec(para(Number(x.tutar) - Number(x.kesintiToplam))), alacak: dec(geri), aciklama: `İade ${no} iptali (satış ${s.belgeNo ?? s.formNo}): ${neden}`, satisId, iadeId: id } });
   if (durum !== s.durum) await tx.satis.update({ where: { id: satisId }, data: { durum } });
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IADE_IPTAL", tablo: "Satis", kayitId: String(satisId), detay: { iadeNo: no, tutar: Number(x.tutar), geriOdeme: geri, neden } } });
 }

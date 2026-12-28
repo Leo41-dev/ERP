@@ -25,6 +25,7 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
   if (!x || (kendiDisi(k, x.satis.saticiId))) notFound();
   const s = x.satis;
   const c = s.cari;
+  const kesinti = Number(x.kesintiToplam);
   const geri = x.geriOdemeler.reduce((t, g) => t + Number(g.tutar), 0);
 
   return (
@@ -68,6 +69,8 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
             <tr><td className={kenar} colSpan={2}>Kesinti</td><td className={`${kenar} text-right`}>−{tl(x.kalemler.reduce((t, y) => t + Number(y.tutar), 0) - Number(x.tutar))}</td></tr>
           )}
           <tr className="font-bold"><td className={`${kenar} bg-zinc-100`} colSpan={2}>İADE TUTARI</td><td className={`${kenar} bg-zinc-100 text-right`}>{tl(x.tutar)}</td></tr>
+          {kesinti > 0 && <tr><td className={kenar} colSpan={2}>Alıcıda kalan tevkifat / stopaj</td><td className={`${kenar} text-right`}>−{tl(kesinti)}</td></tr>}
+          {kesinti > 0 && <tr className="font-bold"><td className={kenar} colSpan={2}>Cari hesaba yazılan</td><td className={`${kenar} text-right`}>{tl(Number(x.tutar) - kesinti)}</td></tr>}
         </tbody>
       </table>
       <p className="mt-1 text-right text-[10px] italic">{tutarYazi(Number(x.tutar))}</p>
@@ -81,7 +84,7 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
             <tr key={g.id}><td className={kenar}>{g.tanim.ad}</td><td className={kenar}>{g.aciklama ?? ""}</td><td className={`${kenar} text-right`}>{tl(g.tutar)}</td></tr>
           ))}
           {!x.geriOdemeler.length && <tr><td className={kenar} colSpan={3}>Para iadesi yapılmadı; tutar müşterinin cari hesabına alacak yazıldı.</td></tr>}
-          {geri > 0 && Number(x.tutar) - geri >= 0.01 && <tr><td className={kenar} colSpan={2}>Cari hesaba alacak kalan</td><td className={`${kenar} text-right`}>{tl(Number(x.tutar) - geri)}</td></tr>}
+          {geri > 0 && Number(x.tutar) - kesinti - geri >= 0.01 && <tr><td className={kenar} colSpan={2}>Cari hesaba alacak kalan</td><td className={`${kenar} text-right`}>{tl(Number(x.tutar) - kesinti - geri)}</td></tr>}
         </tbody>
       </table>
 

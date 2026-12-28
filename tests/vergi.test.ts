@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { satirVergi, vergilerDahil, type EkVergi } from "../src/lib/vergiHesap";
 import { kalemHesapla, vergiKirilimi } from "../src/lib/satis/hesap";
-import { satisKalani } from "../src/lib/satis/iade";
+import { iadeKesintisi, kalemKesintisi, satisKalani } from "../src/lib/satis/iade";
 
 const otv = (deger: number): EkVergi => ({ ad: "ÖTV", hesap: "YUZDE", deger, kdvMatrahina: true, kesinti: false });
 
@@ -55,6 +55,18 @@ describe("kesintili satış", () => {
   it("kalan alacak ve iade kesinti payı düşülerek hesaplanır", () => {
     expect(satisKalani({ genelToplam: 240, kesinti: 10, iade: 0, tahsil: 230, geriOdeme: 0 })).toBe(0);
     // yarısı iade: cariye 115 alacak, müşteriye 115 geri ödendi
-    expect(satisKalani({ genelToplam: 240, kesinti: 10, iade: 120, tahsil: 230, geriOdeme: 115 })).toBe(0);
+    expect(satisKalani({ genelToplam: 240, kesinti: 10, iade: 120, iadeKesinti: 5, tahsil: 230, geriOdeme: 115 })).toBe(0);
+  });
+  it("karışık satışta kesinti yalnız kesintili kalemin iadesinden düşer", () => {
+    // 2 adet tevkifatlı hizmet (2.400, kesinti 200) + 3 adet tevkifatsız parça (1.200)
+    const hizmet = { kesinti: kalemKesintisi([{ hesap: "KDV_TEVKIFAT", kesinti: true, tutar: "200" }, { hesap: "YUZDE", kesinti: false, tutar: "50" }]), miktar: 2 }, parca = { kesinti: 0, miktar: 3 };
+    expect(iadeKesintisi([{ ...hizmet, iade: 1 }, { ...parca, iade: 0 }])).toBe(100);
+    expect(iadeKesintisi([{ ...hizmet, iade: 0 }, { ...parca, iade: 1 }])).toBe(0);
+    expect(iadeKesintisi([{ ...hizmet, iade: 1 }], 0.5)).toBe(50);
+  });
+  it("parça parça iadede son iade kalan kesintiyi tam kapatır", () => {
+    const biri = iadeKesintisi([{ kesinti: 100, miktar: 3, iade: 1 }]);
+    expect(biri).toBe(33.33);
+    expect(biri * 2 + iadeKesintisi([{ kesinti: 100, miktar: 3, iade: 1 }], 1, 33.34)).toBeCloseTo(100, 2);
   });
 });
