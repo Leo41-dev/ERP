@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
+import { denemeMi } from "../deneme";
 import { BelirsizSonuc, type BelgeDurumu, type EBelgeSaglayici, type GelenFatura, type GonderilenBelge, type GonderimGirdisi, type GonderimSonucu, type HesapBilgisi, type MukellefBilgisi } from "./saglayici";
 
 /**
@@ -93,6 +94,7 @@ export class UyumsoftSaglayici implements EBelgeSaglayici {
   }
 
   private async cagir(islem: string, govde = ""): Promise<UyumsoftYanit> {
+    if (denemeMi()) throw new Error("Deneme programında Uyumsoft'a bağlanılmaz.");
     const f = this.o.fetch ?? fetch;
     let yanit: Response;
     try {

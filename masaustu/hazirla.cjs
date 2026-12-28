@@ -1,7 +1,7 @@
 // Masaüstü paketi için sunucu dosyalarını hazırlar (npm run masaustu:derle):
 //  1. Next.js'i bağımsız sunucu (standalone) olarak derler
 //  2. masaustu/sunucu klasörüne sunucuyu, statik dosyaları, şema güncellemelerini ve Prisma motorlarını kopyalar
-//  3. Başlangıç verisi betiğini (prisma/seed.ts) tek dosyalık JS'e çevirir
+//  3. Başlangıç verisi betiğini (prisma/seed.ts) ve deneme programının örnek veri betiklerini tek dosyalık JS'e çevirir
 const { execSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -25,4 +25,16 @@ kopyala(path.join(kok, "prisma", "migrations"), path.join(hedef, "migrations"));
 // tüm platform motorları (Windows dahil) pakete girsin
 kopyala(path.join(kok, "node_modules", ".prisma", "client"), path.join(hedef, "node_modules", ".prisma", "client"));
 calistir(`npx esbuild prisma/seed.ts --bundle --platform=node --format=cjs --external:@prisma/client --outfile=${JSON.stringify(path.join(hedef, "kurulum-seed.cjs"))}`);
+// örnek veri betikleri: her birinin ilk işi bağlandığı veritabanının adını denetlemektir (denemeAdi.cjs)
+const { BETIKLER } = require("./deneme.cjs");
+fs.mkdirSync(path.join(hedef, "deneme"), { recursive: true });
+fs.copyFileSync(path.join(__dirname, "denemeAdi.cjs"), path.join(hedef, "deneme", "denemeAdi.cjs"));
+fs.copyFileSync(path.join(kok, "prisma", "demo.sql"), path.join(hedef, "deneme", "demo.sql"));
+for (const b of BETIKLER) {
+  require("esbuild").buildSync({
+    entryPoints: [path.join(kok, "prisma", `${b}.ts`)], outfile: path.join(hedef, "deneme", `${b}.cjs`), bundle: true, platform: "node", format: "cjs", external: ["@prisma/client"], logLevel: "error",
+    banner: { js: 'require("./denemeAdi.cjs").adresSart(process.env.DATABASE_URL); const __dosyaAdresi = require("node:url").pathToFileURL(__filename).href;' },
+    define: { "import.meta.url": "__dosyaAdresi" },
+  });
+}
 console.log(`Masaüstü sunucu dosyaları hazır: ${hedef}`);

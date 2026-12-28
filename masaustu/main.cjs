@@ -8,11 +8,13 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron")
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
+const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const vt = require("./veritabani.cjs");
 const yerelpg = require("./yerelpg.cjs");
 const yedek = require("./yedek.cjs");
+const denemeVt = require("./deneme.cjs");
 
 const AYAR_DOSYASI = () => path.join(app.getPath("userData"), "baglanti.json");
 // kendiliğinden tutulan bilgiler (veri klasörü, yedek durumu); bağlantı ayarı kaydedilince silinmesin diye ayrı dosya
@@ -25,6 +27,7 @@ let pencere = null;
 let kurulum = null;
 let sunucu = null;
 let adres = null;
+let deneme = null; // açık deneme programı: { pencere, menu, surecler, kapandi }
 let ilkGosterildi = false;
 let yenidenBasliyor = false; // bağlantı ayarı değişirken pencereler kapanır, uygulama kapanmasın
 
@@ -79,6 +82,21 @@ function bekle(url, sureMs) {
   });
 }
 
+/** Paketteki betiği (başlangıç verisi, örnek veri) çalıştırıp bitmesini bekler; baslayinca: süreç nesnesini alır */
+function betikCalistir(dosya, env, baslayinca = () => {}) {
+  return new Promise((coz, red) => {
+    const s = spawn(process.execPath, [dosya], { cwd: SUNUCU, env });
+    baslayinca(s);
+    let cikti = "";
+    s.stdout.on("data", (d) => { cikti += d; });
+    s.stderr.on("data", (d) => { cikti += d; });
+    s.on("error", red);
+    s.on("exit", (k) => { gunluk(`${path.basename(dosya)}:`, cikti.trim()); k === 0 ? coz() : red(new Error(cikti.trim().split("\n").pop())); });
+  });
+}
+
+const sunucuOrtami = (db) => ({ ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_ENV: "production", DATABASE_URL: vt.baglantiAdresi(db), ERP_MASAUSTU: "1" });
+
 /** Sunucu modunda: veritabanını hazırlar, ilk kurulumda başlangıç tanımlarını ve yöneticiyi yazar, sunucuyu başlatır */
 async function sunucuyuBaslat(a) {
   const db = a.veritabani;
@@ -96,25 +114,10 @@ async function sunucuyuBaslat(a) {
     }
   }
   const yeni = await vt.guncellemeleriUygula(db, path.join(SUNUCU, "migrations"), gunluk);
-  const env = {
-    ...process.env,
-    ELECTRON_RUN_AS_NODE: "1",
-    NODE_ENV: "production",
-    DATABASE_URL: vt.baglantiAdresi(db),
-    ERP_MASAUSTU: "1",
-  };
+  const env = sunucuOrtami(db);
   if (durum.yok || durum.bos || durum.yoneticiYok || yeni.length || a.yonetici) {
     // başlangıç tanımları (konum, ÖTV oranları, PDI listesi) ve ilk yönetici; tekrar çalışması güvenli
-    await new Promise((coz, red) => {
-      const s = spawn(process.execPath, [path.join(SUNUCU, "kurulum-seed.cjs")], {
-        cwd: SUNUCU,
-        env: { ...env, ILK_YONETICI_KULLANICI: a.yonetici?.kullanici ?? "", ILK_YONETICI_AD: a.yonetici?.ad ?? "", ILK_YONETICI_SIFRE: a.yonetici?.sifre ?? "" },
-      });
-      let cikti = "";
-      s.stdout.on("data", (d) => { cikti += d; });
-      s.stderr.on("data", (d) => { cikti += d; });
-      s.on("exit", (k) => { gunluk("Başlangıç verisi:", cikti.trim()); k === 0 ? coz() : red(new Error(cikti.trim().split("\n").pop())); });
-    });
+    await betikCalistir(path.join(SUNUCU, "kurulum-seed.cjs"), { ...env, ILK_YONETICI_KULLANICI: a.yonetici?.kullanici ?? "", ILK_YONETICI_AD: a.yonetici?.ad ?? "", ILK_YONETICI_SIFRE: a.yonetici?.sifre ?? "" });
     // yönetici şifresi dosyada tutulmaz
     if (a.yonetici) { delete a.yonetici; ayarYaz(a); }
   }
@@ -139,13 +142,36 @@ function yerelAdresler() {
   return Object.values(os.networkInterfaces()).flat().filter((x) => x && x.family === "IPv4" && !x.internal).map((x) => x.address);
 }
 
+const duzenMenusu = () => ({
+  label: "Düzen",
+  submenu: [
+    { label: "Geri al", role: "undo" }, { label: "Yinele", role: "redo" }, { type: "separator" },
+    { label: "Kes", role: "cut" }, { label: "Kopyala", role: "copy" }, { label: "Yapıştır", role: "paste" }, { label: "Tümünü seç", role: "selectAll" },
+  ],
+});
+/** w: pencere, u: ana ekranın adresi (ikisi de tıklandığı anda okunur) */
+const gorunumMenusu = (w, u) => ({
+  label: "Görünüm",
+  submenu: [
+    { label: "Ana ekran", accelerator: "Alt+Home", click: () => u() && w()?.loadURL(u()) },
+    { label: "Geri", accelerator: "Alt+Left", click: () => w()?.webContents.navigationHistory.goBack() },
+    { label: "İleri", accelerator: "Alt+Right", click: () => w()?.webContents.navigationHistory.goForward() },
+    { label: "Yenile", accelerator: "F5", role: "reload" },
+    { type: "separator" },
+    { label: "Yakınlaştır", role: "zoomIn" }, { label: "Uzaklaştır", role: "zoomOut" }, { label: "Gerçek boyut", role: "resetZoom" },
+    { label: "Tam ekran", role: "togglefullscreen" },
+    ...(app.isPackaged ? [] : [{ label: "Geliştirici araçları", role: "toggleDevTools" }]),
+  ],
+});
+const YAZDIR = { label: "Yazdır", accelerator: "CmdOrCtrl+P", click: (_, w) => w?.webContents.print() };
+
 function menuKur() {
   const a = ayarOku();
   const sablon = [
     {
       label: "Dosya",
       submenu: [
-        { label: "Yazdır", accelerator: "CmdOrCtrl+P", click: (_, w) => w?.webContents.print() },
+        YAZDIR,
         { type: "separator" },
         ...(a?.mod === "sunucu" ? [{
           label: "Yedekler",
@@ -159,7 +185,7 @@ function menuKur() {
             { label: "Yedek klasörünü aç", click: () => { fs.mkdirSync(yedekKlasoru(), { recursive: true }); shell.openPath(yedekKlasoru()); } },
             { label: "Yedek klasörünü değiştir...", click: yedekKlasoruSec },
           ],
-        }] : []),
+        }, { label: "Deneme programını aç", click: () => denemeAc() }] : []),
         { label: "Bilgisayar açılınca başlat", type: "checkbox", visible: OTO_BASLAT_VAR, checked: bakimOku().otoBaslat === true, click: (m) => otoBaslatAyarla(m.checked) },
         { label: "Bağlantı ayarları...", click: () => kurulumAc(true) },
         { label: "Günlük dosyasını aç", click: () => shell.openPath(GUNLUK()) },
@@ -167,26 +193,8 @@ function menuKur() {
         { label: "Çıkış", role: "quit" },
       ],
     },
-    {
-      label: "Düzen",
-      submenu: [
-        { label: "Geri al", role: "undo" }, { label: "Yinele", role: "redo" }, { type: "separator" },
-        { label: "Kes", role: "cut" }, { label: "Kopyala", role: "copy" }, { label: "Yapıştır", role: "paste" }, { label: "Tümünü seç", role: "selectAll" },
-      ],
-    },
-    {
-      label: "Görünüm",
-      submenu: [
-        { label: "Ana ekran", accelerator: "Alt+Home", click: () => adres && pencere?.loadURL(adres) },
-        { label: "Geri", accelerator: "Alt+Left", click: () => pencere?.webContents.navigationHistory.goBack() },
-        { label: "İleri", accelerator: "Alt+Right", click: () => pencere?.webContents.navigationHistory.goForward() },
-        { label: "Yenile", accelerator: "F5", role: "reload" },
-        { type: "separator" },
-        { label: "Yakınlaştır", role: "zoomIn" }, { label: "Uzaklaştır", role: "zoomOut" }, { label: "Gerçek boyut", role: "resetZoom" },
-        { label: "Tam ekran", role: "togglefullscreen" },
-        ...(app.isPackaged ? [] : [{ label: "Geliştirici araçları", role: "toggleDevTools" }]),
-      ],
-    },
+    duzenMenusu(),
+    gorunumMenusu(() => pencere, () => adres),
     {
       label: "Yardım",
       submenu: [
@@ -202,6 +210,7 @@ function menuKur() {
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(sablon));
+  denemeMenusu(); // uygulama menüsü bütün pencerelere yazılır, deneme penceresinin menüsü geri konur
 }
 
 // --- bilgisayarla birlikte açılma (yalnızca kurulu Windows sürümünde) ---
@@ -331,20 +340,126 @@ function anaPencere(url) {
   });
   // küçültülmüş açıldıysa ilk büyütmede tam ekran genişliğine gelsin
   if (ACILISTA && !ilkGosterildi) pencere.once("restore", () => pencere?.maximize());
-  const koken = new URL(url).origin;
+  sayfaKur(pencere, new URL(url).origin, { disBaglanti: (u) => { shell.openExternal(u); } });
+  pencere.on("closed", () => { pencere = null; denemeKapat(); });
+  pencere.loadURL(url);
+}
+
+/** Uygulama penceresinin ortak davranışı. disBaglanti(adres): WhatsApp, e-posta gibi uygulama dışı bağlantıya basılınca */
+function sayfaKur(w, koken, { disBaglanti, bolum }) {
   // aynı uygulamanın sayfaları (yazdırma, belge) yeni pencerede; dış bağlantılar (WhatsApp, e-posta) varsayılan tarayıcıda
-  pencere.webContents.setWindowOpenHandler(({ url: u }) => {
-    if (u.startsWith(koken)) return { action: "allow", overrideBrowserWindowOptions: { width: 1000, height: 900, autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true } } };
-    if (/^(https?|mailto|tel):/.test(u)) shell.openExternal(u);
+  w.webContents.setWindowOpenHandler(({ url: u }) => {
+    if (u.startsWith(koken)) return { action: "allow", overrideBrowserWindowOptions: { width: 1000, height: 900, autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true, ...(bolum ? { partition: bolum } : {}) } } };
+    if (/^(https?|mailto|tel):/.test(u)) disBaglanti(u);
     return { action: "deny" };
   });
   // tarayıcının onay kutusu Windows'ta kapanınca metin alanları odak almıyor (Electron hatası); yerine sistem iletişim kutusu
-  pencere.webContents.on("dom-ready", () => { pencere?.webContents.executeJavaScript("window.masaustu && (window.confirm = (m) => window.masaustu.onay(String(m ?? '')))").catch(() => {}); });
-  pencere.webContents.on("will-navigate", (e, u) => {
-    if (!u.startsWith(koken)) { e.preventDefault(); if (/^(https?|mailto|tel):/.test(u)) shell.openExternal(u); }
+  w.webContents.on("dom-ready", () => { w.webContents.executeJavaScript("window.masaustu && (window.confirm = (m) => window.masaustu.onay(String(m ?? '')))").catch(() => {}); });
+  w.webContents.on("will-navigate", (e, u) => {
+    if (!u.startsWith(koken)) { e.preventDefault(); if (/^(https?|mailto|tel):/.test(u)) disBaglanti(u); }
   });
-  pencere.on("closed", () => { pencere = null; });
-  pencere.loadURL(url);
+}
+
+// --- deneme programı ---
+// Örnek verilerle, ayrı pencerede ve ayrı sunucuda açılır. Gerçek sunucu çalışmayı sürdürür: ağdaki bilgisayarlar,
+// yedekler ve bağlantı ayarı etkilenmez, program her açılışta gerçek veritabanıyla gelir.
+const DENEME_BASLIK = "DENEME · Kartepe ERP";
+const DENEME_BOLUM = "deneme"; // oturum çerezi gerçek programınkiyle karışmasın; "persist:" olmadığı için diske yazılmaz
+
+const bosPort = () => new Promise((coz, red) => {
+  const s = net.createServer();
+  s.on("error", red);
+  s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => coz(port)); });
+});
+
+function denemeMenusu() {
+  if (!deneme) return;
+  const d = deneme;
+  const menu = Menu.buildFromTemplate([
+    {
+      label: "Dosya",
+      submenu: [
+        YAZDIR,
+        { type: "separator" },
+        { label: "Örnek verileri baştan yükle...", click: () => denemeSifirla(d) },
+        { label: "Gerçek programa dön", click: () => denemeKapat(d) },
+      ],
+    },
+    duzenMenusu(),
+    gorunumMenusu(() => d.pencere, () => d.adres),
+  ]);
+  for (const w of d.pencereler) w.setMenu(menu);
+}
+
+function denemePenceresi(d, w) {
+  d.pencereler.add(w);
+  w.on("closed", () => d.pencereler.delete(w));
+  w.on("page-title-updated", (e) => e.preventDefault());
+  w.setTitle(DENEME_BASLIK);
+}
+
+/** bastan: örnek veriler silinip yeniden yüklenir */
+async function denemeAc(bastan = false) {
+  const a = ayarOku();
+  if (a?.mod !== "sunucu" || !pencere) return;
+  if (deneme) { if (deneme.pencere.isMinimized()) deneme.pencere.restore(); deneme.pencere.focus(); return; }
+  const w = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: DENEME_BASLIK, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true, partition: DENEME_BOLUM } });
+  const d = deneme = { pencere: w, pencereler: new Set(), surecler: new Set(), adres: null, kapandi: false };
+  denemePenceresi(d, w);
+  denemeMenusu();
+  w.on("closed", () => denemeKapat(d));
+  w.loadURL("data:text/html;charset=utf-8," + encodeURIComponent('<body style="font:16px system-ui;display:grid;place-items:center;height:95vh;color:#3f3f46"><p>Deneme programı hazırlanıyor, ilk seferde bir dakika sürebilir...</p>'));
+  const kapandiysaDur = () => { if (d.kapandi) throw new Error("Deneme programı kapatıldı."); };
+  const izle = (s) => { d.surecler.add(s); s.on("exit", () => d.surecler.delete(s)); };
+  try {
+    const db = denemeVt.denemeBaglantisi(a.veritabani);
+    const env = { ...sunucuOrtami(db), ERP_DENEME: "1", ERP_ANAHTAR_DOSYASI: path.join(app.getPath("userData"), "deneme.anahtar") };
+    await denemeVt.hazirla(db, {
+      migrations: path.join(SUNUCU, "migrations"), bastan, gunluk: (...m) => gunluk("[deneme]", ...m),
+      betikCalistir: async (ad) => {
+        kapandiysaDur();
+        await betikCalistir(denemeVt.betikYolu(SUNUCU, ad), { ...env, DEMO_VERI: "1" }, izle);
+        kapandiysaDur();
+      },
+    });
+    const port = await bosPort();
+    kapandiysaDur();
+    const s = spawn(process.execPath, [path.join(SUNUCU, "server.js")], { cwd: SUNUCU, env: { ...env, PORT: String(port), HOSTNAME: "127.0.0.1" } });
+    izle(s);
+    s.stdout.on("data", (x) => gunluk("[deneme]", String(x).trim()));
+    s.stderr.on("data", (x) => gunluk("[deneme]", String(x).trim()));
+    const url = `http://127.0.0.1:${port}`;
+    await bekle(`${url}/giris`, 60_000);
+    kapandiysaDur();
+    d.adres = url;
+    // örnek müşterilerin telefonları gerçek kişilere ait olabilir
+    sayfaKur(w, url, { bolum: DENEME_BOLUM, disBaglanti: () => { dialog.showMessageBox(w, { type: "info", title: DENEME_BASLIK, message: "Deneme programında WhatsApp, telefon ve e-posta açılmaz.", detail: "Gerçek programda bu düğme mesajı hazır açar, siz gönderirsiniz." }); } });
+    w.webContents.on("did-create-window", (y) => { denemePenceresi(d, y); denemeMenusu(); });
+    w.maximize();
+    w.loadURL(url);
+  } catch (e) {
+    if (d.kapandi) return;
+    gunluk("[deneme] Açılamadı:", e.stack || e.message);
+    denemeKapat(d);
+    const r = await kutu({ type: "error", message: "Deneme programı açılamadı.", detail: `${e.message}\n\nGerçek kayıtlarınız etkilenmedi.`, buttons: ["Kapat", "Baştan hazırla"], defaultId: 0, cancelId: 0, noLink: true });
+    if (r.response === 1) denemeAc(true);
+  }
+}
+
+async function denemeSifirla(d) {
+  const r = await dialog.showMessageBox(d.pencere, { type: "question", title: DENEME_BASLIK, message: "Örnek veriler baştan yüklensin mi?", detail: "Denemede yaptığınız kayıtlar silinir. Gerçek kayıtlarınıza dokunulmaz.", buttons: ["Vazgeç", "Baştan yükle"], defaultId: 0, cancelId: 0, noLink: true });
+  if (r.response !== 1 || d.kapandi) return;
+  denemeKapat(d);
+  denemeAc(true);
+}
+
+function denemeKapat(d = deneme) {
+  if (!d || d.kapandi) return;
+  d.kapandi = true;
+  if (deneme === d) deneme = null;
+  for (const s of d.surecler) s.kill();
+  for (const w of [...d.pencereler]) if (!w.isDestroyed()) w.destroy();
+  if (pencere && !yenidenBasliyor) pencere.focus();
 }
 
 function kurulumAc(ayarlardan = false) {
@@ -379,6 +494,7 @@ async function basla() {
 async function yenidenBaslat(a) {
   ayarYaz(a);
   yenidenBasliyor = true;
+  denemeKapat();
   try {
     if (sunucu) {
       const kapandi = new Promise((c) => sunucu.once("exit", c));
@@ -427,5 +543,5 @@ else {
   app.on("second-instance", () => { const w = pencere ?? kurulum; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
   app.whenReady().then(() => { menuKur(); basla(); });
   app.on("window-all-closed", () => { if (!kurulum && !yenidenBasliyor) app.quit(); });
-  app.on("before-quit", () => { if (sunucu) sunucu.kill(); });
+  app.on("before-quit", () => { denemeKapat(); if (sunucu) sunucu.kill(); });
 }

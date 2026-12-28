@@ -48,6 +48,8 @@ Aynı uygulama Electron kabuğuyla masaüstü programı olarak da çalışır (`
 
 Menüde ayrıca yazdırma (Ctrl+P), bağlantı ayarları ve günlük dosyası var. Yazdırılan belgeler ayrı pencerede açılır, WhatsApp ve e-posta bağlantıları varsayılan tarayıcıda.
 
+**Deneme programı** (Dosya → Deneme programını aç, yalnız ana bilgisayarda): örnek verilerle ayrı pencere, ayrı sunucu (yalnız 127.0.0.1, boş bir port) ve aynı PostgreSQL'de `<ad>_deneme` veritabanı. Gerçek sunucu, ağdaki bilgisayarlar, `baglanti.json` ve yedekler etkilenmez. Hazırlama ve örnek veri betikleri adı `_deneme` ile bitmeyen veritabanında durur (`masaustu/denemeAdi.cjs`); sunucu `ERP_DENEME=1` ile çalışır, Uyumsoft'a istek atmaz.
+
 ```bash
 npm run masaustu:derle     # bağımsız sunucuyu derler, masaustu/sunucu'ya hazırlar
 npm run masaustu           # geliştirme ortamında masaüstü kabuğunu açar
