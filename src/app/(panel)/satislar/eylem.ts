@@ -10,7 +10,7 @@ import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
 import { fisSecimi } from "@/lib/satis/belge";
-import { fisSiniri, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
+import { fisSiniri, GONDERIM_SURUYOR, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { anahtar } from "@/lib/normalize";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
@@ -228,8 +228,11 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   const s = await satisGetir(k, id);
   if (s.durum !== "KAYITLI") return { genel: "Yalnızca kayıtlı (faturası kesilmemiş) satış iptal edilebilir. Faturalı satış için iade yapılır." };
   if (await db.iade.count({ where: { satisId: id } })) return { genel: "İade alınmış satış iptal edilemez." };
-  await db.$transaction(async (tx) => {
-    if ((await satisKilitle(tx, id)).durum !== "KAYITLI") throw new Error("Satışın durumu değişti; sayfayı yenileyin.");
+  const engel = await db.$transaction(async (tx): Promise<string | null> => {
+    // kilit altında yeniden bakılır: bu sırada fatura kesiliyor olabilir
+    const son = await satisKilitle(tx, id);
+    if (son.gonderimSuruyor) return GONDERIM_SURUYOR;
+    if (son.durum !== "KAYITLI") return "Satışın durumu bu sırada değişti; sayfayı yenileyin.";
     await tx.satis.update({ where: { id }, data: { durum: "IPTAL", iptalNedeni: neden, iptalEden: k.adSoyad, iptalZamani: new Date() } });
     const aracIdler = s.kalemler.map((x) => x.aracId).filter((x): x is number => x !== null);
     await tx.arac.updateMany({ where: { id: { in: aracIdler }, durum: "REZERVE" }, data: { durum: "STOKTA" } });
@@ -248,7 +251,9 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Satis", kayitId: String(id), detay: { neden } } });
     // kapanmış süreç yeniden açılır: müşteriyle iş bitmemiştir
     if (s.surecId) await surecNotu(tx, s.surecId, k.adSoyad, `Satış ${s.belgeNo ?? s.formNo} iptal edildi: ${neden}`, { durum: "ACIK", kapanisNedeni: null, kapanisZamani: null });
+    return null;
   });
+  if (engel) return { genel: engel };
   revalidatePath(`/satislar/${id}`);
   revalidatePath("/stok");
   revalidatePath("/tahsilat");
@@ -257,7 +262,7 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   return undefined;
 }
 
-/** Canlı e-fatura gönderimi açılana kadar fatura numarası elle girilir. */
+/** Fatura başka yerde kesildiyse numarası elle işlenir. Programdan kesilen e-fatura: lib/efatura/gonder.ts */
 export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Promise<SatisDurum> {
   const k = await yetkiIste("satis.fatura");
   const faturaNo = String(form.get("faturaNo") ?? "").trim().toUpperCase();
@@ -265,7 +270,7 @@ export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Pro
   const s = await satisGetir(k, id);
   if (s.durum !== "KAYITLI") return { genel: "Bu satış faturalanamaz." };
   const engel = await db.$transaction(async (tx): Promise<string | null> => {
-    await satisKilitle(tx, id);
+    if ((await satisKilitle(tx, id)).gonderimSuruyor) return GONDERIM_SURUYOR;
     const ayni = await tx.satis.findFirst({ where: { faturaNo, firmaId: s.firmaId, id: { not: id } }, select: { belgeNo: true, formNo: true } });
     if (ayni) return `${faturaNo} numaralı fatura ${ayni.belgeNo ?? ayni.formNo} numaralı satışa işlenmiş. Numarayı kontrol edin.`;
     if (!(await satisFaturalandi(tx, id, { no: faturaNo, tarih: gun(bugunTr()), kesenId: k.id }))) return "Bu satış faturalanamaz.";
