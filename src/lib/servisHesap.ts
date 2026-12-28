@@ -182,6 +182,16 @@ export function kabulFarki(eski: KabulKaydi, yeni: KabulKaydi, ad: { musteri: [s
   return l;
 }
 
+/** İmza atıldıktan sonra düzeltilen bilgilerin adları: imzalı fişte ayrıca yazılır */
+export const imzadanSonra = (gecmis: { zaman: Date; degisiklik: unknown }[], imza: Date): string[] => [
+  ...new Set(gecmis.filter((g) => g.zaman > imza).flatMap((g) => degisiklikOku(g.degisiklik, false).map((d) => d.alan))),
+];
+
+/** Fişin geçerli imzası: en son atılan. Teslim geri alınıp yeniden yapıldıysa önceki teslimin imzası sayılmaz. */
+export function gecerliImza<T extends { id: number; teslim: boolean; zaman: Date }>(imzalar: T[], teslim: boolean, teslimTarihi: Date | null): T | null {
+  return imzalar.filter((i) => i.teslim === teslim && (!teslim || (teslimTarihi !== null && i.zaman >= teslimTarihi))).sort((a, b) => b.id - a.id)[0] ?? null;
+}
+
 /** Tutar taşıyan düzeltme satırı; ücreti göremeyene yalnız değiştiği yazılır */
 export const TAHMINI_UCRET = "Tahmini ücret";
 export function degisiklikOku(d: unknown, ucret: boolean): Degisiklik[] {

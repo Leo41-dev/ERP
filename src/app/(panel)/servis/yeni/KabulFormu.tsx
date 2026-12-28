@@ -3,11 +3,13 @@ import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { useEffect, useRef, useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
+import { FotoSecici } from "@/components/FotoSecici";
+import { ServisImzasi } from "@/components/ServisImzasi";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { servisKabulKaydet } from "../eylem";
 import type { ServisAraci } from "../arac/route";
 
-export function KabulFormu({ ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
+export function KabulFormu({ fotoSinir, sorumluluk, ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { fotoSinir: number; sorumluluk: string; ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(servisKabulKaydet);
   const h = d?.hatalar ?? {};
   const [arama, setArama] = useState("");
@@ -121,6 +123,13 @@ export function KabulFormu({ ucret, cihazlar, teknisyenler, firmalar, sozOnerisi
           )}
         </div>
       </Kart>
+      </div>
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <Kart baslik="Fotoğraflar (isteğe bağlı)">
+          <p className="mb-3 text-xs text-zinc-500">Aracın geldiği hali: çizik, hasar, kilometre göstergesi. Telefondan açıldığında doğrudan çekilebilir. Sonradan da eklenir.</p>
+          <FotoSecici sinir={fotoSinir} hata={h.foto} />
+        </Kart>
+        <Kart baslik="Müşteri imzası (isteğe bağlı)"><ServisImzasi metin={sorumluluk} ad="" etiket="Müşterinin imzası" hatalar={h} /></Kart>
       </div>
       <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Servis kaydını aç"}</Buton></FormAlt>
     </form>

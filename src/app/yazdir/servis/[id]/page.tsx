@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
-import { isGunuEkle, servisToplam } from "@/lib/servisHesap";
+import { gecerliImza, imzadanSonra, isGunuEkle, servisToplam } from "@/lib/servisHesap";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -25,13 +25,15 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   const id = Number((await params).id);
   const teslim = (await searchParams).tip === "teslim";
   const s = Number.isInteger(id)
-    ? await db.servisKaydi.findUnique({ where: { id }, include: { firma: true, cari: true, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } } } })
+    ? await db.servisKaydi.findUnique({ where: { id }, include: { firma: true, cari: true, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
     : null;
   if (!s || (teslim && (s.durum !== "TESLIM" || !ucret))) notFound();
   const [ayar, varsayilan] = await Promise.all([servisAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
   const firma = s.firma ?? varsayilan;
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
   const sonGun = isGunuEkle(s.kabulTarihi, ayar.azamiGun, ayar.tatiller);
+  const imza = gecerliImza(s.imzalar, teslim, s.teslimTarihi);
+  const sonra = imza ? imzadanSonra(s.gecmis, imza.zaman) : [];
   const adres = [s.cari.acikAdres, s.cari.ilce, s.cari.il].filter(Boolean).join(", ");
 
   return (
@@ -64,7 +66,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
           <tr><th colSpan={4} className={`${kenar} bg-zinc-200 text-left tracking-wide`}>ARIZA VE KABUL BİLGİLERİ</th></tr>
           <tr><td className={etiket}>BİLDİRİLEN ARIZA</td><td className={`${kenar} h-12 whitespace-pre-line align-top`} colSpan={3}>{s.sikayet}</td></tr>
           <tr><td className={etiket}>TESLİM ALINANLAR</td><td className={`${kenar} whitespace-pre-line`} colSpan={3}>{s.teslimAlinanlar ?? " "}</td></tr>
-          <tr><td className={etiket}>KABULDEKİ DURUM</td><td className={`${kenar} whitespace-pre-line`} colSpan={3}>{s.gorselDurum ?? " "}</td></tr>
+          <tr><td className={etiket}>KABULDEKİ DURUM</td><td className={`${kenar} whitespace-pre-line`} colSpan={3}>{s.gorselDurum ?? " "}{s._count.fotolar > 0 && <span className="block text-[10px] text-zinc-600">Kabulde {s._count.fotolar} fotoğraf çekildi, servis kaydında saklıdır.</span>}</td></tr>
           {!teslim && (
             <tr><td className={etiket}>TAHMİNİ ÜCRET</td><td className={kenar}>{s.garanti && !Number(s.tahminiTutar ?? 0) ? "Garanti kapsamında ücretsiz" : s.tahminiTutar !== null ? (ucret ? tl(s.tahminiTutar) : "Servis yetkilisi bildirecek") : "Tespitten sonra bildirilecek"}</td><td className={etiket}>AZAMİ TAMİR SÜRESİ</td><td className={kenar}>{ayar.azamiGun} iş günü (en geç {tarih(sonGun)})</td></tr>
           )}
@@ -109,7 +111,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
         </>
       )}
 
-      <p className="mb-4 whitespace-pre-line text-[10px] italic">{ayar.sorumluluk}</p>
+      <p className="mb-4 whitespace-pre-line text-[10px] italic">{imza?.metin ?? ayar.sorumluluk}</p>
 
       <table className="w-full table-fixed border-collapse">
         <tbody>
@@ -119,10 +121,15 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
           </tr>
           <tr>
             <td className={`${kenar} h-20 text-center align-bottom`}>{teslim ? (s.teknisyen?.adSoyad ?? s.kabulEden) : s.kabulEden}</td>
-            <td className={`${kenar} h-20 text-center align-bottom`}>{teslim ? (s.teslimAlan ?? s.cari.unvan) : s.cari.unvan}</td>
+            <td className={`${kenar} h-20 text-center align-bottom`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {imza && <img src={`/servis/imza/${imza.id}`} alt="Müşterinin imzası" className="mx-auto h-16 object-contain" />}
+              {imza ? <>{imza.adSoyad}<span className="block text-[9px] text-zinc-600">{tarihSaat(imza.zaman)} tarihinde ekranda imzalandı</span></> : teslim ? (s.teslimAlan ?? s.cari.unvan) : s.cari.unvan}
+            </td>
           </tr>
         </tbody>
       </table>
+      {sonra.length > 0 && <p className="mt-1 text-[10px]">İmzadan sonra düzeltilen bilgiler: {sonra.join(", ")}.</p>}
     </main>
   );
 }

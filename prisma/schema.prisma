@@ -1311,6 +1311,8 @@ model ServisKaydi {
   gecmis             ServisGecmisi[]
   stokHareketleri    StokHareketi[]
   smsler             SmsMesaji[]
+  fotolar            ServisFoto[]
+  imzalar            ServisImza[]
 
   @@index([durum])
   @@index([cariId])
@@ -1334,6 +1336,35 @@ model ServisKalemi {
   tutar      Decimal     @db.Decimal(14, 2) // vergiler dahil; garantili satırda müşteriye 0
   ekleyen    String
   olusturma  DateTime    @default(now())
+}
+
+/// Kabulde ve onarım sırasında çekilen fotoğraflar; tarayıcıda küçültülür, yedeğe girer
+model ServisFoto {
+  id       Int         @id @default(autoincrement())
+  servisId Int
+  servis   ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  durum    ServisDurum // eklendiği andaki servis durumu
+  tur      String // image/jpeg, image/png, image/webp
+  veri     Bytes
+  ekleyen  String
+  zaman    DateTime    @default(now())
+
+  @@index([servisId, id])
+}
+
+/// Müşterinin ekranda attığı imza. Silinmez; yeniden alınırsa sonuncusu geçerlidir.
+model ServisImza {
+  id       Int         @id @default(autoincrement())
+  servisId Int
+  servis   ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  teslim   Boolean // false: kabul fişi, true: teslim fişi
+  adSoyad  String
+  imza     Bytes // PNG
+  metin    String // imzalanırken fişin altında yazan yükümlülük metni; ayar sonradan değişse de fiş bununla basılır
+  alan     String // imzayı alan personel
+  zaman    DateTime    @default(now())
+
+  @@index([servisId, id])
 }
 
 model ServisGecmisi {

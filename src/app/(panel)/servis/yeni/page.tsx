@@ -1,5 +1,6 @@
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
+import { SERVIS_FOTO_SINIR } from "@/lib/dogrulama/servis";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
@@ -20,7 +21,7 @@ export default async function ServisKabul() {
   return (
     <>
       <SayfaBaslik baslik="Servis kabul" aciklama={`Araç ya da cihaz servise alınır, kabul fişi basılır. Yasal azami tamir süresi: ${ayar.azamiGun} iş günü.`} />
-      <KabulFormu ucret={yetkiVar(k, "servis.ucret")} cihazlar={ayar.cihazlar} teknisyenler={teknisyenler} firmalar={firmalar} sozOnerisi={soz} />
+      <KabulFormu fotoSinir={SERVIS_FOTO_SINIR} sorumluluk={ayar.sorumluluk} ucret={yetkiVar(k, "servis.ucret")} cihazlar={ayar.cihazlar} teknisyenler={teknisyenler} firmalar={firmalar} sozOnerisi={soz} />
     </>
   );
 }

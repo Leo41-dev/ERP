@@ -13,8 +13,10 @@ import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
 import { smsAyarlari } from "@/lib/sms/ayar";
 import { servisAlanlari } from "@/lib/sms/kuyruk";
-import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, degisiklikOku, durumMesaji, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, degisiklikOku, durumMesaji, gecerliImza, imzadanSonra, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
+import { SERVIS_FOTO_SINIR } from "@/lib/dogrulama/servis";
+import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
 import { DurumFormu, IptalFormu, IslemFormu, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -38,6 +40,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } } } },
           gecmis: { orderBy: { zaman: "desc" } },
           smsler: { orderBy: { id: "desc" } },
+          fotolar: { orderBy: { id: "asc" }, omit: { veri: true } },
+          imzalar: { omit: { imza: true, metin: true } },
           satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
         },
       })
@@ -64,6 +68,13 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.belgeNo ?? s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: ucret ? t.ucretli || null : null, tahmini: !ucret || s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
   const fiyatsiz = s.kalemler.filter((x) => !x.garanti && Number(x.birimFiyat) === 0).length;
   const wa = whatsappBaglanti(s.cari.telefon, mesaj);
+  const kabulImza = gecerliImza(s.imzalar, false, null), teslimImza = gecerliImza(s.imzalar, true, s.teslimTarihi);
+  const imzaBilgisi = (i: typeof kabulImza) => {
+    if (!i) return null;
+    const sonra = imzadanSonra(s.gecmis, i.zaman);
+    return <>{i.adSoyad}, {tarihSaat(i.zaman)}{sonra.length > 0 && <span className="text-amber-700"> · imzadan sonra düzeltilen: {sonra.join(", ")}</span>}</>;
+  };
+  const cihazAdi = [s.cihaz, s.marka, s.model, s.seriNo, s.plaka].filter(Boolean).join(" · ");
   const tahsil = s.satis?.tahsilatlar.reduce((a, x) => a + Number(x.tutar), 0) ?? 0;
 
   return (
@@ -84,7 +95,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 {fiyatsiz > 0 && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fiyatsiz} satırın fiyatı yazılmamış; bu haliyle müşteriye yansımaz.</p>}
                 <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
                   <CariOzet cariId={s.cariId} />
-                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={t.ucretli} id={s.id} tutar={t.ucretli} vkn={s.cari.vkn} fisSiniri={await fisSiniri()} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
+                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={t.ucretli} sorumluluk={ayar.sorumluluk} id={s.id} tutar={t.ucretli} vkn={s.cari.vkn} fisSiniri={await fisSiniri()} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
                 </div>
               </AcilirPencere>
             )}
@@ -95,7 +106,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
       {(p.kabul || p.teslim) && (
         <Kart className="mb-4 border-green-300 bg-green-50">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-green-800">{p.kabul ? "Servis kaydı açıldı. Kabul fişini yazdırıp müşteriye imzalatın." : "Teslim edildi."}</p>
+            <p className="text-sm font-medium text-green-800">{p.kabul ? `Servis kaydı açıldı. ${kabulImza ? "Müşterinin imzası kabul fişinde." : "Kabul fişini yazdırıp müşteriye imzalatın."}` : "Teslim edildi."}</p>
             {(p.kabul || ucret) && <BaglantiButon href={`/yazdir/servis/${s.id}${p.teslim ? "?tip=teslim" : ""}`} target="_blank">{p.kabul ? "Kabul fişini yazdır" : "Teslim fişini yazdır"}</BaglantiButon>}
           </div>
         </Kart>
@@ -136,6 +147,9 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           {s.teslimAlinanlar && <p className="mt-2 text-xs text-zinc-600"><b>Teslim alınanlar:</b> {s.teslimAlinanlar}</p>}
           {s.gorselDurum && <p className="mt-1 text-xs text-zinc-600"><b>Kabuldeki durum:</b> {s.gorselDurum}</p>}
           {ucret && s.onayNotu && <p className="mt-1 text-xs text-zinc-600"><b>Onay:</b> {s.onayNotu}</p>}
+          {(kabulImza || acik) && (
+            <div className="mt-2 text-xs text-zinc-600"><b>Kabul imzası:</b> {imzaBilgisi(kabulImza) ?? "ekranda alınmadı"}{acik && <> · <ImzaAl id={s.id} teslim={false} dugme={kabulImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.cari.unvan} ozet={[cihazAdi, `Arıza: ${s.sikayet}`, s.teslimAlinanlar && `Teslim alınanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Kabuldeki durum: ${s.gorselDurum}`].filter(Boolean).join("\n")} /></>}</div>
+          )}
         </Kart>
         {acik ? (
           <Kart baslik="Durum">
@@ -151,12 +165,31 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 {!ucret ? null : s.satis ? (
                   <p>Satış: {yetkiVar(k, "satis.gor") && !kendiDisi(k, s.satis.saticiId) ? <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> : belgeNoGoster(s.satis.belgeNo, s.satis.formNo)} · {tl(s.satis.genelToplam)} · tahsil edilen {tl(tahsil)}{s.satis.fisTarihi ? " · KDV'li fişi verildi" : s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
                 ) : <p className="text-zinc-600">Ücretsiz / garanti kapsamında teslim.</p>}
+                <div className="text-zinc-600">Teslim imzası: {imzaBilgisi(teslimImza) ?? "ekranda alınmadı"}{yetkiVar(k, "servis.teslim") && <> · <ImzaAl id={s.id} teslim dugme={teslimImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.teslimAlan ?? s.cari.unvan} ozet={[cihazAdi, s.yapilanIslem && `Yapılan işlem: ${s.yapilanIslem}`, `Ücret: ${tl(t.ucretli)}`].filter(Boolean).join("\n")} /></>}</div>
                 {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</p>}
               </div>
             ) : <p className="text-sm text-red-700">{s.iptalNedeni}</p>}
           </Kart>
         )}
       </div>
+
+      {(s.fotolar.length > 0 || acik) && (
+        <Kart baslik="Fotoğraflar" className="mt-4">
+          {s.fotolar.length > 0 && (
+            <ul className="mb-3 flex flex-wrap gap-3">
+              {s.fotolar.map((x, i) => (
+                <li key={x.id} className="w-36 text-xs text-zinc-600">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <a href={`/servis/foto/${x.id}`} target="_blank" rel="noreferrer"><img src={`/servis/foto/${x.id}`} alt={`${i + 1}. fotoğraf, ${SERVIS_DURUM_AD[x.durum]}`} loading="lazy" className="h-28 w-36 rounded border border-zinc-200 bg-white object-cover" /></a>
+                  <span className="mt-1 block">{x.durum === "KABUL" ? "Kabulde" : SERVIS_DURUM_AD[x.durum]} · {tarihSaat(x.zaman)}</span>
+                  <span className="flex justify-between gap-2"><span className="truncate">{x.ekleyen}</span>{acik && yetkiVar(k, "servis.duzelt") && <FotoSil id={s.id} fotoId={x.id} />}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {acik && s.fotolar.length < SERVIS_FOTO_SINIR && <FotoEkle id={s.id} sinir={SERVIS_FOTO_SINIR - s.fotolar.length} />}
+        </Kart>
+      )}
 
       <SmsKarti servisId={s.id} durum={s.durum} cari={s.cari} smsler={s.smsler} ayar={sms} ucret={ucret} taslaklar={taslaklar} veri={smsVeri} />
 
