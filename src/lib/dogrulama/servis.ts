@@ -25,6 +25,33 @@ export type ServisKabulVeri = {
   firmaId: number | null;
 };
 
+export type KabulAlanlari = Pick<ServisKabulVeri, "cihaz" | "marka" | "model" | "seriNo" | "plaka" | "sayac" | "sayacBirim" | "sikayet" | "teslimAlinanlar" | "gorselDurum">;
+
+/** Cihaz ve arıza alanları: kabul formu ile sonradan düzeltme formunda aynı kurallar */
+function kabulAlanlari(f: FormData, h: Hatalar): KabulAlanlari {
+  // tarayıcı çok satırlı alanı \r\n ile gönderir; düzeltmede satır sonu fark sayılmasın
+  const s = (k: string) => String(f.get(k) ?? "").replace(/\r\n/g, "\n").trim();
+  const cihaz = s("cihaz");
+  if (!cihaz) h.cihaz = "Cihaz türü seçilmeli.";
+  const sikayet = s("sikayet");
+  if (!sikayet) h.sikayet = "Müşterinin bildirdiği arıza yazılmalı.";
+  const sayacHam = s("sayac");
+  const sayac = sayacHam ? sayi(sayacHam) : null;
+  if (sayacHam && (sayac === null || sayac < 0)) h.sayac = "Sayaç geçersiz.";
+  return {
+    cihaz,
+    marka: buyuk(s("marka")) || null,
+    model: buyuk(s("model")) || null,
+    seriNo: (s("seriNo") && saseNormalize(s("seriNo"))) || null,
+    plaka: buyuk(s("plaka")).replace(/\s/g, "") || null,
+    sayac: sayac === null ? null : Math.round(sayac),
+    sayacBirim: s("sayacBirim") === "saat" ? "saat" : "km",
+    sikayet,
+    teslimAlinanlar: s("teslimAlinanlar") || null,
+    gorselDurum: s("gorselDurum") || null,
+  };
+}
+
 /** Servis kabul formu. Müşteri ya kayıtlı cariden seçilir (cariId) ya da ad ve telefonla yeni açılır. */
 export function servisKabulDogrula(f: FormData): { veri: ServisKabulVeri; hatalar: Hatalar } {
   const h: Hatalar = {};
@@ -41,34 +68,18 @@ export function servisKabulDogrula(f: FormData): { veri: ServisKabulVeri; hatala
     if (kimlikNo && kimlikNo.length !== 10 && kimlikNo.length !== 11) h.musteriKimlik = "TCKN 11, VKN 10 haneli olmalı.";
     yeniMusteri = { unvan, telefon: tel, kimlikNo };
   }
-  const cihaz = s("cihaz");
-  if (!cihaz) h.cihaz = "Cihaz türü seçilmeli.";
-  const sikayet = s("sikayet");
-  if (!sikayet) h.sikayet = "Müşterinin bildirdiği arıza yazılmalı.";
-  const sayacHam = s("sayac");
-  const sayac = sayacHam ? sayi(sayacHam) : null;
-  if (sayacHam && (sayac === null || sayac < 0)) h.sayac = "Sayaç geçersiz.";
+  const alanlar = kabulAlanlari(f, h);
   const tahminHam = s("tahminiTutar");
   const tahminiTutar = tahminHam ? sayi(tahminHam) : null;
   if (tahminHam && (tahminiTutar === null || tahminiTutar < 0)) h.tahminiTutar = "Tutar geçersiz.";
   const sozTarihi = s("sozTarihi") ? tarihAl(s("sozTarihi")) : null;
   if (s("sozTarihi") && !sozTarihi) h.sozTarihi = "Tarih geçersiz.";
-  const seri = s("seriNo") ? saseNormalize(s("seriNo")) : "";
   return {
     veri: {
       cariId,
       yeniMusteri,
       aracId: Number(s("aracId")) || null,
-      cihaz,
-      marka: buyuk(s("marka")) || null,
-      model: buyuk(s("model")) || null,
-      seriNo: seri || null,
-      plaka: buyuk(s("plaka")).replace(/\s/g, "") || null,
-      sayac: sayac === null ? null : Math.round(sayac),
-      sayacBirim: s("sayacBirim") === "saat" ? "saat" : "km",
-      sikayet,
-      teslimAlinanlar: s("teslimAlinanlar") || null,
-      gorselDurum: s("gorselDurum") || null,
+      ...alanlar,
       garanti: f.get("garanti") === "on" || f.get("garanti") === "1",
       tahminiTutar,
       sozTarihi,
@@ -77,6 +88,19 @@ export function servisKabulDogrula(f: FormData): { veri: ServisKabulVeri; hatala
     },
     hatalar: h,
   };
+}
+
+export type KabulDuzeltVeri = KabulAlanlari & { cariId: number | null; firmaId: number | null; neden: string | null };
+
+/** Kabul bilgisini düzeltme. Teslim edilmiş kayıtta yalnız cihaz kimliği değişir ve neden zorunludur; şikâyet formda yoktur. */
+export function kabulDuzeltDogrula(f: FormData, teslimli: boolean): { veri: KabulDuzeltVeri; hatalar: Hatalar } {
+  const h: Hatalar = {};
+  const veri = { ...kabulAlanlari(f, h), cariId: Number(f.get("cariId")) || null, firmaId: Number(f.get("firmaId")) || null, neden: String(f.get("neden") ?? "").trim() || null };
+  if (teslimli) {
+    delete h.sikayet;
+    if (!veri.neden) h.neden = "Teslim edilmiş kayıtta düzeltmenin nedeni yazılmalı.";
+  } else if (!veri.cariId) h.cariId = "Listeden kayıtlı müşteri seçin.";
+  return { veri, hatalar: h };
 }
 
 export type ServisKalemVeri = { urunId: number | null; aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; garanti: boolean };
