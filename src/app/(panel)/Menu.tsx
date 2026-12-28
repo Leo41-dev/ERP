@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Tus } from "@/components/Tus";
+import { kisayolTusu } from "@/lib/kisayol";
 import { MenuRozeti } from "./IsTakibi";
 
 type Oge = { modul?: string; ad: string; href: string; islemler: { href: string; ad: string }[] };
@@ -15,6 +17,7 @@ export function Menu({ ogeler }: { ogeler: Oge[] }) {
         <div key={o.href} className="group relative">
           <Link
             href={o.href}
+            title={kisayolTusu(o.href) && `Kısayol: ${kisayolTusu(o.href)}`}
             aria-current={o.href === aktif ? "page" : undefined}
             className={`flex items-center whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm ${o.href === aktif ? "bg-zinc-900 text-white" : "text-zinc-700 hover:bg-zinc-100 group-hover:bg-zinc-100"}`}
           >
@@ -27,7 +30,7 @@ export function Menu({ ogeler }: { ogeler: Oge[] }) {
                 {o.islemler.map((i) => (
                   <li key={i.href}>
                     {/* tıklayınca odak bırakılır ki menü pencerenin arkasında açık kalmasın */}
-                    <Link href={i.href} onClick={(e) => e.currentTarget.blur()} className="flex items-center justify-between whitespace-nowrap px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100">{i.ad}<MenuRozeti liste={i.href} /></Link>
+                    <Link href={i.href} onClick={(e) => e.currentTarget.blur()} className="flex items-center justify-between whitespace-nowrap px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100">{i.ad}<span className="flex items-center"><MenuRozeti liste={i.href} /><Tus href={i.href} /></span></Link>
                   </li>
                 ))}
               </ul>

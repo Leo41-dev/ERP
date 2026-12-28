@@ -62,7 +62,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
         <Kart><p className="text-xs text-zinc-500">Çıkış</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{para(gecerli.reduce((a, x) => a + x.cikis, 0))}</p></Kart>
         <Kart><p className="text-xs text-zinc-500">Bakiye ({tarih(new Date(`${bit}T12:00:00Z`))})</p><p className="mt-1 text-lg font-semibold tabular-nums">{para(d.kapanis)}</p></Kart>
       </div>
-      <form className="mb-3 flex flex-wrap items-end gap-2">
+      <form role="search" className="mb-3 flex flex-wrap items-end gap-2">
         <label className="text-xs text-zinc-500">Başlangıç<Girdi type="date" name="bas" defaultValue={bas} /></label>
         <label className="text-xs text-zinc-500">Bitiş<Girdi type="date" name="bit" defaultValue={bit} /></label>
         <button className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">Göster</button>

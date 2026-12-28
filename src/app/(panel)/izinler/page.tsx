@@ -55,7 +55,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
           <IysListesi satirlar={iys.map((x) => ({ id: x.id, islem: x.islem, ad: x.ad, iletisim: x.iletisim, kanallar: x.kanallar, tarih: x.tarih, son: x.son, gecti: x.gecti }))} />
         </Kart>
       )}
-      <form className="mb-3 flex flex-wrap gap-2">
+      <form role="search" className="mb-3 flex flex-wrap gap-2">
         <Girdi name="q" defaultValue={q} placeholder="Ad ya da telefon" className="!w-64" />
         <Secim name="tur" defaultValue={p.tur ?? ""} className="!w-48" aria-label="Tür"><option value="">Bütün türler</option>{Object.entries(IZIN_TUR_AD).map(([a, b]) => <option key={a} value={a}>{b}</option>)}</Secim>
         <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-48" aria-label="Durum"><option value="">Bütün cevaplar</option><option value="gecerli">Geçerli onaylar</option><option value="ret">Olumsuz cevaplar</option><option value="geri">Geri çekilen / yenilenen</option></Secim>

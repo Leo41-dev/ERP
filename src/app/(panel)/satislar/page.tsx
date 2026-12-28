@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma, SatisDurum, SatisTur } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { Tus } from "@/components/Tus";
 import { SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarih, tl } from "@/lib/bicim";
 import { DurumTazele } from "@/components/FaturaKes";
 import { SORUNLU } from "@/lib/efatura/durum";
@@ -53,14 +54,14 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
           (
             <div className="flex gap-2">
               {yetkiVar(k, "satis.fatura") && p.durum !== "KAYITLI" && <BaglantiButon href="/satislar?durum=KAYITLI" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Fatura kesilecekler</BaglantiButon>}
-              {yetkiVar(k, "satis.arac", "satis.hizli") && <BaglantiButon href="/satislar/yeni">Yeni satış</BaglantiButon>}
+              {yetkiVar(k, "satis.arac", "satis.hizli") && <BaglantiButon href="/satislar/yeni">Yeni satış<Tus href="/satislar/yeni" /></BaglantiButon>}
             </div>
           )
         }
       />
       {yetkiVar(k, "satis.fatura") && <DurumTazele />}
       {sorunlu > 0 && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{sorunlu} e-faturanın sonucuyla ilgilenmeniz gerekiyor. <Link href="/efatura/giden?durum=SORUNLU" className="underline">Göster</Link></p>}
-      <form className="mb-4 grid gap-2 md:grid-cols-4">
+      <form role="search" className="mb-4 grid gap-2 md:grid-cols-4">
         <Girdi name="q" defaultValue={q} placeholder="Form no, müşteri, şase, ürün, veya fatura no" className="md:col-span-2" />
         {tutar && <Secim name="tur" defaultValue={p.tur ?? ""}>
           <option value="">Tüm satışlar</option>

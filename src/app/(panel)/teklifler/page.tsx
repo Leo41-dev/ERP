@@ -46,7 +46,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
         aciklama={`Son 90 gün: ${sayi("ACIK") + sonuclanan} teklif, ${sayi("KABUL")} satışa döndü${sonuclanan ? ` (sonuçlananların %${Math.round((sayi("KABUL") / sonuclanan) * 100)}'i)` : ""}`}
         sag={<BaglantiButon href="/teklifler/yeni">Yeni teklif</BaglantiButon>}
       />
-      <form className="mb-4 grid gap-2 md:grid-cols-4">
+      <form role="search" className="mb-4 grid gap-2 md:grid-cols-4">
         <Girdi name="q" defaultValue={q} placeholder="Teklif no, müşteri, telefon ya da model" className="md:col-span-3" />
         <Secim name="durum" defaultValue={p.durum ?? ""}>
           <option value="">Tüm teklifler</option>

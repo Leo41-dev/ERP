@@ -66,7 +66,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
           <tr><td className={etiket}>TESLİM ALINANLAR</td><td className={`${kenar} whitespace-pre-line`} colSpan={3}>{s.teslimAlinanlar ?? " "}</td></tr>
           <tr><td className={etiket}>KABULDEKİ DURUM</td><td className={`${kenar} whitespace-pre-line`} colSpan={3}>{s.gorselDurum ?? " "}</td></tr>
           {!teslim && (
-            <tr><td className={etiket}>TAHMİNİ ÜCRET</td><td className={kenar}>{s.garanti ? "Garanti kapsamında ücretsiz" : s.tahminiTutar !== null ? (ucret ? tl(s.tahminiTutar) : "Servis yetkilisi bildirecek") : "Tespitten sonra bildirilecek"}</td><td className={etiket}>AZAMİ TAMİR SÜRESİ</td><td className={kenar}>{ayar.azamiGun} iş günü (en geç {tarih(sonGun)})</td></tr>
+            <tr><td className={etiket}>TAHMİNİ ÜCRET</td><td className={kenar}>{s.garanti && !Number(s.tahminiTutar ?? 0) ? "Garanti kapsamında ücretsiz" : s.tahminiTutar !== null ? (ucret ? tl(s.tahminiTutar) : "Servis yetkilisi bildirecek") : "Tespitten sonra bildirilecek"}</td><td className={etiket}>AZAMİ TAMİR SÜRESİ</td><td className={kenar}>{ayar.azamiGun} iş günü (en geç {tarih(sonGun)})</td></tr>
           )}
           {teslim && (
             <>

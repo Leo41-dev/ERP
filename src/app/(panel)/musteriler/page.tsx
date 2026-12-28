@@ -65,7 +65,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <form className="w-full max-w-md">
+        <form role="search" className="w-full max-w-md">
           {durum && <input type="hidden" name="durum" value={durum} />}
           <Girdi name="q" defaultValue={q} placeholder="Ad, telefon veya TCKN/VKN ile ara" />
         </form>

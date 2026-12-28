@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma, ServisDurum } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { Tus } from "@/components/Tus";
 import { tarih, telefonGoster } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -60,14 +61,14 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
       <SayfaBaslik
         baslik="Teknik servis"
         aciklama={`Servis kabulünden teslime iş emirleri. Yasal azami tamir süresi ${ayar.azamiGun} iş günü; süresi yaklaşan ve aşan kayıtlar işaretlenir.`}
-        sag={<BaglantiButon href="/servis/yeni">Servis kabul</BaglantiButon>}
+        sag={<BaglantiButon href="/servis/yeni">Servis kabul<Tus href="/servis/yeni" /></BaglantiButon>}
       />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-6">
         {ozet.map((o) => (
           <Link key={o.ad} href={o.href}><Kart className="h-full hover:border-zinc-400"><p className="text-xs text-zinc-500">{o.ad}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${o.renk ?? ""}`}>{o.deger}</p></Kart></Link>
         ))}
       </div>
-      <form className="mb-4 grid gap-2 md:grid-cols-[1fr_14rem_12rem_auto]">
+      <form role="search" className="mb-4 grid gap-2 md:grid-cols-[1fr_14rem_12rem_auto]">
         <Girdi name="q" defaultValue={q} placeholder="Servis no, müşteri, telefon, şase, plaka" />
         <Secim name="durum" defaultValue={durum}>
           <option value="ACIK">Atölyedekiler (açık)</option>

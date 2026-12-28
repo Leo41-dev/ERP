@@ -63,7 +63,7 @@ export default async function MalKabuller({ searchParams }: { searchParams: Prom
             <Link key={d} href={d ? `/stok/kabul?durum=${d}` : "/stok/kabul"} className={`rounded-md px-3 py-1.5 ${(p.durum ?? "") === d ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{sayac[d] ? ` (${sayac[d]})` : ""}</Link>
           ))}
         </nav>
-        <form className="w-72">{p.durum && <input type="hidden" name="durum" value={p.durum} />}<Girdi name="q" defaultValue={p.q} placeholder="No, tedarikçi, irsaliye, fatura" /></form>
+        <form role="search" className="w-72">{p.durum && <input type="hidden" name="durum" value={p.durum} />}<Girdi name="q" defaultValue={p.q} placeholder="No, tedarikçi, irsaliye, fatura" /></form>
       </div>
       {secmeli ? (
         <form action="/stok/giris/yeni">

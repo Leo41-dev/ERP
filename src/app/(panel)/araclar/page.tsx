@@ -42,7 +42,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
           )
         }
       />
-      <form className="mb-4 grid gap-2 md:grid-cols-4">
+      <form role="search" className="mb-4 grid gap-2 md:grid-cols-4">
         <Girdi name="q" defaultValue={p.q} placeholder="Şase, plaka, marka veya model" className="md:col-span-2" />
         <Secim name="durum" defaultValue={durum}>
           <option value="TUMU">Tüm durumlar</option>

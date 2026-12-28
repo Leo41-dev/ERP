@@ -2,14 +2,17 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { BildirimSaglayici } from "@/components/Pencere";
+import { Tus } from "@/components/Tus";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { ROL_AD } from "@/lib/bicim";
 import { isleriBul } from "@/lib/isler";
+import { KISAYOLLAR } from "@/lib/kisayol";
 import { YENI_SATIS, gorur, menuOgeleri } from "@/lib/moduller";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { cikisEylemi } from "./eylem";
 import { IsSaglayici, IsTakibi, IsTakibiDugmesi } from "./IsTakibi";
+import { KisayolDinleyici } from "./KisayolDinleyici";
 import { Menu } from "./Menu";
 import { SilindiBildirimi } from "./SilindiBildirimi";
 
@@ -27,10 +30,13 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
             <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k)} /></div>
             <div className="ml-auto flex shrink-0 items-center gap-3">
               <IsTakibiDugmesi />
-              {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}</Link>}
+              {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}<Tus href={YENI_SATIS.href} /></Link>}
               <div className="text-right text-xs leading-tight">
                 <p className="whitespace-nowrap text-zinc-700" title={ROL_AD[k.rol]}>{k.adSoyad}</p>
-                <form action={cikisEylemi}><button className="text-zinc-500 hover:text-zinc-900">Çıkış yap</button></form>
+                <div className="flex justify-end gap-2 whitespace-nowrap text-zinc-500">
+                  <Link href="/yardim" title="Kısayollar ve kullanım (F1)" className="hover:text-zinc-900">Yardım</Link>
+                  <form action={cikisEylemi}><button className="hover:text-zinc-900">Çıkış yap</button></form>
+                </div>
               </div>
             </div>
           </div>
@@ -45,6 +51,7 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
         <IsTakibi />
         </div>
       </div>
+      <KisayolDinleyici liste={KISAYOLLAR.filter((x) => !x.yetki || yetkiVar(k, ...x.yetki))} />
       {pencere}
       </IsSaglayici>
     </BildirimSaglayici>

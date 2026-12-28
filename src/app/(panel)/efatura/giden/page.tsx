@@ -35,7 +35,7 @@ export default async function KesilenFaturalar({ searchParams }: { searchParams:
     <>
       <DurumTazele />
       <SayfaBaslik baslik="Kesilen e-faturalar" aciklama="Programdan gönderilen gerçek e-Fatura ve e-Arşiv faturaları. Durumlar ekran açılınca entegratörden tazelenir." />
-      <form className="mb-4 grid gap-2 md:grid-cols-4">
+      <form role="search" className="mb-4 grid gap-2 md:grid-cols-4">
         <Girdi name="q" defaultValue={q} placeholder="Fatura no, alıcı veya VKN/TCKN" className="md:col-span-2" />
         <Secim name="durum" defaultValue={p.durum ?? ""}><option value="">Hepsi</option>{Object.entries(SUZGEC).map(([kod, x]) => <option key={kod} value={kod}>{x.ad}</option>)}</Secim>
         <button className="justify-self-start rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-zinc-50">Listele</button>

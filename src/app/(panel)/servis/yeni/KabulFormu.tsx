@@ -35,7 +35,6 @@ export function KabulFormu({ ucret, cihazlar, teknisyenler, firmalar, sozOnerisi
     setArac(a);
     setAdaylar([]);
     setAlanlar((x) => ({ ...x, marka: a.marka ?? "", model: a.model ?? "", seriNo: a.sase, plaka: a.plaka ?? "" }));
-    setGaranti(!!a.garanti?.gecerli);
     if (a.sahibi && !cari) { setCari(a.sahibi); setCariAnahtar((n) => n + 1); }
   };
   const alan = (k: keyof typeof alanlar) => ({ name: k, value: alanlar[k], onChange: (e: { target: { value: string } }) => setAlanlar((x) => ({ ...x, [k]: e.target.value })) });
@@ -107,7 +106,7 @@ export function KabulFormu({ ucret, cihazlar, teknisyenler, firmalar, sozOnerisi
           <Alan etiket="Teslim alınanlar (anahtar, aksesuar, belge)"><MetinAlani name="teslimAlinanlar" rows={2} placeholder="Ör. 1 anahtar, ruhsat, ön çanta" /></Alan>
           <Alan etiket="Kabuldeki görünür durum (çizik, hasar)"><MetinAlani name="gorselDurum" rows={2} placeholder="Ör. Sağ ön çamurlukta çizik" /></Alan>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında</label>
-          <div />
+          <p className="self-center text-xs text-zinc-500">İş ücretsiz yapılacaksa işaretleyin. Garantisi süren araçta da bakım ücretliyse boş bırakın.</p>
           {ucret && <Alan etiket="Tahmini ücret (vergiler dahil, isteğe bağlı)" hata={h.tahminiTutar}><Girdi name="tahminiTutar" inputMode="decimal" /></Alan>}
           <Alan etiket="Müşteriye söylenen teslim günü" hata={h.sozTarihi}><Girdi name="sozTarihi" type="date" defaultValue={sozOnerisi} /></Alan>
           {teknisyenler.length > 0 && (

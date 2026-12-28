@@ -11,7 +11,7 @@ import { odemeHesapSecenekleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
-import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, durumMesaji, gecilebilir, gecmisMetni, servisToplam, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, durumMesaji, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
 import { DurumFormu, IptalFormu, IslemFormu, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -53,6 +53,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   const acik = gecilebilir(s.durum).length > 0;
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
+  // garanti işaretli kayıtta da ücretli satır ya da tahmini ücret varsa müşteri onayı alınır
+  const onayGerekli = !s.onayZamani && (!s.garanti || s.durum === "ONAY_BEKLIYOR" || t.ucretli > 0 || Number(s.tahminiTutar ?? 0) > 0);
   const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.belgeNo ?? s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: ucret ? t.ucretli || null : null, tahmini: !ucret || s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
   const fiyatsiz = s.kalemler.filter((x) => !x.garanti && Number(x.birimFiyat) === 0).length;
   const wa = whatsappBaglanti(s.cari.telefon, mesaj);
@@ -130,8 +132,9 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         </Kart>
         {acik ? (
           <Kart baslik="Durum">
-            <DurumFormu id={s.id} secenekler={gecilebilir(s.durum).map((d) => ({ kod: d, ad: SERVIS_DURUM_AD[d] }))} />
-            {!s.onayZamani && !s.garanti && <div className="mt-4 border-t border-zinc-100 pt-3"><OnayFormu id={s.id} /></div>}
+            <p className="mb-2 flex items-center gap-2 text-sm text-zinc-600">Şu an: <Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket></p>
+            <DurumFormu key={s.durum} id={s.id} oneri={sonrakiDurum(s.durum, onayGerekli)} secenekler={gecilebilir(s.durum).map((d) => ({ kod: d, ad: SERVIS_DURUM_AD[d] }))} />
+            {onayGerekli && <div className="mt-4 border-t border-zinc-100 pt-3"><OnayFormu id={s.id} /></div>}
           </Kart>
         ) : (
           <Kart baslik={s.durum === "TESLIM" ? "Teslim" : "İptal"}>
@@ -149,7 +152,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
       </div>
 
       <Kart baslik="Parça ve işçilik" className="mt-4">
-        <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), "", ""]} bos={!s.kalemler.length}>
+        <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>
           {s.kalemler.map((x) => (
             <tr key={x.id}>
               <Hucre>{x.aciklama}{x.urun && <span className="ml-2 font-mono text-xs text-zinc-500">{x.urun.kod}</span>}</Hucre>

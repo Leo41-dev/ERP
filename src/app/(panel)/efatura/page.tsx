@@ -52,7 +52,7 @@ export default async function GelenFaturalar({ searchParams }: { searchParams: P
       ) : (
         <>
           {baglanti.ortam === "TEST" && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Test ortamı: bu faturalar deneme amaçlıdır, firmanıza ait değildir. Gerçek stok kayıtlarınıza işlemeyin.</p>}
-          <form className="mb-4 flex flex-wrap items-end gap-3">
+          <form role="search" className="mb-4 flex flex-wrap items-end gap-3">
             <Alan etiket="Başlangıç"><Girdi type="date" name="bas" defaultValue={bas} /></Alan>
             <Alan etiket="Bitiş"><Girdi type="date" name="bit" defaultValue={bit} /></Alan>
             <Buton>Listele</Buton>
