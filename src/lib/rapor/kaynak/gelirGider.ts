@@ -93,7 +93,7 @@ async function kasaBanka(b: Baglam): Promise<Satir[]> {
 const gelirGider: Rapor = {
   a: "gelir-gider", modul: "finans", ad: "Gelir gider özeti", yetki: ["finans.gor", "satis.tumu", "maliyet"], donem: { ad: "Dönem", varsayilan: "ay" }, sirala: "-tarih", olcu: "gelir",
   aciklama:
-    "Dönemde ne kazanıldı, ne harcandı: satıştan kalan brüt kâr, diğer gelirler ve giderler. Tutarlar KDV hariçtir (araçta ÖTV satışın ve maliyetin içindedir; parça ve serviste bütün vergiler düşülür). Satış ve araç kârı panodakiyle aynıdır, iade satışın gününden düşer. Gider, kategori seçilerek girilen masraflardır; KDV'si yazılmamış masrafın tamamı gider sayılır. Tedarikçiye borç ödemek, mal ve araç almak gider değildir, maliyet satılınca yazılır. Hem aracın maliyetine hem kasaya masraf olarak yazılan tutar iki kez düşer. Maliyeti kayıtlı olmayan satış ayrı satırdadır, onda kâr yüksek görünür. Mali tablo ya da beyanname yerine geçmez.",
+    "Dönemde ne kazanıldı, ne harcandı: satıştan kalan brüt kâr, diğer gelirler ve giderler. Tutarlar KDV hariçtir (araçta ÖTV satışın ve maliyetin içindedir; parça ve serviste bütün vergiler düşülür). Satış ve araç kârı panodakiyle aynıdır, iade satışın gününden düşer (KDV raporu iadeyi kendi gününde gösterir). Gider, kategori seçilerek girilen masraflardır; KDV'si yazılmamış masrafın tamamı gider sayılır. Tedarikçiye borç ödemek, mal ve araç almak gider değildir, maliyet satılınca yazılır. Hem aracın maliyetine hem kasaya masraf olarak yazılan tutar iki kez düşer. Maliyeti kayıtlı olmayan satış ayrı satırdadır, onda kâr yüksek görünür. Mali tablo ya da beyanname yerine geçmez.",
   kolonlar: [
     { a: "tarih", ad: "Tarih", tur: "tarih" },
     { a: "bolum", ad: "Bölüm", tur: "metin", suz: true, grup: true, adaGore: true },

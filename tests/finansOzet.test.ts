@@ -72,6 +72,11 @@ describe("raporda yürüyen toplam", () => {
   it("grubun değeri dönem sonundaki toplamdır, gruplar adına göre dizilir", () => {
     expect(bak("g1=zaman&gor=ozet").gruplar.map((x) => [x.ad, x.toplam.bir])).toEqual([["1. önce", 100], ["2. sonra", 960], ["3. belirsiz", 965]]);
   });
+  it("zaman sırası olmayan ve ikinci düzey grupta yazılmaz", () => {
+    const [ilk] = bak("g1=vade@ay&g2=zaman&gor=ozet").gruplar;
+    expect(ilk.toplam.bir).toBe(960);
+    expect(ilk.altlar.map((x) => x.toplam.bir)).toEqual([null, null]);
+  });
   it("süzülen satırlarla yeniden hesaplanır", () => {
     expect(bak("s_zaman=2. sonra").toplam.bir).toBe(860);
   });

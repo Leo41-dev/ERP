@@ -198,6 +198,8 @@ export function raporHesapla(r: Pick<Rapor, "olcu" | "paraBirimi">, ham: readonl
     }
     const gruplar = [...m.values()].map((v): Grup => {
       const t = topla(v.l, izinli, r.paraBirimi);
+      // yürüyen toplam yalnız zamana göre dizilen ilk düzey grupta anlamlıdır
+      if (kalan.length < i.gruplar.length || !(g || izinli.find((k) => k.a === a)?.adaGore)) for (const k of izinli) if (k.biriken) t[k.a] = null;
       const buyuk = olcu ? toplam[olcu.a] : satirlar.length, kucuk = olcu ? t[olcu.a] : v.l.length;
       return { sira: v.sira, ad: v.ad, adet: v.l.length, toplam: t, pay: buyuk && kucuk !== null && buyuk > 0 ? (kucuk / buyuk) * 100 : null, altlar: grupla(v.l, kalan.slice(1)), satirlar: v.l };
     });
