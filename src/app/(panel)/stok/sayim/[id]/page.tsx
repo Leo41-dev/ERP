@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { sayimFarki } from "@/lib/stokHesap";
-import { sayimKapat, sayimSatirSil, sayimSatirYaz } from "../eylem";
+import { sayimIptal, sayimKapat, sayimSatirSil, sayimSatirYaz } from "../eylem";
+import { SayimEtiketi } from "../SayimEtiketi";
 import { SayimGirisFormu } from "../SayimFormlari";
 import { SayimKapatButonu } from "./SayimKapatButonu";
 
@@ -30,9 +32,16 @@ export default async function SayimDetay({ params }: { params: Promise<{ id: str
     <>
       <SayfaBaslik
         baslik={`Sayım ${s.sayimNo} · ${s.aciklama}`}
-        aciklama={<>{acik ? <Etiket renk="sari">Açık</Etiket> : <Etiket renk="gri">Kapandı {tarihSaat(s.kapanis)}</Etiket>} · {s.kaydeden}, {tarihSaat(s.baslangic)}</>}
-        sag={<Link href="/stok/sayim" className="text-sm text-zinc-600 hover:underline">Tüm sayımlar</Link>}
+        aciklama={<><SayimEtiketi durum={s.durum} /> · {s.kaydeden}, {tarihSaat(s.baslangic)}{s.kapanis && <> · Kapanış: {[s.kapatan, tarihSaat(s.kapanis)].filter(Boolean).join(", ")}</>}</>}
+        sag={
+          <div className="flex flex-wrap items-center gap-3">
+            {acik && <NedenPenceresi baslik="Sayımı iptal et" aciklama="Sayım kapatılmadan bırakılır: stok değişmez, sayılanlar kayıtta kalır ama bir daha devam edilemez." eylem={sayimIptal.bind(null, s.id)} bitti="Sayım iptal edildi, stok değişmedi." dugme="Sayımı iptal et" />}
+            {satirlar.length > 0 && <a href={`/yazdir/sayim/${s.id}`} target="_blank" className="rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-zinc-50">Tutanağı yazdır</a>}
+            <Link href="/stok/sayim" className="text-sm text-zinc-600 hover:underline">Tüm sayımlar</Link>
+          </div>
+        }
       />
+      {s.durum === "IPTAL" && <p className="mb-4 rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-700">Bu sayım iptal edildi, stok değişmedi. {s.iptalEden}, {tarihSaat(s.iptalZamani)} · Neden: {s.iptalNedeni}</p>}
       {acik && (
         <Kart baslik="Sayım girişi" className="mb-4">
           <SayimGirisFormu eylem={sayimSatirYaz.bind(null, s.id)} />

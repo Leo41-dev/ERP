@@ -4,17 +4,17 @@ import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { kdvOranlari } from "@/lib/vergi";
 import { yetkiVar } from "@/lib/yetki";
-import { alanlari, type YuklemeTuru } from "@/lib/yukleme/alanlar";
+import { YUKLEME_AD, alanlari, type YuklemeTuru } from "@/lib/yukleme/alanlar";
 import { YUKLEME_YETKISI, geriAlabilir } from "@/lib/yukleme/kaydet";
 import { YuklemeEkrani } from "./YuklemeEkrani";
 
-/** Ürün ve müşteri listelerindeki "Excel'den yükle" */
+/** Ürün, müşteri ve araç listelerindeki "Excel'den yükle" */
 export async function YuklemeSayfasi({ tur }: { tur: YuklemeTuru }) {
   const k = await yetkiIste(YUKLEME_YETKISI[tur]);
   const [gecmis, kdv] = await Promise.all([db.topluYukleme.findMany({ where: { tur }, orderBy: { id: "desc" }, take: 10 }), kdvOranlari(db)]);
   return (
     <>
-      <SayfaBaslik baslik={tur === "URUN" ? "Excel'den ürün yükle" : "Excel'den müşteri yükle"} />
+      <SayfaBaslik baslik={`Excel'den ${YUKLEME_AD[tur].ad} yükle`} />
       <YuklemeEkrani
         tur={tur}
         alanlar={alanlari(tur, yetkiVar(k, "maliyet")).map(({ a, ad, zorunlu }) => ({ a, ad, zorunlu }))}
