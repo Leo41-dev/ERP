@@ -28,14 +28,14 @@ const yeniKalem = (x: Partial<IlkKalem> = {}): Kalem => ({
 const SUTUNLAR = "md:grid-cols-[minmax(0,1fr)_4.5rem_8.5rem_6rem_5.5rem_7.5rem_3.5rem]";
 
 export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar }: {
-  araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar?: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; fisSiniri: number | null;
+  araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; fisSiniri: number | null;
   ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string;
 }) {
   const [durum, gonder, bekliyor] = useActionState(satisKaydet, undefined);
   const h = durum?.hatalar ?? {};
   const [kalemler, setKalemler] = useState<Kalem[]>(() => (ilkKalemler.length ? ilkKalemler : [{ tur: urunSatar ? "URUN" : "ARAC" } as IlkKalem]).map(yeniKalem));
   const aracli = kalemler.some((k) => k.tur === "ARAC");
-  const [odemeler, setOdemeler] = useState<Odeme[]>(() => [yeniOdeme(ilkKalemler.some((k) => k.tur === "ARAC") ? "HAVALE" : "KART")]);
+  const [odemeler, setOdemeler] = useState<Odeme[]>(() => [yeniOdeme(hesaplar, ilkKalemler.some((k) => k.tur === "ARAC") ? "HAVALE" : "KART")]);
   const [tutarElle, setTutarElle] = useState(false);
 
   /* ---- müşteri ---- */
@@ -122,7 +122,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
   const kalaniYaz = () => {
     setTutarElle(true);
     const bos = odemeListesi.find((o) => !o.tutar.trim());
-    setOdemeler(bos ? odemeListesi.map((o) => (o === bos ? { ...o, tutar: virgul(kalan) } : o)) : [...odemeListesi, yeniOdeme("NAKIT", virgul(kalan))]);
+    setOdemeler(bos ? odemeListesi.map((o) => (o === bos ? { ...o, tutar: virgul(kalan) } : o)) : [...odemeListesi, yeniOdeme(hesaplar, "NAKIT", virgul(kalan))]);
   };
 
   return (
@@ -257,7 +257,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
             <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeListesi} guncelle={odemeGuncelle} sil={(a) => setOdemeler(odemeListesi.filter((x) => x.anahtar !== a))} />
             {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Buton type="button" tur="ikincil" onClick={() => { setTutarElle(true); setOdemeler([...odemeListesi, yeniOdeme("NAKIT")]); }}>Ödemeyi böl</Buton>
+              <Buton type="button" tur="ikincil" onClick={() => { setTutarElle(true); setOdemeler([...odemeListesi, yeniOdeme(hesaplar, "NAKIT")]); }}>Ödemeyi böl</Buton>
               {kalan >= 0.01 && <Buton type="button" tur="ikincil" onClick={kalaniYaz}>Kalan {tl(kalan)} alındı</Buton>}
             </div>
             {hesap.genelToplam > 0 && <div className="mt-3"><SatisBelgesi engel={fisEngel} /></div>}

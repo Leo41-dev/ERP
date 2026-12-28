@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { YazdirButon } from "@/components/YazdirButon";
-import { ODEME_AD, tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
+import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -19,7 +19,7 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
   const x = Number.isInteger(id)
     ? await db.iade.findUnique({
         where: { id },
-        include: { satis: { include: { cari: true, firma: true } }, kalemler: { include: { satisKalemi: { include: { arac: true } } } }, geriOdemeler: true },
+        include: { satis: { include: { cari: true, firma: true } }, kalemler: { include: { satisKalemi: { include: { arac: true } } } }, geriOdemeler: { include: { tanim: { select: { ad: true } } } } },
       })
     : null;
   if (!x || (kendiDisi(k, x.satis.saticiId))) notFound();
@@ -79,7 +79,7 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
         </thead>
         <tbody>
           {x.geriOdemeler.map((g) => (
-            <tr key={g.id}><td className={kenar}>{ODEME_AD[g.yontem]}</td><td className={kenar}>{g.aciklama ?? ""}</td><td className={`${kenar} text-right`}>{tl(g.tutar)}</td></tr>
+            <tr key={g.id}><td className={kenar}>{g.tanim.ad}</td><td className={kenar}>{g.aciklama ?? ""}</td><td className={`${kenar} text-right`}>{tl(g.tutar)}</td></tr>
           ))}
           {!x.geriOdemeler.length && <tr><td className={kenar} colSpan={3}>Para iadesi yapılmadı; tutar müşterinin cari hesabına alacak yazıldı.</td></tr>}
           {geri > 0 && Number(x.tutar) - geri >= 0.01 && <tr><td className={kenar} colSpan={2}>Cari hesaba alacak kalan</td><td className={`${kenar} text-right`}>{tl(Number(x.tutar) - geri)}</td></tr>}

@@ -63,10 +63,14 @@ export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: Finan
 
 type Secenek = { id: number; ad: string };
 type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
-export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugun, cari, tutar }: { hesaplar: Secenek[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
+export function HareketFormu({ hesaplar, yontemler, kategoriler, hesapId, tur: ilkTur, bugun, cari, tutar }: { hesaplar: Secenek[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(hareketKaydet);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(ilkTur && ["GIRIS", "CIKIS", "VIRMAN"].includes(ilkTur) ? ilkTur : "CIKIS");
+  const [yontem, setYontem] = useState("");
+  const [hesap, setHesap] = useState(String(hesapId ?? ""));
+  // elle hesap seçilmediyse yöntemin varsayılan hesabı gelir
+  const secili = hesap || String((tur !== "VIRMAN" && yontemler.find((y) => String(y.id) === yontem)?.hesapId) || "");
   const kats = kategoriler.filter((k) => k.tur === (tur === "GIRIS" ? "GELIR" : "GIDER"));
   return (
     <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-3">
@@ -78,8 +82,16 @@ export function HareketFormu({ hesaplar, kategoriler, hesapId, tur: ilkTur, bugu
           </label>
         ))}
       </div>
+      {tur !== "VIRMAN" && (
+        <Alan etiket="Ödeme yöntemi" hata={h.tanimId}>
+          <Secim name="tanimId" value={yontem} onChange={(e) => setYontem(e.target.value)}>
+            <option value="">Belirtilmedi</option>
+            {yontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
+          </Secim>
+        </Alan>
+      )}
       <Alan etiket={tur === "VIRMAN" ? "Çıkan hesap" : "Hesap"} hata={h.hesapId}>
-        <Secim name="hesapId" defaultValue={String(hesapId ?? "")} required>
+        <Secim name="hesapId" value={secili} onChange={(e) => setHesap(e.target.value)} required>
           <option value="" disabled>Seçin</option>
           {hesaplar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
         </Secim>

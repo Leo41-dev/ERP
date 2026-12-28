@@ -16,7 +16,7 @@ import { servisTeslimiGeriAl } from "@/lib/servis";
 import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
-import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { akisAyarlari, satisiSureceBagla, surecNotu } from "@/lib/akis";
 import { belgeNoAl } from "@/lib/belgeSeri";
 
@@ -61,7 +61,7 @@ class FisHatasi extends Error {}
 /** Tek satış ekranı: araç, stok kartı ve serbest satırlar aynı satışta. Araç varsa satış türü ARAC olur (satış formu, PDI, tescil). */
 export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisDurum> {
   const k = await yetkiIste("satis.arac", "satis.hizli");
-  const { veri: v, hatalar } = satisDogrula(form);
+  const { veri: v, hatalar } = satisDogrula(form, await odemeYontemleri());
   const secilenId = Number(form.get("cariId")) || null;
   const secilen = secilenId ? await db.cari.findUnique({ where: { id: secilenId } }) : null;
   if (secilenId && !secilen) return { genel: "Seçilen müşteri bulunamadı, yeniden seçin." };
@@ -200,7 +200,7 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
     await satisiSureceBagla(tx, k, { satisId: s.id, no, cariId, teklifId, surecId, otomatik: otomatik && v.aracli });
     for (const o of v.odemeler) {
       const t = await tx.tahsilat.create({
-        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad },
       });
       await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${no})`, satisId: s.id, tahsilatId: t.id } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${no}`);

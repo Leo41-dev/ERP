@@ -52,6 +52,12 @@ export const SILINEBILIR = {
   izinMetni: { model: "IzinMetni", ad: "izin metni", yetki: "ayarlar", liste: "/ayarlar/akis" },
   finansHesabi: { model: "FinansHesabi", ad: "hesap", yetki: "finans.islem", liste: "/finans" },
   finansKategori: { model: "FinansKategori", ad: "kategori", yetki: "ayarlar" },
+  odemeTanimi: {
+    model: "OdemeTanimi",
+    ad: "ödeme yöntemi",
+    yetki: "ayarlar",
+    engel: async (id) => ((await db.odemeTanimi.count({ where: { aktif: true, NOT: { id } } })) ? null : "Son ödeme yöntemi silinemez."),
+  },
   konum: { model: "Konum", ad: "konum", yetki: "ayarlar" },
   kdvOrani: { model: "KdvOrani", ad: "KDV oranı", yetki: "ayarlar" },
   otvOrani: { model: "OtvOrani", ad: "ÖTV oranı", yetki: "ayarlar" },
@@ -121,6 +127,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   SatisHedefi: "satış hedefi",
   HesapHareketi: "hesap hareketi",
   GeriOdeme: "iade ödemesi",
+  OdemeTanimi: "ödeme yönteminin varsayılan hesabı",
 };
 
 type Delege = { count(a: object): Promise<number>; deleteMany(a: object): Promise<unknown>; findUnique(a: object): Promise<object | null>; delete(a: object): Promise<unknown> };

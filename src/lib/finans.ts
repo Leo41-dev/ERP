@@ -6,7 +6,7 @@ import { para } from "./normalize";
 /**
  * Banka ve kasa. Para hareketi olan her işlem bir hesaba (kasa, banka, POS, kredi kartı) bağlanır:
  * tahsilat giriş, iade ödemesi çıkış yazar; masraf, diğer gelir ve virman elle girilir.
- * Ödeme yöntemine göre varsayılan hesap Ayarlar → Finans'ta seçilir (ayar anahtarı finans.hesap.<YONTEM>).
+ * Ödeme yöntemine göre varsayılan hesap Ayarlar → Finans'ta seçilir (OdemeTanimi.hesapId).
  * Senet ve çek portföyde bekler, tahsil edildiğinde hesaba girer.
  */
 
@@ -14,45 +14,40 @@ type Tx = Prisma.TransactionClient | typeof db;
 const dec = (n: number) => new Prisma.Decimal(n);
 
 export const HESAP_TUR_AD: Record<HesapTur, string> = { KASA: "Kasa", BANKA: "Banka hesabı", POS: "POS", KREDI_KARTI: "Kredi kartı" };
-export const VARSAYILAN_YONTEMLER: OdemeYontem[] = ["NAKIT", "KART", "HAVALE", "CEK", "SENET", "DIGER"];
 export const PORTFOY: OdemeYontem[] = ["SENET", "CEK"];
 
-export async function varsayilanHesaplar(tx: Tx = db) {
-  const ayarlar = await tx.ayar.findMany({ where: { anahtar: { startsWith: "finans.hesap." } } });
-  const m: Partial<Record<OdemeYontem, number>> = {};
-  for (const a of ayarlar) if (Number(a.deger)) m[a.anahtar.slice("finans.hesap.".length) as OdemeYontem] = Number(a.deger);
-  return m;
-}
+/** Ödeme ekranlarında seçilebilen yöntemler, ayarlardaki sırayla */
+export const odemeYontemleri = () => db.odemeTanimi.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true, tur: true, hesapId: true } });
 
-/** Ödeme formlarındaki hesap seçimi için aktif hesaplar ve yönteme göre varsayılanlar */
+/** Ödeme formları için aktif yöntemler ve hesaplar */
 export async function odemeHesapSecenekleri() {
-  const [hesaplar, varsayilan] = await Promise.all([
+  const [hesaplar, yontemler] = await Promise.all([
     db.finansHesabi.findMany({ where: { aktif: true }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
-    varsayilanHesaplar(),
+    odemeYontemleri(),
   ]);
-  return { hesaplar, varsayilan };
+  // varsayılanı pasif hesap olan yöntem hesapsız gelir
+  return { hesaplar, yontemler: yontemler.map((y) => ({ ...y, hesapId: hesaplar.some((x) => x.id === y.hesapId) ? y.hesapId : null })) };
 }
 export type OdemeHesaplari = Awaited<ReturnType<typeof odemeHesapSecenekleri>>;
 
 /** Seçilen hesap aktifse o, değilse yöntemin varsayılanı; senet/çek portföyde bekler (null) */
-export async function odemeHesabi(tx: Tx, yontem: OdemeYontem, secilen: number | null | undefined, portfoyDahil = false) {
-  if (PORTFOY.includes(yontem) && !portfoyDahil) return null;
+export async function odemeHesabi(tx: Tx, o: { yontem: OdemeYontem; tanimId: number }, secilen: number | null | undefined, portfoyDahil = false) {
+  if (PORTFOY.includes(o.yontem) && !portfoyDahil) return null;
   if (secilen && (await tx.finansHesabi.findFirst({ where: { id: secilen, aktif: true }, select: { id: true } }))) return secilen;
-  const v = (await varsayilanHesaplar(tx))[yontem];
-  return v && (await tx.finansHesabi.findFirst({ where: { id: v, aktif: true }, select: { id: true } })) ? v : null;
+  return (await tx.finansHesabi.findFirst({ where: { aktif: true, odemeler: { some: { id: o.tanimId } } }, select: { id: true } }))?.id ?? null;
 }
 
 /** Tahsilatın hesaba girişi (hesap yoksa yazılmaz; sonradan hesap ekranından bağlanabilir) */
-export async function tahsilatHesabaYaz(tx: Prisma.TransactionClient, t: { id: number; tarih: Date; tutar: number | Prisma.Decimal; yontem: OdemeYontem; cariId: number }, secilen: number | null | undefined, kaydeden: string, aciklama: string, portfoyDahil = false) {
-  const hesapId = await odemeHesabi(tx, t.yontem, secilen, portfoyDahil);
+export async function tahsilatHesabaYaz(tx: Prisma.TransactionClient, t: { id: number; tarih: Date; tutar: number | Prisma.Decimal; yontem: OdemeYontem; tanimId: number; cariId: number }, secilen: number | null | undefined, kaydeden: string, aciklama: string, portfoyDahil = false) {
+  const hesapId = await odemeHesabi(tx, t, secilen, portfoyDahil);
   if (!hesapId) return null;
   await tx.tahsilat.update({ where: { id: t.id }, data: { hesapId } });
   return tx.hesapHareketi.create({ data: { hesapId, tarih: t.tarih, giris: dec(Number(t.tutar)), aciklama, cariId: t.cariId, tahsilatId: t.id, kaynak: "TAHSILAT", kaydeden } });
 }
 
 /** Müşteriye iade ödemesi: hesaptan çıkış */
-export async function geriOdemeHesabaYaz(tx: Prisma.TransactionClient, g: { id: number; tutar: number; yontem: OdemeYontem; cariId: number; tarih: Date }, secilen: number | null | undefined, kaydeden: string, aciklama: string) {
-  const hesapId = await odemeHesabi(tx, g.yontem, secilen);
+export async function geriOdemeHesabaYaz(tx: Prisma.TransactionClient, g: { id: number; tutar: number; yontem: OdemeYontem; tanimId: number; cariId: number; tarih: Date }, secilen: number | null | undefined, kaydeden: string, aciklama: string) {
+  const hesapId = await odemeHesabi(tx, g, secilen);
   if (!hesapId) return null;
   await tx.geriOdeme.update({ where: { id: g.id }, data: { hesapId } });
   return tx.hesapHareketi.create({ data: { hesapId, tarih: g.tarih, cikis: dec(g.tutar), aciklama, cariId: g.cariId, geriOdemeId: g.id, kaynak: "GERI_ODEME", kaydeden } });
@@ -87,7 +82,7 @@ export async function hesapDokumu(hesapId: number, bas: Date | null, bit: Date |
   const hareketler = await db.hesapHareketi.findMany({
     where: { hesapId, tarih: { ...(bas ? { gte: bas } : {}), ...(bit ? { lt: bit } : {}) } },
     orderBy: [{ tarih: "asc" }, { id: "asc" }],
-    include: { kategori: true, cari: { select: { id: true, unvan: true } }, tahsilat: { select: { satisId: true, yontem: true } }, geriOdeme: { select: { iade: { select: { satisId: true, iadeNo: true, belgeNo: true } } } } },
+    include: { kategori: true, tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true } }, tahsilat: { select: { satisId: true, tanim: { select: { ad: true } } } }, geriOdeme: { select: { tanim: { select: { ad: true } }, iade: { select: { satisId: true, iadeNo: true, belgeNo: true } } } } },
   });
   const satirlar = hareketler.map((x) => {
     if (!x.iptalZamani) bakiye += Number(x.giris) - Number(x.cikis);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { satisDogrula } from "../src/lib/dogrulama/satis";
+import { satisDogrula as dogrula } from "../src/lib/dogrulama/satis";
 import { satisMusterisiDogrula } from "../src/lib/dogrulama/satisMusterisi";
 import { kalemHesapla, odemeFarki, vergiKirilimi } from "../src/lib/satis/hesap";
 
@@ -23,8 +23,8 @@ describe("vergiKirilimi", () => {
 describe("odemeFarki", () => {
   it("ödeme toplamı ile satış tutarı farkını verir", () => {
     const o = odemeFarki(1_000_000, [
-      { yontem: "HAVALE", tutar: 600_000, taksit: null, vade: null, aciklama: null },
-      { yontem: "KART", tutar: 350_000, taksit: 6, vade: null, aciklama: null },
+      { tutar: 600_000 },
+      { tutar: 350_000 },
     ]);
     expect(o).toEqual({ toplam: 950_000, fark: 50_000 });
   });
@@ -43,6 +43,8 @@ describe("kalemHesapla", () => {
 });
 
 describe("satisDogrula", () => {
+  const YONTEMLER = [{ id: 1, ad: "Nakit", tur: "NAKIT" as const }, { id: 2, ad: "Garanti POS", tur: "KART" as const }, { id: 3, ad: "Müşteri çeki", tur: "CEK" as const }];
+  const satisDogrula = (f: FormData) => dogrula(f, YONTEMLER);
   type Satir = Partial<Record<"tur" | "arac" | "urun" | "aciklama" | "miktar" | "fiyat" | "kdv" | "otv", string>>;
   const form = (satirlar: Satir[], diger: [string, string][] = []) => {
     const f = new FormData();
@@ -73,10 +75,18 @@ describe("satisDogrula", () => {
   });
   it("taksiti yalnızca kartta alır", () => {
     const { veri } = satisDogrula(form([{ aciklama: "kask", fiyat: "1500,50" }], [
-      ["odeme_yontem", "NAKIT"], ["odeme_tutar", "500"], ["odeme_taksit", ""], ["odeme_aciklama", ""],
-      ["odeme_yontem", "KART"], ["odeme_tutar", "1000,50"], ["odeme_taksit", "3"], ["odeme_aciklama", ""],
+      ["odeme_yontem", "1"], ["odeme_tutar", "500"], ["odeme_taksit", ""], ["odeme_aciklama", ""],
+      ["odeme_yontem", "2"], ["odeme_tutar", "1000,50"], ["odeme_taksit", "3"], ["odeme_aciklama", ""],
     ]));
     expect(veri.odemeler.map((o) => [o.yontem, o.tutar, o.taksit])).toEqual([["NAKIT", 500, null], ["KART", 1000.5, 3]]);
+    expect(veri.odemeler.map((o) => [o.tanimId, o.ad])).toEqual([[1, "Nakit"], [2, "Garanti POS"]]);
+  });
+  it("vade, yöntemin adından bağımsız olarak çek ve senet türünde zorunludur; tanımsız ya da pasif yöntem reddedilir", () => {
+    const odeme = (yontem: string, vade: string): [string, string][] => [["odeme_yontem", yontem], ["odeme_tutar", "100"], ["odeme_taksit", ""], ["odeme_vade", vade], ["odeme_aciklama", ""]];
+    const satir = [{ aciklama: "kask", fiyat: "100" }];
+    expect(satisDogrula(form(satir, odeme("3", ""))).hatalar.odemeler).toContain("Müşteri çeki");
+    expect(satisDogrula(form(satir, odeme("3", "2027-01-31"))).veri.odemeler[0]).toMatchObject({ yontem: "CEK", vade: new Date("2027-01-31T00:00:00Z") });
+    expect(satisDogrula(form(satir, odeme("9", ""))).hatalar.odemeler).toContain("artık kullanılmıyor");
   });
 });
 

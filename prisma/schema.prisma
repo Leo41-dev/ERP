@@ -166,6 +166,7 @@ enum KategoriTur {
   GIDER
 }
 
+/// Ödemenin davranışı; adı ve varsayılan hesabı OdemeTanimi'nda. Senet ve çek vadeli olup portföyde bekler, taksit yalnız kartta.
 enum OdemeYontem {
   HAVALE
   KART
@@ -895,7 +896,9 @@ model GeriOdeme {
   id            Int            @id @default(autoincrement())
   iadeId        Int
   iade          Iade           @relation(fields: [iadeId], references: [id], onDelete: Cascade)
-  yontem        OdemeYontem
+  yontem        OdemeYontem // tanımın türü
+  tanimId       Int
+  tanim         OdemeTanimi    @relation(fields: [tanimId], references: [id])
   tutar         Decimal        @db.Decimal(14, 2)
   aciklama      String?
   cariHareket   CariHareket?
@@ -912,7 +915,9 @@ model Tahsilat {
   satisId       Int?
   satis         Satis?         @relation(fields: [satisId], references: [id])
   tarih         DateTime       @default(now())
-  yontem        OdemeYontem
+  yontem        OdemeYontem // tanımın türü
+  tanimId       Int
+  tanim         OdemeTanimi    @relation(fields: [tanimId], references: [id])
   tutar         Decimal        @db.Decimal(14, 2)
   taksit        Int?
   vade          DateTime?      @db.Date // senet / çek vadesi
@@ -1096,6 +1101,21 @@ model FinansHesabi {
   hareketler   HesapHareketi[]
   tahsilatlar  Tahsilat[]
   geriOdemeler GeriOdeme[]
+  odemeler     OdemeTanimi[]
+}
+
+/// Ayarlar → Finans'ta tanımlanan ödeme yöntemi (ör. "Garanti POS", tur KART)
+model OdemeTanimi {
+  id           Int             @id @default(autoincrement())
+  ad           String          @unique
+  tur          OdemeYontem // kullanıldıktan sonra değişmez: kayıtlar türü kendi üzerinde de taşır
+  hesapId      Int? // paranın işleneceği varsayılan hesap; boşsa hesaba işlenmez
+  hesap        FinansHesabi?   @relation(fields: [hesapId], references: [id])
+  sira         Int             @default(0)
+  aktif        Boolean         @default(true)
+  tahsilatlar  Tahsilat[]
+  geriOdemeler GeriOdeme[]
+  hareketler   HesapHareketi[]
 }
 
 model FinansKategori {
@@ -1121,6 +1141,8 @@ model HesapHareketi {
   belgeNo     String?
   kategoriId  Int?
   kategori    FinansKategori? @relation(fields: [kategoriId], references: [id])
+  tanimId     Int? // elle girilen giriş/çıkışta ödeme yöntemi
+  tanim       OdemeTanimi?    @relation(fields: [tanimId], references: [id])
   cariId      Int?
   cari        Cari?           @relation(fields: [cariId], references: [id])
   tahsilatId  Int?            @unique

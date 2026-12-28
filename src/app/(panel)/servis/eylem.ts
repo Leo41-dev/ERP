@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/lib/dogrulama/servis";
-import { tahsilatHesabaYaz } from "@/lib/finans";
+import { odemeYontemleri, tahsilatHesabaYaz } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { bugunTr } from "@/lib/dogrulama/teklif";
@@ -191,7 +191,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   const teslimAlan = String(f.get("teslimAlan") ?? "").replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
   const h: Hatalar = {};
   if (!teslimAlan) h.teslimAlan = "Teslim alan kişinin adı yazılmalı.";
-  const odemeler = odemeSatirlari(f, h);
+  const odemeler = odemeSatirlari(f, h, await odemeYontemleri());
   if (Object.keys(h).length) return { hatalar: h };
 
   const kayit = await db.servisKaydi.findUniqueOrThrow({
@@ -245,7 +245,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
       satisId = s.id;
       await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: s.tarih, borc: dec(hesap.tahsilEdilecek), aciklama: `Servis ${kayit.belgeNo ?? kayit.servisNo} (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id } });
       for (const o of odemeler) {
-        const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
+        const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
         await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.belgeNo ?? kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
         await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.belgeNo ?? kayit.servisNo}`);
       }

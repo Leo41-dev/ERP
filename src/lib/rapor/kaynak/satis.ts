@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { KONDISYON_AD, ODEME_AD, TESCIL_AD, URUN_TUR_AD, satisDurumAd, teklifDurum, yuzde } from "../../bicim";
+import { KONDISYON_AD, TESCIL_AD, URUN_TUR_AD, satisDurumAd, teklifDurum, yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { para } from "../../normalize";
@@ -31,7 +31,7 @@ async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
       firma: { select: { unvan: true } },
       servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, garanti: true, birimFiyat: true } } } },
       iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } }, geriOdemeler: { select: { tutar: true } } } },
-      tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true, yontem: true } },
+      tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true, tanim: { select: { ad: true } } } },
       kalemler: {
         orderBy: { id: "asc" },
         include: {
@@ -118,7 +118,7 @@ const satislar: Rapor = {
         belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, tur: SATIS_TUR_AD[s.tur], musteri: s.cari.unvan, telefon: s.cari.telefon, il: s.cari.il, ilce: s.cari.ilce,
         icerik: s.kalemler.map((k) => (k.arac ? `${modelYaz(k.arac.model)} ${k.arac.sase}` : k.aciklama)).join(", "),
         satici: s.satici?.adSoyad ?? null, firma: s.firma?.unvan ?? null, durum: satisDurumAd(s), fatura: satisBelgeNo(s), faturali: satisBelgesi(s),
-        odeme: [...new Set(s.tahsilatlar.map((t) => ODEME_AD[t.yontem]))].sort().join(" + ") || null,
+        odeme: [...new Set(s.tahsilatlar.map((t) => t.tanim.ad))].sort().join(" + ") || null,
         matrah: n(s.araToplam), otv: n(s.otvToplam), kdv: n(s.kdvToplam), ekVergi: s0(s.ekVergiToplam), kesinti: s0(s.kesintiToplam),
         tutar: s0(s.genelToplam), iade, net: para(s0(s.genelToplam) - iade), tahsil: para(tahsil - geri),
         kalan: satisKalani({ genelToplam: s0(s.genelToplam), iade, tahsil, geriOdeme: geri, kesinti: s0(s.kesintiToplam) }),

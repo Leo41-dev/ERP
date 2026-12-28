@@ -20,6 +20,7 @@ const hareketler: Rapor = {
     { a: "yon", ad: "Yön", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "kaynak", ad: "Kaynak", tur: "metin", suz: true, grup: true },
     { a: "kategori", ad: "Gelir / gider türü", tur: "metin", suz: true, grup: true },
+    { a: "yontem", ad: "Ödeme yöntemi", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "cari", ad: "Cari", tur: "metin", grup: true },
     { a: "belge", ad: "Belge / dekont no", tur: "metin", gizli: true },
     { a: "aciklama", ad: "Açıklama", tur: "metin" },
@@ -37,9 +38,9 @@ const hareketler: Rapor = {
     { ad: "Aya ve gider türüne göre", sorgu: "donem=365&s_kaynak=Elle girilen&g1=tarih@ay&g2=kategori&gor=ozet" },
   ],
   veri: async (b) =>
-    (await db.hesapHareketi.findMany({ where: { iptalZamani: null, tarih: { gte: b.bas, lt: b.bit } }, include: { hesap: { select: { ad: true, tur: true, paraBirimi: true } }, kategori: { select: { ad: true } }, cari: { select: { unvan: true } } } })).map((h): Satir => {
+    (await db.hesapHareketi.findMany({ where: { iptalZamani: null, tarih: { gte: b.bas, lt: b.bit } }, include: { hesap: { select: { ad: true, tur: true, paraBirimi: true } }, kategori: { select: { ad: true } }, tanim: { select: { ad: true } }, tahsilat: { select: { tanim: { select: { ad: true } } } }, geriOdeme: { select: { tanim: { select: { ad: true } } } }, cari: { select: { unvan: true } } } })).map((h): Satir => {
       const giris = s0(h.giris), cikis = s0(h.cikis);
-      return { _yol: `/finans/${h.hesapId}`, tarih: h.tarih, hesap: h.hesap.ad, hesapTuru: HESAP_TUR_AD[h.hesap.tur], yon: giris > 0 ? "Giriş" : "Çıkış", kaynak: KAYNAK_AD[h.kaynak], kategori: h.kategori?.ad ?? null, cari: h.cari?.unvan ?? null, belge: h.belgeSeriNo ?? h.belgeNo, aciklama: h.aciklama, kaydeden: h.kaydeden, para: h.hesap.paraBirimi, giris, cikis, net: para(giris - cikis) };
+      return { _yol: `/finans/${h.hesapId}`, tarih: h.tarih, hesap: h.hesap.ad, hesapTuru: HESAP_TUR_AD[h.hesap.tur], yon: giris > 0 ? "Giriş" : "Çıkış", kaynak: KAYNAK_AD[h.kaynak], kategori: h.kategori?.ad ?? null, yontem: (h.tanim ?? h.tahsilat?.tanim ?? h.geriOdeme?.tanim)?.ad ?? null, cari: h.cari?.unvan ?? null, belge: h.belgeSeriNo ?? h.belgeNo, aciklama: h.aciklama, kaydeden: h.kaydeden, para: h.hesap.paraBirimi, giris, cikis, net: para(giris - cikis) };
     }),
 };
 
