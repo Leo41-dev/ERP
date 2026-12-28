@@ -3,29 +3,34 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Tus } from "@/components/Tus";
 import { kisayolTusu } from "@/lib/kisayol";
+import type { MenuOgesi } from "@/lib/moduller";
 import { MenuRozeti } from "./IsTakibi";
 
-type Oge = { modul?: string; ad: string; href: string; islemler: { href: string; ad: string }[] };
+/** Üzerine gelince ya da odaklanınca açılan kutu; yalnız geniş ekranda */
+const ACILAN = "invisible absolute left-0 top-full z-30 hidden pt-1 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 lg:block";
+const dugmeSinif = (aktif: boolean) => `flex items-center whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm ${aktif ? "bg-zinc-900 text-white" : "text-zinc-700 hover:bg-zinc-100 group-hover:bg-zinc-100"}`;
 
-/** Üst menü: modüller yan yana; üzerine gelince modülün sık işlemleri açılır (formlar pencerede gelir). Dar ekranda yatay kayar. */
-export function Menu({ ogeler }: { ogeler: Oge[] }) {
+/** Üst menü: modüller yan yana; üzerine gelince modülün sık işlemleri açılır (formlar pencerede gelir). Kişinin kaldırdıkları sonda "Diğer" altındadır. Dar ekranda yatay kayar. */
+export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {
   const yol = usePathname();
   const aktif = ogeler.find((o) => (o.href === "/" ? yol === "/" : yol === o.href || yol.startsWith(`${o.href}/`)))?.href;
+  const gizliler = ogeler.filter((o) => o.gizli);
+  const digerAktif = gizliler.some((o) => o.href === aktif);
   return (
     <nav aria-label="Modüller" className="flex gap-0.5 overflow-x-auto lg:flex-wrap lg:overflow-visible">
-      {ogeler.map((o) => (
+      {ogeler.filter((o) => !o.gizli).map((o) => (
         <div key={o.href} className="group relative">
           <Link
             href={o.href}
             title={kisayolTusu(o.href) && `Kısayol: ${kisayolTusu(o.href)}`}
             aria-current={o.href === aktif ? "page" : undefined}
-            className={`flex items-center whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm ${o.href === aktif ? "bg-zinc-900 text-white" : "text-zinc-700 hover:bg-zinc-100 group-hover:bg-zinc-100"}`}
+            className={dugmeSinif(o.href === aktif)}
           >
             {o.ad}
             {o.modul && <MenuRozeti modul={o.modul} />}
           </Link>
           {o.islemler.length > 0 && (
-            <div className="invisible absolute left-0 top-full z-30 hidden pt-1 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 lg:block">
+            <div className={ACILAN}>
               <ul className="min-w-48 rounded-md border border-zinc-200 bg-white py-1 shadow-lg">
                 {o.islemler.map((i) => (
                   <li key={i.href}>
@@ -38,6 +43,28 @@ export function Menu({ ogeler }: { ogeler: Oge[] }) {
           )}
         </div>
       ))}
+      {gizliler.length > 0 && (
+        <div className="group relative">
+          <button type="button" aria-haspopup="true" className={`${dugmeSinif(digerAktif)} max-lg:hidden`}>Diğer<MenuRozeti moduller={gizliler.flatMap((o) => o.modul ?? [])} /></button>
+          {/* dar ekranda açılan liste çıkmaz; ana ekrandaki modül kutularına götürür */}
+          <Link href="/#moduller" className={`${dugmeSinif(digerAktif)} lg:hidden`}>Diğer<MenuRozeti moduller={gizliler.flatMap((o) => o.modul ?? [])} /></Link>
+          <div className={ACILAN}>
+            <div className="max-h-[75vh] w-80 overflow-y-auto rounded-md border border-zinc-200 bg-white py-1 shadow-lg">
+              {gizliler.map((o) => (
+                <div key={o.href} className="border-b border-zinc-100 py-1">
+                  <Link href={o.href} onClick={(e) => e.currentTarget.blur()} aria-current={o.href === aktif ? "page" : undefined} className="flex items-center px-3 py-1 text-sm font-medium text-zinc-800 hover:bg-zinc-100">{o.ad}{o.modul && <MenuRozeti modul={o.modul} />}</Link>
+                  {o.islemler.length > 0 && (
+                    <div className="flex flex-wrap gap-x-3 px-3 text-xs">
+                      {o.islemler.map((i) => <Link key={i.href} href={i.href} onClick={(e) => e.currentTarget.blur()} className="py-1 text-blue-700 hover:underline">{i.ad}</Link>)}
+                    </div>
+                  )}
+                </div>
+              ))}
+              <Link href="/menu" onClick={(e) => e.currentTarget.blur()} className="block px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100">Menüyü düzenle</Link>
+            </div>
+          </div>
+        </div>
+      )}
     </nav>
   );
 }
