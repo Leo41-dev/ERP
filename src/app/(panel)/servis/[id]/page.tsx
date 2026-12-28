@@ -13,7 +13,7 @@ import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
 import { smsAyarlari } from "@/lib/sms/ayar";
 import { servisAlanlari } from "@/lib/sms/kuyruk";
-import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, durumMesaji, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, degisiklikOku, durumMesaji, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
 import { SmsKarti } from "./SmsKarti";
 import { DurumFormu, IptalFormu, IslemFormu, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
@@ -76,6 +76,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
             <Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket>
             {s.garanti && <Etiket renk="yesil">Garanti</Etiket>}
             {wa && <a href={wa} target="_blank" rel="noreferrer" className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">WhatsApp ile bildir</a>}
+            {s.durum !== "IPTAL" && yetkiVar(k, "servis.duzelt") && <BaglantiButon href={`/servis/${s.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Bilgileri düzelt</BaglantiButon>}
             <BaglantiButon href={`/yazdir/servis/${s.id}`} target="_blank" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Kabul fişi</BaglantiButon>
             {acik && yetkiVar(k, "servis.teslim") && (
               <AcilirPencere dugme="Teslim et" baslik={`Servis ${belgeNoGoster(s.belgeNo, s.servisNo)} · teslim`} genislik="islem">
@@ -200,7 +201,11 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
             {s.gecmis.map((g) => (
               <li key={g.id} className="flex gap-3">
                 <span className="w-28 shrink-0 text-xs text-zinc-500">{tarihSaat(g.zaman)}</span>
-                <span><Etiket renk={SERVIS_DURUM_RENK[g.durum]}>{SERVIS_DURUM_AD[g.durum]}</Etiket>{g.aciklama && <span className="ml-2">{gecmisMetni(g.aciklama, ucret)}</span>}<span className="ml-2 text-xs text-zinc-500">{g.kullanici}</span></span>
+                <span><Etiket renk={SERVIS_DURUM_RENK[g.durum]}>{SERVIS_DURUM_AD[g.durum]}</Etiket>{g.aciklama && <span className="ml-2">{gecmisMetni(g.aciklama, ucret)}</span>}<span className="ml-2 text-xs text-zinc-500">{g.kullanici}</span>
+                  {degisiklikOku(g.degisiklik, ucret).map((d) => (
+                    <span key={d.alan} className="mt-0.5 block whitespace-pre-line text-xs text-zinc-600">{d.alan}: {d.eski || d.yeni ? <><s className="text-zinc-400">{d.eski}</s> → <b>{d.yeni}</b></> : "değişti"}</span>
+                  ))}
+                </span>
               </li>
             ))}
           </ol>

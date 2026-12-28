@@ -35,7 +35,7 @@ export default async function KisiselVeriDokumu({ params }: { params: Promise<{ 
           {b.satirlar.length ? (
             <table className="w-full border-collapse">
               <thead><tr className="bg-zinc-200 text-left">{b.kolonlar.map((x) => <th key={x.a} className={`border border-zinc-400 px-1.5 py-1 ${sagaYasli(x) ? "text-right" : ""}`}>{x.ad}</th>)}</tr></thead>
-              <tbody>{b.satirlar.map((s, i) => <tr key={i} className="align-top">{b.kolonlar.map((x) => <td key={x.a} className={`border border-zinc-400 px-1.5 py-1 ${sagaYasli(x) ? "whitespace-nowrap text-right" : "whitespace-pre-line [overflow-wrap:anywhere]"}`}>{degerYaz(s[x.a], x.tur)}</td>)}</tr>)}</tbody>
+              <tbody>{b.satirlar.map((s, i) => <tr key={i} className="align-top">{b.kolonlar.map((x) => <td key={x.a} className={`border border-zinc-400 px-1.5 py-1 ${sagaYasli(x) ? "whitespace-nowrap text-right" : x.tur === "metin" ? "whitespace-pre-line break-words" : "whitespace-nowrap"}`}>{degerYaz(s[x.a], x.tur)}</td>)}</tr>)}</tbody>
             </table>
           ) : <p>Programda aktarım kaydı yok.</p>}
         </section>

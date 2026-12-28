@@ -19,6 +19,7 @@ const KONULAR: Konu[] = [
       <>Müşterinin söylediği arızayı, teslim alınanları ve çizik, hasar gibi görünen durumu yazın.</>,
       <><b>Garanti kapsamında</b> kutusunu yalnız iş ücretsiz yapılacaksa işaretleyin.</>,
       <><b>Servis kaydını aç</b>, sonra <b>Kabul fişini yazdır</b>; fişi müşteriye imzalatın.</>,
+      <>Yanlış yazılan plaka, şase, müşteri ya da arıza için kaydı açıp <b>Bilgileri düzelt</b>&apos;e basın. Eski ve yeni bilgi kaydın geçmişinde kalır.</>,
     ],
   },
   {
@@ -91,6 +92,14 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Stok → Mal kabul → Yeni mal kabul</b>; tedarikçiyi seçip <b>Kabulü aç ve saymaya başla</b>&apos;ya basın.</>,
       <>Gelenleri okutup sayın, <b>Kabulü tamamla</b>, sonra <b>Tamamla ve stoğa al</b>. Stok ancak o zaman artar.</>,
+    ],
+  },
+  {
+    ad: "Müşteri kişisel verisini isterse ya da sildirmek isterse", yetki: ["kvkk.dokum"],
+    adimlar: [
+      <>Müşterinin kartında <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
+      <>Silmek için aynı ekranda nelerin silinip nelerin kalacağını okuyun, müşterinin adını yazıp <b>Kalıcı olarak sil</b>&apos;e basın. Geri alınamaz.</>,
+      <>Sonra <b>Müşteriye yanıt yazısı</b>&apos;nı yazdırıp verin. Yanıt en geç 30 gün içinde yazılı ya da elektronik verilmelidir.</>,
     ],
   },
   {

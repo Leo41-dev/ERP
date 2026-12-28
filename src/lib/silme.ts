@@ -3,6 +3,7 @@ import { Prisma, type FinansHesabi } from "@prisma/client";
 import { aracBorcunuGeriAl } from "./aracAlis";
 import { db } from "./db";
 import { hesapBolumu } from "./hesapBolum";
+import { KISISEL_ALANLAR, KISISEL_KAYIT_ALANLARI } from "./kisiselVeriHesap";
 import { duzenlemeEngeli, kendiDisi, yetkiVar, type Yetki, type Yetkili } from "./yetki";
 
 /**
@@ -135,6 +136,13 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   OdemeTanimi: "ödeme yönteminin varsayılan hesabı",
 };
 
+/** Denetim kaydına yazılmayan kişisel alanlar */
+const KISISEL: Partial<Record<Prisma.ModelName, readonly string[]>> = {
+  Cari: Object.keys(KISISEL_ALANLAR),
+  Teklif: KISISEL_KAYIT_ALANLARI,
+  Surec: KISISEL_KAYIT_ALANLARI,
+};
+
 type Delege = { count(a: object): Promise<number>; findMany(a: object): Promise<object[]>; deleteMany(a: object): Promise<unknown>; findUnique(a: object): Promise<object | null>; delete(a: object): Promise<unknown> };
 const delege = (tx: Prisma.TransactionClient | typeof db, model: Prisma.ModelName) => (tx as unknown as Record<string, Delege>)[model[0].toLowerCase() + model.slice(1)];
 
@@ -183,8 +191,9 @@ export async function topluKullanimlar(tx: Prisma.TransactionClient, model: Pris
 async function sil(tx: Prisma.TransactionClient, t: Tanim, id: number, kayit: object, kullanici: string) {
   for (const b of baglantilar(t.model, t.sahipli).filter((x) => x.sahipli)) await delege(tx, b.model).deleteMany({ where: { [b.alan]: id } });
   await delege(tx, t.model).delete({ where: { id } });
-  // silinen kaydın son hali denetim kaydında saklanır
-  await tx.denetimKaydi.create({ data: { kullanici, islem: "SIL", tablo: t.model, kayitId: String(id), detay: JSON.parse(JSON.stringify(kayit)) } });
+  // silinen kaydın son hali denetim kaydında saklanır; müşterinin kişisel bilgileri silindikten sonra orada da kalmaz
+  const saklanan = Object.fromEntries(Object.entries(kayit).filter(([a]) => !KISISEL[t.model]?.includes(a)));
+  await tx.denetimKaydi.create({ data: { kullanici, islem: "SIL", tablo: t.model, kayitId: String(id), detay: JSON.parse(JSON.stringify(saklanan)) } });
 }
 
 /** Alış faturası iptalinde araçlar stoktan çıkar; birinin satışı, servisi ya da başka kaydı varsa hiçbiri silinmez. */

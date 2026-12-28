@@ -6,7 +6,7 @@ import { belgeAyarlari } from "./belgeAyarlari";
 import { db } from "./db";
 import { PORTFOYDE } from "./finans";
 import {
-  KISISEL_ALANLAR, SILINDI, gunBitis, kimlikAyikla, korunanAlanlar, saklamaDurumu, saklamaYili, silinenUnvan,
+  KISISEL_ALANLAR, KISISEL_KAYIT_ALANLARI, SILINDI, gunBitis, kimlikAyikla, korunanAlanlar, saklamaDurumu, saklamaYili, silinenUnvan,
   type KisiselAlan, type SaklamaYillari, type SonTarihler,
 } from "./kisiselVeriHesap";
 import { anahtar, para } from "./normalize";
@@ -123,7 +123,7 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
     tx.teklif.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.teklifler } }] }, select: { id: true, satisId: true, musteriAd: true, telefon: true, eposta: true, kimlikNo: true, not: true, retNedeni: true } }),
     tx.surec.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.surecler } }] }, select: { id: true, musteriAd: true, telefon: true, eposta: true, not: true, sonrakiNot: true, kapanisNedeni: true, _count: { select: { gecmis: { where: { aciklama: { not: SILINDI } } } } } } }),
     tx.servisKaydi.findMany({ where: { cariId: id }, select: { id: true, kabulTarihi: true, hazirTarihi: true, teslimTarihi: true, sikayet: true } }),
-    tx.izinKaydi.findMany({ where: izinSuzgeci(id, bagsiz.surecler), select: { id: true, tur: true, onay: true, geriZamani: true } }),
+    tx.izinKaydi.findMany({ where: izinSuzgeci(id, bagsiz.surecler), select: { id: true, tur: true, onay: true, geriZamani: true, iysZamani: true } }),
     // aracın bugünkü sahibi bu müşteriyse plakası onundur; sonradan başkasına satılan araca dokunulmaz
     tx.arac.findMany({ where: { durum: "SATILDI", kalemler: { some: { satis: { cariId: id, durum: "FATURALANDI" } } } }, select: { id: true, plaka: true, ruhsatSeriNo: true, kalemler: { where: { satis: { durum: { in: ["KAYITLI", "FATURALANDI"] } } }, orderBy: { id: "desc" }, take: 1, select: { satis: { select: { cariId: true } } } } } }),
   ]);
@@ -149,7 +149,7 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
     teklifIletisim.length ? { ad: `Satışa dönen ${teklifIletisim.length} teklif`, ayrinti: "Telefon ve e-posta" } : null,
     surecSil.length ? { ad: `${surecSil.length} satış görüşmesi`, ayrinti: "Ad, telefon, e-posta, görüşme notları ve geçmişi" } : null,
     servisSil.length ? { ad: `Süresi dolan ${servisSil.length} servis kaydı`, ayrinti: "Plaka, teslim alan, şikâyet, notlar ve gönderilen SMS'ler" } : null,
-    izinGeri.length ? { ad: `${izinGeri.length} geçerli izin`, ayrinti: "Geri çekilmiş olarak işlenir; İYS'ye işlenmiş onayın reddi İYS listesine düşer" } : null,
+    izinGeri.length ? { ad: `${izinGeri.length} geçerli izin`, ayrinti: "Geri çekilmiş sayılır, artık ileti gönderilmez" } : null,
     durum.tam && son.mali ? { ad: "Eski mali kayıtlar", ayrinti: "Satış notları, ödeme açıklamaları ve e-fatura alıcı bilgisi. Tutarlar kalır" } : null,
     aracSil.length ? { ad: `${aracSil.length} araç`, ayrinti: "Plaka ve ruhsat seri no" } : null,
   ].filter((x) => x !== null);
@@ -163,7 +163,7 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
   const is = { alanlar, teklifTam: teklifTam.map((x) => x.id), teklifIletisim: teklifIletisim.map((x) => x.id), surecler: surecSil.map((x) => x.id), servisler: servisSil.map((x) => x.id), izinler: izinGeri.map((x) => x.id), araclar: aracSil.map((x) => x.id) };
   const imza = createHash("sha256").update(JSON.stringify([id, kapsam, is, kalacak, c])).digest("hex");
   // TAM kapsamda silinecek alan kalmasa da (ör. süresi yeni dolan belgeler) işlem anlamlıdır
-  return { cari: c, durum, kapsam, engeller, silinecek, kalacak, is, imza, bos: !silinecek.length && kapsam === "KISMI" };
+  return { cari: c, durum, kapsam, engeller, silinecek, kalacak, is, imza, iysRet: izinGeri.some((i) => i.iysZamani), bos: !silinecek.length && kapsam === "KISMI" };
 }
 export type SilmePlani = NonNullable<Awaited<ReturnType<typeof planYap>>>;
 
@@ -174,7 +174,7 @@ export type SilmeNedeni = keyof typeof SILME_NEDENLERI;
 
 /** Silinen kayıtların denetim kaydında duran son halinden de kişisel bilgiler çıkarılır (lib/silme.ts yenilerini zaten yazmaz) */
 async function denetimdenAyikla(tx: Tx, cariId: number) {
-  await tx.$executeRaw`UPDATE "DenetimKaydi" SET detay = detay - ARRAY['musteriAd', 'telefon', 'eposta', 'kimlikNo', 'not', 'sonrakiNot', 'retNedeni', 'kapanisNedeni']
+  await tx.$executeRaw`UPDATE "DenetimKaydi" SET detay = detay - ${[...KISISEL_KAYIT_ALANLARI]}::text[]
     WHERE islem = 'SIL' AND tablo IN ('Teklif', 'Surec') AND jsonb_typeof(detay) = 'object' AND detay->>'cariId' = ${String(cariId)}`;
 }
 
@@ -211,7 +211,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       // teknik bilgi aracın geçmişi için kalır, içinden kişiyi gösteren ifadeler çıkarılır
       await tx.servisKaydi.update({ where: { id: s.id }, data: { sikayet: SILINDI, onTespit: temiz(s.onTespit), yapilanIslem: temiz(s.yapilanIslem), plaka: null, teslimAlan: null, teslimAlinanlar: null, gorselDurum: null, onayNotu: null, iptalNedeni: null } });
     }
-    await tx.servisGecmisi.updateMany({ where: { servisId: { in: is.servisler } }, data: { aciklama: null } });
+    await tx.servisGecmisi.updateMany({ where: { servisId: { in: is.servisler } }, data: { aciklama: null, degisiklik: Prisma.DbNull } });
     await tx.smsMesaji.updateMany({ where: { servisId: { in: is.servisler } }, data: { telefon: "", metin: SILINDI, tutar: null } });
 
     // izin kaydının kendisi değişmez, geri çekme ayrıca işlenir (izinGeriCek ile aynı alanlar)
@@ -232,10 +232,10 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.eBelge.updateMany({ where: { satis: { cariId: id } }, data: { aliciUnvan: SILINDI, aliciNo: null, xml: "" } });
       await tx.malKabul.updateMany({ where: { tedarikciId: id }, data: { teslimEden: null } });
       await tx.arac.updateMany({ where: { id: { in: is.araclar } }, data: { plaka: null, ruhsatSeriNo: null } });
-      await tx.bildirim.deleteMany({ where: { mesaj: { contains: `: ${c.unvan} ·` }, href: { in: (await tx.satis.findMany({ where: { cariId: id }, select: { id: true } })).map((s) => `/satislar/${s.id}`) } } });
+      await tx.bildirim.deleteMany({ where: { href: { in: (await tx.satis.findMany({ where: { cariId: id }, select: { id: true } })).map((s) => `/satislar/${s.id}`) } } });
     }
     // serbest yazılan iptal ve ret nedenleri işlem geçmişinde de durur
-    await tx.$executeRaw`UPDATE "DenetimKaydi" SET detay = detay - 'neden' WHERE jsonb_typeof(detay) = 'object' AND detay ? 'neden' AND (
+    await tx.$executeRaw`UPDATE "DenetimKaydi" SET detay = detay - ARRAY['neden', 'degisiklik'] WHERE jsonb_typeof(detay) = 'object' AND (
       (tablo = 'Teklif' AND "kayitId" = ANY(${is.teklifTam.map(String)}))
       OR (tablo = 'ServisKaydi' AND "kayitId" = ANY(${is.servisler.map(String)}))
       OR (${tam} AND tablo = 'Satis' AND "kayitId" IN (SELECT id::text FROM "Satis" WHERE "cariId" = ${id}))

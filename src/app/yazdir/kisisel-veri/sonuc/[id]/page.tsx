@@ -28,7 +28,7 @@ export default async function SilmeYaniti({ params }: { params: Promise<{ id: st
       <p className="mb-3">{s.basvuru ? `${tarih(new Date(`${s.basvuru}T12:00:00Z`))} tarihli isteğiniz üzerine k` : "K"}işisel verileriniz 6698 sayılı Kişisel Verilerin Korunması Kanunu&apos;nun 7. ve 11. maddeleri kapsamında değerlendirilmiş, {tarih(s.zaman)} tarihinde aşağıdaki işlem yapılmıştır.</p>
       {s.silinen.length > 0 && <><p className="font-bold">Silinen veriler</p>{liste(s.silinen)}</>}
       {s.kalan.length > 0 && <><p className="mt-3 font-bold">Yasal yükümlülük nedeniyle saklanan veriler</p>{liste(s.kalan)}
-        <p>Satış ve muhasebe kayıtları Vergi Usul Kanunu ile Türk Ticaret Kanunu, servis kayıtları Satış Sonrası Hizmetler Yönetmeliği gereği saklanır. İzin kayıtları, iznin alındığının ispatı için tutulur. Bu kayıtlar başka bir amaçla kullanılmaz ve süreleri dolunca silinir.</p></>}
+        <p>Satış ve muhasebe kayıtları Vergi Usul Kanunu ile Türk Ticaret Kanunu, servis kayıtları Satış Sonrası Hizmetler Yönetmeliği gereği saklanır ve süreleri dolunca silinir. İzin kayıtları, iznin alındığının ispatı için tutulur. Bu kayıtlar başka bir amaçla kullanılmaz.</p></>}
       <p className="mt-3">Yedek kopyalarda bulunan veriler, yedeklerin saklama süresi sonunda silinir.</p>
       <p className="mt-3">Yanıtımızı yetersiz bulursanız, yanıtı öğrendiğiniz günden itibaren otuz gün ve her durumda başvuru tarihinden itibaren altmış gün içinde Kişisel Verileri Koruma Kurulu&apos;na şikâyette bulunabilirsiniz.</p>
       <p className="mt-12 text-right">Yetkili ad soyad, imza<br /><br />......................................................</p>

@@ -1,6 +1,7 @@
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { STOK_HAREKET_AD, miktar, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -131,6 +132,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         })}
       </Tablo>
       {sinir && adet > sinir && <Link href={`/stok/${u.id}?tum=1`} className="mt-2 inline-block text-sm text-zinc-600 hover:underline">Tüm {adet} hareketi göster</Link>}
+      <KayitGecmisi tablo="Urun" id={u.id} className="mt-6" />
       </div>
       </div>
     </>

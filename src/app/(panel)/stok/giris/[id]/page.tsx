@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { alisFaturasiIptal } from "../../alis-iade/eylem";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -65,6 +66,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
           </tr>
         ))}
       </Tablo>
+      <KayitGecmisi tablo="StokGiris" id={g.id} className="mt-6" />
     </>
   );
 }

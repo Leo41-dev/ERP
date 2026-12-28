@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -149,6 +150,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
           </Tablo>
         </>
       )}
+      <KayitGecmisi tablo="MalKabul" id={x.id} className="mt-6" />
     </>
   );
 }

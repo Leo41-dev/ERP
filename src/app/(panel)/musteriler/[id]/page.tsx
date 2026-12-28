@@ -3,6 +3,7 @@ import { IzinListesi } from "@/components/IzinListesi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { satisDurumAd, tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
 import { izinleriBul, surecSuzgeci } from "@/lib/akis";
@@ -37,6 +38,8 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
   const teklifler = yetkiVar(k, "teklif") ? c.teklifler.filter((t) => !kendiDisi(k, t.saticiId)) : [];
   const izinler = yetkiVar(k, "izin.al") ? await izinleriBul({ cariId: c.id }) : null;
   const surecler = yetkiVar(k, "akis") ? await db.surec.findMany({ where: { cariId: c.id, ...surecSuzgeci(k) }, orderBy: { id: "desc" }, take: 20, include: { satici: { select: { adSoyad: true } } } }) : null;
+  // kişisel verileri tümüyle silinen kartta yeni işlem yapılmaz
+  const kapali = c.kisiselKapsam === "TAM";
   const bilgi: [string, string][] = [
     ["TCKN / VKN", c.tckn ?? c.vkn ?? "-"],
     ["Vergi dairesi", c.vergiDairesi ?? "-"],
@@ -49,13 +52,15 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
   return (
     <>
       <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={
-          <div className="flex gap-2">
-            {yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`}>Tahsilat al</BaglantiButon>}
-            {yetkiVar(k, "finans.islem") && (
+          <div className="flex flex-wrap items-center gap-2">
+            {kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>}
+            {!kapali && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`}>Tahsilat al</BaglantiButon>}
+            {!kapali && yetkiVar(k, "finans.islem") && (
               <BaglantiButon href={`/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Ödeme yap</BaglantiButon>
             )}
             {yetkiVar(k, "kayit.sil") && <SilButonu tur="cari" id={c.id} ad={c.unvan} />}
-            {yetkiVar(k, "cari.duzenle") && <BaglantiButon href={`/musteriler/${c.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Düzenle</BaglantiButon>}
+            {yetkiVar(k, "kvkk.dokum") && <BaglantiButon href={`/musteriler/${c.id}/kisisel-veri`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Kişisel veriler</BaglantiButon>}
+            {!kapali && yetkiVar(k, "cari.duzenle") && <BaglantiButon href={`/musteriler/${c.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Düzenle</BaglantiButon>}
           </div>
         }
       />
@@ -80,10 +85,10 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
         {c.not && <p className="mt-4 whitespace-pre-line text-sm text-zinc-600">{c.not}</p>}
       </Kart>
       {izinler && (
-        <Kart baslik="KVKK ve izinler" sag={<Link href={`/izinler/al?cari=${c.id}`} className="text-sm text-zinc-600 hover:underline">İzin al</Link>}><IzinListesi izinler={izinler} geriCekilir /></Kart>
+        <Kart baslik="KVKK ve izinler" sag={!kapali && <Link href={`/izinler/al?cari=${c.id}`} className="text-sm text-zinc-600 hover:underline">İzin al</Link>}><IzinListesi izinler={izinler} geriCekilir /></Kart>
       )}
       {surecler && (
-        <Kart baslik="İş akışı" sag={<Link href={`/akis/yeni?cari=${c.id}`} className="text-sm text-zinc-600 hover:underline">Yeni görüşme</Link>}>
+        <Kart baslik="İş akışı" sag={!kapali && <Link href={`/akis/yeni?cari=${c.id}`} className="text-sm text-zinc-600 hover:underline">Yeni görüşme</Link>}>
           {surecler.length ? (
             <ul className="space-y-1.5 text-sm">{surecler.map((s) => <li key={s.id}><Link href={`/akis/${s.id}`} className="font-medium hover:underline">{s.ilgi ?? "Görüşme"}</Link> <span className="text-xs text-zinc-500">{tarih(s.olusturma)} · {SUREC_DURUM_AD[s.durum]}{s.satici && ` · ${s.satici.adSoyad}`}</span></li>)}</ul>
           ) : <p className="text-sm text-zinc-500">Süreç yok.</p>}
@@ -133,7 +138,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
       <div className="mb-2 mt-6 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Cari ekstre</h2>
         <div className="flex gap-4">
-          {yetkiVar(k, "finans.islem") && (
+          {!kapali && yetkiVar(k, "finans.islem") && (
             <AcilisBakiyesi cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
               kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih) } : null} />
           )}
@@ -152,6 +157,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
         ))}
       </Tablo>
       </>}
+      <KayitGecmisi tablo="Cari" id={c.id} className="mt-6" />
       </div>
       </div>
     </>

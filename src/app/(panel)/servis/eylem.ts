@@ -2,10 +2,13 @@
 import { Prisma, type ServisDurum } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { tarih, tl } from "@/lib/bicim";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { degisenler } from "@/lib/denetim";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
-import { servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/lib/dogrulama/servis";
+import { kabulDuzeltDogrula, servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/lib/dogrulama/servis";
 import { odemeYontemleri, tahsilatHesabaYaz } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
@@ -14,19 +17,20 @@ import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
 import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
-import { ACIK_DURUMLAR, SERVIS_DURUM_AD, gecilebilir, servisToplam } from "@/lib/servisHesap";
+import { ACIK_DURUMLAR, SERVIS_DURUM_AD, TAHMINI_UCRET, degisiklikler, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { smsAyarlari } from "@/lib/sms/ayar";
-import { smsElleSirala, smsSirala } from "@/lib/sms/kuyruk";
+import { smsElleSirala, smsKaydiDuzeltildi, smsSirala } from "@/lib/sms/kuyruk";
 import { SMS_OLAYLARI } from "@/lib/sms/metin";
 import { smsUyandir } from "@/lib/sms/zamanla";
 
 export type ServisDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
+const degisiklikJson = (l: Degisiklik[]) => l as unknown as Prisma.InputJsonValue;
 
 const yenile = (id: number) => {
   revalidatePath("/servis");
@@ -47,7 +51,7 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
   if (!yetkiVar(k, "servis.ucret")) f.delete("tahminiTutar");
   const { veri: v, hatalar } = servisKabulDogrula(f);
   if (Object.keys(hatalar).length) return { hatalar };
-  if (v.cariId && !(await db.cari.findUnique({ where: { id: v.cariId }, select: { id: true } }))) return { genel: "Seçilen müşteri bulunamadı." };
+  if (v.cariId && !(await db.cari.findUnique({ where: { id: v.cariId, ...KULLANILABILIR }, select: { id: true } }))) return { genel: "Seçilen müşteri bulunamadı." };
 
   const smsAyar = await smsAyarlari();
   const { id, sms } = await db.$transaction(async (tx) => {
@@ -80,6 +84,46 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
   return tamamla(f, `/servis/${id}?kabul=1`, {
     mesaj: `Servis kaydı açıldı. Kabul fişini müşteriye imzalatın.${sms ? ` ${sms}` : ""}`,
     baglantilar: [{ ad: "Kabul fişini yazdır", href: `/yazdir/servis/${id}`, yeniSekme: true }, { ad: "Kaydı aç", href: `/servis/${id}` }],
+  });
+}
+
+/**
+ * Kabul bilgisini düzeltir; eski ve yeni değer servis geçmişine yazılır. Teslim edilmiş kayıtta yalnız cihaz bilgisi
+ * değişir (satış, cari ve verilen fiş o müşteriye aittir), iptal edilmiş kayıt değişmez.
+ */
+export async function servisKabulDuzelt(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
+  const k = await yetkiIste("servis.duzelt");
+  const ilk = await db.servisKaydi.findUnique({ where: { id }, select: { durum: true } });
+  if (!ilk) return { genel: "Servis kaydı bulunamadı." };
+  const { veri: v, hatalar } = kabulDuzeltDogrula(f, ilk.durum === "TESLIM");
+  if (Object.keys(hatalar).length) return { hatalar };
+  const smsAyar = await smsAyarlari();
+  const r = await db.$transaction(async (tx) => {
+    const kilit = await servisKilitle(tx, id);
+    if (!kilit || kilit.durum === "IPTAL") return { hata: "İptal edilmiş kayıt değiştirilemez." };
+    const teslimli = kilit.durum === "TESLIM";
+    const s = await tx.servisKaydi.findUniqueOrThrow({ where: { id }, include: { cari: { select: { unvan: true } }, firma: { select: { unvan: true } } } });
+    if (teslimli !== (ilk.durum === "TESLIM") || kabulOzeti(s) !== f.get("ozet")) return { hata: "Kayıt bu sırada değişti. Sayfayı yenileyip yeniden deneyin." };
+    const cihaz = { cihaz: v.cihaz, marka: v.marka, model: v.model, seriNo: v.seriNo, plaka: v.plaka, sayac: v.sayac, sayacBirim: v.sayacBirim };
+    // tek firma varken formda firma seçimi yoktur; boş gelen seçim firmayı silmez
+    const data = teslimli ? cihaz : { ...cihaz, sikayet: v.sikayet, teslimAlinanlar: v.teslimAlinanlar, gorselDurum: v.gorselDurum, cariId: v.cariId!, firmaId: v.firmaId ?? s.firmaId };
+    const cari = data === cihaz || !("cariId" in data) || data.cariId === s.cariId ? s.cari : await tx.cari.findUnique({ where: { id: data.cariId, ...KULLANILABILIR }, select: { unvan: true } });
+    if (!cari) return { hata: "Seçilen müşteri bulunamadı." };
+    const firma = !("firmaId" in data) || data.firmaId === s.firmaId ? s.firma : await tx.firma.findUnique({ where: { id: data.firmaId! }, select: { unvan: true } });
+    if ("firmaId" in data && data.firmaId && !firma) return { hata: "Seçilen firma bulunamadı." };
+    const fark = kabulFarki(s, { ...s, ...data }, { musteri: [s.cari.unvan, cari.unvan], firma: [s.firma?.unvan ?? "", firma?.unvan ?? ""] });
+    if (!fark.length) return { hata: "Değişen bir bilgi yok." };
+    const aracId = v.seriNo === s.seriNo ? s.aracId : v.seriNo ? ((await tx.arac.findUnique({ where: { sase: v.seriNo }, select: { id: true } }))?.id ?? null) : null;
+    await tx.servisKaydi.update({ where: { id }, data: { ...data, aracId } });
+    await tx.servisGecmisi.create({ data: { servisId: id, durum: s.durum, aciklama: `Kabul bilgisi düzeltildi${v.neden ? `: ${v.neden}` : ""}`, degisiklik: degisiklikJson(fark), kullanici: k.adSoyad } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_DUZELT", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: s.servisNo, neden: v.neden, degisiklik: degisiklikJson(fark) } } });
+    return { teslimli, sms: await smsKaydiDuzeltildi(tx, id, s.durum, cari !== s.cari, k.adSoyad, smsAyar) };
+  });
+  if ("hata" in r) return { genel: r.hata };
+  yenile(id);
+  return tamamla(f, `/servis/${id}`, {
+    mesaj: `Düzeltme kaydedildi.${r.teslimli ? "" : " Kabul fişi verildiyse yenisini yazdırıp imzalatın."}${r.sms ? ` ${r.sms}` : ""}`,
+    baglantilar: r.teslimli ? [] : [{ ad: "Kabul fişini yazdır", href: `/yazdir/servis/${id}`, yeniSekme: true }],
   });
 }
 
@@ -126,9 +170,13 @@ export async function servisSmsGonder(id: number, _: ServisDurumu, f: FormData):
 /** Henüz gitmemiş mesajdan vazgeçer */
 export async function servisSmsVazgec(id: number, mesajId: number) {
   const k = await yetkiIste("servis.islem");
-  await db.smsMesaji.updateMany({ where: { id: mesajId, servisId: id, durum: "BEKLIYOR" }, data: { durum: "IPTAL", aciklama: `${k.adSoyad} vazgeçti.` } });
+  const r = await db.smsMesaji.updateMany({ where: { id: mesajId, servisId: id, durum: "BEKLIYOR" }, data: { durum: "IPTAL", aciklama: `${k.adSoyad} vazgeçti.` } });
+  if (r.count) await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_SMS_VAZGEC", tablo: "ServisKaydi", kayitId: String(id), detay: { mesajId } } });
   yenile(id);
 }
+
+/** İşlem geçmişinde adı geçen alanlar */
+const ISLEM_ALANLARI = { onTespit: "Ön tespit", yapilanIslem: "Yapılan işlem", teknisyenId: "Teknisyen", tahminiTutar: "Tahmini tutar", sozTarihi: "Söz verilen gün", garanti: "Garanti", sonrakiBakimTarihi: "Sonraki bakım tarihi", sonrakiBakimSayac: "Sonraki bakım sayacı" };
 
 export async function servisIslemKaydet(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");
@@ -137,11 +185,24 @@ export async function servisIslemKaydet(id: number, _: ServisDurumu, f: FormData
   const hata = await db.$transaction(async (tx) => {
     const r = await acikKayit(tx, id);
     if ("hata" in r) return r.hata;
+    const once = await tx.servisKaydi.findUniqueOrThrow({ where: { id } });
+    const gun = (d: Date | null) => (d ? tarih(d) : null);
+    const para = (n: Prisma.Decimal | number | null) => (n === null ? null : tl(n));
+    // müşteriye söylenen gün, garanti ve tahmini ücret kabul fişinde yazılıdır: değişince geçmişte görünür
+    const fark = degisiklikler([
+      ["Söz verilen teslim günü", gun(once.sozTarihi), gun(v.sozTarihi)],
+      ["Garanti", once.garanti ? "kapsamda" : "kapsam dışı", v.garanti ? "kapsamda" : "kapsam dışı"],
+      ...(yetkiVar(k, "servis.ucret") ? ([[TAHMINI_UCRET, para(once.tahminiTutar), para(v.tahminiTutar)]] as [string, string | null, string | null][]) : []),
+    ]);
+    if (fark.length) await tx.servisGecmisi.create({ data: { servisId: id, durum: r.s.durum, aciklama: "Teknik bilgiler değişti", degisiklik: degisiklikJson(fark), kullanici: k.adSoyad } });
     await tx.servisKaydi.update({
       where: { id },
       // ücreti göremeyen kullanıcının kaydı tahmini tutarı silmez
       data: { ...v, tahminiTutar: !yetkiVar(k, "servis.ucret") ? undefined : v.tahminiTutar === null ? null : dec(v.tahminiTutar) },
     });
+    const { tahminiTutar, ...teknik } = v;
+    const degisen = degisenler(once, { ...teknik, ...(yetkiVar(k, "servis.ucret") ? { tahminiTutar } : {}) }, ISLEM_ALANLARI);
+    if (degisen.degisen) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "ServisKaydi", kayitId: String(id), detay: degisen } });
     return null;
   });
   if (hata) return { genel: hata };
@@ -263,6 +324,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     // tutar bu listeden hesaplandı; pencere açıkken parça eklenmiş ya da silinmişse eksik satış kesilmesin
     const guncel = await tx.servisKalemi.findMany({ where: { servisId: id }, orderBy: { id: "asc" }, select: { id: true } });
     if (guncel.map((x) => x.id).join() !== kayit.kalemler.map((x) => x.id).join()) return "Parça listesi bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
+    if (r.s.cariId !== kayit.cariId || r.s.firmaId !== kayit.firmaId) return "Servis kaydının müşterisi ya da firması bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     let satisId: number | null = null;
     if (hesap) {
       const s = await tx.satis.create({

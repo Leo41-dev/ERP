@@ -114,7 +114,7 @@ export async function kabulOkut(kabulId: number, f: FormData): Promise<NonNullab
 
 /** Tanınmayan barkodu bir satıra, var olan bir ürüne ya da yeni ürüne bağlar ve okutulan miktarı sayar */
 export async function barkodTanit(kabulId: number, _: OkutDurum, f: FormData): Promise<OkutDurum> {
-  await yetkiIste("stok.kabul");
+  const k = await yetkiIste("stok.kabul");
   const kod = String(f.get("kod") ?? "").replace(/\s+/g, ""), satirId = Number(f.get("satirId")) || null, urunSec = Number(f.get("urunId")) || null, yeniAd = metin(String(f.get("yeniAd") ?? ""));
   const miktar = sayi(f.get("miktar") || "1");
   const anahtar = Date.now();
@@ -128,7 +128,10 @@ export async function barkodTanit(kabulId: number, _: OkutDurum, f: FormData): P
     if (urunId) {
       const u = await sayilanUrun(tx, urunId);
       const baska = kod && !u.barkod ? await tx.urun.findFirst({ where: { barkod: kod }, select: { ad: true } }) : null;
-      if (kod && !u.barkod && !baska) await tx.urun.update({ where: { id: urunId }, data: { barkod: kod } });
+      if (kod && !u.barkod && !baska) {
+        await tx.urun.update({ where: { id: urunId }, data: { barkod: kod } });
+        await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "Urun", kayitId: String(urunId), detay: { degisen: ["Barkod"], malKabulId: kabulId } } });
+      }
       // kartta başka barkod varsa kart değişmez, bu kabulde satır barkoduyla tanınır
       const tamam = await satiraEkle(tx, kabulId, urunId, miktar);
       const s = await tx.malKabulSatiri.findFirst({ where: { kabulId, urunId, barkod: null } });

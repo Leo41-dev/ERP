@@ -70,16 +70,18 @@ export default async function KisiselVeri({ params }: { params: Promise<{ id: st
                 </div>
                 {plan.kapsam === "KISMI" && <p className="mt-4 text-sm text-zinc-600">Kalanlar yasal süre dolunca silinebilir: {tarih(plan.durum.mali && plan.durum.servis ? new Date(Math.max(+plan.durum.mali, +plan.durum.servis)) : (plan.durum.mali ?? plan.durum.servis))}. O gün geldiğinde müşteri, Raporlar → Saklama süresi dolan müşteriler listesinde çıkar.</p>}
                 {plan.bos ? null : (
-                  <div className="mt-4 space-y-4">
+                  <div className="mt-4">
                     <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-900">
                       <p className="font-semibold">Bu işlem geri alınamaz.</p>
                       <p className="mt-1">Eski yedek dosyalarında bilgiler, o yedekler silinene kadar durur. Bugünden eski bir yedek geri yüklenirse silmeyi yeniden yapın. {plan.kalacak.some((x) => x.ad.includes("izin kaydı")) && "İzin kayıtları ad ve imza taşıdığı için bu müşteri tümüyle anonim sayılmaz; saklama süresini hukukçunuza sorun."}</p>
+                      {plan.iysRet && <p className="mt-1">Ticari ileti onayı İYS&apos;ye işlenmiş. Silmeden sonra İzinler ve İYS ekranında çıkan reddi 3 iş günü içinde İYS&apos;ye siz bildirin.</p>}
                     </div>
-                    <SilFormu id={id} unvan={c.unvan} imza={plan.imza} nedenler={SILME_NEDENLERI} bugun={bugunTr()} />
                   </div>
                 )}
               </>
             )}
+            {/* silme bitince form kapanır ama yerinde kalır; kaldırılırsa pencereyi kapatıp sonucu gösteremez */}
+            <SilFormu acik={!plan.engeller.length && !plan.bos} id={id} unvan={c.unvan} imza={plan.imza} nedenler={SILME_NEDENLERI} bugun={bugunTr()} />
           </Kart>
         )}
       </div>

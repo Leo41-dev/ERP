@@ -6,12 +6,13 @@ import { Alan, Buton, Girdi, HataKutusu, Secim } from "@/components/ui";
 import { onayTutuyor } from "@/lib/kisiselVeriHesap";
 import { kisiselVeriSil } from "./eylem";
 
-export function SilFormu({ id, unvan, imza, nedenler, bugun }: { id: number; unvan: string; imza: string; nedenler: Record<string, string>; bugun: string }) {
+export function SilFormu({ acik, id, unvan, imza, nedenler, bugun }: { acik: boolean; id: number; unvan: string; imza: string; nedenler: Record<string, string>; bugun: string }) {
   const [durum, gonder, bekliyor] = useFormEylemi(kisiselVeriSil.bind(null, id));
   const [yazilan, setYazilan] = useState("");
   const h = durum?.hatalar ?? {};
+  if (!acik) return null;
   return (
-    <form onSubmit={sifirlamadan(gonder)} className="space-y-3 border-t border-zinc-200 pt-4">
+    <form onSubmit={sifirlamadan(gonder)} className="mt-4 space-y-3 border-t border-zinc-200 pt-4">
       <input type="hidden" name="imza" value={imza} />
       <HataKutusu mesaj={durum?.genel} />
       <div className="grid gap-3 sm:grid-cols-2">

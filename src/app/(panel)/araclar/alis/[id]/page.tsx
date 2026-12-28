@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -45,6 +46,7 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
           </tr>
         ))}
       </Tablo>
+      <KayitGecmisi tablo="AracAlisFaturasi" id={f.id} className="mt-6" />
     </>
   );
 }

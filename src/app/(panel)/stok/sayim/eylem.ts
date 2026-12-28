@@ -21,6 +21,7 @@ export async function sayimBaslat(_: SayimDurum, form: FormData): Promise<SayimD
   const aciklama = String(form.get("aciklama") ?? "").trim();
   if (!aciklama) return { genel: "Sayıma bir ad verin (ör. Ekim 2026 genel sayım, Yağ rafı)." };
   const s = await db.sayim.create({ data: { aciklama, kaydeden: k.adSoyad } });
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SAYIM_BASLA", tablo: "Sayim", kayitId: String(s.id) } });
   redirect(`/stok/sayim/${s.id}`);
 }
 

@@ -50,6 +50,8 @@ export const KISISEL_ALANLAR = {
   unvan: "Ad soyad / ünvan", tckn: "TCKN", vkn: "VKN", vergiDairesi: "Vergi dairesi", il: "İl", ilce: "İlçe", acikAdres: "Açık adres",
   telefon: "Cep telefonu", telefon2: "İkinci telefon", eposta: "E-posta", dogumTarihi: "Doğum tarihi", tckkSeriNo: "TCKK seri no", not: "Not",
 } as const;
+/** Teklif ve satış görüşmesindeki kişisel alanlar */
+export const KISISEL_KAYIT_ALANLARI = ["musteriAd", "telefon", "eposta", "kimlikNo", "not", "sonrakiNot", "retNedeni", "kapanisNedeni"] as const;
 export type KisiselAlan = keyof typeof KISISEL_ALANLAR;
 
 /** Mali belge kimin adına düzenlendiyse kimlik ve adresi, servis fişi için ad, adres ve telefon saklama süresince kalır */

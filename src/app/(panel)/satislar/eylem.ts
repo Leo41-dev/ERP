@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma, type Cari } from "@prisma/client";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { satisDogrula, type SatisKalemVeri, type SatisVeri } from "@/lib/dogrulama/satis";
@@ -45,7 +46,7 @@ const formMusterisi = (k: OturumKullanici, c: Cari): FormMusterisi => {
 export async function musteriBul(p: { id?: number; kimlik?: string }): Promise<FormMusterisi | null> {
   const k = await yetkiIste("satis.arac", "satis.hizli");
   if (Number.isInteger(p.id)) {
-    const c = await db.cari.findUnique({ where: { id: p.id } });
+    const c = await db.cari.findUnique({ where: { id: p.id, ...KULLANILABILIR } });
     return c && formMusterisi(k, c);
   }
   const n = String(p.kimlik ?? "").replace(/\D/g, "");
@@ -64,7 +65,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   const k = await yetkiIste("satis.arac", "satis.hizli");
   const { veri: v, hatalar } = satisDogrula(form, await odemeYontemleri());
   const secilenId = Number(form.get("cariId")) || null;
-  const secilen = secilenId ? await db.cari.findUnique({ where: { id: secilenId } }) : null;
+  const secilen = secilenId ? await db.cari.findUnique({ where: { id: secilenId, ...KULLANILABILIR } }) : null;
   if (secilenId && !secilen) return { genel: "Seçilen müşteri bulunamadı, yeniden seçin." };
   // ortak perakende kartı seçilirse müşteri seçilmemiş sayılır: üzerine borç ya da kişisel bilgi yazılmaz
   const kayitli = secilen && !(secilen.unvan === PERAKENDE && !secilen.tckn && !secilen.vkn) ? secilen : null;
@@ -343,6 +344,7 @@ export async function teslimKontrolKaydet(id: number, _: SatisDurum, form: FormD
     create: { satisId: id, maddeler: liste, kontrolEden },
     update: { maddeler: liste, kontrolEden, tarih: new Date() },
   });
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "TESLIM_KONTROL", tablo: "Satis", kayitId: String(id), detay: { tamam: liste.filter((m) => m.tamam).length, madde: liste.length } } });
   revalidatePath(`/satislar/${id}`);
   return undefined;
 }
