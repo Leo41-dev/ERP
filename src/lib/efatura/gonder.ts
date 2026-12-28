@@ -84,7 +84,7 @@ async function kaynakKilitle(tx: Tx, k: BelgeKaynagi, tutar: number) {
     if (s.gonderimSuruyor) throw new FaturaHatasi(GONDERIM_SURUYOR);
     if (s.durum !== "KAYITLI") throw new FaturaHatasi("Bu satışın faturası zaten kesilmiş ya da satış iptal edilmiş.");
     if (Math.abs(s.genelToplam - tutar) > 0.01) throw new FaturaHatasi("Satış bu sırada değişti; pencereyi kapatıp yeniden açın.");
-    if (await tx.iade.count({ where: { satisId: k.id } })) throw new FaturaHatasi("Bu satıştan iade alınmış; faturanın tutarı satışla uyuşmaz. Faturayı elle kesip numarasını yazın.");
+    if (await tx.iade.count({ where: { satisId: k.id, iptalZamani: null } })) throw new FaturaHatasi("Bu satıştan iade alınmış; faturanın tutarı satışla uyuşmaz. Faturayı elle kesip numarasını yazın.");
     return;
   }
   const [x] = await tx.$queryRaw<{ iptalZamani: Date | null; faturaNo: string | null }[]>`SELECT "iptalZamani", "faturaNo" FROM "AlisIade" WHERE "id" = ${k.id} FOR UPDATE`;
@@ -203,7 +203,7 @@ async function belgeyiKapat(b: EBelge, neden: string, k: K) {
   await db.$transaction(async (tx) => {
     if (b.satisId) {
       await satisKilitle(tx, b.satisId);
-      if (await tx.iade.count({ where: { satisId: b.satisId } })) throw new FaturaHatasi("Bu satıştan iade alınmış; faturası düşürülemez.");
+      if (await tx.iade.count({ where: { satisId: b.satisId, iptalZamani: null } })) throw new FaturaHatasi("Bu satıştan iade alınmış; faturası düşürülemez.");
     }
     const r = await tx.eBelge.updateMany({ where: { id: b.id, kilit: { not: null } }, data: { kilit: null, iptalNedeni: neden, iptalEden: k.adSoyad, iptalZamani: new Date(), ...(b.durum === "RED" || b.durum === "HATA" ? {} : { durum: "IPTAL" }) } });
     if (!r.count) throw new FaturaHatasi("Bu fatura zaten düşürülmüş.");
@@ -222,7 +222,7 @@ export function faturaDusur(id: number, neden: string, k: K): Promise<Sonuc> {
     if (!neden.trim()) throw new FaturaHatasi("Neden yazılmalı.");
     const b = await db.eBelge.findUnique({ where: { id } });
     if (!b?.kilit) throw new FaturaHatasi("Bu fatura zaten düşürülmüş.");
-    if (b.satisId && (await db.iade.count({ where: { satisId: b.satisId } }))) throw new FaturaHatasi("Bu satıştan iade alınmış; faturası düşürülemez.");
+    if (b.satisId && (await db.iade.count({ where: { satisId: b.satisId, iptalZamani: null } }))) throw new FaturaHatasi("Bu satıştan iade alınmış; faturası düşürülemez.");
     const yol = dusurmeYolu(b);
     if (!yol) throw new FaturaHatasi("Önce gönderimin sonucunu sorgulayın.");
     if (yol === "ARSIV_IPTAL") {

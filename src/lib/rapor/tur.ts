@@ -14,6 +14,8 @@ export type Kolon = {
   oran?: readonly [pay: string, payda: string]; // yüzde sütununun toplamı bu iki toplamdan bulunur
   suz?: true; // değerleri süzgeçte seçilir (az sayıda farklı değeri olan sütunlar)
   grup?: true; // gruplanabilir; tarih sütunları her zaman gruplanabilir
+  adaGore?: true; // grupları ölçüye göre değil adına göre dizilir (bölümleri numaralı tablolar)
+  biriken?: readonly [tutar: string, tarih: string]; // yürüyen toplam: süzülen satırlarda tarih sırasıyla (tarihsizler sonda); toplamı son değeridir
   yetki?: Yetki;
   gizli?: true; // baştan kapalı gelir, "Sütunlar"dan açılır
 };

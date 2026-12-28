@@ -22,7 +22,7 @@ const KAR: Kolon[] = [
 const KAR_NOTU = "Araçta kâr, panodaki gibi KDV hariç net satıştan aracın kayıtlı maliyetleri çıkarılarak (KDV farkı kalemi sayılmaz, KDV zaten düşülmüştür); parça ve serviste vergiler hariç net satıştan ortalama stok maliyeti çıkarılarak bulunur. Maliyeti bilinmeyen satışta kâr boş kalır. Kesintiyle geri alınan araçta maliyet sayılmaz, kesinti kâra yazılır.";
 
 /** Dönemin satışları, kalem bazında net tutar, vergi, maliyet ve kârıyla */
-async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
+export async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
   const satislar = await db.satis.findMany({
     where: { ...ek, durum: { in: [...GECERLI] }, tarih: { gte: b.bas, lt: b.bit }, ...yalnizKendi(b.k) },
     orderBy: { tarih: "asc" },
@@ -31,7 +31,7 @@ async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
       satici: { select: { adSoyad: true } },
       firma: { select: { unvan: true } },
       servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, garanti: true, birimFiyat: true } } } },
-      iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } }, geriOdemeler: { select: { tutar: true } } } },
+      iadeler: { where: { iptalZamani: null }, select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } }, geriOdemeler: { select: { tutar: true } } } },
       tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true, tanim: { select: { ad: true } } } },
       kalemler: {
         orderBy: { id: "asc" },
@@ -229,7 +229,7 @@ const aracSatislari: Rapor = {
 
 const iadeler: Rapor = {
   a: "iadeler", modul: "satis", ad: "İade raporu", yetki: ["satis.gor"], donem: { ad: "İade tarihi", varsayilan: "365" }, sirala: "-tarih", olcu: "tutar",
-  aciklama: "Müşteriden alınan iadeler: neden, tutar ve müşteriye geri ödenen.",
+  aciklama: "Müşteriden alınan iadeler: neden, tutar ve müşteriye geri ödenen. İptal edilen iadeler girmez.",
   kolonlar: [
     { a: "belge", ad: "İade no", tur: "metin" },
     { a: "tarih", ad: "İade tarihi", tur: "tarih" },
@@ -252,7 +252,7 @@ const iadeler: Rapor = {
   hazir: [{ ad: "İade listesi", sorgu: "" }, { ad: "Nedene göre", sorgu: "g1=neden&gor=ozet" }, { ad: "Müşteriye göre", sorgu: "g1=musteri&gor=ozet" }],
   veri: async (b) =>
     (await db.iade.findMany({
-      where: { tarih: { gte: b.bas, lt: b.bit }, satis: yalnizKendi(b.k) },
+      where: { tarih: { gte: b.bas, lt: b.bit }, iptalZamani: null, satis: yalnizKendi(b.k) },
       include: { kalemler: { select: { miktar: true, satisKalemi: { select: { aciklama: true } } } }, geriOdemeler: { select: { tutar: true } }, satis: { select: { id: true, formNo: true, belgeNo: true, tarih: true, tur: true, cari: { select: { unvan: true } }, satici: { select: { adSoyad: true } } } } },
     })).map((i): Satir => ({
       _yol: `/satislar/${i.satis.id}`,

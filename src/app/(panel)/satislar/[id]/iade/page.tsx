@@ -16,7 +16,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, kalemler: { orderBy: { id: "asc" }, include: { iadeler: true, arac: true, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true },
+        include: { cari: true, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, arac: true, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true },
       })
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();

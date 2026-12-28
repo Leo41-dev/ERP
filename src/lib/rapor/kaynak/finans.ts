@@ -115,7 +115,7 @@ const verilenEvrak: Rapor = {
 
 const kdv: Rapor = {
   a: "kdv", modul: "finans", ad: "KDV ve ÖTV dökümü", yetki: ["satis.tumu", "maliyet"], donem: { ad: "Belge tarihi", varsayilan: "gecenay" }, sirala: "tarih", olcu: "hesaplanan",
-  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok ile araç alış faturalarının indirilecek KDV'si, orana göre. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Masrafların ve borcu programa yazılmadan girilmiş araçların KDV'si burada yoktur; beyanname öncesi kontrol içindir.",
+  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok ile araç alış faturalarının indirilecek KDV'si, orana göre. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Masraf, girerken KDV'si yazıldıysa ödeme tarihiyle yer alır. KDV'si yazılmamış masrafların ve borcu programa yazılmadan girilmiş araçların KDV'si burada yoktur; beyanname öncesi kontrol içindir.",
   kolonlar: [
     { a: "tarih", ad: "Belge tarihi", tur: "tarih" },
     { a: "tur", ad: "Belge türü", tur: "metin", suz: true, grup: true },
@@ -144,12 +144,13 @@ const kdv: Rapor = {
     const aralik = { gte: b.bas, lt: b.bit }, gunler = gunAraligi(b);
     const kimlik = (c: { tckn: string | null; vkn: string | null } | null) => c?.vkn ?? c?.tckn ?? null;
     const CARI = { select: { unvan: true, tckn: true, vkn: true } } as const;
-    const [satislar, iadeler, alislar, alisIadeleri, aracAlislari] = await Promise.all([
+    const [satislar, iadeler, alislar, alisIadeleri, aracAlislari, masraflar] = await Promise.all([
       db.satis.findMany({ where: { durum: { in: [...GECERLI] }, OR: [{ faturaTarihi: gunler }, { fisTarihi: gunler }, { faturaTarihi: null, fisTarihi: null, tarih: aralik }] }, include: { cari: CARI, firma: { select: { unvan: true } }, kalemler: { include: { vergiler: KALEM_VERGI } } } }),
-      db.iade.findMany({ where: { tarih: aralik }, include: { satis: { select: { id: true, cari: CARI, firma: { select: { unvan: true } } } }, kalemler: { include: { satisKalemi: { include: { vergiler: KALEM_VERGI } } } } } }),
+      db.iade.findMany({ where: { tarih: aralik, iptalZamani: null }, include: { satis: { select: { id: true, cari: CARI, firma: { select: { unvan: true } } } }, kalemler: { include: { satisKalemi: { include: { vergiler: KALEM_VERGI } } } } } }),
       db.stokGiris.findMany({ where: { tarih: gunler, iptalZamani: null }, include: { tedarikci: CARI, kalemler: true } }),
       db.alisIade.findMany({ where: { tarih: gunler, iptalZamani: null }, include: { stokGiris: { select: { tedarikci: CARI } }, kalemler: { include: { girisKalemi: { select: { kdvOrani: true } } } } } }),
       db.aracAlisFaturasi.findMany({ where: { tarih: gunler, iptalZamani: null }, include: { tedarikci: CARI, kalemler: { where: { silinme: null } } } }),
+      db.hesapHareketi.findMany({ where: { tarih: aralik, iptalZamani: null, kdvTutar: { not: null } }, include: { cari: CARI, kategori: { select: { ad: true } }, hesap: { select: { id: true, tur: true, firma: { select: { unvan: true } } } } } }),
     ]);
     const satir = (ortak: Satir, oran: unknown, v: { matrah: number; otv: number; kdv: number; ekVergi: number }, tutar: number, yon: number): Satir => ({ ...ortak, oran: yuzde(Number(oran)), matrah: yon * v.matrah, otv: yon * v.otv, ekVergi: yon * v.ekVergi, hesaplanan: yon * v.kdv, indirilecek: 0, toplam: yon * tutar });
     // KDV satır satır değil belgede yuvarlanır; aynı orandaki satırlar toplanıp hesaplanır
@@ -172,6 +173,10 @@ const kdv: Rapor = {
         const v = kalemVergisi({ kdvOrani: x.kdvOrani, otvOrani: x.otvOrani, miktar: 1, vergiler: [] }, s0(x.tutar));
         return { _yol: `/araclar/alis/${f.id}`, tarih: f.tarih, tur: "Alış", belge: `Araç ${x.sase}`, fatura: f.faturaNo, faturali: evet(!!f.faturaNo), cari: f.tedarikci.unvan, kimlik: kimlik(f.tedarikci), firma: null, oran: yuzde(s0(x.kdvOrani)), matrah: v.matrah, otv: v.otv, ekVergi: 0, hesaplanan: 0, indirilecek: v.kdv, toplam: s0(x.tutar) };
       })),
+      ...masraflar.map((h): Satir => {
+        const tutar = s0(h.cikis), v = s0(h.kdvTutar);
+        return { _yol: hesapYolu(h.hesap), tarih: h.tarih, tur: "Masraf", belge: h.kategori?.ad ?? null, fatura: h.belgeNo, faturali: evet(!!h.belgeNo), cari: h.cari?.unvan ?? h.aciklama, kimlik: kimlik(h.cari), firma: h.hesap.firma?.unvan ?? null, oran: yuzde(s0(h.kdvOrani)), matrah: para(tutar - v), otv: 0, ekVergi: 0, hesaplanan: 0, indirilecek: v, toplam: tutar };
+      }),
       ...alisIadeleri.flatMap((i) => alisSatirlari({ _yol: `/stok/giris/${i.stokGirisId}`, tarih: i.tarih, tur: "Alıştan iade", belge: i.belgeNo, fatura: i.faturaNo, faturali: evet(!!i.faturaNo), cari: i.stokGiris.tedarikci?.unvan ?? null, kimlik: kimlik(i.stokGiris.tedarikci) }, i.kalemler.map((k) => ({ oran: s0(k.girisKalemi.kdvOrani), tutar: s0(k.tutar) })), -1)),
     ];
   },
