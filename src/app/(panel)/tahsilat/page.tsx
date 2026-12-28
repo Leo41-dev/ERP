@@ -1,44 +1,60 @@
 import Link from "next/link";
-import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import type { Prisma } from "@prisma/client";
+import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
 import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { PORTFOYDE } from "@/lib/finans";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { belgeNoAra, dilimle, kes, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { buyukHarfler } from "@/lib/stokTanim";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { SenetTahsilButonu, TahsilatIptalButonu } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-export default async function Tahsilat({ searchParams }: { searchParams: Promise<{ makbuz?: string }> }) {
+export default async function Tahsilat({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("tahsilat.al");
-  const makbuz = (await searchParams).makbuz;
+  const p = await searchParams;
+  const makbuz = p.makbuz;
+  const q = (p.q ?? "").trim();
   const yonet = yetkiVar(k, "tahsilat.yonet");
   const bakiye = cariBakiyeGorur(k);
   const kendi = yalnizKendi(k);
   const bugun = new Date(bugunTr());
+  const formNo = belgeNoAra(q);
+  const sonKosul: Prisma.TahsilatWhereInput = {
+    tarih: tarihKosulu(p),
+    ...(q ? { OR: [...(formNo !== null ? [{ satis: { formNo } }] : []), ...buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { cari: { unvan: { contains: b } } }, { satis: { belgeNo: { contains: b } } }])] } : {}),
+    ...(yetkiVar(k, "satis.tumu") ? {} : { kaydeden: k.adSoyad }), // en sonda: adresteki süzgeç yetki sınırını aşamaz
+  };
+  const [sonAdet, alinan] = await Promise.all([db.tahsilat.count({ where: sonKosul }), db.tahsilat.aggregate({ where: { ...sonKosul, iptalZamani: null }, _sum: { tutar: true } })]);
+  const sonDilim = dilimle(sonAdet, p.sayfa);
   const [portfoy, acik, borclu, son] = await Promise.all([
     db.tahsilat.findMany({
       // portföyün tamamı yalnız yetkiliye; diğerleri kendi aldıkları senet ve çekleri görür
       where: { ...PORTFOYDE, ...(yonet ? {} : { kaydeden: k.adSoyad }) },
-      orderBy: { vade: "asc" },
+      orderBy: [{ vade: "asc" }, { id: "asc" }],
       include: { tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
     acikSatislar(kendi),
     bakiye ? borcluCariler() : Promise.resolve([]),
     db.tahsilat.findMany({
-      where: yetkiVar(k, "satis.tumu") ? {} : { kaydeden: k.adSoyad },
-      orderBy: { id: "desc" },
-      take: 30,
+      where: sonKosul,
+      orderBy: [{ tarih: "desc" }, { id: "desc" }],
+      skip: sonDilim.skip,
+      take: sonDilim.take,
       include: { tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
   ]);
+  const acikDilim = dilimle(acik.length, p.acik, 25), portfoyDilim = dilimle(portfoy.length, p.portfoy, 25), borcluDilim = dilimle(borclu.length, p.borclu, 25);
   const vadesiGecen = portfoy.filter((t) => t.vade && t.vade < bugun);
 
   return (
     <>
-      <SayfaBaslik baslik="Tahsilat" aciklama="Açık satışlar, senet/çek portföyü ve son tahsilatlar" sag={<BaglantiButon href="/tahsilat/yeni">Tahsilat al<Tus href="/tahsilat/yeni" /></BaglantiButon>} />
+      <SayfaBaslik baslik="Tahsilat" aciklama="Açık satışlar, senet/çek portföyü ve alınan tahsilatlar" sag={<BaglantiButon href="/tahsilat/yeni">Tahsilat al<Tus href="/tahsilat/yeni" /></BaglantiButon>} />
 
       {makbuz && (
         <Kart className="mb-4 border-green-300 bg-green-50">
@@ -58,9 +74,10 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
 
       <div className="grid items-start gap-x-6 2xl:grid-cols-2">
       <div className="min-w-0">
-      <h2 className="mb-2 text-sm font-semibold">Ödemesi kalan satışlar</h2>
+      <h2 id="acik" className="mb-2 scroll-mt-24 text-sm font-semibold">Ödemesi kalan satışlar</h2>
+      <ListeOzeti d={acikDilim} birim="satış" />
       <Tablo basliklar={["Satış", "Tarih", "Müşteri", "Tutar", "Tahsil edilen", "Kalan", ""]} bos={!acik.length}>
-        {acik.map((s) => (
+        {kes(acik, acikDilim).map((s) => (
           <tr key={s.id}>
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
@@ -72,13 +89,15 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           </tr>
         ))}
       </Tablo>
+      <Sayfalar yol="/tahsilat" p={p} d={acikDilim} ad="acik" capa="acik" />
 
-      <div className="mb-2 mt-6 flex items-center justify-between">
+      <div id="portfoy" className="mb-2 mt-6 flex scroll-mt-24 items-center justify-between">
         <h2 className="text-sm font-semibold">Senet ve çek portföyü</h2>
         {yetkiVar(k, "finans.gor") && <Link href="/cek-senet" className="text-sm text-zinc-600 hover:underline">Verdiğimiz çek ve senetler</Link>}
       </div>
+      <ListeOzeti d={portfoyDilim} birim="senet / çek" />
       <Tablo basliklar={["Vade", "Tür", "Müşteri", "Telefon", "Tutar", "Satış", "Açıklama", ""]} bos={!portfoy.length}>
-        {portfoy.map((t) => (
+        {kes(portfoy, portfoyDilim).map((t) => (
           <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
             <Hucre>{tarih(t.vade)}{t.vade && t.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
             <Hucre>{t.tanim.ad}</Hucre>
@@ -91,14 +110,16 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           </tr>
         ))}
       </Tablo>
+      <Sayfalar yol="/tahsilat" p={p} d={portfoyDilim} ad="portfoy" capa="portfoy" />
 
       </div>
       <div className="min-w-0 max-2xl:mt-6">
       {bakiye && (
         <>
-          <h2 className="mb-2 text-sm font-semibold">Borçlu müşteriler (cari bakiye)</h2>
+          <h2 id="borclu" className="mb-2 scroll-mt-24 text-sm font-semibold">Borçlu müşteriler (cari bakiye)</h2>
+          <ListeOzeti d={borcluDilim} birim="müşteri" toplamlar={[`Toplam ${tl(borclu.reduce((t, c) => t + c.bakiye, 0))}`]} />
           <Tablo basliklar={["Müşteri", "Telefon", "Bakiye", "Son hareket"]} bos={!borclu.length}>
-            {borclu.map((c) => (
+            {kes(borclu, borcluDilim).map((c) => (
               <tr key={c.id}>
                 <Hucre><Link href={`/musteriler/${c.id}`} className="hover:underline">{c.unvan}</Link></Hucre>
                 <Hucre>{telefonGoster(c.telefon)}</Hucre>
@@ -107,10 +128,15 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
               </tr>
             ))}
           </Tablo>
+          <Sayfalar yol="/tahsilat" p={p} d={borcluDilim} ad="borclu" capa="borclu" />
         </>
       )}
 
-      <h2 className={`mb-2 text-sm font-semibold ${bakiye ? "mt-6" : ""}`}>Son tahsilatlar</h2>
+      <h2 id="alinan" className={`mb-2 scroll-mt-24 text-sm font-semibold ${bakiye ? "mt-6" : ""}`}>Alınan tahsilatlar</h2>
+      <SuzgecFormu yol="/tahsilat" p={p} suz={["q"]} tarih="Tarih" capa="alinan" className="mb-2">
+        <Girdi name="q" defaultValue={q} placeholder="Müşteri, makbuz ya da satış no" className="!w-auto min-w-56 flex-1" />
+      </SuzgecFormu>
+      <ListeOzeti d={sonDilim} birim="tahsilat" toplamlar={[`Toplam ${tl(alinan._sum.tutar ?? 0)} (iptaller hariç)`]} />
       <Tablo basliklar={["Zaman", "Müşteri", "Yöntem", "Tutar", "Satış", "Kaydeden", ""]} bos={!son.length}>
         {son.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
@@ -132,6 +158,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           </tr>
         ))}
       </Tablo>
+      <Sayfalar yol="/tahsilat" p={p} d={sonDilim} capa="alinan" />
       </div>
       </div>
     </>

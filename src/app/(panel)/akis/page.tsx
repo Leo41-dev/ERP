@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Prisma } from "@prisma/client";
-import { BaglantiButon, Buton, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { SUREC_KAYITLARI, akisAyarlari, surecGorunumleri, surecSuzgeci } from "@/lib/akis";
 import { SUREC_DURUM_AD, SUREC_DURUM_RENK } from "@/lib/akisHesap";
 import { adimBaglantisi, adimYapabilir, beklemeAdi, isAdi, isDurumu } from "@/lib/akisIslem";
 import { tarih, telefonGoster } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { gunFarki, trKunye } from "@/lib/panoHesap";
 import { yetkiVar } from "@/lib/yetki";
@@ -15,7 +17,7 @@ export const metadata = { title: "İş akışı" };
 
 type Satir = { g: Awaited<ReturnType<typeof surecGorunumleri>>[number]; is: string; bekler?: string; renk: string; dugme: { href: string; ad: string } | null };
 
-export default async function Akis({ searchParams }: { searchParams: Promise<{ q?: string; satici?: string; asama?: string; durum?: string }> }) {
+export default async function Akis({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("akis");
   const p = await searchParams;
   const tumu = yetkiVar(k, "akis.tumu");
@@ -24,19 +26,22 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
   const rakam = q.replace(/\D/g, "").replace(/^0/, "");
   const where: Prisma.SurecWhereInput = {
     durum: kapali ? { not: "ACIK" } : "ACIK",
+    ...(kapali ? { kapanisZamani: tarihKosulu(p) } : {}),
     ...(q ? { OR: [{ musteriAd: { contains: q.toLocaleUpperCase("tr-TR") } }, { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } }, { ilgi: { contains: q, mode: "insensitive" } }, ...(rakam.length >= 4 ? [{ telefon: { contains: rakam } }] : [])] } : {}),
     ...(Number(p.satici) ? { saticiId: Number(p.satici) } : {}),
     ...surecSuzgeci(k), // en sonda: adresteki süzgeç yetki sınırını aşamaz
   };
+  // açık işlerin hepsi gruplarıyla görünür; kapananlar sayfalanır
+  const d = dilimle(kapali ? await db.surec.count({ where }) : 0, p.sayfa);
   const [surecler, ayar, saticilar, asamalar] = await Promise.all([
-    db.surec.findMany({ where, include: SUREC_KAYITLARI, orderBy: kapali ? { kapanisZamani: "desc" } : { guncelleme: "desc" }, ...(kapali ? { take: 100 } : {}) }),
+    db.surec.findMany({ where, include: SUREC_KAYITLARI, orderBy: kapali ? [{ kapanisZamani: "desc" }, { id: "desc" }] : { guncelleme: "desc" }, ...(kapali ? { skip: d.skip, take: d.take } : {}) }),
     akisAyarlari(),
     tumu ? db.kullanici.findMany({ where: { surecler: { some: {} } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }) : [],
     db.akisAsama.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true } }),
   ]);
   const l = await surecGorunumleri(surecler);
   const asama = asamalar.find((a) => a.id === Number(p.asama)) ?? null;
-  const adres = (d: { asama?: number; kapali?: boolean }) => `/akis?${new URLSearchParams({ ...(q ? { q } : {}), ...(p.satici ? { satici: p.satici } : {}), ...(d.asama ? { asama: String(d.asama) } : {}), ...(d.kapali ? { durum: "kapali" } : {}) })}`;
+  const adres = (x: { asama?: number; kapali?: boolean }) => `/akis?${new URLSearchParams({ ...(q ? { q } : {}), ...(p.satici ? { satici: p.satici } : {}), ...(x.asama ? { asama: String(x.asama) } : {}), ...(x.kapali ? { durum: "kapali" } : {}) })}`;
 
   // her süreç tek satırda ve tek grupta: önce kesilecek faturalar ve günü gelenler, sonra sırası gelenler, en altta başkasını bekleyenler
   const bugun = trKunye(new Date());
@@ -99,18 +104,17 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
           {asamalar.map((a) => sekme(a.ad, adres({ asama: a.id }), !kapali && asama?.id === a.id, kapali ? undefined : sayi(a.id)))}
           {sekme("Kapananlar", adres({ kapali: true }), kapali)}
         </nav>
-        <form role="search" className="flex flex-wrap gap-2">
+        <SuzgecFormu yol="/akis" p={p} suz={["q", "satici"]} koru={kapali ? ["durum"] : ["asama"]} tarih={kapali ? "Kapanış" : undefined} className="">
           {tumu && saticilar.length > 0 && (
             <Secim name="satici" defaultValue={p.satici ?? ""} className="!w-44" aria-label="Satıcı"><option value="">Bütün satıcılar</option>{saticilar.map((x) => <option key={x.id} value={x.id}>{x.adSoyad}</option>)}</Secim>
           )}
           <Girdi name="q" defaultValue={q} placeholder="Müşteri, telefon ya da araç" className="!w-60" />
-          {kapali && <input type="hidden" name="durum" value="kapali" />}
-          {asama && !kapali && <input type="hidden" name="asama" value={asama.id} />}
-          <Buton tur="ikincil">Ara</Buton>
-        </form>
+        </SuzgecFormu>
       </div>
 
       {kapali ? (
+        <>
+        <ListeOzeti d={d} birim="görüşme" />
         <Tablo basliklar={["Müşteri", "İlgilendiği", ...(tumu ? ["Satıcı"] : []), "Kapanış", "Neden", "Sonuç"]} bos={!l.length}>
           {l.map(({ surec: s }) => (
             <tr key={s.id} className="hover:bg-zinc-50">
@@ -123,6 +127,8 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
             </tr>
           ))}
         </Tablo>
+        <Sayfalar yol="/akis" p={p} d={d} />
+        </>
       ) : bos ? (
         <p className="rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-500">{q || asama || p.satici ? "Aramaya uyan müşteri yok." : "Henüz açık görüşme yok. Müşteri geldiğinde ya da aradığında \"Yeni görüşme\" ile başlayın."}</p>
       ) : (

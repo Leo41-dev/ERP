@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
-import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { dilimle, kes, listeAdresi, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
+import { buyukHarfler } from "@/lib/stokTanim";
 import { yetkiVar } from "@/lib/yetki";
 
 export const metadata = { title: "Cari bakiyeler" };
@@ -11,9 +14,11 @@ export const metadata = { title: "Cari bakiyeler" };
 type Satir = { id: number; unvan: string; telefon: string | null; bakiye: Prisma.Decimal; son: Date };
 
 /** Bakiyesi kapanmamış cariler: bize borçlu olanlar (alacaklarımız) ve bizim borçlu olduklarımız (tedarikçi borçları) */
-export default async function CariBakiyeler({ searchParams }: { searchParams: Promise<{ yon?: string }> }) {
+export default async function CariBakiyeler({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("cari.bakiye");
-  const yon = (await searchParams).yon === "borcumuz" ? "borcumuz" : "alacagimiz";
+  const p = await searchParams;
+  const q = (p.q ?? "").trim();
+  const yon = p.yon === "borcumuz" ? "borcumuz" : "alacagimiz";
   const satirlar = await db.$queryRaw<Satir[]>`
     SELECT c.id, c.unvan, c.telefon, SUM(h.borc - h.alacak) AS bakiye, MAX(h.tarih) AS son
     FROM "CariHareket" h JOIN "Cari" c ON c.id = h."cariId"
@@ -22,9 +27,12 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
   const liste = satirlar.map((s) => ({ ...s, bakiye: Number(s.bakiye) }));
   const alacak = liste.filter((s) => s.bakiye > 0);
   const borc = liste.filter((s) => s.bakiye < 0);
-  const gosterilen = yon === "borcumuz" ? borc : alacak;
+  const uyar = (s: { unvan: string }) => !q || buyukHarfler(q).some((b) => s.unvan.includes(b));
+  const suzulen = (yon === "borcumuz" ? borc : alacak).filter(uyar);
+  const d = dilimle(suzulen.length, p.sayfa);
+  const gosterilen = kes(suzulen, d);
   const sekme = (y: string, ad: string, n: number) => (
-    <Link href={`/tahsilat/cariler?yon=${y}`} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
+    <Link href={listeAdresi("/tahsilat/cariler", { yon: y, q })} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
   );
   return (
     <>
@@ -35,6 +43,8 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
         <Kart><p className="text-xs text-zinc-500">Net</p><p className="mt-1 text-lg font-semibold tabular-nums">{tl(liste.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
       </div>
       <div className="mb-3 flex gap-2">{sekme("alacagimiz", "Bize borçlular", alacak.length)}{sekme("borcumuz", "Borçlu olduklarımız", borc.length)}</div>
+      <SuzgecFormu yol="/tahsilat/cariler" p={p} suz={["q"]} koru={["yon"]} className="mb-3 max-w-xl"><Girdi name="q" defaultValue={q} placeholder="Cari adı" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
+      <ListeOzeti d={d} birim="cari" toplamlar={[`Toplam ${tl(suzulen.reduce((t, s) => t + Math.abs(s.bakiye), 0))}`]} />
       <Tablo basliklar={["Cari", "Telefon", "Son hareket", "Bakiye", ""]} bos={!gosterilen.length}>
         {gosterilen.map((s) => (
           <tr key={s.id}>
@@ -50,6 +60,7 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
           </tr>
         ))}
       </Tablo>
+      <Sayfalar yol="/tahsilat/cariler" p={p} d={d} />
     </>
   );
 }

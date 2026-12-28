@@ -426,6 +426,7 @@ model CariHareket {
   alisIade        AlisIade?         @relation(fields: [alisIadeId], references: [id])
 
   @@index([cariId, tarih])
+  @@index([satisId])
 }
 
 // ---------------------------------------------------------------- stok
@@ -614,6 +615,8 @@ model StokGirisKalemi {
   tutar            Decimal          @db.Decimal(14, 2) // KDV hariç satır toplamı
   oncekiAlisFiyati Decimal?         @db.Decimal(14, 2) // ürün kartında faturadan önceki fiyat; fatura iptalinde geri yazılır
   iadeler          AlisIadeKalemi[]
+
+  @@index([girisId])
 }
 
 /// Tedarikçiye iade: alış faturasının satırlarından. Stoktan gönderilen miktar stoktan düşer; hiç teslim alınmamış
@@ -825,6 +828,8 @@ model AracMaliyet {
   tur      MaliyetTur
   tutar    Decimal    @db.Decimal(14, 2)
   aciklama String?
+
+  @@index([aracId])
 }
 
 model KonumTransferi {
@@ -893,6 +898,8 @@ model Satis {
   @@index([tarih])
   @@index([durum])
   @@index([tur, tarih])
+  @@index([cariId])
+  @@index([saticiId])
 }
 
 model SatisKalemi {
@@ -912,6 +919,10 @@ model SatisKalemi {
   tutar        Decimal            @db.Decimal(14, 2) // vergiler dahil satır toplamı
   iadeler      IadeKalemi[]
   vergiler     SatisKalemiVergi[]
+
+  @@index([satisId])
+  @@index([aracId])
+  @@index([urunId])
 }
 
 // Satıştan iade. Kayıtlar silinmez: cariye alacak, müşteriye yapılan geri ödeme için borç yazılır.
@@ -934,6 +945,7 @@ model Iade {
   stokHareketleri StokHareketi[]
 
   @@index([tarih])
+  @@index([satisId])
 }
 
 model IadeKalemi {
@@ -944,6 +956,8 @@ model IadeKalemi {
   satisKalemi   SatisKalemi @relation(fields: [satisKalemiId], references: [id])
   miktar        Decimal     @db.Decimal(14, 3)
   tutar         Decimal     @db.Decimal(14, 2)
+
+  @@index([iadeId])
 }
 
 /// İade nedeniyle müşteriye ödenen para
@@ -994,6 +1008,8 @@ model GeriOdeme {
   hesapId       Int?
   hesap         FinansHesabi?  @relation(fields: [hesapId], references: [id])
   hesapHareketi HesapHareketi?
+
+  @@index([iadeId])
 }
 
 model Tahsilat {
@@ -1024,6 +1040,9 @@ model Tahsilat {
   hesapHareketi HesapHareketi?
 
   @@index([yontem, vade])
+  @@index([satisId])
+  @@index([cariId])
+  @@index([tarih])
 }
 
 // Teklif cari açmaz: müşteri bilgisi teklifin üzerinde durur; kimlik ya da telefon kayıtlıysa cariye bağlanır.
@@ -1061,6 +1080,8 @@ model Teklif {
   @@index([surecId])
   @@index([durum, tarih])
   @@index([telefon])
+  @@index([cariId])
+  @@index([saticiId])
 }
 
 model TeklifKalemi {
@@ -1078,6 +1099,8 @@ model TeklifKalemi {
   otvOrani   Decimal     @default(0) @db.Decimal(6, 4)
   kdvOrani   Decimal     @default(0.2) @db.Decimal(6, 4)
   tutar      Decimal     @db.Decimal(14, 2) // vergiler dahil
+
+  @@index([teklifId])
 }
 
 model Garanti {
@@ -1334,6 +1357,8 @@ model ServisKalemi {
   tutar      Decimal     @db.Decimal(14, 2) // vergiler dahil; garantili satırda müşteriye 0
   ekleyen    String
   olusturma  DateTime    @default(now())
+
+  @@index([servisId])
 }
 
 model ServisGecmisi {
