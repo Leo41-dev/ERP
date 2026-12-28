@@ -3,6 +3,7 @@ import { tl } from "@/lib/bicim";
 import { analizVerisi } from "@/lib/analiz";
 import type { KolonTur, Tablo } from "@/lib/analizHesap";
 import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar } from "@/lib/yetki";
 import { DONEM_AD, donemAraligi, type Donem } from "@/lib/panoHesap";
 import { kisa } from "./bicim";
 import { Grafik, type GrafikVeri } from "./Grafik";
@@ -92,14 +93,14 @@ function grafikVerisi(t: Tablo): GrafikVeri | null {
   return null;
 }
 
-function AnalizKarti({ t, sorgu }: { t: Tablo; sorgu: string }) {
+function AnalizKarti({ t, sorgu, aktar }: { t: Tablo; sorgu: string; aktar: boolean }) {
   const g = grafikVerisi(t);
   const kesik = g && g.kategoriler.length < t.satirlar.length;
   return (
     <Kart
       baslik={t.baslik}
       className={GENIS.includes(t.anahtar) ? "xl:col-span-2" : ""}
-      sag={<a href={`/analiz/csv?tablo=${t.anahtar}&${sorgu}`} className="text-xs text-zinc-600 hover:underline">{"Excel'e aktar (CSV)"}</a>}
+      sag={aktar && <a href={`/analiz/csv?tablo=${t.anahtar}&${sorgu}`} className="text-xs text-zinc-600 hover:underline">{"Excel'e aktar (CSV)"}</a>}
     >
       <p id={t.anahtar} className="-mt-1 mb-3 scroll-mt-4 text-xs text-zinc-500">{t.aciklama}{kesik ? ` Grafikte ilk ${g.kategoriler.length} satır, tamamı tabloda.` : ""}</p>
       {t.satirlar.length ? (
@@ -141,7 +142,7 @@ function Ozet({ ad, deger, alt }: { ad: string; deger: string; alt?: string }) {
 }
 
 export default async function Analiz({ searchParams }: { searchParams: Promise<{ donem?: string; bas?: string; bit?: string }> }) {
-  await yetkiIste("analiz");
+  const aktar = yetkiVar(await yetkiIste("analiz"), "rapor.aktar");
   const p = await searchParams;
   const donem = (Object.keys(DONEM_AD).includes(p.donem ?? "") ? p.donem : "365") as Donem;
   const { bas, bit } = donemAraligi(donem, new Date(), { bas: p.bas, bit: p.bit });
@@ -184,7 +185,7 @@ export default async function Analiz({ searchParams }: { searchParams: Promise<{
         <section key={ad} className="mb-8">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">{ad}</h2>
           <div className="grid gap-4 xl:grid-cols-2">
-            {l.map((a) => <AnalizKarti key={a} t={bul(a)} sorgu={sorgu} />)}
+            {l.map((a) => <AnalizKarti key={a} t={bul(a)} sorgu={sorgu} aktar={aktar} />)}
           </div>
         </section>
       ))}

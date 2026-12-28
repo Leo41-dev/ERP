@@ -46,7 +46,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
   const [adet, satilan, iade] = await Promise.all([
     db.satis.count({ where }),
     tutar ? db.satis.aggregate({ where: gecerli, _sum: { genelToplam: true } }) : null,
-    tutar ? db.iade.aggregate({ where: { satis: gecerli }, _sum: { tutar: true } }) : null,
+    tutar ? db.iade.aggregate({ where: { iptalZamani: null, satis: gecerli }, _sum: { tutar: true } }) : null,
   ]);
   const toplam = Number(satilan?._sum.genelToplam ?? 0) - Number(iade?._sum.tutar ?? 0);
   const d = dilimle(adet, p.sayfa);

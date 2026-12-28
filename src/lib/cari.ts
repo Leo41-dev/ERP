@@ -49,8 +49,8 @@ export async function acikSatislar(filtre: { cariId?: number; saticiId?: number 
     SELECT * FROM (
       SELECT s.id, s."formNo", s."belgeNo", s."cariId", c.unvan, s.tarih, s.vade, s."genelToplam", s."kesintiToplam" AS kesinti,
              (SELECT COALESCE(SUM(t.tutar), 0) FROM "Tahsilat" t WHERE t."satisId" = s.id AND t."iptalZamani" IS NULL) AS tahsil,
-             (SELECT COALESCE(SUM(i.tutar), 0) FROM "Iade" i WHERE i."satisId" = s.id) AS iade,
-             (SELECT COALESCE(SUM(g.tutar), 0) FROM "GeriOdeme" g JOIN "Iade" i ON i.id = g."iadeId" WHERE i."satisId" = s.id) AS geri
+             (SELECT COALESCE(SUM(i.tutar), 0) FROM "Iade" i WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL) AS iade,
+             (SELECT COALESCE(SUM(g.tutar), 0) FROM "GeriOdeme" g JOIN "Iade" i ON i.id = g."iadeId" WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL) AS geri
       FROM "Satis" s
       JOIN "Cari" c ON c.id = s."cariId"
       WHERE s.durum IN ('KAYITLI', 'FATURALANDI')

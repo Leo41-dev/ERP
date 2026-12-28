@@ -30,7 +30,7 @@ export default async function GiderPusulasi({ params }: { params: Promise<{ id: 
         include: { satis: { include: { cari: true } }, kalemler: { orderBy: { id: "asc" }, include: { satisKalemi: { include: { arac: { select: { sase: true } }, vergiler: KALEM_VERGI } } } }, geriOdemeler: { include: { tanim: { select: { ad: true } } } } },
       })
     : null;
-  if (!x || kendiDisi(k, x.satis.saticiId) || !giderPusulasiOlur(x.satis.cari, x)) notFound();
+  if (!x || kendiDisi(k, x.satis.saticiId) || !giderPusulasiOlur(x.satis.cari, x) || (x.iptalZamani && !x.giderPusulasiNo)) notFound();
   const s = x.satis;
   const c = s.cari;
   const adres = [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ");
@@ -59,7 +59,7 @@ export default async function GiderPusulasi({ params }: { params: Promise<{ id: 
               <p className="text-[10px] text-zinc-600">{ad}</p>
             </td>
           </tr>
-          <tr><th colSpan={4} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>GİDER PUSULASI{x.giderPusulasiNo ? "" : " · TASLAK, NUMARA VERİLMEDİ"}</th></tr>
+          <tr><th colSpan={4} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>GİDER PUSULASI{x.iptalZamani ? " · İPTAL" : x.giderPusulasiNo ? "" : " · TASLAK, NUMARA VERİLMEDİ"}</th></tr>
           <tr><td className={etiket}>MALI İADE EDEN</td><td className={kenar} colSpan={3}>{ortakKart ? BOS : c.unvan}</td></tr>
           <tr><td className={etiket}>TCKN</td><td className={kenar} colSpan={3}>{c.tckn ?? BOS}{c.telefon ? ` · ${telefonGoster(c.telefon)}` : ""}</td></tr>
           <tr><td className={etiket}>ADRES</td><td className={kenar} colSpan={3}>{adres || BOS}</td></tr>

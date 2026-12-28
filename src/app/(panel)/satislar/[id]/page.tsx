@@ -13,6 +13,7 @@ import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { giderPusulasiOlur } from "@/lib/satis/giderPusulasi";
 import { iadeCariTutari, satisKalani } from "@/lib/satis/iade";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { iadeIptal } from "./iade/eylem";
 import { faturaIsle, fisGeriAl, satisIptal, teslimKontrolKaydet } from "../eylem";
 import { FaturaFormu, IptalFormu, TeslimKontrolFormu, VadeDegistir } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -68,13 +69,14 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
     );
   }
   const tahsil = s.tahsilatlar.filter((x) => !x.iptalZamani).reduce((t, x) => t + Number(x.tutar), 0);
-  const iadeToplam = s.iadeler.reduce((t, x) => t + Number(x.tutar), 0);
-  const geriOdeme = s.iadeler.reduce((t, x) => t + x.geriOdemeler.reduce((a, g) => a + Number(g.tutar), 0), 0);
+  const iadeler = s.iadeler.filter((x) => !x.iptalZamani);
+  const iadeToplam = iadeler.reduce((t, x) => t + Number(x.tutar), 0);
+  const geriOdeme = iadeler.reduce((t, x) => t + x.geriOdemeler.reduce((a, g) => a + Number(g.tutar), 0), 0);
   // iptal edilen satıştan alacak kalmaz
   const kalan = s.durum === "IPTAL" ? 0 : satisKalani({ genelToplam: Number(s.genelToplam), iade: iadeToplam, tahsil, geriOdeme, kesinti: Number(s.kesintiToplam) });
   const borcta = kalan >= 0.01 && (s.durum === "KAYITLI" || s.durum === "FATURALANDI");
   const iadeAlinir = yetkiVar(k, "satis.iade") && (s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"));
-  const sonIade = s.iadeler.find((x) => x.id === yeniIade);
+  const sonIade = iadeler.find((x) => x.id === yeniIade);
   // kâr, raporlardaki gibi: araçta lib/aracKar, stok kartında vergisiz tutar − stok maliyeti; maliyeti bilinmeyen satır sayılmaz
   const karGoster = maliyetGorur(k) && s.durum !== "IPTAL" && !iadeToplam;
   const stokMaliyeti = karGoster ? await kalemMaliyetleri({ satisIdler: [s.id] }) : null;
@@ -113,7 +115,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
             const g = s.tahsilatlar.filter((x) => !x.iptalZamani);
             return { ad: "Tahsilat", deger: g.length ? `${g.length} makbuz · ${tl(tahsil)}` : "yok", href: g.length ? `/yazdir/makbuz?id=${g.map((x) => x.id).join(",")}` : undefined, bos: !g.length, yeniSekme: true };
           })(),
-          ...(s.iadeler.length ? [{ ad: "İade", deger: `${s.iadeler.map((x) => belgeNoGoster(x.belgeNo, x.iadeNo)).join(", ")} · ${tl(iadeToplam)}`, href: `/yazdir/iade/${s.iadeler[s.iadeler.length - 1].id}`, yeniSekme: true }] : []),
+          ...(iadeler.length ? [{ ad: "İade", deger: `${iadeler.map((x) => belgeNoGoster(x.belgeNo, x.iadeNo)).join(", ")} · ${tl(iadeToplam)}`, href: `/yazdir/iade/${iadeler[iadeler.length - 1].id}`, yeniSekme: true }] : []),
           { ad: "Kalan", deger: tl(kalan), bos: kalan < 0.01 },
         ]}
       />
@@ -161,7 +163,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           <Kart baslik="KDV'li fiş">
             <p className="text-sm">{tarih(s.fisTarihi)}</p>
             <p className="mt-1 text-xs text-zinc-500">Fişi verildiği için fatura kesilmez.</p>
-            {yetkiVar(k, "satis.fatura") && !s.iadeler.length && s.durum === "FATURALANDI" && (
+            {yetkiVar(k, "satis.fatura") && !iadeler.length && s.durum === "FATURALANDI" && (
               <div className="mt-2"><NedenPenceresi baslik="Fiş kaydını kaldır" dugme="Fiş kaydını kaldır" aciklama="Yanlış işaretlendiyse ya da müşteri sonradan fatura istediyse kullanın. Satış yeniden Fatura kesilecekler listesine düşer. Verilmiş fişin ne yapılacağını mali müşavirinize sorun; aynı satış iki kez vergilenmesin." eylem={fisGeriAl.bind(null, s.id)} bitti="Fiş kaydı kaldırıldı; satış fatura bekliyor." /></div>
             )}
           </Kart>
@@ -169,7 +171,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         {kayitli && (
           <>
             {!yetkiVar(k, "satis.fatura") && <Kart baslik="Fatura"><p className="text-sm text-zinc-600">Muhasebeden fatura bekleniyor. Kesilince satışın sahibine haber verilir.</p></Kart>}
-            {yetkiVar(k, "satis.iptal") && !s.iadeler.length && <Kart baslik="İptal"><IptalFormu eylem={satisIptal.bind(null, s.id)} servisli={!!s.servis} /></Kart>}
+            {yetkiVar(k, "satis.iptal") && !iadeler.length && <Kart baslik="İptal"><IptalFormu eylem={satisIptal.bind(null, s.id)} servisli={!!s.servis} /></Kart>}
           </>
         )}
       </div>
@@ -215,7 +217,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           <h2 className="mb-2 mt-6 text-sm font-semibold">İadeler · {tl(iadeToplam)}</h2>
           <Tablo basliklar={["No", "Tarih", "Kalemler", "Neden", "Tutar", "Geri ödeme", "Kaydeden", ""]}>
             {s.iadeler.map((x) => (
-              <tr key={x.id}>
+              <tr key={x.id} className={x.iptalZamani ? "text-zinc-400 line-through" : ""}>
                 <Hucre>{belgeNoGoster(x.belgeNo, x.iadeNo)}</Hucre>
                 <Hucre>{tarih(x.tarih)}</Hucre>
                 <Hucre className="max-w-64 truncate">{x.kalemler.map((y) => `${y.satisKalemi.aciklama}${Number(y.miktar) !== 1 ? ` x${Number(y.miktar).toLocaleString("tr-TR")}` : ""}`).join(", ")}</Hucre>
@@ -223,7 +225,15 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
                 <Hucre>{tl(x.tutar)}</Hucre>
                 <Hucre>{x.geriOdemeler.length ? x.geriOdemeler.map((g) => `${g.tanim.ad} ${tl(g.tutar)}`).join(", ") : "-"}</Hucre>
                 <Hucre>{x.kaydeden}</Hucre>
-                <Hucre><Link href={`/yazdir/iade/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Belge</Link>{giderPusulasiOlur(s.cari, x) && <Link href={`/yazdir/gider-pusulasi/${x.id}`} target="_blank" className="ml-3 text-xs text-zinc-600 hover:underline">Gider pusulası{x.giderPusulasiNo ? ` ${x.giderPusulasiNo}` : ""}</Link>}</Hucre>
+                <Hucre>
+                  {x.iptalZamani ? <span className="text-xs">İptal: {x.iptalNedeni}</span> : (
+                    <span className="flex gap-3">
+                      <Link href={`/yazdir/iade/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Belge</Link>
+                      {giderPusulasiOlur(s.cari, x) && <Link href={`/yazdir/gider-pusulasi/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Gider pusulası{x.giderPusulasiNo ? ` ${x.giderPusulasiNo}` : ""}</Link>}
+                      {yetkiVar(k, "satis.iadeIptal") && !x.faturaNo && <NedenPenceresi baslik="İadeyi iptal et" aciklama={`Yanlış girilen iade için. Geri alınan mal stoktan çıkar, araç yeniden satılmış olur; müşterinin hesabı ve geri ödeme iadeden önceki haline döner. Kayıt silinmez.${x.giderPusulasiNo ? ` ${x.giderPusulasiNo} numaralı gider pusulasının iki nüshasına da "iptal" yazıp saklayın.` : ""}`} eylem={iadeIptal.bind(null, x.id)} bitti="İade iptal edildi." />}
+                    </span>
+                  )}
+                </Hucre>
               </tr>
             ))}
           </Tablo>
