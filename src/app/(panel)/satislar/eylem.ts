@@ -11,6 +11,7 @@ import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
 import { fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, GONDERIM_SURUYOR, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
+import { anahtar } from "@/lib/normalize";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { servisTeslimiGeriAl } from "@/lib/servis";
 import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
@@ -129,14 +130,14 @@ type Kayit = {
   musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null; fisli: boolean;
 };
 
-/** Seçilen müşteri, yoksa kimlik no, o da yoksa telefonla bulunan müşteri; bulunamazsa yeni kart. Dolu bilgilerin üzerine yazılmaz, yalnız boşlar tamamlanır. */
+/** Seçilen müşteri, yoksa kimlik no, o da yoksa telefonu ve adı tutan müşteri; bulunamazsa yeni kart (aynı telefonu aileden biri de kullanabilir). Dolu bilgilerin üzerine yazılmaz, yalnız boşlar tamamlanır. */
 async function satisCarisi(tx: Prisma.TransactionClient, { veri: m }: SatisMusterisi, cariId: number | null): Promise<number> {
   if (!m) return ((await tx.cari.findFirst({ where: { unvan: PERAKENDE, tckn: null, vkn: null } })) ?? (await tx.cari.create({ data: { unvan: PERAKENDE } }))).id;
   const kimlikli = m.tckn ? await tx.cari.findFirst({ where: { tckn: m.tckn } }) : m.vkn ? await tx.cari.findFirst({ where: { vkn: m.vkn } }) : null;
   if (cariId && kimlikli && kimlikli.id !== cariId) throw new SatisHatasi(`Yazılan TCKN / VKN başka bir müşteriye kayıtlı: ${kimlikli.unvan}. Müşteriyi yeniden seçin.`);
   const c = cariId
     ? await tx.cari.findUniqueOrThrow({ where: { id: cariId } })
-    : kimlikli ?? (!m.tckn && !m.vkn && m.telefon ? await tx.cari.findFirst({ where: { telefon: m.telefon }, orderBy: { id: "asc" } }) : null);
+    : kimlikli ?? (!m.tckn && !m.vkn && m.telefon ? (await tx.cari.findMany({ where: { telefon: m.telefon }, orderBy: { id: "asc" } })).find((x) => anahtar(x.unvan) === anahtar(m.unvan)) ?? null : null);
   if (!c) return (await tx.cari.create({ data: m })).id;
   const bos = Object.fromEntries(Object.entries(m).filter(([a, d]) => d !== null && d !== false && ((c as Record<string, unknown>)[a] === null || (c as Record<string, unknown>)[a] === false)));
   if (bos.vkn && !c.tckn) bos.tip = "KURUMSAL";
@@ -239,7 +240,10 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     await satisStoguGeriAl(tx, id, k.adSoyad);
     // alınan ödemeler müşteriye döner: hesap hareketleri iptal edilir
     const tahsilatlar = await tx.tahsilat.findMany({ where: { satisId: id }, select: { id: true } });
-    await tahsilatHareketleriniIptalEt(tx, tahsilatlar.map((x) => x.id), k.adSoyad, `Satış ${s.belgeNo ?? s.formNo} iptali: ${neden}`);
+    const iptalNedeni = `Satış ${s.belgeNo ?? s.formNo} iptali: ${neden}`;
+    await tahsilatHareketleriniIptalEt(tx, tahsilatlar.map((x) => x.id), k.adSoyad, iptalNedeni);
+    // tahsilatın kendisi de kapanır: senet ve çek portföyde, vade listesinde kalmaz
+    await tx.tahsilat.updateMany({ where: { satisId: id, iptalZamani: null }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni } });
     // cari hareketleri silinmez; ters kayıtla kapatılır
     const hareketler = await tx.cariHareket.findMany({ where: { satisId: id } });
     const borc = hareketler.reduce((t, h) => t + Number(h.borc), 0);
@@ -255,6 +259,8 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   revalidatePath("/servis", "layout");
   revalidatePath(`/satislar/${id}`);
   revalidatePath("/stok");
+  revalidatePath("/tahsilat");
+  revalidatePath("/finans", "layout");
   revalidatePath("/akis", "layout");
   return undefined;
 }
@@ -268,6 +274,8 @@ export async function faturaIsle(id: number, _: SatisDurum, form: FormData): Pro
   if (s.durum !== "KAYITLI") return { genel: "Bu satış faturalanamaz." };
   const engel = await db.$transaction(async (tx): Promise<string | null> => {
     if ((await satisKilitle(tx, id)).gonderimSuruyor) return GONDERIM_SURUYOR;
+    const ayni = await tx.satis.findFirst({ where: { faturaNo, firmaId: s.firmaId, id: { not: id } }, select: { belgeNo: true, formNo: true } });
+    if (ayni) return `${faturaNo} numaralı fatura ${ayni.belgeNo ?? ayni.formNo} numaralı satışa işlenmiş. Numarayı kontrol edin.`;
     if (!(await satisFaturalandi(tx, id, { no: faturaNo, tarih: gun(bugunTr()), kesenId: k.id }))) return "Bu satış faturalanamaz.";
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FATURA", tablo: "Satis", kayitId: String(id), detay: { faturaNo } } });
     return null;

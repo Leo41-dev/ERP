@@ -4,7 +4,7 @@ import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
-import { satisKalani } from "@/lib/satis/iade";
+import { alinanOdemeler, satisKalani } from "@/lib/satis/iade";
 import { iadeKaydet } from "./eylem";
 import { IadeFormu } from "./IadeFormu";
 import { odemeHesapSecenekleri } from "@/lib/finans";
@@ -21,7 +21,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
   if (!(s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"))) redirect(`/satislar/${id}`);
-  const tahsil = s.tahsilatlar.filter((t) => !t.iptalZamani).reduce((a, t) => a + Number(t.tutar), 0);
+  const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar);
   const geri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const iade = s.iadeler.reduce((a, i) => a + Number(i.tutar), 0);
   return (
@@ -31,7 +31,10 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
       <CariOzet cariId={s.cariId} satisId={s.id} />
       <IadeFormu hesaplar={await odemeHesapSecenekleri()}
         eylem={iadeKaydet.bind(null, s.id)}
-        alinan={Math.round((tahsil - geri) * 100) / 100}
+        alinan={Math.round((eldeki - geri) * 100) / 100}
+        bekleyen={bekleyen}
+        genelToplam={Number(s.genelToplam)}
+        kesinti={Number(s.kesintiToplam)}
         acik={satisKalani({ genelToplam: Number(s.genelToplam), iade, tahsil, geriOdeme: geri, kesinti: Number(s.kesintiToplam) })}
         tescilli={s.kalemler.some((x) => x.arac && (x.arac.tescilDurum !== "TESCILSIZ" || x.arac.plaka))}
         kalemler={s.kalemler.map((x) => {

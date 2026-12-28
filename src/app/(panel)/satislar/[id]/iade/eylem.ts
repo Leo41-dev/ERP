@@ -7,7 +7,8 @@ import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
-import { iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
+import { alinanOdemeler, iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
+import { KALEM_VERGI, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
 import { servisKalemEsleri } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
@@ -23,7 +24,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   const k = await yetkiIste("satis.iade");
   const s = await db.satis.findUnique({
     where: { id: satisId },
-    include: { kalemler: { orderBy: { id: "asc" }, include: { iadeler: true, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
+    include: { kalemler: { orderBy: { id: "asc" }, include: { iadeler: true, vergiler: KALEM_VERGI, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
   });
   if (!s) return { genel: "Satış bulunamadı." };
   if (kendiDisi(k, s.saticiId)) return { genel: "Bu satış üzerinde yetkiniz yok." };
@@ -47,13 +48,15 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     else tutar = para(t);
   }
   const geriOdemeler = odemeSatirlari(form, h, await odemeYontemleri());
-  const tahsil = s.tahsilatlar.filter((t) => !t.iptalZamani).reduce((a, t) => a + Number(t.tutar), 0);
+  const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar);
   const oncekiGeri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const geriToplam = para(geriOdemeler.reduce((a, g) => a + g.tutar, 0));
-  if (geriToplam - (tahsil - oncekiGeri) > 0.005) h.odemeler = `Geri ödeme, müşteriden alınan tutarı (${para(tahsil - oncekiGeri).toLocaleString("tr-TR")} ₺) aşamaz.`;
+  if (geriToplam - (eldeki - oncekiGeri) > 0.005) h.odemeler = `Geri ödeme, müşteriden alınan tutarı (${para(eldeki - oncekiGeri).toLocaleString("tr-TR")} ₺) aşamaz.${bekleyen ? " Tahsil edilmemiş senet ve çek alınan paraya girmez." : ""}`;
   if (Object.keys(h).length || "hata" in kalem) return { hatalar: h };
 
-  const oran = tutar / Number(s.genelToplam);
+  // vergiler iade edilen kalemlerden hesaplanır; elle düşürülen tutar kalemlere oranla dağılır
+  const oran = kalem.toplam ? tutar / kalem.toplam : 0;
+  const vergiler = kalem.satirlar.map((x) => kalemVergisi(s.kalemler.find((y) => y.id === x.satisKalemiId)!, x.tutar * oran, x.miktar));
   const faturaNo = String(form.get("faturaNo") ?? "").trim().toUpperCase() || null;
   const ikinciEl = form.get("ikinciEl") === "on";
   const aracIdler = s.kalemler.filter((x) => x.aracId && (secim[x.id] ?? 0) > 0).map((x) => x.aracId!);
@@ -66,8 +69,8 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
       data: { belgeNo: await belgeNoAl(tx, "IADE"),
         satisId,
         tutar: dec(tutar),
-        otvToplam: dec(para(Number(s.otvToplam ?? 0) * oran)),
-        kdvToplam: dec(para(Number(s.kdvToplam ?? 0) * oran)),
+        otvToplam: dec(para(vergiler.reduce((a, x) => a + x.otv, 0))),
+        kdvToplam: dec(para(vergiler.reduce((a, x) => a + x.kdv, 0))),
         neden,
         faturaNo,
         kaydeden: k.adSoyad,

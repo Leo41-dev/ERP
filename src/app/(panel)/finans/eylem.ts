@@ -2,9 +2,10 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type HesapTur, type ParaBirimi } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { tl } from "@/lib/bicim";
+import { paraYaz } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { PORTFOY } from "@/lib/finans";
@@ -27,13 +28,16 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
   const tur = TURLER.find((x) => x === metin(f, "tur"));
   const paraBirimi = PARALAR.find((x) => x === metin(f, "paraBirimi")) ?? "TRY";
   const acilis = metin(f, "acilisBakiye") ? sayi(f.get("acilisBakiye")) : 0;
-  const acilisTarihi = gun(metin(f, "acilisTarihi")) ?? new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+  const acilisTarihi = gun(metin(f, "acilisTarihi")) ?? new Date(bugunTr() + "T00:00:00Z");
   const iban = metin(f, "iban").replace(/\s/g, "").toUpperCase();
   const firmaId = Number(f.get("firmaId")) || null;
   if (!ad) h.ad = "Hesap adı yazılmalı.";
   if (!tur) h.tur = "Hesap türü seçilmeli.";
   if (acilis === null) h.acilisBakiye = "Açılış bakiyesi geçersiz.";
   if (iban && !/^TR\d{24}$/.test(iban) && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) h.iban = "IBAN geçersiz (TR ile başlayan 26 karakter).";
+  if (id && (await db.finansHesabi.findUnique({ where: { id }, select: { paraBirimi: true } }))?.paraBirimi !== paraBirimi && (await db.hesapHareketi.count({ where: { hesapId: id } }))) {
+    return { genel: "Hareketi olan hesabın para birimi değiştirilemez; yeni hesap açın." };
+  }
   if (Object.keys(h).length) return { hatalar: h };
   const data = {
     ad, tur: tur!, paraBirimi, firmaId,
@@ -76,7 +80,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   if (!["GIRIS", "CIKIS", "VIRMAN"].includes(tur)) h.tur = "İşlem türü seçilmeli.";
   if (!tutar || tutar <= 0) h.tutar = "Tutar sıfırdan büyük olmalı.";
   if (!tarih) h.tarih = "Tarih geçersiz.";
-  else if (tarih.getTime() > Date.now() + 86_400_000) h.tarih = "İleri tarihli hareket girilemez.";
+  else if (tarih.getTime() > Date.parse(bugunTr())) h.tarih = "İleri tarihli hareket girilemez.";
   const hesap = await db.finansHesabi.findFirst({ where: { id: hesapId, aktif: true } });
   if (!hesap) h.hesapId = "Hesap seçilmeli.";
   if (tur === "VIRMAN") {
@@ -88,9 +92,10 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   if (tanimId && !(await db.odemeTanimi.findFirst({ where: { id: tanimId, aktif: true, tur: { notIn: PORTFOY } } }))) h.tanimId = "Bu ödeme yöntemi kullanılamıyor, yeniden seçin.";
   const cari = cariId ? await db.cari.findUnique({ where: { id: cariId }, select: { id: true, unvan: true } }) : null;
   if (cariId && !cari) h.cariId = "Cari bulunamadı.";
+  else if (cari && hesap && hesap.paraBirimi !== "TRY") h.hesapId = "Cari hesap TL tutuluyor; cariye ödeme ve cariden giriş için TL hesap seçin.";
   if (Object.keys(h).length) return { hatalar: h };
 
-  const t = tarih!.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10) ? new Date() : new Date(tarih!.getTime() + 12 * 3_600_000);
+  const t = tarih!.toISOString().slice(0, 10) === bugunTr() ? new Date() : new Date(tarih!.getTime() + 12 * 3_600_000);
   const hareketId = await db.$transaction(async (tx) => {
     let hareketId: number | null = null;
     if (tur === "VIRMAN") {
@@ -113,7 +118,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   revalidatePath("/finans", "layout");
   if (cari) revalidatePath(`/musteriler/${cari.id}`);
   return tamamla(f, `/finans/${hesapId}?kayit=1`, {
-    mesaj: `${tur === "VIRMAN" ? "Virman" : cari ? cari.unvan : tur === "GIRIS" ? "Giriş" : "Çıkış"}: ${tl(tutar)} kaydedildi.`,
+    mesaj: `${tur === "VIRMAN" ? "Virman" : cari ? cari.unvan : tur === "GIRIS" ? "Giriş" : "Çıkış"}: ${paraYaz(tutar, hesap!.paraBirimi)} kaydedildi.`,
     baglantilar: cari && tur === "CIKIS" ? [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?id=${hareketId}`, yeniSekme: true }] : [{ ad: "Hesap dökümü", href: `/finans/${hesapId}` }],
   });
 }
@@ -130,14 +135,18 @@ export async function hareketIptal(id: number, neden: string): Promise<{ hata?: 
   if (!x || x.iptalZamani) return { hata: "Hareket bulunamadı ya da zaten iptal edilmiş." };
   if (x.kaynak === "TAHSILAT" || x.kaynak === "GERI_ODEME") return { hata: "Bu hareket tahsilattan ya da iade ödemesinden geliyor; o kayıttan iptal edin." };
   const veri = { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden };
-  await db.$transaction(async (tx) => {
-    await tx.hesapHareketi.updateMany({ where: x.virmanNo ? { virmanNo: x.virmanNo, iptalZamani: null } : { id, iptalZamani: null }, data: veri });
+  const iptal = await db.$transaction(async (tx) => {
+    const g = await tx.hesapHareketi.updateMany({ where: x.virmanNo ? { virmanNo: x.virmanNo, iptalZamani: null } : { id, iptalZamani: null }, data: veri });
+    if (!g.count) return false; // aynı anda iptal edilmiş; cariye ikinci ters kayıt atılmaz
     if (x.cariHareket) {
       const c = x.cariHareket;
       await tx.cariHareket.create({ data: { cariId: c.cariId, tarih: new Date(), borc: c.alacak, alacak: c.borc, aciklama: `İptal (${x.hesap.ad}): ${neden}` } });
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "HesapHareketi", kayitId: String(id), detay: { neden } } });
+    return true;
   });
+  if (!iptal) return { hata: "Hareket bulunamadı ya da zaten iptal edilmiş." };
   revalidatePath("/finans", "layout");
+  if (x.cariHareket) revalidatePath(`/musteriler/${x.cariHareket.cariId}`);
   return {};
 }

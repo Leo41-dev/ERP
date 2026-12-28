@@ -3,6 +3,7 @@ import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/compon
 import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { SenetTahsilButonu, TahsilatIptalButonu } from "./Islemler";
@@ -14,7 +15,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
   const yonet = yetkiVar(k, "tahsilat.yonet");
   const bakiye = cariBakiyeGorur(k);
   const kendi = yalnizKendi(k);
-  const bugun = new Date(new Date().toISOString().slice(0, 10));
+  const bugun = new Date(bugunTr());
   const [portfoy, acik, borclu, son] = await Promise.all([
     db.tahsilat.findMany({
       // portföyün tamamı yalnız yetkiliye; diğerleri kendi aldıkları senet ve çekleri görür

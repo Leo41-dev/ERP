@@ -3,7 +3,7 @@ import { AcilirPencere } from "@/components/Pencere";
 import { Etiket, Girdi, Hucre, Kart, Tablo } from "@/components/ui";
 import { ODEME_AD } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { HESAP_TUR_AD, PORTFOY } from "@/lib/finans";
+import { HESAP_TUR_AD, ODEME_HESABI, PORTFOY } from "@/lib/finans";
 import { aktiflikDegistir, finansKategoriEkle, odemeTanimiKaydet } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { Liste } from "../ortak";
@@ -15,7 +15,7 @@ export const metadata = { title: "Ayarlar · Finans" };
 export default async function FinansAyarlari() {
   await yetkiIste("ayarlar");
   const [hesaplar, yontemler, kategoriler] = await Promise.all([
-    db.finansHesabi.findMany({ where: { aktif: true }, orderBy: [{ tur: "asc" }, { ad: "asc" }] }),
+    db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }] }),
     db.odemeTanimi.findMany({ orderBy: [{ aktif: "desc" }, { sira: "asc" }, { id: "asc" }], include: { hesap: { select: { id: true, ad: true, aktif: true } }, _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true } } } }),
     db.finansKategori.findMany({ orderBy: { ad: "asc" } }),
   ]);

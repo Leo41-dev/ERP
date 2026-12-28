@@ -4,6 +4,7 @@ import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
 import { acikSatislar } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { yetkiIste } from "@/lib/oturum";
 import { yalnizKendi } from "@/lib/yetki";
 import { CariDegistir } from "./CariDegistir";
@@ -59,7 +60,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
             key={`${cari.id}-${satisId ?? ""}`}
             cariId={cari.id}
             secili={satisId}
-            bugun={new Date().toISOString().slice(0, 10)}
+            bugun={bugunTr()}
             satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, kalan: s.kalan, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
           />
         </div>

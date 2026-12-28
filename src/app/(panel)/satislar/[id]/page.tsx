@@ -66,7 +66,8 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const tahsil = s.tahsilatlar.filter((x) => !x.iptalZamani).reduce((t, x) => t + Number(x.tutar), 0);
   const iadeToplam = s.iadeler.reduce((t, x) => t + Number(x.tutar), 0);
   const geriOdeme = s.iadeler.reduce((t, x) => t + x.geriOdemeler.reduce((a, g) => a + Number(g.tutar), 0), 0);
-  const kalan = satisKalani({ genelToplam: Number(s.genelToplam), iade: iadeToplam, tahsil, geriOdeme, kesinti: Number(s.kesintiToplam) });
+  // iptal edilen satıştan alacak kalmaz
+  const kalan = s.durum === "IPTAL" ? 0 : satisKalani({ genelToplam: Number(s.genelToplam), iade: iadeToplam, tahsil, geriOdeme, kesinti: Number(s.kesintiToplam) });
   const iadeAlinir = yetkiVar(k, "satis.iade") && (s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"));
   const sonIade = s.iadeler.find((x) => x.id === yeniIade);
   // kâr, raporlardaki gibi: araçta KDV dahil tutar − aracın maliyetleri, stok kartında vergisiz tutar − stok maliyeti; maliyeti bilinmeyen satır sayılmaz

@@ -93,7 +93,7 @@ export function UrunSecici({
         className={`w-full rounded-md border px-3 py-2 text-sm uppercase focus:outline-none ${secili ? "border-blue-300 bg-blue-50/50 focus:border-blue-500" : "border-zinc-300 bg-white focus:border-zinc-500"}`}
       />
       {acik && liste.length > 0 && (
-        <ul className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-auto rounded-md border border-zinc-200 bg-white py-1 text-sm shadow-lg">
+        <ul className="absolute left-0 right-0 z-20 mt-1 max-h-72 min-w-[min(26rem,85vw)] overflow-auto rounded-md border border-zinc-200 bg-white py-1 text-sm shadow-lg">
           {liste.map((u, i) => (
             <li key={`${u.tur}-${u.id}`}>
               <button

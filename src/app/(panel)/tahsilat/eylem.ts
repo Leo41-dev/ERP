@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { yetkiIste } from "@/lib/oturum";
@@ -31,8 +32,8 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   const satis = satisId ? await db.satis.findFirst({ where: { id: satisId, cariId, ...yalnizKendi(k) } }) : null;
   if (satisId && (!satis || satis.durum === "IPTAL")) return { genel: "Seçilen satış bu müşteriye ait değil ya da iptal edilmiş." };
   // geçmiş tarihli tahsilat girilebilir, ileri tarihli girilemez
-  const tarih = /^\d{4}-\d{2}-\d{2}$/.test(tarihHam) && tarihHam !== new Date().toISOString().slice(0, 10) ? new Date(`${tarihHam}T12:00:00Z`) : new Date();
-  if (tarih.getTime() > Date.now() + 86_400_000) return { genel: "İleri tarihli tahsilat girilemez; senet ve çek için vade kullanın." };
+  const tarih = /^\d{4}-\d{2}-\d{2}$/.test(tarihHam) && tarihHam !== bugunTr() ? new Date(`${tarihHam}T12:00:00Z`) : new Date();
+  if (tarihHam > bugunTr()) return { genel: "İleri tarihli tahsilat girilemez; senet ve çek için vade kullanın." };
 
   const idler = await db.$transaction(async (tx) => {
     const idler: number[] = [];

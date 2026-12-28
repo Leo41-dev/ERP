@@ -3,6 +3,7 @@ import { Prisma, type KategoriTur, type OdemeYontem, type Rol } from "@prisma/cl
 import { revalidatePath } from "next/cache";
 import { BELGE_AYARLARI, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
+import { ODEME_HESABI } from "@/lib/finans";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
@@ -362,7 +363,7 @@ export async function odemeTanimiKaydet(id: number | null, _: AyarDurum, f: Form
   if (!ad) return { hata: "Yöntemin adı yazılmalı." };
   if (!tur) return { hata: "Tür seçilmeli." };
   if (!Number.isInteger(sira) || sira < 1 || sira > 9999) return { hata: "Sıra 1 veya büyük bir tam sayı olmalı." };
-  if (hesapId && hesapId !== once?.hesapId && !(await db.finansHesabi.findFirst({ where: { id: hesapId, aktif: true } }))) return { hata: "Seçilen hesap kullanılamıyor." };
+  if (hesapId && hesapId !== once?.hesapId && !(await db.finansHesabi.findFirst({ where: { id: hesapId, ...ODEME_HESABI } }))) return { hata: "Seçilen hesap kullanılamıyor." };
   if (await db.odemeTanimi.findFirst({ where: { ad: { equals: ad, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } })) return { hata: "Bu adla bir ödeme yöntemi var." };
   if (!aktif && !(await db.odemeTanimi.count({ where: { aktif: true, NOT: { id: id! } } }))) return { hata: "En az bir ödeme yöntemi aktif kalmalı." };
   const data = { ad, tur, hesapId, sira, aktif };

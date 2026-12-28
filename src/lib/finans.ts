@@ -19,22 +19,25 @@ export const PORTFOY: OdemeYontem[] = ["SENET", "CEK"];
 /** Ödeme ekranlarında seçilebilen yöntemler, ayarlardaki sırayla */
 export const odemeYontemleri = () => db.odemeTanimi.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true, tur: true, hesapId: true } });
 
-/** Ödeme formları için aktif yöntemler ve hesaplar */
+/** Ödeme alınan / yapılan hesap: cari hesap TL tutulduğundan yalnız TL hesaplar */
+export const ODEME_HESABI = { aktif: true, paraBirimi: "TRY" } as const;
+
+/** Ödeme formları için aktif yöntemler ve TL hesaplar */
 export async function odemeHesapSecenekleri() {
   const [hesaplar, yontemler] = await Promise.all([
-    db.finansHesabi.findMany({ where: { aktif: true }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
+    db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
     odemeYontemleri(),
   ]);
-  // varsayılanı pasif hesap olan yöntem hesapsız gelir
+  // varsayılanı pasif ya da dövizli hesap olan yöntem hesapsız gelir
   return { hesaplar, yontemler: yontemler.map((y) => ({ ...y, hesapId: hesaplar.some((x) => x.id === y.hesapId) ? y.hesapId : null })) };
 }
 export type OdemeHesaplari = Awaited<ReturnType<typeof odemeHesapSecenekleri>>;
 
-/** Seçilen hesap aktifse o, değilse yöntemin varsayılanı; senet/çek portföyde bekler (null) */
+/** Seçilen hesap aktif bir TL hesabıysa o, değilse yöntemin varsayılanı; senet/çek portföyde bekler (null) */
 export async function odemeHesabi(tx: Tx, o: { yontem: OdemeYontem; tanimId: number }, secilen: number | null | undefined, portfoyDahil = false) {
   if (PORTFOY.includes(o.yontem) && !portfoyDahil) return null;
-  if (secilen && (await tx.finansHesabi.findFirst({ where: { id: secilen, aktif: true }, select: { id: true } }))) return secilen;
-  return (await tx.finansHesabi.findFirst({ where: { aktif: true, odemeler: { some: { id: o.tanimId } } }, select: { id: true } }))?.id ?? null;
+  if (secilen && (await tx.finansHesabi.findFirst({ where: { id: secilen, ...ODEME_HESABI }, select: { id: true } }))) return secilen;
+  return (await tx.finansHesabi.findFirst({ where: { ...ODEME_HESABI, odemeler: { some: { id: o.tanimId } } }, select: { id: true } }))?.id ?? null;
 }
 
 /** Tahsilatın hesaba girişi (hesap yoksa yazılmaz; sonradan hesap ekranından bağlanabilir) */

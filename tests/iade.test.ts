@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iadeKalemleri, satisKalani } from "../src/lib/satis/iade";
+import { alinanOdemeler, geriOdemeOnerisi, iadeKalemleri, satisKalani } from "../src/lib/satis/iade";
 
 const kalemler = [
   { id: 1, miktar: 2, tutar: 7000, iadeEdilen: 0 },
@@ -33,5 +33,21 @@ describe("satisKalani", () => {
   });
   it("geri ödeme yapılmadıysa müşteriye borç eksi görünür", () => {
     expect(satisKalani({ genelToplam: 100, iade: 40, tahsil: 100, geriOdeme: 0 })).toBe(-40);
+  });
+});
+
+describe("geri ödeme önerisi", () => {
+  const odeme = (yontem: string, tutar: number, ek: { tahsilTarihi?: Date; iptalZamani?: Date } = {}) => ({ yontem, tutar, tahsilTarihi: null, iptalZamani: null, ...ek });
+  it("tahsil edilmemiş senet ve çeki eldeki paradan ayırır, iptalleri saymaz", () => {
+    const r = alinanOdemeler([odeme("NAKIT", 200), odeme("SENET", 100), odeme("CEK", 50, { tahsilTarihi: new Date() }), odeme("CEK", 70, { iptalZamani: new Date() })]);
+    expect(r).toEqual({ eldeki: 250, bekleyen: 100, toplam: 350 });
+  });
+  it("tamamı ödenmiş satışta iade tutarı kadar önerir", () => {
+    expect(geriOdemeOnerisi({ cariIade: 3500, acik: 0, eldeki: 8500, bekleyen: 0 })).toBe(3500);
+  });
+  it("kalan borç ve bekleyen senet önce düşer", () => {
+    expect(geriOdemeOnerisi({ cariIade: 300, acik: 20, eldeki: 180, bekleyen: 100 })).toBe(180);
+    expect(geriOdemeOnerisi({ cariIade: 250, acik: 20, eldeki: 180, bekleyen: 100 })).toBe(130);
+    expect(geriOdemeOnerisi({ cariIade: 50, acik: 20, eldeki: 180, bekleyen: 100 })).toBe(0);
   });
 });
