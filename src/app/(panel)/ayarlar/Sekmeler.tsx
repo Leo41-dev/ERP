@@ -13,6 +13,7 @@ export const AYAR_BOLUMLERI = [
   { href: "/ayarlar/belgeler", ad: "Belge serileri", yollar: ["/ayarlar/belgeler"] },
   { href: "/ayarlar/efatura", ad: "E-fatura", yollar: ["/ayarlar/efatura"] },
   { href: "/ayarlar/servis", ad: "Teknik servis", yollar: ["/ayarlar/servis"] },
+  { href: "/ayarlar/sms", ad: "SMS", yollar: ["/ayarlar/sms"] },
   { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", yollar: ["/ayarlar/kullanicilar"] },
 ];
 

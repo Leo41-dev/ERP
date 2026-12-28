@@ -87,6 +87,18 @@ function yarimlariTemizle(klasor, vt) {
 
 const geriAdi = (vt, t = new Date()) => `${String(vt).replace(/_geri_\d{8}_\d{6}$/, "").slice(0, 40)}_geri_${damga(t).slice(0, 10).replace(/-/g, "")}_${iki(t.getHours())}${iki(t.getMinutes())}${iki(t.getSeconds())}`;
 
+/** Yedek alındığında sırada olan SMS'ler sonradan gitmiştir; geri yüklenince müşteriye ikinci kez gitmesin */
+async function smsSirasiniBosalt(db) {
+  const c = new Client({ host: db.sunucu, port: Number(db.port), user: db.kullanici, password: db.sifre, database: db.veritabani, connectionTimeoutMillis: 5000 });
+  await c.connect();
+  try {
+    if (!(await c.query(`SELECT to_regclass('"SmsMesaji"') IS NOT NULL AS var`)).rows[0].var) return;
+    await c.query(`UPDATE "SmsMesaji" SET "durum" = 'IPTAL', "aciklama" = 'Yedekten geri yüklendi, gönderilmedi.' WHERE "durum" IN ('BEKLIYOR', 'GONDERILIYOR')`);
+  } finally {
+    await c.end();
+  }
+}
+
 /** Yedeği yeni bir veritabanına açar, adını döner. Olmazsa yalnızca o yeni veritabanı kaldırılır */
 async function geriYukle(db, dosya) {
   await dogrula(dosya);
@@ -100,6 +112,7 @@ async function geriYukle(db, dosya) {
     await c.query(`CREATE DATABASE ${adi} TEMPLATE template0`);
     try {
       await calistir(aracBul("pg_restore"), [...baglanti(db), "--no-owner", "--no-privileges", "--exit-on-error", "-d", yeni, dosya], db);
+      await smsSirasiniBosalt({ ...db, veritabani: yeni });
     } catch (e) {
       await c.query(`DROP DATABASE ${adi}`).catch(() => {});
       throw e;

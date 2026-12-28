@@ -1264,6 +1264,7 @@ model ServisKaydi {
   kalemler           ServisKalemi[]
   gecmis             ServisGecmisi[]
   stokHareketleri    StokHareketi[]
+  smsler             SmsMesaji[]
 
   @@index([durum])
   @@index([cariId])
@@ -1558,4 +1559,56 @@ model TopluYukleme {
   urunler      Urun[]
   cariler      Cari[]
   hareketler   StokHareketi[]
+}
+
+enum SmsOlay {
+  KABUL
+  ONAY
+  HAZIR
+  TESLIM
+  DIGER // taslaktan ya da serbest yazılıp elle gönderilen
+}
+
+enum SmsDurum {
+  BEKLIYOR // sırada; internet yoksa da burada bekler
+  GONDERILIYOR
+  GONDERILDI
+  HATA // gitmediği kesin
+  BELIRSIZ // firmadan yanıt alınamadı: gitmiş olabilir, kendiliğinden yeniden denenmez
+  IPTAL // gönderilmeden vazgeçildi ya da servis durumu değişti
+}
+
+/// Servis müşterisine giden işlem bilgilendirme SMS'i. Kuyruk da budur: src/lib/sms/kuyruk.ts
+model SmsMesaji {
+  id           Int         @id @default(autoincrement())
+  servisId     Int
+  servis       ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  olay         SmsOlay
+  taslak       String? // elle gönderimde seçilen taslağın o günkü adı
+  telefon      String // 5xxxxxxxxx; geçerli cep numarası yoksa boş
+  metin        String
+  tutar        String? // metindeki tutar; ücret yetkisi olmayana gizlenir
+  durum        SmsDurum    @default(BEKLIYOR)
+  aciklama     String? // hata ya da vazgeçme nedeni
+  elle         Boolean     @default(false)
+  isteyen      String
+  saglayici    String?
+  disNo        String? // SMS firmasının verdiği gönderim numarası
+  denemeSayisi Int         @default(0)
+  siradaki     DateTime    @default(now()) // bundan önce gönderilmez
+  sonZaman     DateTime // bundan sonra gönderilmez
+  gonderim     DateTime?
+  olusturma    DateTime    @default(now())
+  guncelleme   DateTime    @updatedAt
+
+  @@index([servisId])
+  @@index([durum, siradaki])
+}
+
+/// Servis kaydından elle gönderilen hazır SMS metinleri (Ayarlar → SMS)
+model SmsTaslagi {
+  id         Int      @id @default(autoincrement())
+  ad         String   @unique
+  metin      String
+  guncelleme DateTime @updatedAt
 }

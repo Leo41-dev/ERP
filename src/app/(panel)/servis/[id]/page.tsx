@@ -11,8 +11,11 @@ import { odemeHesapSecenekleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
+import { smsAyarlari } from "@/lib/sms/ayar";
+import { servisAlanlari } from "@/lib/sms/kuyruk";
 import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, durumMesaji, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
+import { SmsKarti } from "./SmsKarti";
 import { DurumFormu, IptalFormu, IslemFormu, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -34,13 +37,15 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           teknisyen: { select: { adSoyad: true } },
           kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } } } },
           gecmis: { orderBy: { zaman: "desc" } },
+          smsler: { orderBy: { id: "desc" } },
           satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
         },
       })
     : null;
   if (!s) notFound();
-  const [ayar, teknisyenler, kdv, hesaplar, firmaAdi, oncekiler] = await Promise.all([
+  const [ayar, sms, teknisyenler, kdv, hesaplar, firmaAdi, oncekiler] = await Promise.all([
     servisAyarlari(),
+    smsAyarlari(),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
     kdvOranlari(db),
     odemeHesapSecenekleri(),
@@ -50,6 +55,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
       orderBy: { kabulTarihi: "desc" }, take: 10, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, sikayet: true, durum: true },
     }),
   ]);
+  const [taslaklar, smsVeri] = await Promise.all([db.smsTaslagi.findMany({ orderBy: { ad: "asc" }, select: { id: true, ad: true, metin: true } }), servisAlanlari(db, s.id, "DIGER", sms)]);
   const acik = gecilebilir(s.durum).length > 0;
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
@@ -150,6 +156,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           </Kart>
         )}
       </div>
+
+      <SmsKarti servisId={s.id} durum={s.durum} cari={s.cari} smsler={s.smsler} ayar={sms} ucret={ucret} taslaklar={taslaklar} veri={smsVeri} />
 
       <Kart baslik="Parça ve işçilik" className="mt-4">
         <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>
