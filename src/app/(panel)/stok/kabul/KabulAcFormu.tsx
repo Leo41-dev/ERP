@@ -1,4 +1,5 @@
 "use client";
+import { DosyaSec } from "@/components/DosyaSec";
 import { useEffect, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
@@ -83,7 +84,7 @@ export function KabulAcFormu({ tedarikciler, bugun, efatura, siparisler, siparis
       <input type="hidden" name="faturaTarihi" value={belge.tarih} />
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_2fr]">
         <Kart baslik="E-fatura ya da e-irsaliye ile doldur (isteğe bağlı)">
-          <input type="file" accept=".xml,text/xml" aria-label="XML dosyası" onChange={(e) => e.target.files?.[0] && xmlYukle(e.target.files[0])} className="text-sm" disabled={okunuyor} />
+          <DosyaSec yazi="XML dosyası seç" accept=".xml,text/xml" onChange={(e) => e.target.files?.[0] && xmlYukle(e.target.files[0])} disabled={okunuyor} />
           {okunuyor && <span className="text-sm text-zinc-500">Okunuyor...</span>}
           <p className="mt-2 text-xs text-zinc-500">Belgedeki ürünler beklenen liste olur; saydıkça eksik ve fazla görünür. Belge yoksa listeyi boş bırakıp doğrudan sayabilirsiniz.</p>
           {belge.kaynak === "E_FATURA" && <p className="mt-2 text-sm text-blue-800">Fatura {belge.no} yüklendi. Kabul tamamlanırken tedarikçi carisine de işlenebilir.</p>}

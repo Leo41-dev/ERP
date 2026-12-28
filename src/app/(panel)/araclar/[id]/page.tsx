@@ -121,7 +121,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
           <tr key={s.id}>
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
-            <Hucre>{s.cari.unvan}</Hucre>
+            <Hucre className="max-w-64 truncate" baslik={s.cari.unvan}>{s.cari.unvan}</Hucre>
             <Hucre>{tl(tutar)}</Hucre>
             <Hucre><Etiket renk={s.durum === "IPTAL" ? "kirmizi" : "gri"}>{satisDurumAd(s)}</Etiket></Hucre>
             {maliyet && <Hucre>{tl(kar?.kar)}</Hucre>}

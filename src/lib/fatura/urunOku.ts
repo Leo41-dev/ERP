@@ -1,3 +1,4 @@
+import { tl } from "../bicim";
 import { ayristirici, liste, saticiVknBul, sayi, vergiOranlari, yazi, yy, type Dugum } from "./oku";
 import { norm } from "./esle";
 
@@ -67,7 +68,7 @@ export function faturaUrunOku(xml: string): FaturaUrunSonuc {
       tutar,
     };
   });
-  if (carpan !== 1) uyarilar.push(`Fatura altı iskonto (${altIskonto.toLocaleString("tr-TR")} ₺) satırlara dağıtıldı.`);
+  if (carpan !== 1) uyarilar.push(`Fatura altı iskonto (${tl(altIskonto)}) satırlara dağıtıldı.`);
   return {
     ok: true,
     tur: "FATURA",

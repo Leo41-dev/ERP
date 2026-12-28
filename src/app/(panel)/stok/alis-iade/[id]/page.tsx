@@ -51,7 +51,7 @@ export default async function AlisIadeDetay({ params }: { params: Promise<{ id: 
           </div>
         )}
       </Kart>
-      <Tablo basliklar={["Kod", "Ürün", "Stoktan gönderilen", "Hiç alınmayan", "Birim fiyat", "Tutar (KDV hariç)"]}>
+      <Tablo sagaYasli={["Stoktan gönderilen", "Hiç alınmayan", "Birim fiyat", "Tutar (KDV hariç)"]} basliklar={["Kod", "Ürün", "Stoktan gönderilen", "Hiç alınmayan", "Birim fiyat", "Tutar (KDV hariç)"]}>
         {x.kalemler.map((y) => (
           <tr key={y.id}>
             <Hucre><Link href={`/stok/${y.girisKalemi.urunId}`} className="font-mono hover:underline">{y.girisKalemi.urun.kod}</Link></Hucre>

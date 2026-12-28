@@ -2,7 +2,7 @@ import type { Cari } from "@prisma/client";
 import { notFound } from "next/navigation";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
+import { tarih, tarihSaat, kimlikTelefon, tl } from "@/lib/bicim";
 import { cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { para } from "@/lib/normalize";
@@ -61,7 +61,7 @@ export default async function Tediye({ searchParams }: { searchParams: Promise<{
           </tr>
           <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>TEDİYE MAKBUZU{x.iptal ? " (İPTAL)" : ""}</th></tr>
           <tr><td className={`${kenar} w-[28%] bg-zinc-50 font-semibold`}>ÖDENEN</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
-          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar} colSpan={2}>{c.tckn ?? c.vkn ?? "-"}{c.telefon ? ` · ${telefonGoster(c.telefon)}` : ""}</td></tr>
+          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar} colSpan={2}>{kimlikTelefon(c)}</td></tr>
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>ÖDEME</td><td className={kenar} colSpan={2}>{x.odeme}</td></tr>
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>AÇIKLAMA</td><td className={kenar} colSpan={2}>{x.aciklama ?? "-"}</td></tr>
           {x.evraklar.map((e, i) => (
@@ -74,7 +74,7 @@ export default async function Tediye({ searchParams }: { searchParams: Promise<{
       </table>
       <table className="mt-2 w-full border-collapse">
         <tbody>
-          <tr><th className={`${kenar} bg-zinc-200`}>ÖDEYEN</th><th className={`${kenar} bg-zinc-200`}>TESLİM ALAN</th></tr>
+          <tr><th className={`${kenar} w-1/2 bg-zinc-200`}>ÖDEYEN</th><th className={`${kenar} bg-zinc-200`}>TESLİM ALAN</th></tr>
           <tr>
             <td className={`${kenar} h-16 text-center align-bottom`}>{x.kaydeden ?? ""}</td>
             <td className={`${kenar} h-16 text-center align-bottom`}>{c.unvan}</td>

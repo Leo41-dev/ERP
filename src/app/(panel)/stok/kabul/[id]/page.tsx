@@ -144,7 +144,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
             <span>{ozet.join(" · ")}</span>
             {x.durum === "TAMAMLANDI" && etiketler && <Link href={`/stok/etiket?${etiketler}`} className="underline">Gelen adet kadar etiket bas</Link>}
           </div>
-          <Tablo basliklar={["#", "Kod", "Ürün", "Raf", ...(belgeli ? ["Beklenen"] : []), "Gelen", "Hasarlı", "Stoğa giren", "Durum", "Not"]} bos={!satirlar.length}>
+          <Tablo sagaYasli={["Beklenen", "Gelen", "Hasarlı", "Stoğa giren"]} basliklar={["#", "Kod", "Ürün", "Raf", ...(belgeli ? ["Beklenen"] : []), "Gelen", "Hasarlı", "Stoğa giren", "Durum", "Not"]} bos={!satirlar.length}>
             {satirlar.map((y) => {
               const [renk, ad] = KABUL_SATIR_AD[y.durum];
               return (

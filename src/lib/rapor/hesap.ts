@@ -1,4 +1,5 @@
 // Rapor motoru (saf): yetkiye göre sütun ayıklama, süzme, arama, sıralama, iki düzeyli gruplama ve toplamlar.
+import { tarihSaat, tl } from "../bicim";
 import { anahtar, para } from "../normalize";
 import { trKunye } from "../panoHesap";
 import { yetkiVar, type Yetkili } from "../yetki";
@@ -250,10 +251,10 @@ export const toplamli = (k: Kolon) => !!(k.top || k.oran || k.biriken);
 const sayi = (n: number, enCok: number, enAz = 0) => n.toLocaleString("tr-TR", { maximumFractionDigits: enCok, minimumFractionDigits: enAz });
 export function degerYaz(d: Deger | undefined, tur: KolonTurAdi): string {
   if (d === null || d === undefined || d === "") return "";
-  if (d instanceof Date) return tur === "zaman" ? d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }) : gunYaz(trKunye(d));
+  if (d instanceof Date) return tur === "zaman" ? tarihSaat(d) : gunYaz(trKunye(d));
   if (typeof d === "string") return d;
   switch (tur) {
-    case "tl": return `${sayi(d, 2, 2)} ₺`;
+    case "tl": return tl(d);
     case "tutar": return sayi(d, 2, 2);
     case "yuzde": return `%${sayi(d, 1)}`;
     case "gun": return `${sayi(d, 0)} gün`;

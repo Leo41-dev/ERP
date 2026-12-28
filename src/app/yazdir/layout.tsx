@@ -5,7 +5,7 @@ import { denemeMi } from "@/lib/deneme";
 export default function YazdirDuzeni({ children }: { children: ReactNode }) {
   return (
     <>
-      {denemeMi() && <p className="pointer-events-none fixed inset-x-0 top-0 z-50 text-center text-xs font-bold text-red-600">DENEME</p>}
+      {denemeMi() && <p className="pointer-events-none fixed inset-x-0 bottom-0 z-50 text-center text-xs font-bold text-red-600">DENEME</p>}
       {children}
     </>
   );

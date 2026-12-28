@@ -97,7 +97,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
             <tr key={s.id} className="hover:bg-zinc-50">
               <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.servisNo)}</Link></Hucre>
               <Hucre>{tarih(s.kabulTarihi)}</Hucre>
-              <Hucre><span className="font-medium" title={telefonGoster(s.cari.telefon)}>{s.cari.unvan}</span></Hucre>
+              <Hucre className="max-w-64 truncate" baslik={`${s.cari.unvan} ${telefonGoster(s.cari.telefon)}`}><span className="font-medium">{s.cari.unvan}</span></Hucre>
               <Hucre>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}{s.garanti && <span className="ml-2"><Etiket renk="yesil">Garanti</Etiket></span>}{(s.plaka || s.seriNo) && <span className="block font-mono text-xs text-zinc-500">{s.plaka ?? s.seriNo}</span>}</Hucre>
               <Hucre><Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket></Hucre>
               <Hucre>{s.teknisyen?.adSoyad ?? <span className="text-zinc-400">-</span>}</Hucre>

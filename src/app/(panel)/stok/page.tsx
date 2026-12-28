@@ -94,7 +94,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<Suz
       <ListeOzeti d={d} birim="ürün" toplamlar={[suzulenDeger > 0 && `Stok değeri ${tl(suzulenDeger)}`]}>
         <div className="flex gap-4"><EtiketSecim />{maliyet && yetkiVar(k, "rapor.aktar") && <a href={`/stok/csv${sorgu({ ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}</div>
       </ListeOzeti>
-      <Tablo basliklar={[" ", "Kod", "Ürün", "Grup", "Marka", "Raf", "Miktar", "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : [])]} bos={!urunler.length}>
+      <Tablo sagaYasli={["Miktar", "Satış fiyatı", "Ort. maliyet", "Stok değeri"]} basliklar={[" ", "Kod", "Ürün", "Grup", "Marka", "Raf", "Miktar", "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : [])]} bos={!urunler.length}>
         {urunler.map((u) => {
           const m = Number(u.miktar);
           const durum = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];

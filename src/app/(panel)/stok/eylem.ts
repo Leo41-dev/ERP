@@ -10,7 +10,7 @@ import { metin, sayi } from "@/lib/normalize";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { barkodVer, formBarkodu } from "@/lib/etiket";
-import { stokHareketYaz, yeniUrunKodu } from "@/lib/stok";
+import { stokHareketYaz, StokYetmedi, yeniUrunKodu } from "@/lib/stok";
 import { marjliFiyat } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi, formVergileri } from "@/lib/urunVergi";
 import { RESIM_BOYUT, RESIM_SINIR, kodAnahtari, resimTuru } from "@/lib/urunDetay";
@@ -183,10 +183,15 @@ export async function stokDuzelt(urunId: number, _: UrunDurum, form: FormData): 
   if (!u) return { genel: "Ürün bulunamadı." };
   if (u.tur === "HIZMET") return { genel: "Hizmet kartları stok tutmaz." };
   if (tur === "CIKIS" && Number(u.miktar) - miktar < 0 && !yetkiVar(k, "stok.eksi")) return { genel: `Stokta ${Number(u.miktar).toLocaleString("tr-TR")} ${u.birim} var, daha fazlası çıkılamaz.` };
-  await db.$transaction(async (tx) => {
-    await stokHareketYaz(tx, { urunId, tur, miktar: tur === "CIKIS" ? -miktar : miktar, birimMaliyet: maliyet, aciklama: aciklama || null, kaydeden: k.adSoyad });
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `STOK_${tur}`, tablo: "Urun", kayitId: String(urunId), detay: { miktar, aciklama } } });
-  });
+  try {
+    await db.$transaction(async (tx) => {
+      await stokHareketYaz(tx, { eksiyeDusme: tur === "CIKIS" && !yetkiVar(k, "stok.eksi"), urunId, tur, miktar: tur === "CIKIS" ? -miktar : miktar, birimMaliyet: maliyet, aciklama: aciklama || null, kaydeden: k.adSoyad });
+      await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `STOK_${tur}`, tablo: "Urun", kayitId: String(urunId), detay: { miktar, aciklama } } });
+    });
+  } catch (e) {
+    if (e instanceof StokYetmedi) return { genel: `Stok yetersiz. ${e.message}. Daha fazlası çıkılamaz.` };
+    throw e;
+  }
   revalidatePath(`/stok/${urunId}`);
   return { tamam: tur === "CIKIS" ? "Çıkış kaydedildi." : "Giriş kaydedildi." };
 }

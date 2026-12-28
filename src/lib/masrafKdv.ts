@@ -1,3 +1,4 @@
+import { tl } from "./bicim";
 import { para, sayi } from "./normalize";
 
 /**
@@ -19,6 +20,6 @@ export function masrafKdvOku(tutar: number, oranHam: string, kdvHam: string): Ma
   const enCok = icindekiKdv(tutar, kdvOrani);
   const kdvTutar = kdvHam.trim() ? sayi(kdvHam) : enCok;
   if (kdvTutar === null || kdvTutar <= 0) return { hata: "KDV tutarı geçersiz." };
-  if (kdvTutar > enCok + 0.05) return { hata: `KDV bu tutar ve oranla en çok ${enCok.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ olabilir.` };
+  if (kdvTutar > enCok + 0.05) return { hata: `KDV bu tutar ve oranla en çok ${tl(enCok)} olabilir.` };
   return { kdvOrani, kdvTutar: para(kdvTutar) };
 }

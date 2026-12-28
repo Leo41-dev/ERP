@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { tarihSaat } from "../bicim";
 import { trKunye } from "../panoHesap";
 import { ozetKolonlari, sagaYasli, tabloSatirlari } from "./hesap";
 import type { Deger, Kolon } from "./tur";
@@ -29,7 +30,7 @@ export async function raporExcel(v: CalisanRapor, kim: string, simdi = new Date(
   const ustBilgi = (ws: ExcelJS.Worksheet) => {
     ws.addRow([r.ad]).font = { bold: true, size: 14 };
     ws.addRow([[...v.ozet, `${s.satirlar.length.toLocaleString("tr-TR")} kayıt`].join(" · ")]);
-    ws.addRow([`${simdi.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" })} · ${kim}`]).font = { color: { argb: "FF71717A" } };
+    ws.addRow([`${tarihSaat(simdi)} · ${kim}`]).font = { color: { argb: "FF71717A" } };
     ws.addRow([]);
   };
   const baslikBicimi = (satir: ExcelJS.Row) => {

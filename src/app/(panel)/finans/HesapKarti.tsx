@@ -79,7 +79,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
                 {x.kdvTutar && <span className="ml-1 text-xs text-zinc-500">KDV {para(Number(x.kdvTutar))}</span>}
                 {x.iptalZamani && <span className="ml-1 text-xs no-underline">iptal: {x.iptalNedeni}</span>}
               </Hucre>
-              <Hucre><HareketIlgisi x={x} /></Hucre>
+              <Hucre className="max-w-64 truncate"><HareketIlgisi x={x} /></Hucre>
               <Hucre className="text-xs text-zinc-500">{[KAYNAK_AD[x.kaynak], (x.tanim ?? x.tahsilat?.tanim ?? x.geriOdeme?.tanim)?.ad].filter(Boolean).join(" · ")}</Hucre>
               <Hucre className="text-right tabular-nums">{x.giris ? para(x.giris) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x.cikis ? para(x.cikis) : ""}</Hucre>

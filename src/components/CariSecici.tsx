@@ -8,7 +8,7 @@ export type CariBulunan = { id: number; unvan: string; telefon: string | null };
  * Cari arayıp seçen kutu (/musteriler/ara). Seçilen cari gizli "cariId" alanıyla gönderilir;
  * seçilmeden yazılan metin onYazi ile dışarı verilir (ör. yeni müşteri adı olarak kullanmak için).
  */
-export function CariSecici({ etiket = "Cari (isteğe bağlı)", hata, placeholder = "Ad, telefon, TCKN veya VKN", ilk = null, onSec, onYazi, odakla }: {
+export function CariSecici({ etiket = "Cari (isteğe bağlı)", hata, placeholder = "Ad, telefon, kimlik no", ilk = null, onSec, onYazi, odakla }: {
   etiket?: string; hata?: string; placeholder?: string; ilk?: CariBulunan | null; onSec?: (c: CariBulunan | null) => void; onYazi?: (s: string) => void; odakla?: boolean;
 }) {
   const [yazi, setYazi] = useState("");
