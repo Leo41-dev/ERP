@@ -50,6 +50,7 @@ export const SILINEBILIR = {
       return s && !yetkiVar(k, "akis.tumu") && s.saticiId !== k.id ? "Yalnızca kendi sürecinizi silebilirsiniz." : null;
     },
   },
+  siparis: { model: "SatinalmaSiparisi", ad: "satın alma siparişi", yetki: "stok.siparis", liste: "/stok/siparis" },
   akisAsama: { model: "AkisAsama", ad: "aşama", yetki: "ayarlar" },
   akisAdimi: { model: "AkisAdimi", ad: "adım", yetki: "ayarlar" },
   izinMetni: { model: "IzinMetni", ad: "izin metni", yetki: "ayarlar", liste: "/ayarlar/akis" },
@@ -109,6 +110,8 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   SayimSatiri: "sayım satırı",
   MalKabul: "mal kabul",
   AlisIade: "alış iadesi",
+  SatinalmaSiparisi: "satın alma siparişi",
+  SiparisSatiri: "sipariş satırı",
   MalKabulSatiri: "mal kabul satırı",
   Satis: "satış",
   SatisKalemi: "satış kalemi",

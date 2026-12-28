@@ -8,7 +8,7 @@ import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
 import type { EkVergi } from "@/lib/vergiHesap";
 
 export type UrunBulunan = {
-  id: number; kod: string; ad: string; birim: string; tur: string; miktar: number; satisFiyati: number | null; kdvOrani: number; otvOrani: number; barkod: string | null; alisFiyati?: number | null; ureticiKodu?: string | null;
+  id: number; kod: string; ad: string; birim: string; tur: string; miktar: number; satisFiyati: number | null; kdvOrani: number; otvOrani: number; barkod: string | null; alisFiyati?: number | null; sonAlis?: number | null /* son alış fiyatı, siparişte önerilir */; ureticiKodu?: string | null;
   ekVergiler?: EkVergi[]; // satış önizlemesi için; kayıtta sunucu ürün kartından yeniden okur
 };
 
@@ -38,7 +38,7 @@ export async function GET(istek: Request) {
   const sonuc: UrunBulunan[] = urunler
     .map((u) => ({
       ...urunBulunan(u),
-      ...(maliyet ? { alisFiyati: u.ortMaliyet !== null ? Number(u.ortMaliyet) : u.alisFiyati === null ? null : Number(u.alisFiyati) } : {}),
+      ...(maliyet ? { alisFiyati: u.ortMaliyet !== null ? Number(u.ortMaliyet) : u.alisFiyati === null ? null : Number(u.alisFiyati), sonAlis: u.alisFiyati === null ? null : Number(u.alisFiyati) } : {}),
     }))
     .sort((a, b) => oncelik(b) - oncelik(a))
     .slice(0, 15);
