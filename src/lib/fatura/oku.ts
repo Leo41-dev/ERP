@@ -17,6 +17,7 @@ export type FaturaArac = {
   aciklama: string;
   tipHam: string;
   birimFiyat: number | null;
+  toplam: number; // vergiler dahil, faturanın ödenecek tutarından bu araca düşen pay
   kdvOrani: number | null; // kesir, 0.2
   otvOrani: number | null;
   kaynak: string;
@@ -174,7 +175,9 @@ export function faturaOku(xml: string, dosya = ""): FaturaSonuc {
   const kayitlar = baslikKayitlari(liste(kok.Note).map(yazi));
   const kullanilan = new Set<string>();
   const araclar: FaturaArac[] = [];
+  const paylar: number[] = []; // araçların vergili tutarı (iskonto öncesi)
   let satirToplami = 0;
+  let vergiliToplam = 0;
 
   liste(kok.InvoiceLine).forEach((sat, si) => {
     const satirNo = yy(sat, "ID") || String(si + 1);
@@ -189,6 +192,8 @@ export function faturaOku(xml: string, dosya = ""): FaturaSonuc {
     if (birimFiyat === null && adet) birimFiyat = yuvarla(satirTutar / adet);
     const { kdv, otv } = vergiOranlari(sat);
     satirToplami += satirTutar;
+    const vergili = satirTutar * (1 + (otv ?? 0)) * (1 + (kdv ?? 0)); // KDV matrahına ÖTV girer
+    vergiliToplam += vergili;
 
     if (adet && birimFiyat !== null && Math.abs(birimFiyat * adet - satirTutar) > 0.05 * Math.max(1, adet)) {
       uyarilar.push(`Satır ${satirNo}: birim fiyat × adet (${yuvarla(birimFiyat * adet)}) satır tutarıyla (${satirTutar}) uyuşmuyor.`);
@@ -230,6 +235,7 @@ export function faturaOku(xml: string, dosya = ""): FaturaSonuc {
       if (!renk) u.push("Renk bulunamadı");
       if (a.sase.length !== 17) u.push(`Şase 17 karakter değil (${a.sase.length})`);
       if (kdv === null) u.push("KDV oranı bulunamadı");
+      paylar.push(vergili / Math.max(Math.round(adet), bulunan.length));
       araclar.push({
         satirNo,
         sase: a.sase,
@@ -241,12 +247,22 @@ export function faturaOku(xml: string, dosya = ""): FaturaSonuc {
         aciklama,
         tipHam: k?.tip || oz["TİP"] || oz["TIP"] || "",
         birimFiyat,
+        toplam: 0,
         kdvOrani: kdv,
         otvOrani: otv,
         kaynak: a.kaynak,
         uyarilar: u,
       });
     }
+  });
+
+  // ödenecek tutar vergili satır tutarlarına oranla paylaşılır; kuruş farkı birikmesin diye toplam yuvarlanır
+  const odenecek = sayi(yy(kok, "LegalMonetaryTotal/PayableAmount")) || sayi(yy(kok, "LegalMonetaryTotal/TaxInclusiveAmount")) || vergiliToplam * (1 - iskontoOrani);
+  let birikim = 0;
+  araclar.forEach((a, i) => {
+    const once = yuvarla(birikim);
+    birikim += vergiliToplam ? (odenecek * paylar[i]) / vergiliToplam : 0;
+    a.toplam = yuvarla(yuvarla(birikim) - once);
   });
 
   const gor = new Set<string>();

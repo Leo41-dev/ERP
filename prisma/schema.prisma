@@ -350,34 +350,35 @@ model KontrolMaddesi {
 // ---------------------------------------------------------------- cari
 
 model Cari {
-  id               Int             @id @default(autoincrement())
-  tip              CariTip         @default(BIREYSEL)
-  rol              CariRol         @default(MUSTERI)
+  id               Int                @id @default(autoincrement())
+  tip              CariTip            @default(BIREYSEL)
+  rol              CariRol            @default(MUSTERI)
   unvan            String
   tckn             String?
   vkn              String?
   vergiDairesi     String?
   tckkSeriNo       String?
-  dogumTarihi      DateTime?       @db.Date
+  dogumTarihi      DateTime?          @db.Date
   telefon          String? // 10 hane, başında 0 olmadan
   telefon2         String?
   eposta           String?
   il               String?
   ilce             String?
   acikAdres        String?
-  eTebligat        Boolean         @default(false)
-  kvkkOnay         Boolean         @default(false)
+  eTebligat        Boolean            @default(false)
+  kvkkOnay         Boolean            @default(false)
   not              String?
-  olusturma        DateTime        @default(now())
+  olusturma        DateTime           @default(now())
   satislar         Satis[]
   teklifler        Teklif[]
   tahsilatlar      Tahsilat[]
   hareketler       CariHareket[]
   garantiler       Garanti[]
-  tedarikEdilen    Arac[]          @relation("Tedarikci")
+  tedarikEdilen    Arac[]             @relation("Tedarikci")
+  aracAlislari     AracAlisFaturasi[]
   hesapHareketleri HesapHareketi[]
-  stokGirisleri    StokGiris[]     @relation("StokGirisTedarikci")
-  tedarikUrunleri  Urun[]          @relation("UrunTedarikci")
+  stokGirisleri    StokGiris[]        @relation("StokGirisTedarikci")
+  tedarikUrunleri  Urun[]             @relation("UrunTedarikci")
   malKabuller      MalKabul[]
   surecler         Surec[]
   izinler          IzinKaydi[]
@@ -390,28 +391,30 @@ model Cari {
 }
 
 model CariHareket {
-  id              Int            @id @default(autoincrement())
+  id              Int               @id @default(autoincrement())
   cariId          Int
-  cari            Cari           @relation(fields: [cariId], references: [id])
+  cari            Cari              @relation(fields: [cariId], references: [id])
   tarih           DateTime
-  borc            Decimal        @default(0) @db.Decimal(14, 2)
-  alacak          Decimal        @default(0) @db.Decimal(14, 2)
+  borc            Decimal           @default(0) @db.Decimal(14, 2)
+  alacak          Decimal           @default(0) @db.Decimal(14, 2)
   aciklama        String?
   satisId         Int?
-  satis           Satis?         @relation(fields: [satisId], references: [id])
-  tahsilatId      Int?           @unique
-  tahsilat        Tahsilat?      @relation(fields: [tahsilatId], references: [id])
+  satis           Satis?            @relation(fields: [satisId], references: [id])
+  tahsilatId      Int?              @unique
+  tahsilat        Tahsilat?         @relation(fields: [tahsilatId], references: [id])
   iadeId          Int?
-  iade            Iade?          @relation(fields: [iadeId], references: [id])
-  geriOdemeId     Int?           @unique
-  geriOdeme       GeriOdeme?     @relation(fields: [geriOdemeId], references: [id])
-  hesapHareketiId Int?           @unique // banka/kasa ekranından cariye bağlı girilen hareket
-  hesapHareketi   HesapHareketi? @relation(fields: [hesapHareketiId], references: [id])
+  iade            Iade?             @relation(fields: [iadeId], references: [id])
+  geriOdemeId     Int?              @unique
+  geriOdeme       GeriOdeme?        @relation(fields: [geriOdemeId], references: [id])
+  hesapHareketiId Int?              @unique // banka/kasa ekranından cariye bağlı girilen hareket
+  hesapHareketi   HesapHareketi?    @relation(fields: [hesapHareketiId], references: [id])
   stokGirisId     Int? // alış faturası: tedarikçiye borcumuz (alacak); iptalinde ters kayıt (borç)
-  stokGiris       StokGiris?     @relation(fields: [stokGirisId], references: [id])
-  acilisCariId    Int?           @unique // açılış bakiyesi (programa geçmeden önceki borç / alacak): cari başına tek kayıt, cariId ile aynı
+  stokGiris       StokGiris?        @relation(fields: [stokGirisId], references: [id])
+  aracAlisId      Int? // araç alış faturası (alacak); araç silinince ya da iptalde ters kayıt (borç)
+  aracAlis        AracAlisFaturasi? @relation(fields: [aracAlisId], references: [id])
+  acilisCariId    Int?              @unique // açılış bakiyesi (programa geçmeden önceki borç / alacak): cari başına tek kayıt, cariId ile aynı
   alisIadeId      Int? // tedarikçiye iade (borç); iptalinde ters kayıt (alacak)
-  alisIade        AlisIade?      @relation(fields: [alisIadeId], references: [id])
+  alisIade        AlisIade?         @relation(fields: [alisIadeId], references: [id])
 
   @@index([cariId, tarih])
 }
@@ -759,9 +762,44 @@ model Arac {
   kalemler     SatisKalemi[]
   garanti      Garanti?
   servisler    ServisKaydi[]
+  alisKalemi   AracAlisKalemi? // boşsa tedarikçi borcu yazılmamıştır (açılış stoğu, eski kayıt)
 
   @@index([durum])
   @@index([plaka])
+}
+
+/// Araç alış faturası: tedarikçiye borcumuz. Yalnız borç yazılan girişte açılır; tutarı silinmemiş kalemlerin toplamıdır.
+model AracAlisFaturasi {
+  id             Int              @id @default(autoincrement())
+  tedarikciId    Int
+  tedarikci      Cari             @relation(fields: [tedarikciId], references: [id])
+  faturaNo       String?
+  tarih          DateTime         @db.Date
+  kaynak         String           @default("ELLE") // ELLE | XML
+  kaydeden       String
+  olusturma      DateTime         @default(now())
+  kalemler       AracAlisKalemi[]
+  cariHareketler CariHareket[]
+  iptalNedeni    String?
+  iptalEden      String?
+  iptalZamani    DateTime?
+
+  @@index([tedarikciId, faturaNo])
+}
+
+model AracAlisKalemi {
+  id       Int              @id @default(autoincrement())
+  faturaId Int
+  fatura   AracAlisFaturasi @relation(fields: [faturaId], references: [id], onDelete: Cascade)
+  aracId   Int?             @unique
+  arac     Arac?            @relation(fields: [aracId], references: [id], onDelete: SetNull)
+  sase     String // araç silinse de belgede kalır
+  tutar    Decimal          @db.Decimal(14, 2) // vergiler dahil
+  kdvOrani Decimal          @default(0) @db.Decimal(6, 4)
+  otvOrani Decimal          @default(0) @db.Decimal(6, 4)
+  silinme  DateTime? // araç silindi, payı tedarikçi borcundan düşüldü
+
+  @@index([faturaId])
 }
 
 model AracMaliyet {

@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma, type FinansHesabi } from "@prisma/client";
+import { aracBorcunuGeriAl } from "./aracAlis";
 import { db } from "./db";
 import { hesapBolumu } from "./hesapBolum";
 import { duzenlemeEngeli, kendiDisi, yetkiVar, type Yetki, type Yetkili } from "./yetki";
@@ -20,12 +21,13 @@ type Tanim = {
   liste?: string | ((kayit: object) => string); // silindikten sonra dönülecek sayfa
   sahipli?: Prisma.ModelName[]; // geçmiş sayılmayan, kayıtla birlikte silinen bağlı kayıtlar
   engel?: (id: number, k: Yetkili) => Promise<string | null>;
+  once?: (tx: Prisma.TransactionClient, id: number) => Promise<void>; // silmeyle aynı işlemde, silmeden önce
 };
 
 export const SILINEBILIR = {
   urun: { model: "Urun", ad: "ürün kartı", yetki: "stok.kart", liste: "/stok" },
   cari: { model: "Cari", ad: "müşteri", yetki: "kayit.sil", liste: "/musteriler" },
-  arac: { model: "Arac", ad: "araç", yetki: "kayit.sil", liste: "/araclar", sahipli: ["KonumTransferi"] },
+  arac: { model: "Arac", ad: "araç", yetki: "kayit.sil", liste: "/araclar", sahipli: ["KonumTransferi"], once: aracBorcunuGeriAl },
   teklif: {
     model: "Teklif",
     ad: "teklif",
@@ -126,6 +128,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   UrunUyum: "uyumlu ürün",
   FaturaEsleme: "fatura eşlemesi",
   SatisHedefi: "satış hedefi",
+  AracAlisFaturasi: "araç alış faturası",
   HesapHareketi: "hesap hareketi",
   GeriOdeme: "iade ödemesi",
   OdemeTanimi: "ödeme yönteminin varsayılan hesabı",
@@ -134,12 +137,12 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
 type Delege = { count(a: object): Promise<number>; deleteMany(a: object): Promise<unknown>; findUnique(a: object): Promise<object | null>; delete(a: object): Promise<unknown> };
 const delege = (tx: Prisma.TransactionClient | typeof db, model: Prisma.ModelName) => (tx as unknown as Record<string, Delege>)[model[0].toLowerCase() + model.slice(1)];
 
-/** Bu modele yabancı anahtarla bağlanan ilişkiler (alt kayıt olarak birlikte silinenler hariç) */
+/** Bu modele yabancı anahtarla bağlanan ilişkiler (birlikte silinen ya da silinince bağı boşalan kayıtlar hariç) */
 function baglantilar(model: Prisma.ModelName, sahipli: Prisma.ModelName[] = []) {
   const sonuc: { model: Prisma.ModelName; alan: string; sahipli: boolean }[] = [];
   for (const m of Prisma.dmmf.datamodel.models) {
     for (const f of m.fields) {
-      if (f.kind !== "object" || f.type !== model || !f.relationFromFields?.length || f.relationOnDelete === "Cascade") continue;
+      if (f.kind !== "object" || f.type !== model || !f.relationFromFields?.length || f.relationOnDelete === "Cascade" || f.relationOnDelete === "SetNull") continue;
       sonuc.push({ model: m.name as Prisma.ModelName, alan: f.relationFromFields[0], sahipli: sahipli.includes(m.name as Prisma.ModelName) });
     }
   }
@@ -158,6 +161,23 @@ export async function kullanimlar(model: Prisma.ModelName, id: number, sahipli: 
   return [...toplam.entries()].map(([ad, adet]) => `${adet.toLocaleString("tr-TR")} ${ad}`);
 }
 
+async function sil(tx: Prisma.TransactionClient, t: Tanim, id: number, kayit: object, kullanici: string) {
+  for (const b of baglantilar(t.model, t.sahipli).filter((x) => x.sahipli)) await delege(tx, b.model).deleteMany({ where: { [b.alan]: id } });
+  await delege(tx, t.model).delete({ where: { id } });
+  // silinen kaydın son hali denetim kaydında saklanır
+  await tx.denetimKaydi.create({ data: { kullanici, islem: "SIL", tablo: t.model, kayitId: String(id), detay: JSON.parse(JSON.stringify(kayit)) } });
+}
+
+/** Alış faturası iptalinde araçlar stoktan çıkar; birinin satışı, servisi ya da başka kaydı varsa hiçbiri silinmez. */
+export async function araclariStoktanSil(tx: Prisma.TransactionClient, araclar: { id: number; sase: string }[], kullanici: string): Promise<string | null> {
+  for (const a of araclar) {
+    const kullanim = await kullanimlar("Arac", a.id, SILINEBILIR.arac.sahipli);
+    if (kullanim.length) return `${a.sase} kullanılıyor (${kullanim.join(", ")}), stoktan çıkarılamaz. Araçlar kalacaksa "Yalnız borcu geri al" seçin.`;
+  }
+  for (const a of araclar) await sil(tx, SILINEBILIR.arac, a.id, await tx.arac.findUniqueOrThrow({ where: { id: a.id } }), kullanici);
+  return null;
+}
+
 export type SilmeSonucu = { hata: string } | { tamam: true; liste?: string };
 
 export async function kaydiSil(tur: SilinebilirTur, id: number, k: Yetkili & { kullaniciAdi: string }): Promise<SilmeSonucu> {
@@ -174,10 +194,8 @@ export async function kaydiSil(tur: SilinebilirTur, id: number, k: Yetkili & { k
   }
   try {
     await db.$transaction(async (tx) => {
-      for (const b of baglantilar(t.model, t.sahipli).filter((x) => x.sahipli)) await delege(tx, b.model).deleteMany({ where: { [b.alan]: id } });
-      await delege(tx, t.model).delete({ where: { id } });
-      // silinen kaydın son hali denetim kaydında saklanır
-      await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SIL", tablo: t.model, kayitId: String(id), detay: JSON.parse(JSON.stringify(kayit)) } });
+      await t.once?.(tx, id);
+      await sil(tx, t, id, kayit, k.kullaniciAdi);
     });
   } catch (e) {
     // kontrolle silme arasında başka bir işlem kayda bağlandıysa

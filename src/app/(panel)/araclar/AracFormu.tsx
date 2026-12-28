@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
 import type { AracDurum } from "./eylem";
+import { GirisTuru } from "./GirisTuru";
 import type { AracFormListeleri } from "./veri";
 import { secenekli } from "@/lib/vergi";
 
@@ -13,10 +14,13 @@ export type AracVarsayilan = Partial<Record<string, string>>;
 
 const yuzdeYaz = (o: number) => `%${(o * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
 
-export function AracFormu({ eylem, listeler, v = {}, maliyetGoster }: { eylem: Eylem; listeler: AracFormListeleri; v?: AracVarsayilan; maliyetGoster: boolean }) {
+export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni }: { eylem: Eylem; yeni?: boolean; listeler: AracFormListeleri; v?: AracVarsayilan; maliyetGoster: boolean }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const [otv, setOtv] = useState(v.otvOrani ?? "");
   const [tescil, setTescil] = useState(v.tescilDurum ?? "TESCILSIZ");
+  const [girisTuru, setGirisTuru] = useState("YENI");
+  const [tedarikci, setTedarikci] = useState(v.tedarikciId ?? "");
+  const [kondisyon, setKondisyon] = useState(v.kondisyon ?? "SIFIR");
   const h = durum?.hatalar ?? {};
   const markalar = [...new Set(listeler.modeller.map((m) => m.marka))];
 
@@ -50,7 +54,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster }: { eylem: E
           <Alan etiket="Renk"><Girdi name="renk" defaultValue={v.renk} /></Alan>
           <Alan etiket="Euro standardı"><Girdi name="euroStandart" defaultValue={v.euroStandart} /></Alan>
           <Alan etiket="Kondisyon">
-            <Secim name="kondisyon" defaultValue={v.kondisyon ?? "SIFIR"}>
+            <Secim name="kondisyon" value={kondisyon} onChange={(e) => setKondisyon(e.target.value)}>
               <option value="SIFIR">Sıfır</option>
               <option value="IKINCI_EL">2. el</option>
               <option value="KONSINYE">Konsinye</option>
@@ -68,7 +72,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster }: { eylem: E
       <Kart baslik="Alış ve vergi">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Tedarikçi">
-            <Secim name="tedarikciId" defaultValue={v.tedarikciId ?? ""}>
+            <Secim name="tedarikciId" value={tedarikci} onChange={(e) => setTedarikci(e.target.value)}>
               <option value="">Seçin</option>
               {listeler.tedarikciler.map((t) => <option key={t.id} value={t.id}>{t.unvan}</option>)}
             </Secim>
@@ -87,6 +91,14 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster }: { eylem: E
             </Secim>
           </Alan>
         </div>
+        {yeni && (
+          <div className="mt-4 grid items-start gap-4 md:grid-cols-3">
+            <div className="md:col-span-2"><GirisTuru deger={girisTuru} degistir={setGirisTuru} hata={h.girisTuru} /></div>
+            {girisTuru === "YENI" && !!tedarikci && kondisyon !== "KONSINYE" && (
+              <Alan etiket="Fatura tutarı (vergiler dahil ₺)" hata={h.alisTutari}><Girdi name="alisTutari" inputMode="decimal" required /></Alan>
+            )}
+          </div>
+        )}
       </Kart>
       {maliyetGoster && (
         <Kart baslik="Maliyet kalemleri (₺)">

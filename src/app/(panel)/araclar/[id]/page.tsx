@@ -27,6 +27,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
           transferler: { orderBy: { tarih: "desc" }, include: { eskiKonum: true, yeniKonum: true } },
           kalemler: { include: { satis: { include: { cari: true } } } },
           garanti: true,
+          alisKalemi: { include: { fatura: { select: { id: true, iptalZamani: true } } } },
         },
       })
     : null;
@@ -37,6 +38,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
   // satış geçmişi yalnız görebildiği satışlarla; satış yetkisi yoksa hiç gösterilmez
   const satislar = yetkiVar(k, "satis.gor") ? a.kalemler.filter((x) => !kendiDisi(k, x.satis.saticiId)) : null;
   const toplamMaliyet = a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0);
+  const borc = a.alisKalemi && !a.alisKalemi.fatura.iptalZamani ? a.alisKalemi : null;
   const bilgi: [string, string][] = [
     ["Marka / model", a.model ? `${a.model.marka.ad} ${[a.model.model, a.model.altModel].filter(Boolean).join(" ")}` : "-"],
     ["Tip", a.model?.tip?.ad ?? "-"],
@@ -68,6 +70,9 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
         <Kart baslik="Bilgiler">
           <dl className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
             {bilgi.map(([x, y]) => <div key={x}><dt className="text-xs text-zinc-500">{x}</dt><dd>{y}</dd></div>)}
+            {alis && a.tedarikci && (
+              <div><dt className="text-xs text-zinc-500">Tedarikçi borcu</dt><dd>{borc ? <Link href={`/araclar/alis/${borc.fatura.id}`} className="underline">{maliyet ? `${tl(borc.tutar)} yazıldı` : "Yazıldı"}</Link> : "Yazılmadı"}</dd></div>
+            )}
           </dl>
           {a.not && <p className="mt-4 whitespace-pre-line text-sm text-zinc-600">{a.not}</p>}
         </Kart>

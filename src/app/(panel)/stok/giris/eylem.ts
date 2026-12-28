@@ -90,6 +90,7 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
     if (tedarikciId && v.faturaNo) {
       const once = await db.stokGiris.findFirst({ where: { tedarikciId, faturaNo: v.faturaNo, iptalZamani: null }, select: { girisNo: true } });
       if (once) uyarilar.push(`Bu tedarikçinin ${v.faturaNo} numaralı faturası ${once.girisNo} numaralı girişle zaten kaydedilmiş.`);
+      if (await db.aracAlisFaturasi.count({ where: { tedarikciId, faturaNo: v.faturaNo, iptalZamani: null } })) uyarilar.push(`${v.faturaNo} numaralı faturanın araçları tedarikçi borcuna yazılmış. Burada yalnız araç dışındaki satırlar kalmalı.`);
     }
     if (kabuller) {
       const fark = kabulFaturaFarki(kabuller.kabuller, v.satirlar.flatMap((x) => {
