@@ -20,18 +20,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Yeni sürümü derle
-        shell: bash
-        run: npm ci --no-audit --no-fund && npm run masaustu:paket && npm install --no-save --no-audit --no-fund playwright@1.66.1 && ls -la dist-masaustu/*.exe
       - uses: actions/checkout@v4
         with: { ref: f959d19b98f10d329c8b2071b9552c2a51a58cf6, path: eski } # 1.0.5
-      - name: 1.0.5'i derle
+      - name: Yeni sürümü ve 1.0.5'i derle
         shell: bash
-        # klasör dışarı alınır: Next.js iç içe iki proje görünce kökü yanlış seçer
+        # eski klasörü dışarı alınır: Next.js iç içe iki proje görünce kökü yanlış seçer. İki derleme yan yana yürür.
         run: |
-          mv eski ../eski && cd ../eski
-          node -e "const f='masaustu/electron-builder.json',j=JSON.parse(fs.readFileSync(f));j.publish=null;fs.writeFileSync(f,JSON.stringify(j))"
-          npm ci --no-audit --no-fund && npm --prefix masaustu ci --omit=dev && npm run masaustu:paket && ls -la dist-masaustu/*.exe
+          mv eski ../eski
+          (
+            set -e
+            cd ../eski
+            node -e "const f='masaustu/electron-builder.json',j=JSON.parse(fs.readFileSync(f));j.publish=null;fs.writeFileSync(f,JSON.stringify(j))"
+            npm ci --no-audit --no-fund
+            npm --prefix masaustu ci --omit=dev
+            npm run masaustu:paket
+          ) > ../eski.txt 2>&1 &
+          eski=$!
+          npm ci --no-audit --no-fund && npm run masaustu:paket && npm install --no-save --no-audit --no-fund playwright@1.66.1
+          wait $eski || { tail -60 ../eski.txt; exit 1; }
+          ls -la dist-masaustu/*.exe ../eski/dist-masaustu/*.exe
       - name: Makinedeki PostgreSQL'i kaldır
         shell: pwsh
         run: |

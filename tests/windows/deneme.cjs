@@ -118,7 +118,8 @@ async function temizKurulum(kisi, hedef) {
   assert.equal((await sorgu(db, 'SELECT unvan FROM "Firma"'))[0].unvan, "Örnek Şirket Ltd. Şti.");
   const [pg] = await sorgu(db, "SELECT version() AS s, (SELECT datcollate FROM pg_database WHERE datname = current_database()) AS d, current_setting('listen_addresses') AS l, (SELECT string_agg(x, ',' ORDER BY x) FROM unnest(ARRAY['zil','çam','cam','ılık','ibre','şase','sase']) x) AS sira");
   yaz("PostgreSQL:", pg.s, "| dil", pg.d, "| dinlenen", pg.l, "| sıralama", pg.sira);
-  assert.equal(pg.sira, "cam,çam,ılık,ibre,sase,şase,zil");
+  // Windows'un tr-TR sıralaması ı ile i'yi aynı harf sayıp sözcüğün devamına bakar (ibre, ılık); ç ve ş yerini bulur
+  assert.equal(pg.sira.replace(/ı/g, "i"), "cam,çam,ibre,ilik,sase,şase,zil");
   assert.ok(calisan("postgres.exe").every((x) => x.startsWith(db.paket)), "sunucu kurulum klasöründen çalışmamalı");
 
   // yedek, geri yükleme
@@ -244,5 +245,7 @@ async function ustune() {
 })().catch((e) => {
   console.error(e);
   for (const k of [process.env.APPDATA, "C:\\Kişiler\\Şükrü Işık Ğ\\AppData\\Roaming"]) { try { console.error(fs.readFileSync(path.join(k, AD, "gunluk.txt"), "utf8").split("\n").slice(-60).join("\n")); } catch { /* yok */ } }
+  // yarıda kalan deneme sonrakini bozmasın: makinede yalnız bu denemenin açtığı program ve sunucu var
+  for (const ad of [`${AD}.exe`, "postgres.exe"]) cp.spawnSync("taskkill", ["/F", "/T", "/IM", ad], { stdio: "ignore" });
   process.exit(1);
 });
