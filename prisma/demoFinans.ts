@@ -1,6 +1,6 @@
 // Örnek kasa / banka hesapları (`npm run demo:finans`): yalnızca hiç hesap yokken çalışır.
 // Mevcut tahsilat ve iade ödemeleri varsayılan hesaplara işlenir, birkaç örnek masraf ve virman eklenir.
-// Demo veritabanı içindir; gerçek kurulumda hesaplar Banka ve kasa sayfasından açılır.
+// Demo veritabanı içindir; gerçek kurulumda hesaplar Kasa ve Banka sayfalarından açılır.
 import { Prisma, PrismaClient, type OdemeYontem } from "@prisma/client";
 
 const db = new PrismaClient();

@@ -24,7 +24,7 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
   const borc = liste.filter((s) => s.bakiye < 0);
   const gosterilen = yon === "borcumuz" ? borc : alacak;
   const sekme = (y: string, ad: string, n: number) => (
-    <Link href={`/finans/cariler?yon=${y}`} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
+    <Link href={`/tahsilat/cariler?yon=${y}`} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
   );
   return (
     <>

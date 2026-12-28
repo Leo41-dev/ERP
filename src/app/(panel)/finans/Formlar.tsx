@@ -5,29 +5,31 @@ import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { sifirlamadan } from "@/components/form";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
+import { HESAP_BOLUMLERI, HESAP_TUR_AD, bolumTurleri, hesapBolumu, type HesapBolumu } from "@/lib/hesapBolum";
+import type { HesapTur } from "@prisma/client";
 import { hareketIptal, hareketKaydet, type FinansDurum } from "./eylem";
-
-const TUR_AD = { KASA: "Kasa", BANKA: "Banka hesabı", POS: "POS", KREDI_KARTI: "Kredi kartı" };
 
 export type HesapVerisi = {
   ad: string; tur: string; firmaId: number | null; banka: string | null; sube: string | null; hesapNo: string | null; iban: string | null;
   paraBirimi: string; acilisBakiye: number; acilisTarihi: string; aciklama: string | null; aktif: boolean;
 };
 
-export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: FinansDurum, f: FormData) => Promise<FinansDurum>; hesap?: HesapVerisi; firmalar: { id: number; unvan: string }[]; bugun: string }) {
+export function HesapFormu({ eylem, hesap, turler, firmalar, bugun }: { eylem: (d: FinansDurum, f: FormData) => Promise<FinansDurum>; hesap?: HesapVerisi; turler: HesapTur[]; firmalar: { id: number; unvan: string }[]; bugun: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(eylem);
   const h = d?.hatalar ?? {};
-  const [tur, setTur] = useState(hesap?.tur ?? "BANKA");
+  const [tur, setTur] = useState(hesap?.tur ?? turler[0]);
   const banka = tur !== "KASA";
   return (
     <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-3">
       <HataKutusu mesaj={d?.genel} />
-      <Alan etiket="Hesap adı" hata={h.ad}><Girdi name="ad" defaultValue={hesap?.ad} placeholder="Ör. Ziraat TL, Merkez kasa" required /></Alan>
-      <Alan etiket="Tür" hata={h.tur}>
-        <Secim name="tur" value={tur} onChange={(e) => setTur(e.target.value)}>
-          {Object.entries(TUR_AD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </Secim>
-      </Alan>
+      <Alan etiket={banka ? "Hesap adı" : "Kasa adı"} hata={h.ad}><Girdi name="ad" defaultValue={hesap?.ad} placeholder={banka ? "Ör. Ziraat TL" : "Ör. Merkez kasa"} required /></Alan>
+      {turler.length > 1 ? (
+        <Alan etiket="Tür" hata={h.tur}>
+          <Secim name="tur" value={tur} onChange={(e) => setTur(e.target.value)}>
+            {turler.map((t) => <option key={t} value={t}>{HESAP_TUR_AD[t]}</option>)}
+          </Secim>
+        </Alan>
+      ) : <input type="hidden" name="tur" value={tur} />}
       <Alan etiket="Para birimi">
         <Secim name="paraBirimi" defaultValue={hesap?.paraBirimi ?? "TRY"}><option value="TRY">TL</option><option value="EUR">Euro</option><option value="USD">Dolar</option></Secim>
       </Alan>
@@ -53,7 +55,7 @@ export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: Finan
       {hesap && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="aktif" defaultChecked={hesap.aktif} /> Aktif (pasif hesap ödeme ekranlarında görünmez)</label>}
       <div className="md:col-span-3">
         <FormAlt>
-          <Buton disabled={bekliyor}>{hesap ? "Kaydet" : "Hesabı aç"}</Buton>
+          <Buton disabled={bekliyor}>{hesap ? "Kaydet" : banka ? "Hesabı aç" : "Kasayı aç"}</Buton>
           {d?.tamam && <span className="text-sm text-green-700">{d.tamam}</span>}
         </FormAlt>
       </div>
@@ -63,14 +65,23 @@ export function HesapFormu({ eylem, hesap, firmalar, bugun }: { eylem: (d: Finan
 
 type Secenek = { id: number; ad: string };
 type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
-export function HareketFormu({ hesaplar, yontemler, kategoriler, hesapId, tur: ilkTur, bugun, cari, tutar }: { hesaplar: Secenek[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
+type HesapSecenegi = Secenek & { tur: HesapTur };
+
+/** bolum: Kasa ya da Banka'dan açıldıysa giriş ve çıkış yalnız o bölümün hesaplarından; virmanda bütün hesaplar */
+export function HareketFormu({ bolum, hesaplar, yontemler, kategoriler, hesapId, tur: ilkTur, bugun, cari, tutar }: { bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(hareketKaydet);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(ilkTur && ["GIRIS", "CIKIS", "VIRMAN"].includes(ilkTur) ? ilkTur : "CIKIS");
   const [yontem, setYontem] = useState("");
-  const [hesap, setHesap] = useState(String(hesapId ?? ""));
+  const bolumHesaplari = bolum ? hesaplar.filter((x) => hesapBolumu(x.tur) === bolum) : hesaplar;
+  const [hesap, setHesap] = useState(String(hesapId ?? (bolum ? tekHesap(bolumHesaplari) : "")));
+  const cikanlar = tur === "VIRMAN" ? hesaplar : bolumHesaplari;
+  // varsayılan hesabı öbür bölümde olan yöntem bu bölümde seçilmez
+  const uygunYontemler = yontemler.filter((y) => !bolum || !y.hesapId || bolumHesaplari.some((x) => x.id === y.hesapId) || !hesaplar.some((x) => x.id === y.hesapId));
   // elle hesap seçilmediyse yöntemin varsayılan hesabı gelir
-  const secili = hesap || String((tur !== "VIRMAN" && yontemler.find((y) => String(y.id) === yontem)?.hesapId) || "");
+  const yontemHesabi = tur === "VIRMAN" ? null : yontemler.find((y) => String(y.id) === yontem)?.hesapId;
+  const aday = hesap || String(yontemHesabi ?? "");
+  const secili = cikanlar.some((x) => String(x.id) === aday) ? aday : "";
   const kats = kategoriler.filter((k) => k.tur === (tur === "GIRIS" ? "GELIR" : "GIDER"));
   return (
     <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-3">
@@ -86,21 +97,21 @@ export function HareketFormu({ hesaplar, yontemler, kategoriler, hesapId, tur: i
         <Alan etiket="Ödeme yöntemi" hata={h.tanimId}>
           <Secim name="tanimId" value={yontem} onChange={(e) => setYontem(e.target.value)}>
             <option value="">Belirtilmedi</option>
-            {yontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
+            {uygunYontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
           </Secim>
         </Alan>
       )}
       <Alan etiket={tur === "VIRMAN" ? "Çıkan hesap" : "Hesap"} hata={h.hesapId}>
         <Secim name="hesapId" value={secili} onChange={(e) => setHesap(e.target.value)} required>
           <option value="" disabled>Seçin</option>
-          {hesaplar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
+          <HesapSecenekleri hesaplar={cikanlar} />
         </Secim>
       </Alan>
       {tur === "VIRMAN" ? (
         <Alan etiket="Giren hesap" hata={h.hedefId}>
-          <Secim name="hedefId" defaultValue="" required>
+          <Secim name="hedefId" defaultValue={bolum ? tekHesap(hesaplar.filter((x) => x.tur === (bolum === "kasa" ? "BANKA" : "KASA"))) : ""} required>
             <option value="" disabled>Seçin</option>
-            {hesaplar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
+            <HesapSecenekleri hesaplar={hesaplar} />
           </Secim>
         </Alan>
       ) : (
@@ -122,6 +133,16 @@ export function HareketFormu({ hesaplar, yontemler, kategoriler, hesapId, tur: i
       <div className="md:col-span-3"><FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt></div>
     </form>
   );
+}
+
+/** Tek seçenek varsa baştan seçili gelir */
+const tekHesap = (l: Secenek[]) => (l.length === 1 ? String(l[0].id) : "");
+
+/** Listede iki bölüm birden varsa Kasa ve Banka başlıkları altında */
+function HesapSecenekleri({ hesaplar }: { hesaplar: HesapSecenegi[] }) {
+  const gruplar = (Object.keys(HESAP_BOLUMLERI) as HesapBolumu[]).map((b) => ({ b, l: hesaplar.filter((x) => bolumTurleri(b).includes(x.tur)) })).filter((g) => g.l.length);
+  const secenek = (x: HesapSecenegi) => <option key={x.id} value={x.id}>{x.ad}</option>;
+  return gruplar.length > 1 ? gruplar.map((g) => <optgroup key={g.b} label={HESAP_BOLUMLERI[g.b].ad}>{g.l.map(secenek)}</optgroup>) : hesaplar.map(secenek);
 }
 
 export function HareketIptalButonu({ id }: { id: number }) {

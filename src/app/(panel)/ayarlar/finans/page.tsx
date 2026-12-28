@@ -3,7 +3,8 @@ import { AcilirPencere } from "@/components/Pencere";
 import { Etiket, Girdi, Hucre, Kart, Tablo } from "@/components/ui";
 import { ODEME_AD } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { HESAP_TUR_AD, ODEME_HESABI, PORTFOY } from "@/lib/finans";
+import { ODEME_HESABI, PORTFOY } from "@/lib/finans";
+import { HESAP_TUR_AD } from "@/lib/hesapBolum";
 import { aktiflikDegistir, finansKategoriEkle, odemeTanimiKaydet } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { Liste } from "../ortak";
@@ -22,7 +23,7 @@ export default async function FinansAyarlari() {
   const aktifHesaplar = hesaplar.map((h) => ({ id: h.id, ad: `${h.ad} (${HESAP_TUR_AD[h.tur]})` }));
   return (
     <>
-      <p className="mb-4 text-sm text-zinc-500">Kasa ve banka hesapları Banka ve kasa sayfasında açılır. Burada ödeme yöntemleri, paranın işleneceği hesap ve gelir/gider kategorileri tanımlanır.</p>
+      <p className="mb-4 text-sm text-zinc-500">Kasalar Kasa, banka ve POS hesapları Banka sayfasında açılır. Burada ödeme yöntemleri, paranın işleneceği hesap ve gelir/gider kategorileri tanımlanır.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Kart baslik="Ödeme yöntemleri" className="lg:col-span-2" sag={<AcilirPencere dugme="Yeni yöntem" tur="ikincil" genislik="dar" baslik="Yeni ödeme yöntemi"><OdemeTanimiFormu eylem={odemeTanimiKaydet.bind(null, null)} hesaplar={aktifHesaplar} /></AcilirPencere>}>
           <Tablo basliklar={["Yöntem", "Tür", "Paranın işleneceği hesap", "Sıra", ""]} bos={!yontemler.length}>
