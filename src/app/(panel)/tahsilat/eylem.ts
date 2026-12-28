@@ -8,8 +8,7 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { yetkiIste } from "@/lib/oturum";
 import { yalnizKendi } from "@/lib/yetki";
-import { YONTEM_AD_KISA } from "./ortak";
-import { tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -24,7 +23,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   const satisId = Number(f.get("satisId")) || null;
   const tarihHam = String(f.get("tarih") ?? "");
   const aciklama = String(f.get("aciklama") ?? "").trim() || null;
-  const odemeler = odemeSatirlari(f, h);
+  const odemeler = odemeSatirlari(f, h, await odemeYontemleri());
   if (!odemeler.length && !h.odemeler) h.odemeler = "Tahsil edilen tutarı girin.";
   if (Object.keys(h).length) return { hatalar: h };
 
@@ -40,9 +39,9 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
     const idler: number[] = [];
     for (const o of odemeler) {
       const t = await tx.tahsilat.create({
-        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: o.yontem, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad },
       });
-      const metin = `Tahsilat (${YONTEM_AD_KISA[o.yontem]})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
+      const metin = `Tahsilat (${o.ad})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
       await tx.cariHareket.create({ data: { cariId, tarih, alacak: dec(o.tutar), aciklama: metin, satisId: satis?.id ?? null, tahsilatId: t.id } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `${metin} · ${cari.unvan}`);
       idler.push(t.id);
@@ -65,7 +64,7 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
   const k = await yetkiIste("tahsilat.yonet");
   neden = neden.trim();
   if (!neden) return { hata: "İptal nedeni yazılmalı." };
-  const t = await db.tahsilat.findUnique({ where: { id }, include: { satis: { select: { durum: true } } } });
+  const t = await db.tahsilat.findUnique({ where: { id }, include: { tanim: { select: { ad: true } }, satis: { select: { durum: true } } } });
   if (!t) return { hata: "Tahsilat bulunamadı." };
   if (t.iptalZamani) return { hata: "Bu tahsilat zaten iptal edilmiş." };
   // iptal edilen satışın cari kayıtları satış iptalinde zaten ters çevrildi
@@ -74,7 +73,7 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
     const g = await tx.tahsilat.updateMany({ where: { id, iptalZamani: null }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
     if (g.count !== 1) throw new Error("Bu tahsilat zaten iptal edilmiş.");
     await tahsilatHareketleriniIptalEt(tx, [id], k.adSoyad, neden);
-    await tx.cariHareket.create({ data: { cariId: t.cariId, tarih: new Date(), borc: t.tutar, aciklama: `Tahsilat iptali (${YONTEM_AD_KISA[t.yontem]}): ${neden}`, satisId: t.satisId } });
+    await tx.cariHareket.create({ data: { cariId: t.cariId, tarih: new Date(), borc: t.tutar, aciklama: `Tahsilat iptali (${t.tanim.ad}): ${neden}`, satisId: t.satisId } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Tahsilat", kayitId: String(id), detay: { neden } } });
   });
   revalidatePath("/tahsilat");
@@ -90,8 +89,8 @@ export async function senetTahsilEdildi(id: number, hesapId?: number | null): Pr
   const hata = await db.$transaction(async (tx) => {
     const g = await tx.tahsilat.updateMany({ where: { id, yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null }, data: { tahsilTarihi: new Date() } });
     if (g.count !== 1) return "Senet / çek bulunamadı ya da zaten işlenmiş.";
-    const t = await tx.tahsilat.findUniqueOrThrow({ where: { id }, include: { cari: { select: { unvan: true } } } });
-    await tahsilatHesabaYaz(tx, { ...t, tarih: new Date() }, hesapId, k.adSoyad, `${YONTEM_AD_KISA[t.yontem]} tahsili · ${t.cari.unvan}`, true);
+    const t = await tx.tahsilat.findUniqueOrThrow({ where: { id }, include: { cari: { select: { unvan: true } }, tanim: { select: { ad: true } } } });
+    await tahsilatHesabaYaz(tx, { ...t, tarih: new Date() }, hesapId, k.adSoyad, `${t.tanim.ad} tahsili · ${t.cari.unvan}`, true);
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SENET_TAHSIL", tablo: "Tahsilat", kayitId: String(id) } });
     return null;
   });

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { KONDISYON_AD, ODEME_AD, TESCIL_AD, tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
+import { KONDISYON_AD, TESCIL_AD, tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -85,7 +85,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
           cari: true,
           satici: true,
           kalemler: { orderBy: { id: "asc" }, include: { arac: { include: { model: { include: { marka: true } } } } } },
-          tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" } },
+          tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } },
           teslimKontrol: true,
         },
       })
@@ -193,7 +193,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
               {s.tahsilatlar.map((t) => (
                 <tr key={t.id}>
                   <td className={`${kenar} px-2 py-1`}>{tarih(t.tarih)}</td>
-                  <td className={`${kenar} px-2 py-1`}>{ODEME_AD[t.yontem]}</td>
+                  <td className={`${kenar} px-2 py-1`}>{t.tanim.ad}</td>
                   <td className={`${kenar} px-2 py-1`}>{t.taksit ?? "-"}</td>
                   <td className={`${kenar} px-2 py-1`}>{t.aciklama ?? ""}</td>
                   <td className={`${kenar} px-2 py-1 text-right`}>{tl(t.tutar)}</td>

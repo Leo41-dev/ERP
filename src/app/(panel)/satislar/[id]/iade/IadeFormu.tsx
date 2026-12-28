@@ -14,7 +14,7 @@ const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currenc
 const virgul = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 /** alinan: elde olan para (tahsilat − önceki geri ödemeler); bekleyen: tahsil edilmemiş senet / çek; acik: iade öncesi kalan alacak */
-export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, genelToplam, kesinti, tescilli, hesaplar }: { hesaplar?: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; bekleyen: number; acik: number; genelToplam: number; kesinti: number; tescilli: boolean }) {
+export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, genelToplam, kesinti, tescilli, hesaplar }: { hesaplar: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; bekleyen: number; acik: number; genelToplam: number; kesinti: number; tescilli: boolean }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const tekAracli = kalemler.length === 1 && kalemler[0].arac;
@@ -25,7 +25,7 @@ export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, genelToplam
   const hesap = kalemler.reduce((t, k) => t + Math.min(sayi(secim[k.id]) ?? 0, k.kalan) * k.birim, 0);
   const tutar = sayi(tutarElle) ?? hesap;
   const oneri = geriOdemeOnerisi({ cariIade: iadeCariTutari(tutar, genelToplam, kesinti), acik, eldeki: alinan, bekleyen });
-  const liste = odemeler ?? [yeniOdeme("HAVALE", oneri ? virgul(oneri) : "")];
+  const liste = odemeler ?? [yeniOdeme(hesaplar, "HAVALE", oneri ? virgul(oneri) : "")];
   const geriToplam = liste.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
   const aracSecili = kalemler.some((k) => k.arac && (sayi(secim[k.id]) ?? 0) > 0);
 
@@ -84,7 +84,7 @@ export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, genelToplam
         {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
         {bekleyen > 0 && <p className="mt-2 text-xs text-zinc-600">{tl(bekleyen)} tutarında tahsil edilmemiş senet / çek var; öneriye katılmadı. Müşteriye geri verirseniz Tahsilat ekranından iptal edin.</p>}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <Buton type="button" tur="ikincil" onClick={() => setOdemeler([...liste, yeniOdeme("NAKIT")])}>Ödeme satırı ekle</Buton>
+          <Buton type="button" tur="ikincil" onClick={() => setOdemeler([...liste, yeniOdeme(hesaplar, "NAKIT")])}>Ödeme satırı ekle</Buton>
           <span className="text-xs text-zinc-500">Önerilen tutar, iadeden sonra müşterinin fazla ödediği kısımdır. Para iade edilmeyecekse (cariye mahsup) tutarı silin.</span>
         </div>
       </Kart>

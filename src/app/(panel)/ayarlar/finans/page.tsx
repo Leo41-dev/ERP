@@ -1,41 +1,48 @@
 import { SilButonu } from "@/components/SilButonu";
-import { Alan, Girdi, Kart, Secim } from "@/components/ui";
+import { AcilirPencere } from "@/components/Pencere";
+import { Etiket, Girdi, Hucre, Kart, Tablo } from "@/components/ui";
 import { ODEME_AD } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { HESAP_TUR_AD, ODEME_HESABI, VARSAYILAN_YONTEMLER, varsayilanHesaplar } from "@/lib/finans";
-import { aktiflikDegistir, finansKategoriEkle, finansVarsayilanKaydet } from "../eylem";
+import { HESAP_TUR_AD, ODEME_HESABI, PORTFOY } from "@/lib/finans";
+import { aktiflikDegistir, finansKategoriEkle, odemeTanimiKaydet } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { Liste } from "../ortak";
+import { OdemeTanimiFormu } from "./OdemeTanimiFormu";
 import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Finans" };
 
 export default async function FinansAyarlari() {
   await yetkiIste("ayarlar");
-  const [hesaplar, varsayilan, kategoriler] = await Promise.all([
+  const [hesaplar, yontemler, kategoriler] = await Promise.all([
     db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }] }),
-    varsayilanHesaplar(),
+    db.odemeTanimi.findMany({ orderBy: [{ aktif: "desc" }, { sira: "asc" }, { id: "asc" }], include: { hesap: { select: { id: true, ad: true, aktif: true } }, _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true } } } }),
     db.finansKategori.findMany({ orderBy: { ad: "asc" } }),
   ]);
+  const aktifHesaplar = hesaplar.map((h) => ({ id: h.id, ad: `${h.ad} (${HESAP_TUR_AD[h.tur]})` }));
   return (
     <>
-      <p className="mb-4 text-sm text-zinc-500">Kasa ve banka hesapları Banka ve kasa sayfasında açılır. Burada ödemelerin hangi hesaba işleneceği ve gelir/gider kategorileri seçilir.</p>
+      <p className="mb-4 text-sm text-zinc-500">Kasa ve banka hesapları Banka ve kasa sayfasında açılır. Burada ödeme yöntemleri, paranın işleneceği hesap ve gelir/gider kategorileri tanımlanır.</p>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Kart baslik="Ödemelerin işleneceği hesap" className="lg:col-span-2" sag={<span className="text-xs text-zinc-500">Ödeme ekranında satır bazında değiştirilebilir</span>}>
-          {hesaplar.length ? (
-            <AyarFormu eylem={finansVarsayilanKaydet} buton="Kaydet" className="grid gap-3 md:grid-cols-3">
-              {VARSAYILAN_YONTEMLER.map((y) => (
-                <Alan key={y} etiket={y === "CEK" || y === "SENET" ? `${ODEME_AD[y]} (tahsil edilince)` : ODEME_AD[y]}>
-                  <Secim name={y} defaultValue={String(varsayilan[y] ?? "")}>
-                    <option value="">Hesaba işlenmesin</option>
-                    {hesaplar.map((h) => <option key={h.id} value={h.id}>{h.ad} ({HESAP_TUR_AD[h.tur]})</option>)}
-                  </Secim>
-                </Alan>
-              ))}
-            </AyarFormu>
-          ) : (
-            <p className="text-sm text-zinc-500">Önce Banka ve kasa sayfasından hesap açın.</p>
-          )}
+        <Kart baslik="Ödeme yöntemleri" className="lg:col-span-2" sag={<AcilirPencere dugme="Yeni yöntem" tur="ikincil" genislik="dar" baslik="Yeni ödeme yöntemi"><OdemeTanimiFormu eylem={odemeTanimiKaydet.bind(null, null)} hesaplar={aktifHesaplar} /></AcilirPencere>}>
+          <Tablo basliklar={["Yöntem", "Tür", "Paranın işleneceği hesap", "Sıra", ""]} bos={!yontemler.length}>
+            {yontemler.map((y) => (
+              <tr key={y.id} className={y.aktif ? "" : "text-zinc-400"}>
+                <Hucre className="font-medium">{y.ad} {!y.aktif && <Etiket>Pasif</Etiket>}</Hucre>
+                <Hucre>{ODEME_AD[y.tur]}</Hucre>
+                <Hucre>{y.hesap ? `${y.hesap.ad}${y.hesap.aktif ? "" : " (pasif hesap)"}` : "Hesaba işlenmez"}{y.hesap && PORTFOY.includes(y.tur) ? ", tahsil edilince" : ""}</Hucre>
+                <Hucre>{y.sira}</Hucre>
+                <Hucre>
+                  <span className="flex justify-end gap-3">
+                    <AcilirPencere dugme="Düzenle" tur="yazi" dugmeSinif="text-xs text-zinc-500 hover:text-zinc-900" genislik="dar" baslik={y.ad}>
+                      <OdemeTanimiFormu eylem={odemeTanimiKaydet.bind(null, y.id)} hesaplar={y.hesap && !y.hesap.aktif ? [...aktifHesaplar, { id: y.hesap.id, ad: `${y.hesap.ad} (pasif)` }] : aktifHesaplar} tanim={{ ad: y.ad, tur: y.tur, hesapId: y.hesapId, sira: y.sira, aktif: y.aktif }} kullanilmis={y._count.tahsilatlar + y._count.geriOdemeler + y._count.hareketler > 0} />
+                    </AcilirPencere>
+                    <SilButonu kucuk tur="odemeTanimi" id={y.id} ad={y.ad} />
+                  </span>
+                </Hucre>
+              </tr>
+            ))}
+          </Tablo>
         </Kart>
         {(["GIDER", "GELIR"] as const).map((tur) => (
           <Kart key={tur} baslik={tur === "GIDER" ? "Gider kategorileri" : "Gelir kategorileri"}>

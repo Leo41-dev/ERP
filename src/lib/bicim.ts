@@ -38,7 +38,8 @@ export const ARAC_DURUM_AD: Record<string, string> = { STOKTA: "Stokta", REZERVE
 export const SATIS_DURUM_AD: Record<string, string> = { TASLAK: "Taslak", KAYITLI: "Kayıtlı", FATURALANDI: "Faturalandı", IPTAL: "İptal", IADE: "İade edildi" };
 /** Fişli satış da FATURALANDI durumundadır; ekranda fişi yazılır */
 export const satisDurumAd = (s: { durum: string; fisTarihi: Date | null }) => (s.durum === "FATURALANDI" && s.fisTarihi ? "Fiş verildi" : SATIS_DURUM_AD[s.durum]);
-export const ODEME_AD: Record<string, string> = { HAVALE: "Havale/EFT", KART: "Kredi kartı", NAKIT: "Nakit", SENET: "Senet", CEK: "Çek", DIGER: "Diğer" };
+/** Ödeme türleri; ekranda yöntemin kendi adı (OdemeTanimi.ad) yazılır */
+export const ODEME_AD: Record<string, string> = { HAVALE: "Havale/EFT", KART: "Kart", NAKIT: "Nakit", SENET: "Senet", CEK: "Çek", DIGER: "Diğer" };
 export const URUN_TUR_AD: Record<string, string> = { YEDEK_PARCA: "Yedek parça", AKSESUAR: "Aksesuar", HIZMET: "Hizmet", DIGER: "Diğer", ARAC: "Araç" };
 export const STOK_HAREKET_AD: Record<string, string> = { ACILIS: "Açılış", ALIS: "Giriş", SATIS: "Satış", IADE: "İade", SAYIM: "Sayım farkı", CIKIS: "Çıkış", IPTAL: "İptal", SERVIS: "Servis", ALIS_IADE: "Tedarikçiye iade" };
 /** 1,5 · 12 · 0,125 gibi miktar yazımı */

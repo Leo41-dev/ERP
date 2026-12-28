@@ -3,6 +3,7 @@ import { Prisma, type KategoriTur, type OdemeYontem, type Rol } from "@prisma/cl
 import { revalidatePath } from "next/cache";
 import { BELGE_AYARLARI, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
+import { ODEME_HESABI } from "@/lib/finans";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
@@ -345,19 +346,35 @@ export async function maddeGuncelle(id: number, _: AyarDurum, f: FormData): Prom
 
 /* ---------- finans ---------- */
 
-/** Ödeme yöntemine göre paranın gireceği varsayılan hesap (boş: hesaba işlenmez) */
-export async function finansVarsayilanKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
+const ODEME_TURLERI: OdemeYontem[] = ["NAKIT", "KART", "HAVALE", "CEK", "SENET", "DIGER"];
+
+/** Ödeme yöntemi tanımı. Kullanılmış yöntemin türü değişmez: eski kayıtların taksit, vade ve portföy davranışı ona bağlıdır. */
+export async function odemeTanimiKaydet(id: number | null, _: AyarDurum, f: FormData): Promise<AyarDurum> {
   const k = await yetkiIste("ayarlar");
-  const yontemler: OdemeYontem[] = ["NAKIT", "KART", "HAVALE", "CEK", "SENET", "DIGER"];
-  await db.$transaction(
-    yontemler.map((y) => {
-      const deger = String(Number(f.get(y)) || "");
-      return db.ayar.upsert({ where: { anahtar: `finans.hesap.${y}` }, create: { anahtar: `finans.hesap.${y}`, deger, guncelleme: new Date() }, update: { deger, guncelleme: new Date() } });
-    }),
-  );
-  await denetim(k.kullaniciAdi, "GUNCELLE", "Ayar", "finans.hesap");
-  revalidatePath("/ayarlar", "layout");
-  return { tamam: "Kaydedildi." };
+  const once = id ? await db.odemeTanimi.findUnique({ where: { id }, include: { _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true } } } }) : null;
+  if (id && !once) return { hata: "Ödeme yöntemi bulunamadı, sayfayı yenileyin." };
+  const kullanilmis = !!once && once._count.tahsilatlar + once._count.geriOdemeler + once._count.hareketler > 0;
+  const ad = yazi(f, "ad");
+  const tur = kullanilmis ? once.tur : ODEME_TURLERI.find((x) => x === f.get("tur"));
+  const hesapId = Number(f.get("hesapId")) || null;
+  const aktif = !id || f.get("aktif") === "on";
+  const siraHam = yazi(f, "sira");
+  const sira = siraHam ? Number(siraHam) : ((await db.odemeTanimi.aggregate({ _max: { sira: true } }))._max.sira ?? 0) + 1;
+  if (!ad) return { hata: "Yöntemin adı yazılmalı." };
+  if (!tur) return { hata: "Tür seçilmeli." };
+  if (!Number.isInteger(sira) || sira < 1 || sira > 9999) return { hata: "Sıra 1 veya büyük bir tam sayı olmalı." };
+  if (hesapId && hesapId !== once?.hesapId && !(await db.finansHesabi.findFirst({ where: { id: hesapId, ...ODEME_HESABI } }))) return { hata: "Seçilen hesap kullanılamıyor." };
+  if (await db.odemeTanimi.findFirst({ where: { ad: { equals: ad, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } })) return { hata: "Bu adla bir ödeme yöntemi var." };
+  if (!aktif && !(await db.odemeTanimi.count({ where: { aktif: true, NOT: { id: id! } } }))) return { hata: "En az bir ödeme yöntemi aktif kalmalı." };
+  const data = { ad, tur, hesapId, sira, aktif };
+  try {
+    const x = id ? await db.odemeTanimi.update({ where: { id }, data }) : await db.odemeTanimi.create({ data });
+    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "OdemeTanimi", x.id);
+  } catch (e) {
+    return benzersiz(e, "Bu adla bir ödeme yöntemi var.");
+  }
+  revalidatePath("/", "layout");
+  return tamamla(f, "/ayarlar/finans", { mesaj: `${ad} kaydedildi.` });
 }
 
 export async function finansKategoriEkle(tur: KategoriTur, _: AyarDurum, f: FormData): Promise<AyarDurum> {

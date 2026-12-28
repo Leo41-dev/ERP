@@ -3,7 +3,7 @@ import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { ODEME_AD, SATIS_DURUM_RENK, satisDurumAd, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
+import { SATIS_DURUM_RENK, satisDurumAd, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { KALEM_VERGI, kalemMaliyetleri, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
@@ -23,7 +23,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: KALEM_VERGI, arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: true, kalemler: { include: { satisKalemi: true } } } } },
+        include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: KALEM_VERGI, arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: { include: { tanim: { select: { ad: true } } } }, kalemler: { include: { satisKalemi: true } } } } },
       })
     : null;
   const tutar = yetkiVar(k, "satis.gor");
@@ -192,7 +192,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       <Tablo basliklar={["Tarih", "Yöntem", "Tutar", "Taksit / vade", "Açıklama", "Kaydeden", ""]} bos={!s.tahsilatlar.length}>
         {s.tahsilatlar.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
-            <Hucre>{tarih(t.tarih)}</Hucre><Hucre>{ODEME_AD[t.yontem]}</Hucre><Hucre>{tl(t.tutar)}</Hucre>
+            <Hucre>{tarih(t.tarih)}</Hucre><Hucre>{t.tanim.ad}</Hucre><Hucre>{tl(t.tutar)}</Hucre>
             <Hucre>{t.taksit ? `${t.taksit} taksit` : t.vade ? `vade ${tarih(t.vade)}` : "-"}</Hucre><Hucre>{t.aciklama ?? "-"}</Hucre><Hucre>{t.kaydeden ?? "-"}</Hucre>
             <Hucre>{t.iptalZamani ? <span className="text-xs">İptal: {t.iptalNedeni}</span> : <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}</Hucre>
           </tr>
@@ -210,7 +210,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
                 <Hucre className="max-w-64 truncate">{x.kalemler.map((y) => `${y.satisKalemi.aciklama}${Number(y.miktar) !== 1 ? ` x${Number(y.miktar).toLocaleString("tr-TR")}` : ""}`).join(", ")}</Hucre>
                 <Hucre className="max-w-48 truncate">{x.neden}</Hucre>
                 <Hucre>{tl(x.tutar)}</Hucre>
-                <Hucre>{x.geriOdemeler.length ? x.geriOdemeler.map((g) => `${ODEME_AD[g.yontem]} ${tl(g.tutar)}`).join(", ") : "-"}</Hucre>
+                <Hucre>{x.geriOdemeler.length ? x.geriOdemeler.map((g) => `${g.tanim.ad} ${tl(g.tutar)}`).join(", ") : "-"}</Hucre>
                 <Hucre>{x.kaydeden}</Hucre>
                 <Hucre><Link href={`/yazdir/iade/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Belge</Link></Hucre>
               </tr>

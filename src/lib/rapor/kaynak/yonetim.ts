@@ -9,7 +9,7 @@ const ISLEM_AD: Record<string, string> = {
   IZIN_AL: "İzin alma", IZIN_GERI: "İzin geri çekme", IYS_ISLENDI: "İYS işareti", DEVIR: "Süreç devri",
 };
 const TABLO_AD: Record<string, string> = {
-  Satis: "Satış", Cari: "Müşteri / cari", Arac: "Araç", Urun: "Ürün", Teklif: "Teklif", Tahsilat: "Tahsilat", Kullanici: "Kullanıcı", FinansHesabi: "Finans hesabı", HesapHareketi: "Hesap hareketi", StokGiris: "Alış faturası", AlisIade: "Alış iadesi", MalKabul: "Mal kabul", Sayim: "Sayım", ServisKaydi: "Servis kaydı", Ayar: "Ayar", Rapor: "Rapor", EtiketSablonu: "Etiket şablonu", SatisHedefi: "Satış hedefi", ServisKalemi: "Servis kalemi", UrunGrubu: "Ürün grubu", UrunMarkasi: "Ürün markası", finansKategori: "Gelir / gider türü", Surec: "Satış süreci", IzinKaydi: "İzin kaydı", IzinMetni: "İzin metni", AkisAsama: "Akış aşaması", AkisAdimi: "Akış adımı",
+  Satis: "Satış", Cari: "Müşteri / cari", Arac: "Araç", Urun: "Ürün", Teklif: "Teklif", Tahsilat: "Tahsilat", Kullanici: "Kullanıcı", FinansHesabi: "Finans hesabı", OdemeTanimi: "Ödeme yöntemi", HesapHareketi: "Hesap hareketi", StokGiris: "Alış faturası", AlisIade: "Alış iadesi", MalKabul: "Mal kabul", Sayim: "Sayım", ServisKaydi: "Servis kaydı", Ayar: "Ayar", Rapor: "Rapor", EtiketSablonu: "Etiket şablonu", SatisHedefi: "Satış hedefi", ServisKalemi: "Servis kalemi", UrunGrubu: "Ürün grubu", UrunMarkasi: "Ürün markası", finansKategori: "Gelir / gider türü", Surec: "Satış süreci", IzinKaydi: "İzin kaydı", IzinMetni: "İzin metni", AkisAsama: "Akış aşaması", AkisAdimi: "Akış adımı",
 };
 
 const denetim: Rapor = {
