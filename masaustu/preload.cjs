@@ -4,4 +4,6 @@ contextBridge.exposeInMainWorld("kurulum", {
   oku: () => ipcRenderer.invoke("ayar:oku"),
   sina: (a) => ipcRenderer.invoke("ayar:sina", a),
   kaydet: (a) => ipcRenderer.invoke("ayar:kaydet", a),
+  kur: (a) => ipcRenderer.invoke("kurulum:kur", a),
+  ilerleme: (is) => ipcRenderer.on("ilerleme", (_e, m) => is(m)),
 });

@@ -6,6 +6,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { Client } = require("pg");
 const { aracBul } = require("./yerelpg.cjs");
+const paketpg = require("./paketpg.cjs");
+const { AD } = require("./urun.cjs");
 
 const SAAT = 3_600_000;
 const GUN = 24 * SAAT;
@@ -43,9 +45,13 @@ function silinecekler(adlar, vt, simdi = new Date()) {
   return hepsi.filter((y) => !kalan.has(y)).map((y) => y.ad);
 }
 
-function calistir(arac, args, db) {
+/** ad: pg_dump ya da pg_restore. Programla gelen veritabanında onun kendi aracı, diğerlerinde bilgisayarda kurulu olan kullanılır */
+function calistir(ad, args, db) {
   return new Promise((coz, red) => {
-    execFile(arac, args, { env: { ...process.env, PGPASSWORD: db?.sifre ?? "" }, windowsHide: true, maxBuffer: 16e6 }, (hata, cikti, err) => {
+    const arac = db.paket ? paketpg.arac(db.paket, ad) : aracBul(ad);
+    // bağlantı bu bilgisayarın içinde: şifreleme görüşmesi (Kerberos, SSL) hiç denenmesin
+    const ek = db.paket ? { PGGSSENCMODE: "disable", PGSSLMODE: "disable" } : {};
+    execFile(arac, args, { env: { ...process.env, ...ek, PGPASSWORD: db.sifre ?? "" }, windowsHide: true, maxBuffer: 16e6 }, (hata, cikti, err) => {
       if (!hata) return coz(cikti);
       red(new Error(hata.code === "ENOENT" ? "PostgreSQL araçları (pg_dump, pg_restore) bu bilgisayarda bulunamadı." : String(err || hata.message).trim().split("\n").slice(-4).join("\n")));
     });
@@ -54,19 +60,25 @@ function calistir(arac, args, db) {
 const baglanti = (d) => ["-h", d.sunucu, "-p", String(d.port), "-U", d.kullanici, "-w"];
 
 /** Dosyayı baştan sona okur; bozuk ya da yarım dosyada hata verir */
-const dogrula = (dosya) => calistir(aracBul("pg_restore"), ["-f", os.devNull, dosya]);
+const dogrula = (dosya, db) => calistir("pg_restore", ["-f", os.devNull, dosya], db);
+
+/** Programla gelen araçlar İngilizce dışı harfli yolu okuyamayabilir; öyleyse dosya kök klasörden geçirilir */
+const araDosya = (db, dosya) => (db.paket && !/^[\x20-\x7e]*$/.test(dosya) ? path.join(db.paket, `gecici-${process.pid}.backup`) : null);
 
 /** Yedeği geçici adla alır, doğrular, sonra asıl adına çevirir; yarım dosya yedek gibi görünmez */
 async function yedekle(db, dosya) {
   fs.mkdirSync(path.dirname(dosya), { recursive: true });
-  const gecici = `${dosya}.yarim`;
+  const gecici = `${dosya}.yarim`, ara = araDosya(db, dosya);
   try {
-    await calistir(aracBul("pg_dump"), [...baglanti(db), "-F", "c", "-f", gecici, db.veritabani], db);
-    await dogrula(gecici);
+    await calistir("pg_dump", [...baglanti(db), "-F", "c", "-f", ara ?? gecici, db.veritabani], db);
+    await dogrula(ara ?? gecici, db);
+    if (ara) fs.copyFileSync(ara, gecici);
     fs.renameSync(gecici, dosya);
   } catch (e) {
     fs.rmSync(gecici, { force: true });
     throw e;
+  } finally {
+    if (ara) fs.rmSync(ara, { force: true });
   }
   return dosya;
 }
@@ -101,9 +113,19 @@ async function smsSirasiniBosalt(db) {
 
 /** Yedeği yeni bir veritabanına açar, adını döner. Olmazsa yalnızca o yeni veritabanı kaldırılır */
 async function geriYukle(db, dosya) {
-  await dogrula(dosya);
-  const icerik = await calistir(aracBul("pg_restore"), ["--list", dosya]);
-  if (!/TABLE public Kullanici /.test(icerik)) throw new Error("Bu dosya bir Kartepe ERP yedeği değil.");
+  const ara = araDosya(db, dosya);
+  if (!ara) return dosyadanYukle(db, dosya);
+  try {
+    fs.copyFileSync(dosya, ara);
+    return await dosyadanYukle(db, ara);
+  } finally {
+    fs.rmSync(ara, { force: true });
+  }
+}
+async function dosyadanYukle(db, dosya) {
+  await dogrula(dosya, db);
+  const icerik = await calistir("pg_restore", ["--list", dosya], db);
+  if (!/TABLE public Kullanici /.test(icerik)) throw new Error(`Bu dosya bir ${AD} yedeği değil.`);
   const yeni = geriAdi(db.veritabani);
   const adi = `"${yeni.replace(/"/g, '""')}"`;
   const c = new Client({ host: db.sunucu, port: Number(db.port), user: db.kullanici, password: db.sifre, database: "postgres", connectionTimeoutMillis: 5000 });
@@ -111,7 +133,7 @@ async function geriYukle(db, dosya) {
   try {
     await c.query(`CREATE DATABASE ${adi} TEMPLATE template0`);
     try {
-      await calistir(aracBul("pg_restore"), [...baglanti(db), "--no-owner", "--no-privileges", "--exit-on-error", "-d", yeni, dosya], db);
+      await calistir("pg_restore", [...baglanti(db), "--no-owner", "--no-privileges", "--exit-on-error", "-d", yeni, dosya], db);
       await smsSirasiniBosalt({ ...db, veritabani: yeni });
     } catch (e) {
       await c.query(`DROP DATABASE ${adi}`).catch(() => {});
