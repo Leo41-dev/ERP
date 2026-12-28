@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
-import { durumMesaji, gecilebilir, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
+import { kabulDuzeltDogrula, servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
+import { TAHMINI_UCRET, degisiklikOku, durumMesaji, gecilebilir, kabulFarki, kabulOzeti, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -143,4 +143,26 @@ it("önerilen durum işi geri götürmez; onay yalnız gerekiyorsa beklenir", ()
   expect(sonrakiDurum("INCELEME", false)).toBe("ONARIMDA");
   expect(sonrakiDurum("ONARIMDA", false)).toBe("HAZIR");
   expect(sonrakiDurum("TESLIM", false)).toBeUndefined();
+});
+
+describe("kabul bilgisini düzeltme", () => {
+  const kayit = { cihaz: "ATV", marka: "CFMOTO", model: null, seriNo: "LCE1", plaka: "41AB1", sayac: 1250, sayacBirim: "km", sikayet: "Ses\r\nvar", teslimAlinanlar: null, gorselDurum: null, cariId: 1, firmaId: null };
+  const ad = { musteri: ["ALİ", "ALİ"] as [string, string], firma: ["", ""] as [string, string] };
+  it("yalnız değişen alanları eski ve yeni değeriyle verir; satır sonu farkı değişiklik değildir", () => {
+    expect(kabulFarki(kayit, { ...kayit, sikayet: "Ses\nvar", plaka: null, sayac: 1300 }, ad)).toEqual([{ alan: "Plaka", eski: "41AB1", yeni: "-" }, { alan: "Sayaç", eski: "1.250 km", yeni: "1.300 km" }]);
+    expect(kabulFarki(kayit, kayit, ad)).toEqual([]);
+  });
+  it("aynı adlı başka müşteri de değişiklik sayılır", () => expect(kabulFarki(kayit, { ...kayit, cariId: 2 }, ad)).toEqual([{ alan: "Müşteri", eski: "ALİ", yeni: "ALİ" }]));
+  it("özet her alan değişince değişir", () => expect(kabulOzeti({ ...kayit, gorselDurum: "çizik" })).not.toBe(kabulOzeti(kayit)));
+  it("teslim edilmiş kayıtta neden zorunlu, şikâyet ve müşteri aranmaz", () => {
+    expect(kabulDuzeltDogrula(form({ cihaz: "ATV" }), true).hatalar).toEqual({ neden: expect.any(String) });
+    expect(kabulDuzeltDogrula(form({ cihaz: "ATV", neden: "plaka yanlış" }), true).hatalar).toEqual({});
+    expect(Object.keys(kabulDuzeltDogrula(form({ cihaz: "ATV" }), false).hatalar).sort()).toEqual(["cariId", "sikayet"]);
+  });
+  it("tahmini ücretin tutarı ücreti göremeyene verilmez", () => {
+    const l = [{ alan: TAHMINI_UCRET, eski: "100 ₺", yeni: "200 ₺" }, { alan: "Plaka", eski: "a", yeni: "b" }];
+    expect(JSON.stringify(degisiklikOku(l, false))).not.toContain("₺");
+    expect(degisiklikOku(l, true)).toEqual(l);
+    expect(degisiklikOku(null, true)).toEqual([]);
+  });
 });

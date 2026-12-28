@@ -2,7 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { tedarikciBul } from "@/lib/alisFaturasi";
+import { tedarikciBul, tedarikciKilitle } from "@/lib/alisFaturasi";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
@@ -43,6 +43,7 @@ export async function kabulAc(_: KabulDurumu, form: FormData): Promise<KabulDuru
 
   const r = await kuralli(() => db.$transaction(async (tx) => {
     const tedarikciId = (await tedarikciBul(tx, v))!;
+    await tedarikciKilitle(tx, tedarikciId);
     if (v.faturaNo) {
       const once = await faturaIslenmis(tx, tedarikciId, v.faturaNo);
       if (once) throw new KabulHatasi(once);
