@@ -7,6 +7,7 @@ import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { satisDogrula, type SatisKalemVeri, type SatisVeri } from "@/lib/dogrulama/satis";
 import { satisMusterisiDogrula, type SatisMusterisi } from "@/lib/dogrulama/satisMusterisi";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
+import { PERAKENDE, perakendeMi } from "@/lib/satis/perakende";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
 import { fisSecimi } from "@/lib/satis/belge";
@@ -28,7 +29,6 @@ export type SatisDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uya
 
 const gun = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const dec = (n: number) => new Prisma.Decimal(n);
-const PERAKENDE = "PERAKENDE MÜŞTERİ";
 
 /** Satış formunda seçilen ya da kimlik numarasıyla bulunan kayıtlı müşteri. dolu: müşteri kartında kayıtlı, satıştan değiştirilemeyen alanlar. */
 export type FormMusterisi = { id: number; degerler: Record<string, string>; dolu: string[] };
@@ -70,7 +70,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   const secilen = secilenId ? await db.cari.findUnique({ where: { id: secilenId } }) : null;
   if (secilenId && !secilen) return { genel: "Seçilen müşteri bulunamadı, yeniden seçin." };
   // ortak perakende kartı seçilirse müşteri seçilmemiş sayılır: üzerine borç ya da kişisel bilgi yazılmaz
-  const kayitli = secilen && !(secilen.unvan === PERAKENDE && !secilen.tckn && !secilen.vkn) ? secilen : null;
+  const kayitli = secilen && !perakendeMi(secilen) ? secilen : null;
   const cariId = kayitli?.id ?? null;
   const musteri = satisMusterisiDogrula(formNesne(form), { aracli: v.aracli, kayitli });
   const teklifId = Number(form.get("teklifId")) || null;

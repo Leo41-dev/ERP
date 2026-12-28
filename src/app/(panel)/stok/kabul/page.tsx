@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { BaglantiButon, Buton, Girdi, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { dilimle, listeAdresi, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { teslimAlinmayan } from "@/lib/kabulHesap";
 import { FATURA_BEKLEYEN, korSayimMi } from "@/lib/malKabul";
 import { yetkiIste } from "@/lib/oturum";
@@ -14,15 +16,17 @@ export const metadata = { title: "Mal kabul" };
 
 const SEKMELER = [["", "Tümü"], ["sayim", "Sayılıyor"], ["fatura", "Fatura bekliyor"], ["iptal", "İptal"]] as const;
 
-export default async function MalKabuller({ searchParams }: { searchParams: Promise<{ durum?: string; q?: string }> }) {
+export default async function MalKabuller({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("stok.kabul");
   const p = await searchParams;
   const q = p.q?.trim();
   const kosul: Prisma.MalKabulWhereInput = p.durum === "sayim" ? { durum: "SAYILIYOR" } : p.durum === "fatura" ? FATURA_BEKLEYEN : p.durum === "iptal" ? { durum: "IPTAL" } : { durum: { not: "IPTAL" } };
+  const where: Prisma.MalKabulWhereInput = { ...kosul, tarih: tarihKosulu(p, true), ...(q ? { OR: buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { irsaliyeNo: { contains: b } }, { faturaNo: { contains: b } }, { stokGiris: { faturaNo: { contains: b } } }, { tedarikci: { unvan: { contains: b } } }]) } : {}) };
+  const d = dilimle(await db.malKabul.count({ where }), p.sayfa);
   const [liste, sayilan, bekleyen, kor] = await Promise.all([
     db.malKabul.findMany({
-      where: { ...kosul, ...(q ? { OR: buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { irsaliyeNo: { contains: b } }, { faturaNo: { contains: b } }, { stokGiris: { faturaNo: { contains: b } } }, { tedarikci: { unvan: { contains: b } } }]) } : {}) },
-      orderBy: { id: "desc" }, take: 200,
+      where,
+      orderBy: { id: "desc" }, skip: d.skip, take: d.take,
       include: { tedarikci: { select: { unvan: true } }, stokGiris: { select: { id: true, faturaNo: true, girisNo: true } }, sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { id: true } }, satirlar: { select: { beklenen: true, gelen: true, hasarli: true, urun: { select: { tur: true } } } } },
     }),
     db.malKabul.count({ where: { durum: "SAYILIYOR" } }),
@@ -59,18 +63,20 @@ export default async function MalKabuller({ searchParams }: { searchParams: Prom
       <SayfaBaslik baslik="Mal kabul" aciklama="Tedarikçiden gelen mal önce sayılır, sağlam gelen miktar stoğa girer; faturası aynı anda ya da sonradan işlenir." sag={<BaglantiButon href="/stok/kabul/yeni">Yeni mal kabul</BaglantiButon>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-1 text-sm">
-          {SEKMELER.map(([d, ad]) => (
-            <Link key={d} href={d ? `/stok/kabul?durum=${d}` : "/stok/kabul"} className={`rounded-md px-3 py-1.5 ${(p.durum ?? "") === d ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{sayac[d] ? ` (${sayac[d]})` : ""}</Link>
+          {SEKMELER.map(([x, ad]) => (
+            <Link key={x} href={listeAdresi("/stok/kabul", { durum: x, q, bas: p.bas, bit: p.bit })} className={`rounded-md px-3 py-1.5 ${(p.durum ?? "") === x ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{sayac[x] ? ` (${sayac[x]})` : ""}</Link>
           ))}
         </nav>
-        <form role="search" className="w-72">{p.durum && <input type="hidden" name="durum" value={p.durum} />}<Girdi name="q" defaultValue={p.q} placeholder="No, tedarikçi, irsaliye, fatura" /></form>
+        <SuzgecFormu yol="/stok/kabul" p={p} suz={["q"]} koru={["durum"]} tarih="Geliş" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, tedarikçi, irsaliye, fatura" className="!w-64" /></SuzgecFormu>
       </div>
+      <ListeOzeti d={d} birim="mal kabul" />
       {secmeli ? (
         <form action="/stok/giris/yeni">
           {tablo}
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-zinc-600"><Buton>Seçilenlerin faturasını işle</Buton> Tedarikçi birkaç irsaliyeyi tek faturada topladıysa hepsini seçin.</div>
         </form>
       ) : tablo}
+      <Sayfalar yol="/stok/kabul" p={p} d={d} />
     </>
   );
 }

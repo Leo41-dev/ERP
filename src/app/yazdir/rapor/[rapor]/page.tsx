@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { RaporTablosu } from "@/components/RaporTablosu";
+import { BelgeLogosu } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
+import { belgeKimligi } from "@/lib/belgeKimligi";
 import { tarihSaat } from "@/lib/bicim";
 import { yetkiIste } from "@/lib/oturum";
 import { raporCalistir } from "@/lib/rapor";
@@ -13,7 +14,7 @@ const EN_COK = 3000; // tarayıcı bundan uzun tabloyu yazdırırken takılır
 
 export default async function RaporYazdir({ params, searchParams }: { params: Promise<{ rapor: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const k = await yetkiIste("rapor.aktar");
-  const [v, ayar] = await Promise.all([raporCalistir((await params).rapor, aramaParametreleri(await searchParams), k), belgeAyarlari()]);
+  const [v, kimlik] = await Promise.all([raporCalistir((await params).rapor, aramaParametreleri(await searchParams), k), belgeKimligi(null)]);
   if (!v) notFound();
   const yatay = (v.istek.ozet ? ozetKolonlari(v.sonuc).length + 3 : v.sonuc.gorunen.length) > 6;
   const satir = tabloSatirlari(v.sonuc, v.istek.ozet).length;
@@ -25,10 +26,13 @@ export default async function RaporYazdir({ params, searchParams }: { params: Pr
         <YazdirButon />
       </div>
       <header className="mb-3 flex items-end justify-between gap-4 border-b-2 border-zinc-800 pb-2">
-        <div>
-          <p className="text-[10px] text-zinc-600">{ayar["belge.baslik"]}</p>
+        <div className="flex items-center gap-3">
+          <BelgeLogosu kimlik={kimlik} className="max-h-[11mm] max-w-[36mm]" />
+          <div>
+          <p className="text-[10px] text-zinc-600">{kimlik.baslik}</p>
           <h1 className="text-[15px] font-bold">{v.rapor.ad}</h1>
           <p className="text-[10px]">{[...v.ozet, `${v.sonuc.satirlar.length.toLocaleString("tr-TR")} kayıt`].join(" · ")}</p>
+          </div>
         </div>
         <p className="whitespace-nowrap text-right text-[10px] text-zinc-600">{tarihSaat(new Date())}<br />{k.adSoyad}</p>
       </header>

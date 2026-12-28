@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
@@ -19,13 +19,12 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
   const x = Number.isInteger(id)
     ? await db.iade.findUnique({
         where: { id },
-        include: { satis: { include: { cari: true, firma: true } }, kalemler: { include: { satisKalemi: { include: { arac: true } } } }, geriOdemeler: { include: { tanim: { select: { ad: true } } } } },
+        include: { satis: { include: { cari: true } }, kalemler: { include: { satisKalemi: { include: { arac: true } } } }, geriOdemeler: { include: { tanim: { select: { ad: true } } } } },
       })
     : null;
   if (!x || (kendiDisi(k, x.satis.saticiId))) notFound();
   const s = x.satis;
   const c = s.cari;
-  const [ayar, firma] = await Promise.all([belgeAyarlari(), s.firma ? Promise.resolve(s.firma) : db.firma.findFirst({ where: { varsayilan: true } })]);
   const geri = x.geriOdemeler.reduce((t, g) => t + Number(g.tutar), 0);
 
   return (
@@ -36,8 +35,7 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
         <tbody>
           <tr>
             <td className={kenar} colSpan={2}>
-              <p className="text-[13px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={s.firmaId} boy="kucuk" />
             </td>
             <td className={`${kenar} w-[34%]`}>
               <p><b>İade No:</b> {belgeNoGoster(x.belgeNo, x.iadeNo)}</p>

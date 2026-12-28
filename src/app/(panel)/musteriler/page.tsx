@@ -1,16 +1,18 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { BaglantiButon, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { telefonGoster, tl } from "@/lib/bicim";
 import { cariBakiyeleri } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { dilimle, kes, listeAdresi, type Suzgecler } from "@/lib/liste";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { buyukHarfler } from "@/lib/stokTanim";
 import { yetkiVar } from "@/lib/yetki";
 
-const SATIR_SINIRI = 200;
 const DURUMLAR = [["", "Tümü"], ["borclu", "Borçlular"], ["alacakli", "Alacaklılar"]] as const;
 
-export default async function Musteriler({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string }> }) {
+export default async function Musteriler({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("cari.gor");
   const bakiyeGorur = cariBakiyeGorur(k);
   const p = await searchParams;
@@ -20,7 +22,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
   const where: Prisma.CariWhereInput = q
     ? {
         OR: [
-          { unvan: { contains: q.toLocaleUpperCase("tr-TR"), mode: "insensitive" } },
+          ...buyukHarfler(q).map((b) => ({ unvan: { contains: b, mode: "insensitive" as const } })),
           ...(rakam.length >= 4 ? [{ tckn: { startsWith: rakam } }, { vkn: { startsWith: rakam } }, { telefon: { contains: rakam.replace(/^0/, "") } }] : []),
         ],
       }
@@ -32,12 +34,13 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
   const borclular = hepsi.filter((b) => b.bakiye > 0.004).sort((a, b) => b.bakiye - a.bakiye);
   const alacaklilar = hepsi.filter((b) => b.bakiye < -0.004).sort((a, b) => a.bakiye - b.bakiye);
   const secilen = durum === "borclu" ? borclular : durum === "alacakli" ? alacaklilar : null;
-  const sira = secilen?.slice(0, SATIR_SINIRI).map((b) => b.id);
+  const d = dilimle(secilen ? secilen.length : toplamKayit, p.sayfa);
+  const sira = secilen && kes(secilen, d).map((b) => b.id);
 
   const cariler = await db.cari.findMany({
     where: sira ? { id: { in: sira } } : where,
     orderBy: { id: "desc" },
-    take: SATIR_SINIRI,
+    ...(sira ? {} : { skip: d.skip, take: d.take }),
     include: { _count: { select: { satislar: true } } },
   });
   if (sira) {
@@ -49,10 +52,6 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
   const alacagimiz = topla(borclular);
   const borcumuz = Math.abs(topla(alacaklilar));
   const adet = { "": toplamKayit, borclu: borclular.length, alacakli: alacaklilar.length };
-  const adres = (d: string) => {
-    const s = new URLSearchParams({ ...(q && { q }), ...(d && { durum: d }) }).toString();
-    return s ? `/musteriler?${s}` : "/musteriler";
-  };
 
   return (
     <>
@@ -70,18 +69,18 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <form role="search" className="w-full max-w-md">
-          {durum && <input type="hidden" name="durum" value={durum} />}
-          <Girdi name="q" defaultValue={q} placeholder="Ad, telefon veya TCKN/VKN ile ara" />
-        </form>
+        <SuzgecFormu yol="/musteriler" p={p} suz={["q"]} koru={["durum"]} className="w-full max-w-xl">
+          <Girdi name="q" defaultValue={q} placeholder="Ad, telefon veya TCKN/VKN ile ara" className="!w-auto min-w-64 flex-1" />
+        </SuzgecFormu>
         {bakiyeGorur && (
           <div className="flex gap-2">
-            {DURUMLAR.map(([d, ad]) => (
-              <Link key={d} href={adres(d)} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${durum === d ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({adet[d]})</Link>
+            {DURUMLAR.map(([x, ad]) => (
+              <Link key={x} href={listeAdresi("/musteriler", { q, durum: x })} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${durum === x ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({adet[x].toLocaleString("tr-TR")})</Link>
             ))}
           </div>
         )}
       </div>
+      <ListeOzeti d={d} />
       <Tablo
         basliklar={["Ad soyad / ünvan", "TCKN / VKN", "Telefon", "İl / ilçe", "Satış", ...(bakiyeGorur ? ["Borç", "Alacak", "Bakiye"] : [])]}
         sagaYasli={["Borç", "Alacak", "Bakiye"]}
@@ -109,7 +108,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
           );
         })}
       </Tablo>
-      {adet[durum] > cariler.length && <p className="mt-2 text-xs text-zinc-500">{adet[durum]} kayıttan ilk {cariler.length} tanesi gösteriliyor; diğerleri için arama yapın.</p>}
+      <Sayfalar yol="/musteriler" p={p} d={d} />
     </>
   );
 }

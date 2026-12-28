@@ -10,6 +10,7 @@ import { aracKari } from "@/lib/aracKar";
 import { KALEM_VERGI, kalemMaliyetleri, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
+import { giderPusulasiOlur } from "@/lib/satis/giderPusulasi";
 import { iadeCariTutari, satisKalani } from "@/lib/satis/iade";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { iadeIptal } from "./iade/eylem";
@@ -122,7 +123,10 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         <Kart className="mb-4 border-green-300 bg-green-50">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-medium text-green-800">İade {belgeNoGoster(sonIade.belgeNo, sonIade.iadeNo)} kaydedildi · {tl(sonIade.tutar)}</p>
-            <BaglantiButon href={`/yazdir/iade/${sonIade.id}`} target="_blank">İade belgesini yazdır</BaglantiButon>
+            <div className="flex flex-wrap gap-2">
+              <BaglantiButon href={`/yazdir/iade/${sonIade.id}`} target="_blank">İade belgesini yazdır</BaglantiButon>
+              {giderPusulasiOlur(s.cari, sonIade) && <BaglantiButon href={`/yazdir/gider-pusulasi/${sonIade.id}`} target="_blank">Gider pusulası</BaglantiButon>}
+            </div>
           </div>
         </Kart>
       )}
@@ -225,7 +229,8 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
                   {x.iptalZamani ? <span className="text-xs">İptal: {x.iptalNedeni}</span> : (
                     <span className="flex gap-3">
                       <Link href={`/yazdir/iade/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Belge</Link>
-                      {yetkiVar(k, "satis.iadeIptal") && !x.faturaNo && <NedenPenceresi baslik="İadeyi iptal et" aciklama="Yanlış girilen iade için. Geri alınan mal stoktan çıkar, araç yeniden satılmış olur; müşterinin hesabı ve geri ödeme iadeden önceki haline döner. Kayıt silinmez." eylem={iadeIptal.bind(null, x.id)} bitti="İade iptal edildi." />}
+                      {giderPusulasiOlur(s.cari, x) && <Link href={`/yazdir/gider-pusulasi/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Gider pusulası{x.giderPusulasiNo ? ` ${x.giderPusulasiNo}` : ""}</Link>}
+                      {yetkiVar(k, "satis.iadeIptal") && !x.faturaNo && <NedenPenceresi baslik="İadeyi iptal et" aciklama={`Yanlış girilen iade için. Geri alınan mal stoktan çıkar, araç yeniden satılmış olur; müşterinin hesabı ve geri ödeme iadeden önceki haline döner. Kayıt silinmez.${x.giderPusulasiNo ? ` ${x.giderPusulasiNo} numaralı gider pusulasının iki nüshasına da "iptal" yazıp saklayın.` : ""}`} eylem={iadeIptal.bind(null, x.id)} bitti="İade iptal edildi." />}
                     </span>
                   )}
                 </Hucre>
