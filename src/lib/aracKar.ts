@@ -20,3 +20,7 @@ export function aracKari(o: { net: number; kdvOrani: Sayisal; maliyetler: { tur:
   const dusulen = o.geldi ? 0 : maliyet;
   return { taban, maliyet: dusulen, kar: para(taban - dusulen) };
 }
+
+/** ÖTV'li sıfır araçta ÖTV maliyete yazılmamış mı? Satış tutarındaki ÖTV düşülmediğinden kâr olduğundan fazla görünür; rakam değişmez, araç kartı uyarır. */
+export const otvMasrafiEksik = (a: { kondisyon: string; otvOrani: Sayisal | null; maliyetler: { tur: string; tutar: Sayisal }[] }) =>
+  a.kondisyon === "SIFIR" && Number(a.otvOrani ?? 0) > 0 && a.maliyetler.some((m) => Number(m.tutar) > 0) && !a.maliyetler.some((m) => m.tur === "OTV" && Number(m.tutar) > 0);

@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { alisFaturasiYaz, kartAc } from "./alisFaturasi";
+import { alisFaturasiYaz, kartAc, tedarikciKilitle } from "./alisFaturasi";
 import { db } from "./db";
 import type { GirisSatiri } from "./dogrulama/stokGiris";
 import { faturaFarklari, kabulSatirDurumu, maliyetDuzelt, ortalamadanCikar } from "./kabulHesap";
@@ -73,6 +73,7 @@ export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not
 
   if (v.fatura) {
     if (stokGirisId || kabul.bedelsiz || !kabul.faturaNo) throw new KabulHatasi("Bu kabulde işlenecek fatura yok.");
+    await tedarikciKilitle(tx, kabul.tedarikciId);
     const once = await faturaIslenmis(tx, kabul.tedarikciId, kabul.faturaNo);
     if (once) throw new KabulHatasi(once);
     const kalemler = satirlar.filter((x) => x.beklenen !== null);
