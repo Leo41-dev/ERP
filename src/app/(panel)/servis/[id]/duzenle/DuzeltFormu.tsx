@@ -23,7 +23,7 @@ export function DuzeltFormu({ id, teslimli, cihazlar, firmalar, ozet, v }: { id:
           <Alan etiket="Şase / seri no"><Girdi name="seriNo" defaultValue={v.seriNo} className="font-mono" /></Alan>
           <Alan etiket="Plaka"><Girdi name="plaka" defaultValue={v.plaka} /></Alan>
           <div className="grid grid-cols-[1fr_6rem] gap-2">
-            <Alan etiket="Kilometre / çalışma saati" hata={h.sayac}><Girdi name="sayac" inputMode="numeric" defaultValue={v.sayac} /></Alan>
+            <Alan etiket="Km / çalışma saati" hata={h.sayac}><Girdi name="sayac" inputMode="numeric" defaultValue={v.sayac} /></Alan>
             <Alan etiket="Birim"><Secim name="sayacBirim" defaultValue={v.sayacBirim}><option value="km">km</option><option value="saat">saat</option></Secim></Alan>
           </div>
           <p className="text-xs text-zinc-500 md:col-span-3">Şase bizim sattığımız bir araca aitse kayıt o araca bağlanır, değilse bağı kalkar.</p>

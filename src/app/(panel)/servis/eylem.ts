@@ -23,7 +23,7 @@ import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { randevuAlinir } from "@/lib/randevuHesap";
 import { servisAyarlari, servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, TAHMINI_UCRET, degisiklikler, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik } from "@/lib/servisHesap";
-import { stokHareketYaz } from "@/lib/stok";
+import { stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -268,21 +268,28 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
   // fiyatı göremeyen teknisyende fiyat stok kartından gelir; kartsız satır fiyatsız kalır, ücret yetkilisi tamamlar
   if (!ucret && urun) { v.birimFiyat = Number(urun.satisFiyati ?? 0); v.kdvOrani = Number(urun.kdvOrani); }
   const stoklu = urun && urun.tur !== "HIZMET" && urun.tur !== "ARAC";
-  if (stoklu && Number(urun.miktar) < v.miktar) {
-    const mesaj = `${urun.ad}: stokta ${Number(urun.miktar).toLocaleString("tr-TR")} ${urun.birim}, istenen ${v.miktar.toLocaleString("tr-TR")}.`;
+  const eksiOnayli = yetkiVar(k, "stok.eksi") && f.get("eksiOnay") === "1";
+  const stokYanit = (mesaj: string): ServisDurumu => {
     if (!yetkiVar(k, "stok.eksi")) return { genel: `Stok yetersiz. ${mesaj} Önce stok girişi yapılmalı ya da eksi stok onayı olan biri eklemeli.` };
-    if (f.get("eksiOnay") !== "1") return { uyari: `Stok yetersiz. ${mesaj} Onaylarsanız eksi stoğa düşer; tekrar Ekle'ye basın.`, onayIste: true };
-  }
+    return { uyari: `Stok yetersiz. ${mesaj} Onaylarsanız eksi stoğa düşer; tekrar Ekle'ye basın.`, onayIste: true };
+  };
+  if (stoklu && Number(urun.miktar) < v.miktar && !eksiOnayli) return stokYanit(`${urun.ad}: istenen ${v.miktar.toLocaleString("tr-TR")}, stokta ${Number(urun.miktar).toLocaleString("tr-TR")} ${urun.birim}.`);
   const tutar = Math.round(v.miktar * v.birimFiyat * 100) / 100;
-  const hata = await db.$transaction(async (tx) => {
-    const r = await acikKayit(tx, id);
-    if ("hata" in r) return r.hata;
-    const kalem = await tx.servisKalemi.create({
-      data: { servisId: id, urunId: urun?.id ?? null, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), garanti: v.garanti, tutar: dec(tutar), ekleyen: k.adSoyad },
+  let hata: string | null | undefined;
+  try {
+    hata = await db.$transaction(async (tx) => {
+      const r = await acikKayit(tx, id);
+      if ("hata" in r) return r.hata;
+      const kalem = await tx.servisKalemi.create({
+        data: { servisId: id, urunId: urun?.id ?? null, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), garanti: v.garanti, tutar: dec(tutar), ekleyen: k.adSoyad },
+      });
+      if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !eksiOnayli });
+      return null;
     });
-    if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad });
-    return null;
-  });
+  } catch (e) {
+    if (e instanceof StokYetmedi) return stokYanit(`${e.message}.`);
+    throw e;
+  }
   if (hata) return { genel: hata };
   yenile(id);
   return { tamam: `${v.aciklama} eklendi.` };

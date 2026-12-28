@@ -21,19 +21,25 @@ export type HareketGirdisi = {
   alisIadeId?: number;
   aciklama?: string | null;
   kaydeden?: string;
+  /** Çıkış stoğu eksiye düşürecekse yazılmaz, StokYetmedi atılır. Ekrandaki denetimden sonra başka biri aynı ürünü satmış olabilir. */
+  eksiyeDusme?: boolean;
 };
+
+/** Kilit altındaki son denetim: stok, kişi formu doldururken başka bir işlemle azalmış */
+export class StokYetmedi extends Error {}
 
 /**
  * Tek yazım noktası: hareketi kaydeder, ürünün miktarını ve ortalama maliyetini aynı işlemde günceller.
  * Ürün satırı kilitlenir, aynı anda yapılan iki satış miktarı bozmaz.
  */
 export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
-  const [u] = await tx.$queryRaw<{ miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`
-    SELECT "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;
+  const [u] = await tx.$queryRaw<{ ad: string; birim: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`
+    SELECT "ad", "birim", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;
   if (!u) throw new Error(`Ürün bulunamadı: ${h.urunId}`);
   const eski = Number(u.miktar);
   const eskiOrt = u.ortMaliyet === null ? null : Number(u.ortMaliyet);
   const bakiye = miktarYuvarla(eski + h.miktar);
+  if (h.eksiyeDusme && h.miktar < 0 && bakiye < 0) throw new StokYetmedi(`${u.ad}: istenen ${(-h.miktar).toLocaleString("tr-TR")}, stokta ${eski.toLocaleString("tr-TR")} ${u.birim}`);
   let ort = eskiOrt;
   let birimMaliyet = h.birimMaliyet ?? null;
   if (h.miktar > 0 && birimMaliyet !== null) ort = yeniOrtalama(eski, eskiOrt, h.miktar, birimMaliyet);

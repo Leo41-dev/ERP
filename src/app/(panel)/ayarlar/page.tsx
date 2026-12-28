@@ -34,7 +34,7 @@ export default async function GenelAyarlar() {
                 </label>
               </AyarFormu>
               {f && <LogoFormu key={f.logo?.id ?? 0} eylem={logoKaydet.bind(null, f.id)} logoId={f.logo?.id ?? null} unvan={f.unvan} />}
-              {f && <div className="mt-1 text-right"><SilButonu kucuk tur="firma" id={f.id} ad={f.unvan} /></div>}
+              {f && <div className="mt-1 text-right"><SilButonu kucuk yazi="Firmayı sil" tur="firma" id={f.id} ad={f.unvan} /></div>}
             </div>
           ))}
         </Kart>
