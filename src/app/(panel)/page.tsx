@@ -69,7 +69,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
     <>
       <SayfaBaslik baslik={`Merhaba, ${k.adSoyad}`} aciklama="Yapılacaklar ve işletmenin özeti" />
       {(satisGorur || satis || servis) && (
-        <div className={`mb-6 grid items-start gap-4 ${(satisGorur || satis) && servis ? "xl:grid-cols-2" : ""}`}>
+        <div className={`mb-6 grid grid-cols-1 items-start gap-4 ${(satisGorur || satis) && servis ? "xl:grid-cols-2" : ""}`}>
           {(satisGorur || satis) && <SatisOzeti v={satis} hedefler={satisGorur ? v.hedefler : null} hedefDuzenler={yetkiVar(k, "ayarlar") && !satisRolu} gorusmeAcar={!!satis} />}
           {servis && <ServisOzeti v={servis} tek={!satisGorur && !satis} />}
         </div>
