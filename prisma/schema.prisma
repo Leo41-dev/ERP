@@ -408,6 +408,7 @@ model Cari {
   stokGirisleri    StokGiris[]        @relation("StokGirisTedarikci")
   tedarikUrunleri  Urun[]             @relation("UrunTedarikci")
   malKabuller      MalKabul[]
+  siparisler       SatinalmaSiparisi[]
   surecler         Surec[]
   izinler          IzinKaydi[]
   randevular       ServisRandevu[]
@@ -504,6 +505,7 @@ model Urun {
   vergiler        UrunVergi[]
   servisKalemleri ServisKalemi[]
   kabulSatirlari  MalKabulSatiri[]
+  siparisler      SiparisSatiri[]
 
   @@index([barkod])
   @@index([ad])
@@ -709,10 +711,13 @@ model MalKabul {
   sonrakiler   MalKabul[]       @relation("EksikKabul")
   stokGirisId  Int?
   stokGiris    StokGiris?       @relation(fields: [stokGirisId], references: [id])
+  siparisId    Int? // satın alma siparişinden başlatıldıysa
+  siparis      SatinalmaSiparisi? @relation(fields: [siparisId], references: [id])
   satirlar     MalKabulSatiri[]
   hareketler   StokHareketi[]
 
   @@index([durum, tarih])
+  @@index([siparisId])
   @@index([tedarikciId])
 }
 
@@ -734,8 +739,59 @@ model MalKabulSatiri {
   birimFiyat Decimal? @db.Decimal(14, 4) // KDV hariç; e-faturadan
   kdvOrani   Decimal? @db.Decimal(6, 4)
   not        String?
+  siparisSatiriId Int? // siparişte karşılığı olan satır; teslim alınan miktar buradan hesaplanır
+  siparisSatiri   SiparisSatiri? @relation(fields: [siparisSatiriId], references: [id], onDelete: SetNull)
 
   @@index([kabulId])
+  @@index([siparisSatiriId])
+}
+
+enum SiparisDurum {
+  ACIK
+  KAPALI // kalanı artık beklenmiyor
+  IPTAL
+}
+
+/// Tedarikçiye verilen sipariş. Stok ve cariyi değiştirmez; gelen miktar, tamamlanan mal kabullerden hesaplanır (src/lib/siparis.ts).
+model SatinalmaSiparisi {
+  id            Int             @id @default(autoincrement())
+  belgeNo       String          @unique
+  durum         SiparisDurum    @default(ACIK)
+  tedarikciId   Int
+  tedarikci     Cari            @relation(fields: [tedarikciId], references: [id])
+  tarih         DateTime        @db.Date
+  beklenenTarih DateTime?       @db.Date
+  not           String? // siparişte basılır
+  olusturan     String
+  olusturma     DateTime        @default(now())
+  guncelleme    DateTime        @updatedAt
+  kapanisNedeni String? // kapatma ya da iptal nedeni
+  kapatan       String?
+  kapanisZamani DateTime?
+  satirlar      SiparisSatiri[]
+  kabuller      MalKabul[]
+
+  @@index([durum, tarih])
+  @@index([tedarikciId])
+}
+
+model SiparisSatiri {
+  id         Int               @id @default(autoincrement())
+  siparisId  Int
+  siparis    SatinalmaSiparisi @relation(fields: [siparisId], references: [id], onDelete: Cascade)
+  sira       Int
+  urunId     Int? // stok kartı olmayan yeni ürün; mal gelince açılan karta bağlanır
+  urun       Urun?             @relation(fields: [urunId], references: [id], onDelete: Restrict)
+  ad         String
+  birim      String            @default("Adet")
+  miktar     Decimal           @db.Decimal(14, 3)
+  birimFiyat Decimal?          @db.Decimal(14, 4) // KDV hariç; bilinmiyorsa boş
+  kdvOrani   Decimal           @default(0.2) @db.Decimal(6, 4)
+  not        String?
+  kabuller   MalKabulSatiri[]
+
+  @@index([siparisId])
+  @@index([urunId])
 }
 
 /// Tedarikçi faturasındaki ürünün karşılığı olan stok kartı (anahtar: tedarikçi VKN | tedarikçi ürün kodu ya da adı)
@@ -1492,6 +1548,7 @@ enum BelgeTur {
   TEDIYE
   MAL_KABUL
   ALIS_IADE
+  SATINALMA_SIPARISI
   GIDER_PUSULASI
 }
 

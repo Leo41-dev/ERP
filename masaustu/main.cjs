@@ -15,6 +15,11 @@ const vt = require("./veritabani.cjs");
 const yerelpg = require("./yerelpg.cjs");
 const yedek = require("./yedek.cjs");
 const denemeVt = require("./deneme.cjs");
+const paketpg = require("./paketpg.cjs");
+const { AD, klasor } = require("./urun.cjs");
+
+// ürün adı değişse de kurulu programın ayarları aynı klasörden okunsun
+if (!app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", klasor(app.getPath("appData")));
 
 const AYAR_DOSYASI = () => path.join(app.getPath("userData"), "baglanti.json");
 // kendiliğinden tutulan bilgiler (veri klasörü, yedek durumu); bağlantı ayarı kaydedilince silinmesin diye ayrı dosya
@@ -22,6 +27,10 @@ const BAKIM_DOSYASI = () => path.join(app.getPath("userData"), "bakim.json");
 const GUNLUK = () => path.join(app.getPath("userData"), "gunluk.txt");
 // paketlenmiş uygulamada sunucu dosyaları resources/sunucu, geliştirmede masaustu/sunucu
 const SUNUCU = app.isPackaged ? path.join(process.resourcesPath, "sunucu") : path.join(__dirname, "sunucu");
+// programla gelen PostgreSQL (paketpg.cjs); yalnız yeni kurulumda kullanılır
+const PG_PAKETI = app.isPackaged ? path.join(process.resourcesPath, "pgsql") : process.env.ERP_PG_PAKETI || path.join(__dirname, "pgsql");
+const PG_PAKETI_VAR = fs.existsSync(path.join(PG_PAKETI, "surum.txt")) && (process.platform === "win32" || (!app.isPackaged && !!process.env.ERP_PG_PAKETI));
+const veriKoku = () => paketpg.kokSec(klasor(app.getPath("home"), " Veri"));
 
 let pencere = null;
 let kurulum = null;
@@ -42,7 +51,9 @@ function ayarOku() {
 }
 function ayarYaz(a) {
   fs.mkdirSync(path.dirname(AYAR_DOSYASI()), { recursive: true });
-  fs.writeFileSync(AYAR_DOSYASI(), JSON.stringify(a, null, 2));
+  // yazarken elektrik kesilirse eski ayar bozulmasın
+  fs.writeFileSync(`${AYAR_DOSYASI()}.yeni`, JSON.stringify(a, null, 2));
+  fs.renameSync(`${AYAR_DOSYASI()}.yeni`, AYAR_DOSYASI());
 }
 
 function bakimOku() {
@@ -57,6 +68,12 @@ function bakimYaz(yeni) {
 
 /** Bağlantıyı sınar; veritabanı bu bilgisayardaysa ve kapalıysa önce açar */
 async function vtHazirla(db, beklemeMs) {
+  if (db.paket) {
+    const port = db.port, r = await paketpg.acikOlsun(db, { sina: vt.sina, kaynak: PG_PAKETI, gunluk });
+    const a = ayarOku();
+    if (db.port !== port && a?.veritabani?.paket === db.paket) ayarYaz({ ...a, veritabani: { ...a.veritabani, port: db.port } });
+    return r;
+  }
   const r = await yerelpg.acikOlsun(db, {
     sina: vt.sina, gunluk, beklemeMs,
     hatirlanan: bakimOku().veriKlasorleri?.[db.port],
@@ -109,21 +126,22 @@ async function sunucuyuBaslat(a) {
       gunluk("Güncelleme öncesi yedek:", await yedek.klasoreYedekle(db, yedekKlasoru(), "guncelleme"));
     } catch (e) {
       gunluk("Güncelleme öncesi yedek alınamadı:", e.message);
-      const r = await dialog.showMessageBox({ type: "warning", title: "Kartepe ERP", message: "Bu sürüm veritabanını güncelleyecek ama önce alınması gereken yedek alınamadı.", detail: `${e.message}\n\nYedeksiz devam edilsin mi?`, buttons: ["Çıkış", "Yedeksiz devam et"], defaultId: 0, cancelId: 0, noLink: true });
+      const r = await dialog.showMessageBox({ type: "warning", title: AD, message: "Bu sürüm veritabanını güncelleyecek ama önce alınması gereken yedek alınamadı.", detail: `${e.message}\n\nYedeksiz devam edilsin mi?`, buttons: ["Çıkış", "Yedeksiz devam et"], defaultId: 0, cancelId: 0, noLink: true });
       if (r.response === 0) { app.quit(); return null; }
     }
   }
   const yeni = await vt.guncellemeleriUygula(db, path.join(SUNUCU, "migrations"), gunluk);
   const env = sunucuOrtami(db);
   if (durum.yok || durum.bos || durum.yoneticiYok || yeni.length || a.yonetici) {
-    // başlangıç tanımları (konum, ÖTV oranları, PDI listesi) ve ilk yönetici; tekrar çalışması güvenli
-    await betikCalistir(path.join(SUNUCU, "kurulum-seed.cjs"), { ...env, ILK_YONETICI_KULLANICI: a.yonetici?.kullanici ?? "", ILK_YONETICI_AD: a.yonetici?.ad ?? "", ILK_YONETICI_SIFRE: a.yonetici?.sifre ?? "" });
+    // başlangıç tanımları, firma ve ilk yönetici; kullanımdaki veritabanında bir şey yazmaz
+    await betikCalistir(path.join(SUNUCU, "kurulum-seed.cjs"), { ...env, ILK_YONETICI_KULLANICI: a.yonetici?.kullanici ?? "", ILK_YONETICI_AD: a.yonetici?.ad ?? "", ILK_YONETICI_SIFRE: a.yonetici?.sifre ?? "", ILK_FIRMA: a.firma ? JSON.stringify(a.firma) : "" });
     // yönetici şifresi dosyada tutulmaz
-    if (a.yonetici) { delete a.yonetici; ayarYaz(a); }
+    if (a.yonetici) { delete a.yonetici; delete a.firma; ayarYaz(a); }
   }
   if ((await vt.sina(db)).yoneticiYok) {
     throw new Error("Veritabanında yönetici kullanıcı yok. Bağlantı ayarlarında \"Bağlantıyı sına\"ya basıp ilk yöneticiyi oluşturun.");
   }
+  if (db.paket) paketpg.bilgiYaz(db.paket, db);
   const port = Number(a.uygulamaPortu) || 3000;
   sunucu = spawn(process.execPath, [path.join(SUNUCU, "server.js")], {
     cwd: SUNUCU,
@@ -202,10 +220,11 @@ function menuKur() {
           label: "Hakkında",
           click: () => {
             const ag = a?.mod === "sunucu" && a.agaAcik ? `\n\nDiğer bilgisayarlar bu adresle bağlanır:\n${yerelAdresler().map((x) => `http://${x}:${a.uygulamaPortu || 3000}`).join("\n")}` : "";
-            dialog.showMessageBox({ type: "info", title: "Kartepe ERP", message: `Kartepe ERP ${app.getVersion()}`, detail: `Çalışma şekli: ${a?.mod === "istemci" ? `istemci (${a.sunucuAdresi})` : "sunucu"}${ag}` });
+            dialog.showMessageBox({ type: "info", title: AD, message: `${AD} ${app.getVersion()}`, detail: `Çalışma şekli: ${a?.mod === "istemci" ? `istemci (${a.sunucuAdresi})` : "sunucu"}${ag}` });
           },
         },
-        { label: "Veri klasörünü aç", click: () => shell.openPath(app.getPath("userData")) },
+        { label: "Ayar klasörünü aç", click: () => shell.openPath(app.getPath("userData")) },
+        { label: "Veritabanı lisansları", visible: PG_PAKETI_VAR, click: () => shell.openPath(path.join(PG_PAKETI, "lisanslar")) },
       ],
     },
   ];
@@ -224,7 +243,7 @@ function otoBaslatAyarla(acik) {
 
 // --- yedekler ---
 // Belgeler klasörü OneDrive'a eşitlenebildiği için varsayılan yer kullanıcı klasörünün kökü: veriler sorulmadan buluta gitmesin
-const varsayilanYedekKlasoru = () => path.join(app.getPath("home"), "Kartepe ERP Yedekleri");
+const varsayilanYedekKlasoru = () => klasor(app.getPath("home"), " Yedekleri");
 const yedekKlasoru = () => bakimOku().yedekKlasoru || varsayilanYedekKlasoru();
 let yedekSuruyor = false;
 let yedekSayaci = null;
@@ -265,7 +284,7 @@ async function otomatikYedek(elle = false) {
   }
 }
 
-const kutu = (o) => (pencere ? dialog.showMessageBox(pencere, { title: "Kartepe ERP", ...o }) : dialog.showMessageBox({ title: "Kartepe ERP", ...o }));
+const kutu = (o) => (pencere ? dialog.showMessageBox(pencere, { title: AD, ...o }) : dialog.showMessageBox({ title: AD, ...o }));
 
 /** Kendiliğinden alınan yedekte sorun günde bir kez söylenir */
 function yedekUyar(message, detail, elle) {
@@ -297,7 +316,7 @@ async function yedekKlasoruSec() {
 async function yedekAl() {
   const a = ayarOku();
   if (a?.mod !== "sunucu") return;
-  const { canceled, filePath } = await dialog.showSaveDialog(pencere, { title: "Yedeği kaydet", defaultPath: path.join(app.getPath("documents"), `${a.veritabani.veritabani}-${yedek.damga(new Date())}.backup`), filters: [{ name: "Kartepe ERP yedeği", extensions: ["backup"] }] });
+  const { canceled, filePath } = await dialog.showSaveDialog(pencere, { title: "Yedeği kaydet", defaultPath: path.join(app.getPath("documents"), `${a.veritabani.veritabani}-${yedek.damga(new Date())}.backup`), filters: [{ name: `${AD} yedeği`, extensions: ["backup"] }] });
   if (canceled || !filePath) return;
   try {
     await yedek.yedekle(a.veritabani, filePath);
@@ -311,7 +330,7 @@ async function yedekAl() {
 async function geriYukle() {
   const a = ayarOku();
   if (a?.mod !== "sunucu" || yedekSuruyor) return;
-  const sec = await dialog.showOpenDialog(pencere, { title: "Geri yüklenecek yedeği seçin", defaultPath: yedekKlasoru(), properties: ["openFile"], filters: [{ name: "Kartepe ERP yedeği", extensions: ["backup"] }] });
+  const sec = await dialog.showOpenDialog(pencere, { title: "Geri yüklenecek yedeği seçin", defaultPath: yedekKlasoru(), properties: ["openFile"], filters: [{ name: `${AD} yedeği`, extensions: ["backup"] }] });
   if (sec.canceled || !sec.filePaths[0]) return;
   const eski = a.veritabani.veritabani;
   const onay = await kutu({ type: "warning", message: "Yedekteki verilere dönülsün mü?", detail: `${sec.filePaths[0]}\n\nProgram yedeğin alındığı andaki verilerle açılır; sonradan girilenler görünmez.\nŞimdiki veriler silinmez, "${eski}" veritabanında durur.`, buttons: ["Vazgeç", "Geri yükle"], defaultId: 0, cancelId: 0, noLink: true });
@@ -321,7 +340,7 @@ async function geriYukle() {
     pencere?.setProgressBar(2);
     const yeni = await yedek.geriYukle(a.veritabani, sec.filePaths[0]);
     gunluk("Geri yüklendi:", sec.filePaths[0], "->", yeni, "(önceki:", `${eski})`);
-    if (await yenidenBaslat({ ...a, veritabani: { ...a.veritabani, veritabani: yeni } })) kutu({ type: "info", message: "Yedek geri yüklendi.", detail: `Önceki verilere dönmek için Dosya > Bağlantı ayarları'nda veritabanı adına "${eski}" yazın.` });
+    if (await yenidenBaslat({ ...a, veritabani: { ...a.veritabani, veritabani: yeni } })) kutu({ type: "info", message: "Yedek geri yüklendi.", detail: `Önceki verilere dönmek için Dosya > Bağlantı ayarları'nda ${a.veritabani.paket ? `veritabanı listesinden "${eski}" seçin` : `veritabanı adına "${eski}" yazın`}.` });
   } catch (e) {
     gunluk("Geri yükleme hatası:", e.message);
     dialog.showErrorBox("Geri yüklenemedi", `${e.message}\n\nVerilerinizde değişiklik yapılmadı.`);
@@ -333,7 +352,7 @@ async function geriYukle() {
 
 function anaPencere(url) {
   adres = url;
-  pencere = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: "Kartepe ERP", show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true } });
+  pencere = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: AD, show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true } });
   pencere.once("ready-to-show", () => {
     if (ACILISTA && !ilkGosterildi) pencere.minimize(); else { pencere.maximize(); pencere.show(); }
     ilkGosterildi = true;
@@ -363,7 +382,7 @@ function sayfaKur(w, koken, { disBaglanti, bolum }) {
 // --- deneme programı ---
 // Örnek verilerle, ayrı pencerede ve ayrı sunucuda açılır. Gerçek sunucu çalışmayı sürdürür: ağdaki bilgisayarlar,
 // yedekler ve bağlantı ayarı etkilenmez, program her açılışta gerçek veritabanıyla gelir.
-const DENEME_BASLIK = "DENEME · Kartepe ERP";
+const DENEME_BASLIK = `DENEME · ${AD}`;
 const DENEME_BOLUM = "deneme"; // oturum çerezi gerçek programınkiyle karışmasın; "persist:" olmadığı için diske yazılmaz
 
 const bosPort = () => new Promise((coz, red) => {
@@ -464,7 +483,7 @@ function denemeKapat(d = deneme) {
 
 function kurulumAc(ayarlardan = false) {
   if (kurulum) return kurulum.focus();
-  kurulum = new BrowserWindow({ width: 720, height: 820, resizable: true, title: "Kartepe ERP · Bağlantı", parent: ayarlardan ? pencere ?? undefined : undefined, modal: ayarlardan && !!pencere, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
+  kurulum = new BrowserWindow({ width: 720, height: 860, resizable: true, title: AD, parent: ayarlardan ? pencere ?? undefined : undefined, modal: ayarlardan && !!pencere, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
   kurulum.on("closed", () => { kurulum = null; if (!pencere && !yenidenBasliyor) app.quit(); });
   kurulum.loadFile(path.join(__dirname, "kurulum.html"));
 }
@@ -475,7 +494,7 @@ async function basla() {
   if (!a) return kurulumAc();
   try {
     const url = a.mod === "istemci" ? `http://${a.sunucuAdresi}:${a.sunucuPortu || 3000}` : await sunucuyuBaslat(a);
-    if (a.mod === "istemci") await bekle(`${url}/giris`, 15_000).catch(() => { throw new Error(`Sunucuya ulaşılamadı: ${url}. Sunucu bilgisayarda Kartepe ERP açık mı?`); });
+    if (a.mod === "istemci") await bekle(`${url}/giris`, 15_000).catch(() => { throw new Error(`Sunucuya ulaşılamadı: ${url}. Sunucu bilgisayarda ${AD} açık mı?`); });
     if (!url) return; // güncelleme öncesi yedek alınamadı, çıkılıyor
     // ana bilgisayarda ilk seferde kendiliğinden açılma kurulur; menüden kapatılırsa bir daha açılmaz
     if (a.mod === "sunucu" && bakimOku().otoBaslat === undefined) otoBaslatAyarla(true);
@@ -485,13 +504,17 @@ async function basla() {
     return true;
   } catch (e) {
     gunluk("Başlatma hatası:", e.stack || e.message);
-    const r = await dialog.showMessageBox({ type: "error", title: "Kartepe ERP başlatılamadı", message: e.message, buttons: ["Bağlantı ayarları", "Çıkış"], defaultId: 0 });
-    if (r.response === 0) kurulumAc(); else app.quit();
+    const r = await dialog.showMessageBox({ type: "error", title: `${AD} başlatılamadı`, message: e.message, buttons: ["Bağlantı ayarları", "Çıkış"], defaultId: 0 });
+    if (r.response !== 0) return app.quit();
+    kurulum?.destroy();
+    kurulum = null;
+    kurulumAc();
   }
 }
 
-/** Ayarı kaydeder, sunucuyu ve pencereleri yeni ayarla baştan açar */
+/** Ayarı kaydeder, sunucuyu ve pencereleri yeni ayarla baştan açar; ilk kurulumda kurulum penceresi açılana kadar durur */
 async function yenidenBaslat(a) {
+  const onceki = ayarOku();
   ayarYaz(a);
   yenidenBasliyor = true;
   denemeKapat();
@@ -502,8 +525,11 @@ async function yenidenBaslat(a) {
       await Promise.race([kapandi, new Promise((c) => setTimeout(c, 5000))]); // port boşalmadan yenisi açılamaz
     }
     if (pencere) { pencere.destroy(); pencere = null; }
-    kurulum?.destroy();
-    return await basla();
+    if (onceki) kurulum?.destroy();
+    if (onceki?.veritabani?.paket && onceki.veritabani.paket !== a.veritabani?.paket) await paketpg.durdur(onceki.veritabani.paket).catch((e) => gunluk("Veritabanı durdurulamadı:", e.message));
+    const acildi = await basla();
+    if (acildi) kurulum?.destroy();
+    return acildi;
   } finally {
     yenidenBasliyor = false;
   }
@@ -512,30 +538,83 @@ async function yenidenBaslat(a) {
 // uygulamadaki confirm() çağrıları (onay.cjs)
 ipcMain.on("onay", (e, mesaj) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  e.returnValue = dialog.showMessageBoxSync(w, { type: "question", title: "Kartepe ERP", message: String(mesaj), buttons: ["Tamam", "Vazgeç"], defaultId: 0, cancelId: 1, noLink: true }) === 0;
+  e.returnValue = dialog.showMessageBoxSync(w, { type: "question", title: AD, message: String(mesaj), buttons: ["Tamam", "Vazgeç"], defaultId: 0, cancelId: 1, noLink: true }) === 0;
 });
 
 // kurulum ekranından gelen istekler
-ipcMain.handle("ayar:oku", () => {
-  const a = ayarOku();
-  if (a?.veritabani) a.veritabani = { ...a.veritabani, sifre: "" }; // şifre ekrana geri gönderilmez
-  return { ayar: a, adresler: yerelAdresler() };
+/** Ekrandan gelen bağlantı: programla gelen veritabanında yalnız adı, diğerlerinde şifre boşsa kayıtlı şifre alınır */
+function ekrandanBaglanti(d) {
+  const eski = ayarOku()?.veritabani;
+  if (d.paket) {
+    if (!eski?.paket) throw new Error("Kayıtlı veritabanı bulunamadı.");
+    return { ...eski, veritabani: d.veritabani || eski.veritabani };
+  }
+  return { ...d, sifre: d.sifre || eski?.sifre || "" };
+}
+ipcMain.handle("ayar:oku", async () => {
+  const a = ayarOku(), db = a?.veritabani;
+  const paketli = !!db?.paket;
+  const veritabanlari = paketli ? await vt.veritabanlari(db).catch(() => [db.veritabani]) : [];
+  return {
+    // şifreler ekrana geri gönderilmez
+    ayar: a && { mod: a.mod, sunucuAdresi: a.sunucuAdresi, sunucuPortu: a.sunucuPortu, uygulamaPortu: a.uygulamaPortu, agaAcik: a.agaAcik, veritabani: db && { ...db, sifre: "", paket: paketli } },
+    adresler: yerelAdresler(), urun: AD, veritabanlari,
+    paketVar: PG_PAKETI_VAR,
+    kayitliVar: !paketli && !!paketpg.kayitli(veriKoku()),
+    // kendi PostgreSQL'iyle kurulmuş veriler duruyorsa yeni kurulum önerilmez
+    eskiVar: yerelpg.eskiVeriVar(),
+  };
 });
 ipcMain.handle("ayar:sina", async (_e, a) => {
   if (a.mod === "istemci") {
     try { await bekle(`http://${a.sunucuAdresi}:${a.sunucuPortu || 3000}/giris`, 4000); return { ok: true, mesaj: "Sunucuya ulaşıldı." }; } catch { return { ok: false, mesaj: "Sunucuya ulaşılamadı." }; }
   }
-  const eski = ayarOku();
-  const db = { ...a.veritabani, sifre: a.veritabani.sifre || eski?.veritabani?.sifre || "" };
-  const r = await vtHazirla(db, 8000);
-  if (!r.ok) return { ok: false, mesaj: r.hata };
-  return { ok: true, mesaj: r.yok ? "PostgreSQL'e bağlanıldı. Veritabanı yok, kaydedince açılacak." : r.bos ? "Bağlanıldı. Veritabanı boş, kaydedince kurulacak." : r.yoneticiYok ? "Bağlanıldı. Veritabanında yönetici yok: aşağıda oluşturun." : "Bağlanıldı. Kayıtlı veritabanı bulundu.", bos: !!(r.yok || r.bos || r.yoneticiYok) };
+  try {
+    const r = await vtHazirla(ekrandanBaglanti(a.veritabani), 8000);
+    if (!r.ok) return { ok: false, mesaj: r.hata };
+    return { ok: true, mesaj: r.yok ? "PostgreSQL'e bağlanıldı. Veritabanı yok, kaydedince açılacak." : r.bos ? "Bağlanıldı. Veritabanı boş, kaydedince kurulacak." : r.yoneticiYok ? "Bağlanıldı. Veritabanında yönetici yok: aşağıda oluşturun." : "Bağlanıldı. Kayıtlı veritabanı bulundu.", bos: !!(r.yok || r.bos || r.yoneticiYok) };
+  } catch (e) { return { ok: false, mesaj: e.message }; }
 });
 ipcMain.handle("ayar:kaydet", async (_e, a) => {
-  const eski = ayarOku();
-  if (a.mod === "sunucu" && !a.veritabani.sifre) a.veritabani.sifre = eski?.veritabani?.sifre ?? "";
+  if (a.mod === "sunucu") a.veritabani = ekrandanBaglanti(a.veritabani);
   await yenidenBaslat(a);
   return { ok: true };
+});
+
+/**
+ * İlk kurulum, programla gelen veritabanıyla. tur: "yeni" (firma ve yönetici yazılır), "yedek" (yedek dosyası açılır),
+ * "kayitli" (bu bilgisayarda duran veriler açılır, ör. program ayarları silindiyse)
+ */
+ipcMain.handle("kurulum:kur", async (_e, { tur, firma, yonetici, agaAcik }) => {
+  const soyle = (m) => { gunluk("Kurulum:", m); if (kurulum && !kurulum.isDestroyed()) kurulum.webContents.send("ilerleme", m); };
+  try {
+    if (!PG_PAKETI_VAR) throw new Error("Programla gelen veritabanı bulunamadı. Programı yeniden kurun.");
+    if (ayarOku()?.mod === "sunucu") throw new Error("Bu bilgisayarda program zaten kurulu.");
+    const kok = veriKoku(), kayitli = paketpg.kayitli(kok);
+    let dosya;
+    if (tur === "yedek") {
+      const sec = await dialog.showOpenDialog(kurulum, { title: "Yedek dosyasını seçin", properties: ["openFile"], filters: [{ name: `${AD} yedeği`, extensions: ["backup"] }] });
+      if (sec.canceled || !sec.filePaths[0]) return { ok: false, mesaj: "" };
+      dosya = sec.filePaths[0];
+    }
+    soyle("Veritabanı hazırlanıyor... Bir iki dakika sürebilir, pencereyi kapatmayın.");
+    const db = tur === "kayitli" ? kayitli : await paketpg.kur(kok, PG_PAKETI, gunluk);
+    if (!db) throw new Error("Bu bilgisayarda kayıtlı veri bulunamadı.");
+    const r = await vtHazirla(db);
+    if (!r.ok) throw new Error(r.hata);
+    // önceki denemeden kalan veri varsa yeni firma onun üzerine yazılmaz
+    if (tur === "yeni" && !r.yok && !r.bos && !r.yoneticiYok) return { ok: false, mesaj: "Bu bilgisayarda kayıtlı verileriniz duruyor. \"Kayıtlı verilerimi aç\" seçeneğini kullanın.", kayitliVar: true };
+    if (dosya) {
+      soyle("Yedek açılıyor...");
+      db.veritabani = await yedek.geriYukle(db, dosya);
+    }
+    soyle("Program başlatılıyor...");
+    const acildi = await yenidenBaslat({ mod: "sunucu", uygulamaPortu: await paketpg.bosPort(3000), agaAcik: !!agaAcik, veritabani: db, ...(tur === "yeni" ? { yonetici, firma } : {}) });
+    return { ok: !!acildi, mesaj: "" };
+  } catch (e) {
+    gunluk("Kurulum hatası:", e.stack || e.message);
+    return { ok: false, mesaj: e.message };
+  }
 });
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -543,5 +622,15 @@ else {
   app.on("second-instance", () => { const w = pencere ?? kurulum; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
   app.whenReady().then(() => { menuKur(); basla(); });
   app.on("window-all-closed", () => { if (!kurulum && !yenidenBasliyor) app.quit(); });
-  app.on("before-quit", () => { denemeKapat(); if (sunucu) sunucu.kill(); });
+  let durduruldu = false;
+  app.on("before-quit", (e) => {
+    denemeKapat();
+    if (sunucu) sunucu.kill();
+    // programla gelen veritabanı programla kapanır; başka PostgreSQL sunucularına dokunulmaz
+    const kok = ayarOku()?.veritabani?.paket;
+    if (!kok || durduruldu) return;
+    e.preventDefault();
+    durduruldu = true;
+    paketpg.durdur(kok).catch((h) => gunluk("Veritabanı durdurulamadı:", h.message)).finally(() => app.quit());
+  });
 }

@@ -12,6 +12,7 @@ import {
 import { anahtar, para } from "./normalize";
 import type { OturumKullanici } from "./oturum";
 import { trKunye } from "./panoHesap";
+import { bekleyenSiparisler } from "./siparis";
 
 /**
  * Müşterinin kişisel verilerini silme (anonimleştirme). Kurallar:
@@ -44,6 +45,7 @@ export async function sonTarihler(tx: Tx, id?: number): Promise<Map<number, SonT
       UNION ALL SELECT "tedarikciId", tarih FROM "StokGiris" WHERE "tedarikciId" IS NOT NULL
       UNION ALL SELECT "tedarikciId", tarih FROM "AracAlisFaturasi"
       UNION ALL SELECT "tedarikciId", tarih FROM "MalKabul"
+      UNION ALL SELECT "tedarikciId", tarih FROM "SatinalmaSiparisi"
       UNION ALL SELECT "tedarikciId", COALESCE("gelisTarihi", olusturma) FROM "Arac" WHERE "tedarikciId" IS NOT NULL
       UNION ALL SELECT "cariId", bitis FROM "Garanti"
     ), servis AS (
@@ -86,7 +88,7 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
   if (c.kisiselKapsam === "TAM") return [{ mesaj: "Bu müşterinin kişisel verileri zaten silinmiş." }];
   if (ortakKart(c)) return [{ mesaj: "Perakende müşteri ortak karttır, bir kişiye ait değildir." }];
   const bugun = trKunye(new Date()), cariId = c.id;
-  const [h, satis, servis, alinan, ciro, verilen, teklif, surec, eBelge, iade, randevu] = await Promise.all([
+  const [h, satis, servis, alinan, ciro, verilen, teklif, surec, eBelge, iade, randevu, siparis] = await Promise.all([
     tx.cariHareket.aggregate({ where: { cariId }, _sum: { borc: true, alacak: true } }),
     tx.satis.count({ where: { cariId, durum: { in: ["TASLAK", "KAYITLI"] } } }),
     tx.servisKaydi.count({ where: { cariId, durum: { notIn: ["TESLIM", "IPTAL"] } } }),
@@ -98,6 +100,7 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     tx.eBelge.count({ where: { satis: { cariId }, durum: { in: ["GONDERILIYOR", "BELIRSIZ", "BEKLIYOR"] } } }),
     tx.malKabul.count({ where: { tedarikciId: cariId, durum: "SAYILIYOR" } }),
     tx.servisRandevu.count({ where: { id: { in: randevular }, durum: "BEKLIYOR" } }),
+    bekleyenSiparisler(tx).then((l) => tx.satinalmaSiparisi.count({ where: { tedarikciId: cariId, id: { in: l.map((x) => x.id) } } })),
   ]);
   const bakiye = para(Number(h._sum.borc ?? 0) - Number(h._sum.alacak ?? 0));
   const l: (SilmeEngeli | false)[] = [
@@ -112,6 +115,7 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     teklif > 0 && { mesaj: `Süresi dolmamış ${teklif} teklif var. Reddedin ya da silin.`, href: "/teklifler" },
     surec > 0 && { mesaj: `Açık ${surec} satış görüşmesi var. Önce kapatın.`, href: "/akis" },
     iade > 0 && { mesaj: `Tamamlanmamış ${iade} mal kabul var.`, href: "/stok/kabul" },
+    siparis > 0 && { mesaj: `Malı beklenen ${siparis} satın alma siparişi var. Önce kapatın.`, href: "/stok/siparis" },
   ];
   return l.filter((x): x is SilmeEngeli => !!x);
 }
@@ -244,16 +248,19 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.cariHareket.updateMany({ where: { cariId: id, satisId: null, acilisCariId: null }, data: { aciklama: "Ödeme ya da alış işlemi" } });
       await tx.eBelge.updateMany({ where: { satis: { cariId: id } }, data: { aliciUnvan: SILINDI, aliciNo: null, xml: "" } });
       await tx.malKabul.updateMany({ where: { tedarikciId: id }, data: { teslimEden: null } });
+      await tx.satinalmaSiparisi.updateMany({ where: { tedarikciId: id }, data: { not: null } });
+      await tx.satinalmaSiparisi.updateMany({ where: { tedarikciId: id, kapanisNedeni: { not: null } }, data: { kapanisNedeni: SILINDI } });
       await tx.arac.updateMany({ where: { id: { in: is.araclar } }, data: { plaka: null, ruhsatSeriNo: null } });
       await tx.bildirim.deleteMany({ where: { href: { in: (await tx.satis.findMany({ where: { cariId: id }, select: { id: true } })).map((s) => `/satislar/${s.id}`) } } });
     }
     // serbest yazılan iptal ve ret nedenleri işlem geçmişinde de durur
-    await tx.$executeRaw`UPDATE "DenetimKaydi" SET detay = detay - ARRAY['neden', 'degisiklik', 'musteri'] WHERE jsonb_typeof(detay) = 'object' AND (
+    await tx.$executeRaw`UPDATE "DenetimKaydi" SET detay = detay - ARRAY['neden', 'degisiklik', 'musteri', 'oncekiNeden'] WHERE jsonb_typeof(detay) = 'object' AND (
       (tablo = 'Teklif' AND "kayitId" = ANY(${is.teklifTam.map(String)}))
       OR (tablo = 'ServisKaydi' AND "kayitId" = ANY(${is.servisler.map(String)}))
       OR (tablo = 'ServisRandevu' AND "kayitId" = ANY(${is.randevular.map(String)}))
       OR (${tam} AND tablo = 'Satis' AND "kayitId" IN (SELECT id::text FROM "Satis" WHERE "cariId" = ${id}))
       OR (${tam} AND tablo = 'Iade' AND "kayitId" IN (SELECT i.id::text FROM "Iade" i JOIN "Satis" s ON s.id = i."satisId" WHERE s."cariId" = ${id}))
+      OR (${tam} AND tablo = 'SatinalmaSiparisi' AND "kayitId" IN (SELECT id::text FROM "SatinalmaSiparisi" WHERE "tedarikciId" = ${id}))
       OR (${tam} AND tablo = 'Tahsilat' AND "kayitId" IN (SELECT id::text FROM "Tahsilat" WHERE "cariId" = ${id})))`;
     // işlemin kendi kaydı en az üç yıl saklanır; silinen bilginin kendisi yazılmaz
     const d = await tx.denetimKaydi.create({

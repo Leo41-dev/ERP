@@ -5,25 +5,47 @@ import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
+import type { KabulSiparisi } from "@/lib/siparis";
 import { xmlOku } from "../giris/eylem";
 import { kabulAc } from "./eylem";
 
-type Satir = { anahtar: number; urun: UrunBulunan | null; yazi: string; belgeAdi: string; birim: string; barkod: string; esleme: string; miktar: string; fiyat: string; kdv: string };
-const bos = (): Satir => ({ anahtar: Date.now() + Math.random(), urun: null, yazi: "", belgeAdi: "", birim: "Adet", barkod: "", esleme: "", miktar: "", fiyat: "", kdv: "" });
+type Satir = { anahtar: number; urun: UrunBulunan | null; yazi: string; belgeAdi: string; birim: string; barkod: string; esleme: string; miktar: string; fiyat: string; kdv: string; siparis: string };
+const bos = (): Satir => ({ anahtar: Date.now() + Math.random(), urun: null, yazi: "", belgeAdi: "", birim: "Adet", barkod: "", esleme: "", miktar: "", fiyat: "", kdv: "", siparis: "" });
 const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 4, useGrouping: false });
 
-export function KabulAcFormu({ tedarikciler, bugun, efatura }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; efatura?: string }) {
+const siparistenSatir = (x: KabulSiparisi["satirlar"][number]): Satir => ({
+  ...bos(), siparis: String(x.id), birim: x.birim, miktar: virgul(x.kalan), belgeAdi: x.urun ? "" : x.ad, yazi: x.urun ? `${x.urun.kod} · ${x.urun.ad}` : x.ad,
+  urun: x.urun && { ...x.urun, tur: "DIGER", miktar: 0, satisFiyati: null, kdvOrani: 0, otvOrani: 0, barkod: null },
+});
+const gunYaz = (s: string) => s.split("-").reverse().join(".");
+
+export function KabulAcFormu({ tedarikciler, bugun, efatura, siparisler, siparisId, kor }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; efatura?: string; siparisler: KabulSiparisi[]; siparisId?: number; kor: boolean }) {
+  const ilk = siparisler.find((x) => x.id === siparisId);
   const [durum, gonder, bekliyor] = useFormEylemi(kabulAc);
   const [okunuyor, baslat] = useTransition();
   const [xmlHata, setXmlHata] = useState<string | null>(null);
   const [uyarilar, setUyarilar] = useState<string[]>([]);
-  const [tedarikciId, setTedarikciId] = useState("");
+  const [tedarikciId, setTedarikciId] = useState(ilk ? String(ilk.tedarikciId) : "");
+  const [secilenSiparis, setSiparis] = useState(ilk ? String(ilk.id) : "");
   const [yeniTed, setYeniTed] = useState({ unvan: "", vkn: "" });
   const [belge, setBelge] = useState({ kaynak: "ELLE", no: "", tarih: "" });
   const [irsaliye, setIrsaliye] = useState("");
-  const [satirlar, setSatirlar] = useState<Satir[]>([]);
+  const [satirlar, setSatirlar] = useState<Satir[]>(() => ilk?.satirlar.map(siparistenSatir) ?? []);
   const h = durum?.hatalar ?? {};
   const guncelle = (a: number, d: Partial<Satir>) => setSatirlar((l) => l.map((x) => (x.anahtar === a ? { ...x, ...d } : x)));
+
+  const acik = siparisler.filter((x) => String(x.tedarikciId) === tedarikciId);
+  const siparis = acik.some((x) => String(x.id) === secilenSiparis) ? secilenSiparis : ""; // tedarikçi değişince seçim düşer
+  // siparişin kalanı beklenen liste olur; belge yüklendiyse belgedeki liste kalır, sipariş yalnız karşılaştırılır
+  const siparisSec = (id: string) => {
+    setSiparis(id);
+    if (belge.kaynak !== "ELLE") return;
+    setSatirlar((l) => [...(siparisler.find((x) => String(x.id) === id)?.satirlar.map(siparistenSatir) ?? []), ...l.filter((x) => !x.siparis)]);
+  };
+  const tedarikciSec = (id: string) => {
+    setTedarikciId(id);
+    if (siparis) siparisSec("");
+  };
 
   const xmlYukle = (kaynak: File | string) =>
     baslat(async () => {
@@ -79,13 +101,24 @@ export function KabulAcFormu({ tedarikciler, bugun, efatura }: { tedarikciler: {
             ) : (
               <>
                 <Alan etiket="Tedarikçi" hata={h.tedarikci} className="md:col-span-3">
-                  <Secim name="tedarikciId" value={tedarikciId} onChange={(e) => setTedarikciId(e.target.value)}>
+                  <Secim name="tedarikciId" value={tedarikciId} onChange={(e) => tedarikciSec(e.target.value)}>
                     <option value="">Seçin</option>
                     {tedarikciler.map((t) => <option key={t.id} value={t.id}>{t.unvan}</option>)}
                   </Secim>
                 </Alan>
-                <Buton type="button" tur="ikincil" className="self-end" onClick={() => setTedarikciId("yeni")}>Yeni tedarikçi</Buton>
+                <Buton type="button" tur="ikincil" className="self-end" onClick={() => tedarikciSec("yeni")}>Yeni tedarikçi</Buton>
               </>
+            )}
+            {acik.length > 0 && (
+              <Alan etiket="Satın alma siparişi" className="md:col-span-4">
+                <Secim name="siparisId" value={siparis} onChange={(e) => siparisSec(e.target.value)}>
+                  <option value="">Siparişsiz geldi</option>
+                  {acik.map((x) => <option key={x.id} value={x.id}>{x.belgeNo} · {gunYaz(x.tarih)}{x.satirlar.length ? ` · ${x.satirlar.length} kalem bekleniyor` : ""}</option>)}
+                </Secim>
+                {!siparis && <span className="mt-1 block text-xs text-amber-700">Bu tedarikçiye verilmiş açık sipariş var. Mal o siparişten geldiyse seçin, kalanı kendiliğinden düşsün.</span>}
+                {siparis && belge.kaynak !== "ELLE" && <span className="mt-1 block text-xs text-zinc-500">Belgedeki liste sayılır; siparişle farkı kabul ekranında gösterilir.</span>}
+                {siparis && kor && belge.kaynak === "ELLE" && <span className="mt-1 block text-xs text-zinc-500">Beklenen ürünler siparişten gelir; miktarları sayım bitince görünür.</span>}
+              </Alan>
             )}
             <Alan etiket="Geliş tarihi" hata={h.tarih}><Girdi type="date" name="tarih" defaultValue={bugun} max={bugun} /></Alan>
             <Alan etiket="İrsaliye no"><Girdi name="irsaliyeNo" value={irsaliye} onChange={(e) => setIrsaliye(e.target.value)} className="uppercase" /></Alan>
@@ -100,9 +133,9 @@ export function KabulAcFormu({ tedarikciler, bugun, efatura }: { tedarikciler: {
         <div className="space-y-2">
           {satirlar.map((x) => (
             <div key={x.anahtar}>
-              {([["s_urun", x.urun?.id ?? ""], ["s_ad", x.urun ? "" : x.yazi], ["s_belgeAdi", x.belgeAdi], ["s_birim", x.urun?.birim ?? x.birim], ["s_barkod", x.barkod], ["s_anahtar", x.esleme], ["s_fiyat", x.fiyat], ["s_kdv", x.kdv]] as const).map(([ad, d]) => <input key={ad} type="hidden" name={ad} value={d} />)}
+              {([["s_urun", x.urun?.id ?? ""], ["s_ad", x.urun ? "" : x.yazi], ["s_belgeAdi", x.belgeAdi], ["s_birim", x.urun?.birim ?? x.birim], ["s_barkod", x.barkod], ["s_anahtar", x.esleme], ["s_fiyat", x.fiyat], ["s_kdv", x.kdv], ["s_siparis", x.siparis]] as const).map(([ad, d]) => <input key={ad} type="hidden" name={ad} value={d} />)}
               <div className="grid grid-cols-[1fr_7rem_4rem_auto] items-center gap-2">
-                <UrunSecici deger={x.yazi} secili={!!x.urun} autoFocus={!x.yazi} placeholder="Ürün ara ya da barkod okut" onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null })} onSec={(u) => guncelle(x.anahtar, { urun: u, yazi: `${u.kod} · ${u.ad}` })} />
+                <UrunSecici deger={x.yazi} secili={!!x.urun} autoFocus={!x.yazi} placeholder="Ürün ara ya da barkod okut" onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null, siparis: x.urun ? "" : x.siparis })} onSec={(u) => guncelle(x.anahtar, { urun: u, yazi: `${u.kod} · ${u.ad}` })} />
                 <Girdi name="s_miktar" inputMode="decimal" value={x.miktar} onChange={(e) => guncelle(x.anahtar, { miktar: e.target.value })} aria-label="Beklenen miktar" placeholder="Miktar" />
                 <span className="text-sm text-zinc-500">{x.urun?.birim ?? x.birim}</span>
                 <Buton type="button" tur="ikincil" onClick={() => setSatirlar((l) => l.filter((y) => y.anahtar !== x.anahtar))}>Sil</Buton>
