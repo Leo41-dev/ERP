@@ -85,7 +85,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
           cari: true,
           satici: true,
           kalemler: { orderBy: { id: "asc" }, include: { arac: { include: { model: { include: { marka: true } } } } } },
-          tahsilatlar: { orderBy: { tarih: "asc" } },
+          tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" } },
           teslimKontrol: true,
         },
       })

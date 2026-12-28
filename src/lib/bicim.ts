@@ -9,6 +9,12 @@ export function tl(v: Sayisal): string {
   return x === null ? "-" : x.toLocaleString("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
 }
 
+/** Hesabın kendi para biriminde tutar */
+export function paraYaz(v: Sayisal, birim: "TRY" | "EUR" | "USD"): string {
+  const x = n(v);
+  return x === null || birim === "TRY" ? tl(x) : `${x.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${birim === "EUR" ? "€" : "$"}`;
+}
+
 export function yuzde(v: Sayisal): string {
   const x = n(v);
   return x === null ? "-" : `%${(x * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;

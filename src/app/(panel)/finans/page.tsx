@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { tarih, tl } from "@/lib/bicim";
+import { paraYaz, tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { HESAP_TUR_AD, hesapBakiyeleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
@@ -10,9 +11,6 @@ import { hesapKaydet } from "./eylem";
 import { HesapFormu } from "./Formlar";
 
 export const metadata = { title: "Banka ve kasa" };
-
-const PARA = { TRY: "₺", EUR: "€", USD: "$" } as const;
-const tutar = (n: number, p: keyof typeof PARA) => (p === "TRY" ? tl(n) : `${n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${PARA[p]}`);
 
 export default async function Finans() {
   const islem = yetkiVar(await yetkiIste("finans.gor"), "finans.islem");
@@ -30,7 +28,7 @@ export default async function Finans() {
         sag={islem &&
           <div className="flex gap-2">
             <AcilirPencere dugme="Yeni hesap" tur="ikincil" baslik="Yeni hesap">
-              <HesapFormu eylem={hesapKaydet.bind(null, null)} firmalar={firmalar} bugun={new Date().toISOString().slice(0, 10)} />
+              <HesapFormu eylem={hesapKaydet.bind(null, null)} firmalar={firmalar} bugun={bugunTr()} />
             </AcilirPencere>
             {aktif.length > 0 && <BaglantiButon href="/finans/hareket">Hareket gir</BaglantiButon>}
           </div>
@@ -50,7 +48,7 @@ export default async function Finans() {
             <Hucre>{HESAP_TUR_AD[h.tur]}</Hucre>
             <Hucre>{[h.banka, h.iban ?? h.hesapNo].filter(Boolean).join(" · ") || "-"}</Hucre>
             <Hucre>{tarih(h.son)}</Hucre>
-            <Hucre className={`text-right tabular-nums ${h.bakiye < 0 ? "text-red-700" : ""}`}>{tutar(h.bakiye, h.paraBirimi)}</Hucre>
+            <Hucre className={`text-right tabular-nums ${h.bakiye < 0 ? "text-red-700" : ""}`}>{paraYaz(h.bakiye, h.paraBirimi)}</Hucre>
           </tr>
         ))}
       </Tablo>

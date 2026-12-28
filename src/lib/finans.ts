@@ -24,22 +24,25 @@ export async function varsayilanHesaplar(tx: Tx = db) {
   return m;
 }
 
-/** Ödeme formlarındaki hesap seçimi için aktif hesaplar ve yönteme göre varsayılanlar */
+/** Ödeme alınan / yapılan hesap: cari hesap TL tutulduğundan yalnız TL hesaplar */
+export const ODEME_HESABI = { aktif: true, paraBirimi: "TRY" } as const;
+
+/** Ödeme formlarındaki hesap seçimi için TL hesaplar ve yönteme göre varsayılanlar */
 export async function odemeHesapSecenekleri() {
   const [hesaplar, varsayilan] = await Promise.all([
-    db.finansHesabi.findMany({ where: { aktif: true }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
+    db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
     varsayilanHesaplar(),
   ]);
   return { hesaplar, varsayilan };
 }
 export type OdemeHesaplari = Awaited<ReturnType<typeof odemeHesapSecenekleri>>;
 
-/** Seçilen hesap aktifse o, değilse yöntemin varsayılanı; senet/çek portföyde bekler (null) */
+/** Seçilen hesap aktif bir TL hesabıysa o, değilse yöntemin varsayılanı; senet/çek portföyde bekler (null) */
 export async function odemeHesabi(tx: Tx, yontem: OdemeYontem, secilen: number | null | undefined, portfoyDahil = false) {
   if (PORTFOY.includes(yontem) && !portfoyDahil) return null;
-  if (secilen && (await tx.finansHesabi.findFirst({ where: { id: secilen, aktif: true }, select: { id: true } }))) return secilen;
+  if (secilen && (await tx.finansHesabi.findFirst({ where: { id: secilen, ...ODEME_HESABI }, select: { id: true } }))) return secilen;
   const v = (await varsayilanHesaplar(tx))[yontem];
-  return v && (await tx.finansHesabi.findFirst({ where: { id: v, aktif: true }, select: { id: true } })) ? v : null;
+  return v && (await tx.finansHesabi.findFirst({ where: { id: v, ...ODEME_HESABI }, select: { id: true } })) ? v : null;
 }
 
 /** Tahsilatın hesaba girişi (hesap yoksa yazılmaz; sonradan hesap ekranından bağlanabilir) */

@@ -2,7 +2,7 @@ import { SilButonu } from "@/components/SilButonu";
 import { Alan, Girdi, Kart, Secim } from "@/components/ui";
 import { ODEME_AD } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { HESAP_TUR_AD, VARSAYILAN_YONTEMLER, varsayilanHesaplar } from "@/lib/finans";
+import { HESAP_TUR_AD, ODEME_HESABI, VARSAYILAN_YONTEMLER, varsayilanHesaplar } from "@/lib/finans";
 import { aktiflikDegistir, finansKategoriEkle, finansVarsayilanKaydet } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { Liste } from "../ortak";
@@ -13,7 +13,7 @@ export const metadata = { title: "Ayarlar · Finans" };
 export default async function FinansAyarlari() {
   await yetkiIste("ayarlar");
   const [hesaplar, varsayilan, kategoriler] = await Promise.all([
-    db.finansHesabi.findMany({ where: { aktif: true }, orderBy: [{ tur: "asc" }, { ad: "asc" }] }),
+    db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }] }),
     varsayilanHesaplar(),
     db.finansKategori.findMany({ orderBy: { ad: "asc" } }),
   ]);

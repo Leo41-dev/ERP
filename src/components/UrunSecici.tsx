@@ -29,6 +29,7 @@ export function UrunSecici({
   const [acik, setAcik] = useState(false);
   const [imlec, setImlec] = useState(0);
   const sira = useRef(0);
+  const kapat = useRef<ReturnType<typeof setTimeout>>(undefined);
   const yerel = useRef(yerelAra);
   useEffect(() => { yerel.current = yerelAra; });
   const ara = async (q: string): Promise<UrunBulunan[]> => {
@@ -70,8 +71,8 @@ export function UrunSecici({
           onYazi(e.target.value);
           setAcik(true);
         }}
-        onFocus={() => setAcik(true)}
-        onBlur={() => setTimeout(() => setAcik(false), 150)}
+        onFocus={() => { clearTimeout(kapat.current); setAcik(true); }}
+        onBlur={() => { kapat.current = setTimeout(() => setAcik(false), 150); }}
         onKeyDown={async (e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setImlec((i) => Math.min(i + 1, liste.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setImlec((i) => Math.max(i - 1, 0)); }
@@ -91,7 +92,7 @@ export function UrunSecici({
         className={`w-full rounded-md border px-3 py-2 text-sm uppercase focus:outline-none ${secili ? "border-blue-300 bg-blue-50/50 focus:border-blue-500" : "border-zinc-300 bg-white focus:border-zinc-500"}`}
       />
       {acik && liste.length > 0 && (
-        <ul className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-auto rounded-md border border-zinc-200 bg-white py-1 text-sm shadow-lg">
+        <ul className="absolute left-0 right-0 z-20 mt-1 max-h-72 min-w-[min(26rem,85vw)] overflow-auto rounded-md border border-zinc-200 bg-white py-1 text-sm shadow-lg">
           {liste.map((u, i) => (
             <li key={`${u.tur}-${u.id}`}>
               <button

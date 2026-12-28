@@ -1,6 +1,7 @@
 import { CariOzet } from "@/components/CariOzet";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { yetkiIste } from "@/lib/oturum";
 import { HareketFormu } from "../Formlar";
 
@@ -23,7 +24,7 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
       {cari && <CariOzet cariId={cari.id} />}
       <Kart>
         {hesaplar.length ? (
-          <HareketFormu hesaplar={hesaplar} kategoriler={kategoriler} hesapId={Number(p.hesap) || undefined} tur={p.tur} cari={cari} tutar={tutar} bugun={new Date().toISOString().slice(0, 10)} />
+          <HareketFormu hesaplar={hesaplar} kategoriler={kategoriler} hesapId={Number(p.hesap) || undefined} tur={p.tur} cari={cari} tutar={tutar} bugun={bugunTr()} />
         ) : (
           <p className="text-sm text-zinc-600">Önce Banka ve kasa sayfasından bir hesap açın.</p>
         )}

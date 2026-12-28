@@ -24,6 +24,22 @@ export function iadeCariTutari(iade: number, genelToplam: number, kesinti = 0) {
   return genelToplam > 0 ? para(iade * (1 - kesinti / genelToplam)) : iade;
 }
 
+/** Satıştan alınan para: eldeki (hesaba giren) ve henüz tahsil edilmemiş senet / çek ayrı. İptal edilenler sayılmaz. */
+export function alinanOdemeler(tahsilatlar: { tutar: unknown; yontem: string; tahsilTarihi: Date | null; iptalZamani: Date | null }[]) {
+  let eldeki = 0, bekleyen = 0;
+  for (const t of tahsilatlar) {
+    if (t.iptalZamani) continue;
+    if ((t.yontem === "SENET" || t.yontem === "CEK") && !t.tahsilTarihi) bekleyen += Number(t.tutar);
+    else eldeki += Number(t.tutar);
+  }
+  return { eldeki: para(eldeki), bekleyen: para(bekleyen), toplam: para(eldeki + bekleyen) };
+}
+
+/** İadeden sonra müşterinin fazla ödediği kısım. Tahsil edilmemiş senet / çek para değildir: önce iade tutarı ondan düşer. */
+export function geriOdemeOnerisi(x: { cariIade: number; acik: number; eldeki: number; bekleyen: number }) {
+  return para(Math.max(0, Math.min(x.eldeki, x.cariIade - x.acik - x.bekleyen)));
+}
+
 /** Satışın kalan alacağı: tahsil edilecek − iadeler − tahsilat + müşteriye geri ödenen. Eksi ise müşteriye borçluyuz. */
 export function satisKalani(x: { genelToplam: number; iade: number; tahsil: number; geriOdeme: number; kesinti?: number }) {
   const k = x.kesinti ?? 0;
