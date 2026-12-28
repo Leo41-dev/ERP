@@ -2,10 +2,10 @@ import Link from "next/link";
 import { modulleri } from "@/lib/moduller";
 import type { Yetkili } from "@/lib/yetki";
 
-/** Ana ekran: kullanıcının erişebildiği bütün modüller ve sık kullanılan işlemleri */
+/** Dar ekran için modül kutuları: üst menünün açılan listeleri orada çıkmaz. Geniş ekranda aynı bağlantılar menüdedir, kutular gösterilmez. */
 export function ModulKartlari({ k }: { k: Pick<Yetkili, "rol" | "yetkiler"> }) {
   return (
-    <section aria-label="Modüller" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+    <section aria-label="Modüller" className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:hidden">
       {modulleri(k).map((m) =>
         m.yakinda ? (
           <div key={m.ad} className="rounded-lg border border-dashed border-zinc-300 p-3 text-zinc-400">

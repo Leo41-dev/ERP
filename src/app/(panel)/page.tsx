@@ -5,10 +5,12 @@ import { KONDISYON_AD, tl } from "@/lib/bicim";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { db } from "@/lib/db";
+import { satisOzeti, servisOzetiBul } from "@/lib/ozet";
 import { panoVerisi } from "@/lib/pano";
 import { kritikStoklar } from "@/lib/stok";
 import { DONEM_AD, donemAraligi, trKunye, type Donem } from "@/lib/panoHesap";
 import { ModulKartlari } from "./ModulKartlari";
+import { SatisOzeti, ServisOzeti } from "./Ozet";
 import { Trend } from "./Trend";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -28,15 +30,6 @@ function Gosterge({ ad, deger, alt, href }: { ad: string; deger: ReactNode; alt?
   return href ? <Link href={href}>{ic}</Link> : ic;
 }
 
-function Ilerleme({ oran }: { oran: number }) {
-  const o = Math.min(Math.max(oran, 0), 1);
-  return (
-    <div className="h-2 w-full rounded-full bg-zinc-100" role="meter" aria-valuenow={Math.round(oran * 100)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={`h-2 rounded-full ${oran >= 1 ? "bg-green-600" : "bg-blue-600"}`} style={{ width: `${o * 100}%` }} />
-    </div>
-  );
-}
-
 export default async function Pano({ searchParams }: { searchParams: Promise<{ donem?: string; bas?: string; bit?: string; esik?: string }> }) {
   const k = await yetkiIste();
   const p = await searchParams;
@@ -50,7 +43,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
   const stokGorur = yetkiVar(k, "stok.gor");
   const teklifGorur = yetkiVar(k, "teklif");
   const tahsilatYol = yetkiVar(k, "tahsilat.al") ? "/tahsilat" : undefined;
-  const [v, parca] = await Promise.all([panoVerisi({ bas, bit, saticiId: satisRolu ? k.id : undefined, maliyet, oluEsik, dusukMarj: 5 }), kritikStoklar(db, 10)]);
+  const [satis, servis, v, parca] = await Promise.all([satisOzeti(k), servisOzetiBul(k), panoVerisi({ bas, bit, saticiId: satisRolu ? k.id : undefined, maliyet, oluEsik, dusukMarj: 5 }), kritikStoklar(db, 10)]);
   const o = v.ozet;
 
   // grafik: 62 günden kısa dönemde günlük, uzunda aylık sütun
@@ -72,13 +65,16 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
         return [...aylar.values()];
       })();
 
-  const hedefOzet = v.hedefler.reduce((t, h) => ({ adet: t.adet + h.adet, hedefAdet: t.hedefAdet + h.hedefAdet, ciro: t.ciro + h.ciro, hedefCiro: t.hedefCiro + h.hedefCiro }), { adet: 0, hedefAdet: 0, ciro: 0, hedefCiro: 0 });
-
   return (
     <>
-      <SayfaBaslik baslik={`Merhaba, ${k.adSoyad}`} aciklama="Modüller ve işletmenin özeti" />
-      <ModulKartlari k={k} />
-      {(satisGorur || aracGorur || stokGorur) && <h2 className="mb-3 text-base font-semibold">{satisGorur && satisRolu ? "Kendi satışlarınız, hedefiniz ve alacaklarınız" : "Pano"}</h2>}
+      <SayfaBaslik baslik={`Merhaba, ${k.adSoyad}`} aciklama="Yapılacaklar ve işletmenin özeti" />
+      {(satisGorur || satis || servis) && (
+        <div className={`mb-6 grid items-start gap-4 ${(satisGorur || satis) && servis ? "xl:grid-cols-2" : ""}`}>
+          {(satisGorur || satis) && <SatisOzeti v={satis} hedefler={satisGorur ? v.hedefler : null} hedefDuzenler={yetkiVar(k, "ayarlar") && !satisRolu} gorusmeAcar={!!satis} />}
+          {servis && <ServisOzeti v={servis} tek={!satisGorur && !satis} />}
+        </div>
+      )}
+      {(satisGorur || aracGorur || stokGorur) && <h2 className="mb-3 text-base font-semibold">{satisGorur && satisRolu ? "Kendi satışlarınız ve alacaklarınız" : "Pano"}</h2>}
 
       {(satisGorur || aracGorur) && <form role="search" className="mb-5 flex flex-wrap items-end gap-2">
         <label className="text-xs text-zinc-500">
@@ -121,21 +117,6 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             {o.ciro ? <Trend kovalar={kovalar} /> : <p className="py-8 text-center text-sm text-zinc-500">Bu dönemde satış yok.</p>}
           </Kart>
 
-          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-1">
-            <Kart baslik="Bu ayın hedefleri" sag={yetkiVar(k, "ayarlar") && !satisRolu ? <Link href="/ayarlar/hedefler" className="text-xs text-zinc-600 hover:underline">Hedefleri düzenle</Link> : <span className="text-xs text-zinc-500">Kayıtlı hedef yoksa son 3 tam ay × 1,10</span>}>
-              {v.hedefler.length ? (
-                <div className="space-y-3">
-                  {v.hedefler.map((h) => (
-                    <div key={h.id} className="text-sm">
-                      <div className="flex justify-between"><span className="font-medium">{h.ad}{!h.kayitli && <span className="ml-1 text-xs font-normal text-zinc-500">(öneri)</span>}</span><span className="tabular-nums text-zinc-600">{h.adet} / {h.hedefAdet} araç · {kisa(h.ciro)} / {kisa(h.hedefCiro)}</span></div>
-                      <div className="mt-1 grid grid-cols-2 gap-2"><Ilerleme oran={h.adet / h.hedefAdet} /><Ilerleme oran={h.hedefCiro ? h.ciro / h.hedefCiro : 0} /></div>
-                    </div>
-                  ))}
-                  {v.hedefler.length > 1 && <p className="border-t border-zinc-100 pt-2 text-xs text-zinc-500">Toplam: {hedefOzet.adet} / {hedefOzet.hedefAdet} araç · {kisa(hedefOzet.ciro)} / {kisa(hedefOzet.hedefCiro)}</p>}
-                </div>
-              ) : <p className="text-sm text-zinc-500">Aktif satış personeli yok.</p>}
-            </Kart>
-
             <Kart baslik="Kampanya önerileri" sag={<span className="text-xs text-zinc-500">Ölü stoktan üretilir</span>}>
               {v.oneriler.length ? (
                 <ul className="space-y-3">
@@ -143,7 +124,6 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
                 </ul>
               ) : <p className="text-sm text-zinc-500">{oluEsik} günü geçen stok yok; öneri üretilmedi.</p>}
             </Kart>
-          </div>
           </div>
 
           <div className="grid items-start gap-x-6 2xl:grid-cols-2">
@@ -240,6 +220,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
         </Tablo>
       </div>
       </>}
+      <ModulKartlari k={k} />
     </>
   );
 }

@@ -11,7 +11,7 @@ const TAZELEME = 60_000;
 
 type Deger = { veri: IsVerisi; sabit: boolean; ustte: boolean; degistir: () => void; kapat: () => void; oku: (idler: number[]) => void };
 const Baglam = createContext<Deger | null>(null);
-const useIsler = () => useContext(Baglam)!;
+export const useIsler = () => useContext(Baglam)!;
 
 /** Panel düzeninde bir kez kullanılır: işleri sayfa değişince, pencereye dönülünce ve dakikada bir tazeler */
 export function IsSaglayici({ ilk, sabitAcik, children }: { ilk: IsVerisi; sabitAcik: boolean; children: ReactNode }) {
