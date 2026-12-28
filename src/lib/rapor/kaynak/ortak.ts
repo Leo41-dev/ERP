@@ -40,6 +40,9 @@ export function kalemIadeleri(iadeler: IadeKayit[]) {
   return m;
 }
 
+/** Kalem bütünüyle geri alındı mı? Kesintili iadede satıştan tutar kalabilir ama mal bizdedir, satılmış sayılmaz. */
+export const iadeEdildi = (k: { miktar: Sayisal }, iade?: { miktar: number }) => !!iade && iade.miktar >= s0(k.miktar) - 0.0005;
+
 type VergiKalemi = { miktar: Sayisal; kdvOrani: Sayisal; otvOrani: Sayisal; vergiler: { ad: string; hesap: EkVergi["hesap"]; deger: Sayisal; kdvMatrahina: boolean; kesinti: boolean }[] };
 /** Vergiler dahil satır tutarının satış anındaki vergi tanımlarıyla kırılımı (iadede tutar ve miktar iade edilen kısımdır) */
 export function kalemVergisi(k: VergiKalemi, tutar: number, miktar = s0(k.miktar)) {

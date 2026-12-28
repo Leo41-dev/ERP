@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
-import { durumMesaji, gecilebilir, isGunuEkle, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
+import { durumMesaji, gecilebilir, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -53,6 +53,16 @@ describe("servis toplamı", () => {
       { miktar: 1, birimFiyat: 1200, garanti: true },
       { miktar: 1.5, birimFiyat: 800, garanti: false },
     ])).toEqual({ ucretli: 2101, garanti: 1200, toplam: 3301 });
+  });
+});
+
+describe("satış ve servis kalemi eşleme", () => {
+  const servis = [{ id: 1, garanti: true, birimFiyat: 690 }, { id: 2, garanti: false, birimFiyat: 320 }, { id: 3, garanti: false, birimFiyat: 0 }, { id: 4, garanti: false, birimFiyat: 3000 }];
+  it("garantili ve ücretsiz satırları atlayıp sırayla eşler", () => {
+    expect([...servisKalemEsleri([{ id: 10 }, { id: 11 }], servis)]).toEqual([[10, 2], [11, 4]]);
+  });
+  it("satır sayısı tutmuyorsa eşlemez", () => {
+    expect(servisKalemEsleri([{ id: 10 }], servis).size).toBe(0);
   });
 });
 
@@ -120,4 +130,9 @@ describe("resmî tatiller", () => {
     const k = { durum: "ONARIMDA" as const, kabulTarihi: new Date("2027-05-18T09:00:00Z") };
     expect(sureDurumu(k, new Date("2027-05-20T09:00:00Z"), 20, 3, t)?.kalan).toBe(19);
   });
+});
+
+it("yasal süre Türkiye gününe göre sayılır", () => {
+  // UTC'de 11 Ekim 22:00, Türkiye'de 12 Ekim 01:00
+  expect(sureDurumu({ durum: "KABUL", kabulTarihi: new Date("2026-10-11T22:00:00Z") }, new Date("2026-10-12T09:00:00Z"), 20)?.gecen).toBe(0);
 });

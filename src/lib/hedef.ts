@@ -10,7 +10,7 @@ export async function hedefTablosu(ay: string) {
     db.kullanici.findMany({ where: { aktif: true, rol: "SATIS" }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
     db.satis.findMany({
       where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: ayBasi(ilk), lt: ayBasi(ayKaydir(ay, 1)) } },
-      select: { saticiId: true, kalemler: { where: { aracId: { not: null } }, select: { id: true } }, tarih: true, genelToplam: true, iadeler: { select: { tutar: true } } },
+      select: { saticiId: true, kalemler: { where: { aracId: { not: null }, iadeler: { none: {} } }, select: { id: true } }, tarih: true, genelToplam: true, iadeler: { select: { tutar: true } } },
     }),
     db.satisHedefi.findMany({ where: { ay } }),
   ]);

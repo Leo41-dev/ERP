@@ -2,6 +2,7 @@ import "server-only";
 import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
+import { para } from "../../normalize";
 import { gunFarki, trKunye } from "../../panoHesap";
 import { servisAyarlari } from "../../servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, servisToplam, sureDurumu } from "../../servisHesap";
@@ -102,7 +103,7 @@ const kalemler: Rapor = {
     });
     const mal = await kalemMaliyetleri({ servisIdler: [...new Set(l.map((x) => x.servisId))] });
     return l.map((x): Satir => {
-      const deger = s0(x.miktar) * s0(x.birimFiyat);
+      const deger = para(s0(x.miktar) * s0(x.birimFiyat));
       return {
         _yol: `/servis/${x.servisId}`, belge: belgeNoGoster(x.servis.belgeNo, x.servis.servisNo), kabul: x.servis.kabulTarihi, kod: x.urun?.kod ?? null, kalem: x.aciklama,
         cins: x.urun ? (x.urun.tur === "HIZMET" ? "İşçilik / hizmet" : "Parça") : "Serbest satır", grup: x.urun?.grup?.ad ?? null, musteri: x.servis.cari.unvan, cihaz: cihaz(x.servis), teknisyen: x.servis.teknisyen?.adSoyad ?? null,

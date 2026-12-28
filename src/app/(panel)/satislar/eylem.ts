@@ -12,6 +12,7 @@ import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
 import { fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { servisTeslimiGeriAl } from "@/lib/servis";
 import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
@@ -227,7 +228,7 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   const s = await satisGetir(k, id);
   if (s.durum !== "KAYITLI") return { genel: "Yalnızca kayıtlı (faturası kesilmemiş) satış iptal edilebilir. Faturalı satış için iade yapılır." };
   if (await db.iade.count({ where: { satisId: id } })) return { genel: "İade alınmış satış iptal edilemez." };
-  await db.$transaction(async (tx) => {
+  const servisId = await db.$transaction(async (tx) => {
     if ((await satisKilitle(tx, id)).durum !== "KAYITLI") throw new Error("Satışın durumu değişti; sayfayı yenileyin.");
     await tx.satis.update({ where: { id }, data: { durum: "IPTAL", iptalNedeni: neden, iptalEden: k.adSoyad, iptalZamani: new Date() } });
     const aracIdler = s.kalemler.map((x) => x.aracId).filter((x): x is number => x !== null);
@@ -244,7 +245,9 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Satis", kayitId: String(id), detay: { neden } } });
     // kapanmış süreç yeniden açılır: müşteriyle iş bitmemiştir
     if (s.surecId) await surecNotu(tx, s.surecId, k.adSoyad, `Satış ${s.belgeNo ?? s.formNo} iptal edildi: ${neden}`, { durum: "ACIK", kapanisNedeni: null, kapanisZamani: null });
+    return servisTeslimiGeriAl(tx, id, k.adSoyad, neden);
   });
+  if (servisId) revalidatePath("/servis", "layout");
   revalidatePath(`/satislar/${id}`);
   revalidatePath("/stok");
   revalidatePath("/akis", "layout");

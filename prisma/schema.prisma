@@ -717,7 +717,7 @@ model SayimSatiri {
   urunId     Int
   urun       Urun     @relation(fields: [urunId], references: [id])
   sayilan    Decimal  @db.Decimal(14, 3)
-  sistem     Decimal? @db.Decimal(14, 3) // kapanışta sistemdeki miktar
+  sistem     Decimal? @db.Decimal(14, 3) // sayıldığı anda sistemdeki miktar
   guncelleme DateTime @updatedAt
 
   @@unique([sayimId, urunId])

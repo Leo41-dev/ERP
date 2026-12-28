@@ -6,9 +6,10 @@ import { db } from "../../db";
 import { para } from "../../normalize";
 import { gunFarki } from "../../panoHesap";
 import { satisKalani } from "../../satis/iade";
+import { servisKalemEsleri } from "../../servisHesap";
 import { yalnizKendi } from "../../yetki";
 import type { Baglam, Kolon, Rapor, Satir } from "../tur";
-import { GECERLI, KALEM_VERGI, MODEL, SATIS_TUR_AD, kalemIadeleri, kalemMaliyetleri, kalemVergisi, modelYaz, n, s0, satisBelgeNo, satisBelgesi, topla } from "./ortak";
+import { GECERLI, KALEM_VERGI, MODEL, SATIS_TUR_AD, iadeEdildi, kalemIadeleri, kalemMaliyetleri, kalemVergisi, modelYaz, n, s0, satisBelgeNo, satisBelgesi, topla } from "./ortak";
 
 const DONEM = { ad: "Satış tarihi", varsayilan: "ay" } as const;
 const KAR: Kolon[] = [
@@ -17,7 +18,7 @@ const KAR: Kolon[] = [
   { a: "karTabani", ad: "Kâra esas tutar", tur: "tl", top: "toplam", yetki: "maliyet", gizli: true },
   { a: "marj", ad: "Kârlılık", tur: "yuzde", oran: ["kar", "karTabani"], yetki: "maliyet" },
 ];
-const KAR_NOTU = "Araçta kâr, panodaki gibi KDV dahil net satıştan aracın kayıtlı maliyetleri çıkarılarak; parça ve serviste vergiler hariç net satıştan ortalama stok maliyeti çıkarılarak bulunur. Maliyeti bilinmeyen satışta kâr boş kalır.";
+const KAR_NOTU = "Araçta kâr, panodaki gibi KDV dahil net satıştan aracın kayıtlı maliyetleri çıkarılarak; parça ve serviste vergiler hariç net satıştan ortalama stok maliyeti çıkarılarak bulunur. Maliyeti bilinmeyen satışta kâr boş kalır. Kesintiyle geri alınan araçta maliyet sayılmaz, kesinti kâra yazılır.";
 
 /** Dönemin satışları, kalem bazında net tutar, vergi, maliyet ve kârıyla */
 async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
@@ -44,17 +45,17 @@ async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
   const maliyetler = await kalemMaliyetleri({ satisIdler: satislar.map((s) => s.id), servisIdler: satislar.flatMap((s) => s.servis?.id ?? []) });
   return satislar.map((s) => {
     const iadeler = kalemIadeleri(s.iadeler);
-    // teslimde satış kalemleri, ücretli servis kalemlerinden aynı sırayla oluşur
-    const ucretli = s.servis?.kalemler.filter((x) => !x.garanti && s0(x.birimFiyat) > 0) ?? [];
-    const eslesir = ucretli.length === s.kalemler.length;
-    const kalemler = s.kalemler.map((k, i) => {
+    const esler = servisKalemEsleri(s.kalemler, s.servis?.kalemler ?? []);
+    const kalemler = s.kalemler.map((k) => {
       const iade = iadeler.get(k.id) ?? { miktar: 0, tutar: 0 };
       const tutar = s0(k.tutar), net = para(tutar - iade.tutar);
       const v = kalemVergisi(k, tutar);
       const matrahNet = tutar ? v.matrah * (net / tutar) : 0;
-      const stok = maliyetler.get(`satis:${k.id}`) ?? (eslesir ? maliyetler.get(`servis:${ucretli[i].id}`) : undefined);
+      // servis parçası serviste çıkar, iadesi satışa yazılır: ikisi toplanır
+      const stoklar = [maliyetler.get(`satis:${k.id}`), maliyetler.get(`servis:${esler.get(k.id)}`)].filter((x) => x !== undefined);
+      const stok = stoklar.length ? topla(stoklar, (x) => x) : undefined;
       const aracMal = k.arac ? topla(k.arac.maliyetler, (m) => m.tutar) : 0;
-      const maliyet = k.arac ? (aracMal > 0 && net > 0.01 ? aracMal : null) : stok ?? null;
+      const maliyet = k.arac ? (aracMal > 0 && net > 0.01 ? (iadeEdildi(k, iade) ? 0 : aracMal) : null) : stok ?? null;
       const karTabani = maliyet === null ? null : para(k.arac ? net : matrahNet);
       return { k, iade, tutar, net, v, matrahNet: para(matrahNet), maliyet: maliyet === null ? null : para(maliyet), karTabani, kar: maliyet === null ? null : para(karTabani! - maliyet) };
     });
