@@ -7,6 +7,7 @@ import { tarih, tarihSaat, teklifDurum, telefonGoster, tl, yuzde } from "@/lib/b
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { teklifEkVergi } from "@/lib/satis/hesap";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { teklifReddet, teklifYenidenAc } from "../eylem";
 import { RetFormu, YenidenAcButonu } from "./Islemler";
@@ -18,13 +19,14 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
   const k = await yetkiIste("teklif");
   const id = Number((await params).id);
   const t = Number.isInteger(id)
-    ? await db.teklif.findUnique({ where: { id }, include: { cari: true, satici: true, firma: true, satis: true, surec: { select: { saticiId: true } }, kalemler: { orderBy: { sira: "asc" } } } })
+    ? await db.teklif.findUnique({ where: { id }, include: { cari: true, satici: true, firma: true, satis: true, surec: { select: { saticiId: true } }, kalemler: { orderBy: { sira: "asc" }, include: { urun: { select: { kod: true } } } } } })
     : null;
   if (!t || (kendiDisi(k, t.saticiId))) notFound();
   const ayar = await belgeAyarlari();
   const d = teklifDurum(t);
   const acik = t.durum === "ACIK";
   const surecAcilir = !!t.surec && (yetkiVar(k, "akis.tumu") || t.surec.saticiId === k.id);
+  const ekVergi = teklifEkVergi(t);
   const aracli = t.kalemler.some((x) => x.modelId);
 
   const mesaj = [
@@ -68,6 +70,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <dt className="text-zinc-500">Matrah</dt><dd>{tl(t.araToplam)}</dd>
             <dt className="text-zinc-500">ÖTV</dt><dd>{tl(t.otvToplam)}</dd>
+            {ekVergi > 0 && <><dt className="text-zinc-500">Diğer vergiler</dt><dd>{tl(ekVergi)}</dd></>}
             <dt className="text-zinc-500">KDV</dt><dd>{tl(t.kdvToplam)}</dd>
             <dt className="font-medium">Toplam</dt><dd className="font-medium">{tl(t.genelToplam)}</dd>
             <dt className="text-zinc-500">Geçerlilik</dt><dd>{tarih(t.gecerlilik)}</dd>
@@ -80,7 +83,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
       <Tablo basliklar={["Açıklama", "Adet", "Birim fiyat", "ÖTV", "KDV", "Tutar"]}>
         {t.kalemler.map((x) => (
           <tr key={x.id}>
-            <Hucre>{x.aciklama}{x.modelId && <span className="ml-2"><Etiket>Araç</Etiket></span>}</Hucre>
+            <Hucre>{x.aciklama}{x.modelId && <span className="ml-2"><Etiket>Araç</Etiket></span>}{x.urun && <span className="ml-2 font-mono text-xs text-zinc-500">{x.urun.kod}</span>}</Hucre>
             <Hucre>{Number(x.miktar).toLocaleString("tr-TR")}</Hucre>
             <Hucre>{tl(x.birimFiyat)}</Hucre>
             <Hucre>{Number(x.otvOrani) ? yuzde(x.otvOrani) : "-"}</Hucre>

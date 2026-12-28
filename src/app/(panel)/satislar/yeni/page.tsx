@@ -9,6 +9,7 @@ import { odemeHesapSecenekleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { kdvOranlari, otvOranlariYazi } from "@/lib/vergi";
 import { fisSiniri } from "@/lib/satis/fatura";
+import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { FaturaFormu } from "../[id]/Islemler";
 import { faturaIsle, musteriBul } from "../eylem";
@@ -30,7 +31,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     aracSatar ? db.arac.findMany({ where: { durum: "STOKTA" }, include: { model: { include: { marka: true, tip: true } }, konum: true }, orderBy: { sase: "asc" } }) : [],
     otvOranlariYazi(db),
     db.firma.findMany({ where: { aktif: true }, orderBy: { id: "asc" }, select: { id: true, unvan: true, varsayilan: true } }),
-    teklifId ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...yalnizKendi(k) }, include: { kalemler: { orderBy: { sira: "asc" } } } }) : null,
+    teklifId ? db.teklif.findFirst({ where: { id: teklifId, durum: "ACIK", ...yalnizKendi(k) }, include: { kalemler: { orderBy: { sira: "asc" }, include: { urun: { include: URUN_VERGILERI } } } } }) : null,
     surecId ? db.surec.findFirst({ where: { id: surecId, ...surecSuzgeci(k) } }) : null,
     kayitId ? db.satis.findFirst({ where: { id: kayitId, ...yalnizKendi(k) }, include: { cari: { select: { unvan: true } } } }) : null,
     db.satis.findMany({
@@ -55,7 +56,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     ? t.kalemler.flatMap((x): IlkKalem[] => {
         const ortak = { fiyat: virgul(Number(x.birimFiyat)), kdv: String(Number(x.kdvOrani)), otv: String(Number(x.otvOrani)), tekliften: true };
         if (x.modelId) return Array.from({ length: Math.max(1, Math.round(Number(x.miktar))) }, () => ({ ...ortak, tur: "ARAC" as const, modelId: x.modelId, modelAd: x.aciklama }));
-        return Number(x.birimFiyat) > 0 ? [{ ...ortak, tur: "URUN", aciklama: x.aciklama, miktar: virgul(Number(x.miktar), 3) }] : [];
+        return Number(x.birimFiyat) > 0 ? [{ ...ortak, tur: "URUN", urun: x.urun && urunBulunan(x.urun), aciklama: x.aciklama, miktar: virgul(Number(x.miktar), 3) }] : [];
       })
     : secili
       ? [{ tur: "ARAC", aracId: String(secili.id), kdv: secili.kdv, otv: secili.otv }]

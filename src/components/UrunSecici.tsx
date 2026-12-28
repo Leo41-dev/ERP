@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { anahtar } from "@/lib/normalize";
 import { okutulanKod } from "@/lib/okutma";
 import type { UrunBulunan } from "@/app/(panel)/stok/ara/route";
 
@@ -17,7 +18,7 @@ export function UrunSecici({
   onSec: (u: UrunBulunan) => void;
   /** Seri okutma: barkod/kod görünümlü metin Enter ile aramadan doğrudan buraya verilir; aramada sonuç çıkmayan metin de buraya düşer */
   onKod?: (kod: string) => void;
-  /** Sunucuya sormadan eklenen sonuçlar (satış ekranında stoktaki araçlar, tur "ARAC"); listede üstte durur */
+  /** Sunucuya sormadan eklenen sonuçlar (satışta stoktaki araçlar, teklifte araç modelleri: tur "ARAC"; önceki serbest satırlar: tur "SERBEST"); listede üstte, serbest satırlar altta durur */
   yerelAra?: (q: string) => UrunBulunan[];
   secili: boolean;
   placeholder?: string;
@@ -34,7 +35,11 @@ export function UrunSecici({
   useEffect(() => { yerel.current = yerelAra; });
   const ara = async (q: string): Promise<UrunBulunan[]> => {
     const r = await fetch(`/stok/ara?q=${encodeURIComponent(q)}`).catch(() => null);
-    return [...(yerel.current?.(q) ?? []), ...(r?.ok ? await r.json() : [])];
+    const kartlar: UrunBulunan[] = r?.ok ? await r.json() : [];
+    const yerelSonuc = yerel.current?.(q) ?? [];
+    // serbest satır en altta durur, aynı adlı stok kartı varsa hiç çıkmaz: Enter stoktan düşmeyecek satırı seçmesin
+    const serbest = yerelSonuc.filter((x) => x.tur === "SERBEST" && !kartlar.some((u) => anahtar(u.ad) === anahtar(x.ad)));
+    return [...yerelSonuc.filter((x) => x.tur !== "SERBEST"), ...kartlar, ...serbest];
   };
 
   useEffect(() => {
@@ -103,8 +108,8 @@ export function UrunSecici({
                 className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left ${i === imlec ? "bg-zinc-100" : ""}`}
               >
                 <span className="min-w-0 truncate"><span className="font-mono text-xs text-zinc-500">{u.kod}</span> {u.ad}{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-1.5 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}</span>
-                <span className={`shrink-0 text-xs tabular-nums ${u.tur === "ARAC" ? "font-medium text-blue-700" : u.tur === "HIZMET" ? "text-zinc-400" : u.miktar <= 0 ? "text-red-600" : "text-zinc-500"}`}>
-                  {u.tur === "ARAC" ? "araç" : u.tur === "HIZMET" ? "hizmet" : `${u.miktar.toLocaleString("tr-TR")} ${u.birim}`}
+                <span className={`shrink-0 text-xs tabular-nums ${u.tur === "ARAC" ? "font-medium text-blue-700" : u.tur === "HIZMET" || u.tur === "SERBEST" ? "text-zinc-400" : u.miktar <= 0 ? "text-red-600" : "text-zinc-500"}`}>
+                  {u.tur === "ARAC" ? "araç" : u.tur === "HIZMET" ? "hizmet" : u.tur === "SERBEST" ? "önceki teklif" : `${u.miktar.toLocaleString("tr-TR")} ${u.birim}`}
                 </span>
               </button>
             </li>
