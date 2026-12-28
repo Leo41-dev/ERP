@@ -8,7 +8,7 @@ import { cariKaydet } from "../../eylem";
 export default async function MusteriDuzenle({ params }: { params: Promise<{ id: string }> }) {
   await yetkiIste("cari.duzenle");
   const id = Number((await params).id);
-  const cari = Number.isInteger(id) ? await db.cari.findUnique({ where: { id } }) : null;
+  const cari = Number.isInteger(id) ? await db.cari.findUnique({ where: { id }, omit: { riskLimiti: true } }) : null;
   if (!cari) notFound();
   return (
     <>

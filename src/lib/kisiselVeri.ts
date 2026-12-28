@@ -208,7 +208,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       data: {
         ...Object.fromEntries(is.alanlar.filter((a) => a !== "unvan").map((a) => [a, null])),
         ...(is.alanlar.includes("unvan") ? { unvan: silinenUnvan(id) } : {}),
-        ...(tam ? { eTebligat: false, kvkkOnay: false } : {}),
+        ...(tam ? { eTebligat: false, kvkkOnay: false, riskLimiti: null } : {}),
         kisiselSilme: simdi, kisiselKapsam: kapsam,
       },
     });

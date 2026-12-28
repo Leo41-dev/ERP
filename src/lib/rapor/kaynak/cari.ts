@@ -4,9 +4,12 @@ import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { KULLANILABILIR, acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
+import { PORTFOYDE } from "../../finans";
+import { para } from "../../normalize";
 import { ortakKart, saklamaYillari, sonTarihler } from "../../kisiselVeri";
 import { SILINDI, gunBitis, saklamaDurumu } from "../../kisiselVeriHesap";
 import { gunFarki, trKunye } from "../../panoHesap";
+import { limitDurumu } from "../../satis/riskHesap";
 import { vadeDurumu } from "../../satis/vade";
 import { yalnizKendi, yetkiVar } from "../../yetki";
 import { gunAraligi } from "../donem";
@@ -141,18 +144,23 @@ const cariler: Rapor = {
     { a: "alacak", ad: "Alacak", tur: "tl", top: "toplam", yetki: "cari.bakiye", gizli: true },
     { a: "bakiye", ad: "Bakiye", tur: "tl", top: "toplam", yetki: "cari.bakiye" },
     { a: "bakiyeDurumu", ad: "Bakiye durumu", tur: "metin", suz: true, grup: true, yetki: "cari.bakiye" },
+    { a: "limit", ad: "Risk limiti", tur: "tl", yetki: "cari.bakiye", gizli: true },
+    { a: "risk", ad: "Risk (bakiye + bekleyen senet, çek)", tur: "tl", yetki: "cari.bakiye", gizli: true },
+    { a: "limitDurumu", ad: "Limit durumu", tur: "metin", suz: true, grup: true, yetki: "cari.bakiye", gizli: true },
   ],
   hazir: [
     { ad: "Bütün cariler", sorgu: "" },
     { ad: "Borçlular", sorgu: "s_bakiyeDurumu=Bize borçlu&sirala=-bakiye" },
     { ad: "Borçlu olduklarımız", sorgu: "s_bakiyeDurumu=Biz borçluyuz&sirala=bakiye" },
+    { ad: "Risk limitini aşanlar", sorgu: "s_limitDurumu=Aşıldı&kol=unvan,telefon,limit,bakiye,risk,limitDurumu&sirala=-risk" },
     { ad: "En çok alışveriş yapanlar", sorgu: "sirala=-net" },
     { ad: "İl ve ilçeye göre", sorgu: "g1=il&g2=ilce&gor=ozet" },
   ],
   veri: async (b) => {
-    const [l, bakiye, satis] = await Promise.all([
+    const [l, bakiye, bekleyen, satis] = await Promise.all([
       db.cari.findMany(),
       yetkiVar(b.k, "cari.bakiye") ? cariBakiyeleri() : null,
+      yetkiVar(b.k, "cari.bakiye") ? db.tahsilat.groupBy({ by: ["cariId"], where: PORTFOYDE, _sum: { tutar: true } }) : [],
       yetkiVar(b.k, "satis.tumu")
         ? db.$queryRaw<{ cariId: number; adet: number; net: number; son: Date }[]>`
             SELECT s."cariId", count(*)::int AS adet, max(s.tarih) AS son,
@@ -160,13 +168,14 @@ const cariler: Rapor = {
             FROM "Satis" s WHERE s.durum IN ('KAYITLI', 'FATURALANDI', 'IADE') GROUP BY s."cariId"`
         : [],
     ]);
-    const satislar = new Map(satis.map((s) => [s.cariId, s]));
+    const satislar = new Map(satis.map((s) => [s.cariId, s])), portfoy = new Map(bekleyen.map((p) => [p.cariId, Number(p._sum.tutar ?? 0)]));
     return l.map((c): Satir => {
       const x = bakiye?.get(c.id), s = satislar.get(c.id), t = x?.bakiye ?? 0;
+      const limit = bakiye && c.riskLimiti !== null ? Number(c.riskLimiti) : null, risk = para(t + (portfoy.get(c.id) ?? 0));
       return {
         _yol: `/musteriler/${c.id}`, unvan: c.unvan, rol: { MUSTERI: "Müşteri", TEDARIKCI: "Tedarikçi", MUSTERI_TEDARIKCI: "Müşteri ve tedarikçi" }[c.rol], tip: c.tip === "KURUMSAL" ? "Kurum" : "Kişi", kimlik: c.tckn ?? c.vkn, vergiDairesi: c.vergiDairesi, telefon: tel(c.telefon), eposta: c.eposta,
         il: c.il, ilce: c.ilce, adres: c.acikAdres, kvkk: evet(c.kvkkOnay), kayit: c.olusturma, adet: s?.adet ?? 0, net: s?.net ?? 0, sonSatis: s?.son ?? null, borc: x?.borc ?? 0, alacak: x?.alacak ?? 0, bakiye: t,
-        bakiyeDurumu: t > 0.004 ? "Bize borçlu" : t < -0.004 ? "Biz borçluyuz" : "Kapalı",
+        bakiyeDurumu: t > 0.004 ? "Bize borçlu" : t < -0.004 ? "Biz borçluyuz" : "Kapalı", limit, risk, limitDurumu: limitDurumu(limit, risk) ?? "Limit yok",
       };
     });
   },

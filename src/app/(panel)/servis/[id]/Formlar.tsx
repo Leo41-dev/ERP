@@ -140,6 +140,7 @@ export function TeslimFormu({ sorumluluk, id, tutar, vkn, fisSiniri, hesaplar, m
     <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
       <HataKutusu mesaj={d?.genel} />
       {d?.onayIste && <input type="hidden" name="acikOnay" value="1" />}
+      {d?.limitOnay && <input type="hidden" name="limitOnay" value={d.limitOnay} />}
       <Alan etiket="Teslim alan" hata={h.teslimAlan} className="max-w-sm"><Girdi name="teslimAlan" defaultValue={musteri} /></Alan>
       {tutar > 0 ? (
         <>

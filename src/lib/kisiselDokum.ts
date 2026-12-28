@@ -1,6 +1,6 @@
 import "server-only";
 import { izinYazisi, KANAL_AD, SUREC_DURUM_AD } from "./akisHesap";
-import { ARAC_DURUM_AD, satisDurumAd, telefonGoster, teklifDurum } from "./bicim";
+import { ARAC_DURUM_AD, satisDurumAd, telefonGoster, teklifDurum, tl } from "./bicim";
 import { belgeNoGoster } from "./belgeSeriHesap";
 import { db } from "./db";
 import { bagsizKayitlar, izinSuzgeci, ortakKart, saklamaYillari } from "./kisiselVeri";
@@ -62,6 +62,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
         { alan: "Kayıt tarihi", deger: c.olusturma.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) },
         { alan: "E-tebligat adresi var", deger: evet(c.eTebligat) },
         { alan: "KVKK aydınlatması yapıldı", deger: evet(c.kvkkOnay) },
+        ...(c.riskLimiti === null ? [] : [{ alan: "Açık hesap (risk) limiti", deger: tl(c.riskLimiti) }]),
       ],
     },
     {
