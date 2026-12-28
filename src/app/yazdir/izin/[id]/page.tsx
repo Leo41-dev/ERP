@@ -7,7 +7,7 @@ import { RET_YAZISI } from "@/lib/akisHesap";
 import { tarihSaat, telefonGoster } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
-import { IzinSayfasi, Kutucuk } from "../IzinBelgesi";
+import { IzinBasligi, IzinSayfasi, Kutucuk } from "../IzinBelgesi";
 
 export const metadata = { title: "İzin belgesi" };
 
@@ -23,7 +23,7 @@ export default async function IzinBelge({ params }: { params: Promise<{ id: stri
       <div className="mb-3 flex justify-end print:hidden"><YazdirButon /></div>
       {l.map((i) => (
         <article key={i.id} className="belge">
-          <h1 className="mb-3 border-b border-zinc-800 pb-2 text-[16px] font-bold">{i.baslik}</h1>
+          <IzinBasligi>{i.baslik}</IzinBasligi>
           <p className="whitespace-pre-line">{i.icerik}</p>
           <div className="mt-4 space-y-1 font-medium">
             <Kutucuk secili={i.onay}>{i.beyan}{i.kanallar.length > 0 && ` (${kanalYazisi(i.kanallar)})`}</Kutucuk>

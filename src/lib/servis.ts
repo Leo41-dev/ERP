@@ -22,7 +22,6 @@ export async function servisAyarlari() {
     kabulBaslik: b["belge.servisKabulBaslik"],
     teslimBaslik: b["belge.servisTeslimBaslik"],
     sorumluluk: b["belge.servisSorumluluk"],
-    belgeBaslik: b["belge.baslik"],
   };
 }
 
