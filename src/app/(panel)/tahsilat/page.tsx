@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { Tus } from "@/components/Tus";
-import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
+import { islemZamani, tarih, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { PORTFOYDE } from "@/lib/finans";
@@ -59,11 +59,12 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       <div className="grid items-start gap-x-6 2xl:grid-cols-2">
       <div className="min-w-0">
       <h2 className="mb-2 text-sm font-semibold">Ödemesi kalan satışlar</h2>
-      <Tablo basliklar={["Satış", "Tarih", "Müşteri", "Tutar", "Tahsil edilen", "Kalan", ""]} bos={!acik.length}>
+      <Tablo basliklar={["Satış", "Tarih", "Vade", "Müşteri", "Tutar", "Tahsil edilen", "Kalan", ""]} bos={!acik.length}>
         {acik.map((s) => (
           <tr key={s.id}>
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
+            <Hucre>{tarih(s.vade)}{s.vade && s.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
             <Hucre><Link href={`/musteriler/${s.cariId}`} className="hover:underline">{s.unvan}</Link></Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>
             <Hucre>{tl(s.tahsil)}</Hucre>
@@ -114,7 +115,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       <Tablo basliklar={["Zaman", "Müşteri", "Yöntem", "Tutar", "Satış", "Kaydeden", ""]} bos={!son.length}>
         {son.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
-            <Hucre>{tarihSaat(t.tarih)}</Hucre>
+            <Hucre>{islemZamani(t.tarih)}</Hucre>
             <Hucre><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
             <Hucre>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
