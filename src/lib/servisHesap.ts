@@ -37,6 +37,22 @@ export function gecilebilir(durum: ServisDurum): ServisDurum[] {
   return ACIK_DURUMLAR.filter((d) => d !== durum);
 }
 
+/**
+ * Listede seçili gelecek durum: işin olağan sonraki adımı. Yalnızca öneridir, geri dönüş de seçilebilir.
+ * Müşteri onayı yalnız ücretli ve onayı alınmamış işte beklenir.
+ */
+export function sonrakiDurum(durum: ServisDurum, onayGerekli: boolean): ServisDurum | undefined {
+  const adim: Partial<Record<ServisDurum, ServisDurum>> = {
+    KABUL: "INCELEME",
+    INCELEME: onayGerekli ? "ONAY_BEKLIYOR" : "ONARIMDA",
+    ONAY_BEKLIYOR: "ONARIMDA",
+    PARCA_BEKLIYOR: "ONARIMDA",
+    ONARIMDA: "HAZIR",
+    HAZIR: "ONARIMDA",
+  };
+  return adim[durum];
+}
+
 /** Her yıl aynı güne düşen ulusal bayram ve genel tatiller (AA-GG). Dini bayramlar ayarlardan girilir. */
 export const SABIT_TATILLER = ["01-01", "04-23", "05-01", "05-19", "07-15", "08-30", "10-29"] as const;
 

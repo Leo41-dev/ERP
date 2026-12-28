@@ -58,7 +58,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
         <Kutu ad="Kritik seviyede" deger={Number(o.kritik).toLocaleString("tr-TR")} href={sorgu({ durum: "kritik" })} uyari={Number(o.kritik) > 0} />
         <Kutu ad="Eksi stokta" deger={Number(o.eksi).toLocaleString("tr-TR")} href={sorgu({ durum: "eksi" })} uyari={Number(o.eksi) > 0} />
       </div>
-      <form className="mb-4 grid gap-2 md:grid-cols-6">
+      <form role="search" className="mb-4 grid gap-2 md:grid-cols-6">
         <Girdi name="q" defaultValue={p.q} placeholder="Ad, kod, parça no, barkod, marka, raf" className="md:col-span-2" autoFocus />
         <Secim name="grup" defaultValue={p.grup ?? ""}>
           <option value="">Tüm gruplar</option>

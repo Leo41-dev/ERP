@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
-import { durumMesaji, gecilebilir, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
+import { durumMesaji, gecilebilir, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -135,4 +135,12 @@ describe("resmî tatiller", () => {
 it("yasal süre Türkiye gününe göre sayılır", () => {
   // UTC'de 11 Ekim 22:00, Türkiye'de 12 Ekim 01:00
   expect(sureDurumu({ durum: "KABUL", kabulTarihi: new Date("2026-10-11T22:00:00Z") }, new Date("2026-10-12T09:00:00Z"), 20)?.gecen).toBe(0);
+});
+
+it("önerilen durum işi geri götürmez; onay yalnız gerekiyorsa beklenir", () => {
+  expect(sonrakiDurum("KABUL", true)).toBe("INCELEME");
+  expect(sonrakiDurum("INCELEME", true)).toBe("ONAY_BEKLIYOR");
+  expect(sonrakiDurum("INCELEME", false)).toBe("ONARIMDA");
+  expect(sonrakiDurum("ONARIMDA", false)).toBe("HAZIR");
+  expect(sonrakiDurum("TESLIM", false)).toBeUndefined();
 });

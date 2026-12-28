@@ -162,7 +162,7 @@ export default async function Analiz({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <SayfaBaslik baslik="Analiz merkezi" aciklama="Stok verileri bugünkü durumu, satış ve teklif verileri seçilen dönemi gösterir. Grafiklerin üzerine gelince ayrıntı görünür; lejanttaki bir seriye tıklayınca gizlenir." />
-      <form className="mb-4 flex flex-wrap items-end gap-2">
+      <form role="search" className="mb-4 flex flex-wrap items-end gap-2">
         <label className="text-xs text-zinc-500">Dönem
           <Secim name="donem" defaultValue={donem} className="mt-1 w-40">{Object.entries(DONEM_AD).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
         </label>

@@ -1,0 +1,111 @@
+import type { ReactNode } from "react";
+import { Kart, SayfaBaslik } from "@/components/ui";
+import { DIGER_TUSLAR, KISAYOLLAR } from "@/lib/kisayol";
+import { yetkiIste } from "@/lib/oturum";
+import { yetkiVar, type Yetki } from "@/lib/yetki";
+
+export const metadata = { title: "Yardım" };
+
+type Konu = { ad: string; yetki: Yetki[]; adimlar: ReactNode[] };
+
+/** Ekrandaki düğme adları kalın yazılır; bir ekran değişince buradaki adımı da güncelleyin. */
+const KONULAR: Konu[] = [
+  {
+    ad: "Servis: aracı kabul etme", yetki: ["servis.islem"],
+    adimlar: [
+      <><b>Servis kabul</b>&apos;e basın.</>,
+      <>Araç bizden alındıysa şasesini ya da plakasını yazıp listeden seçin; müşteri ve garanti kendiliğinden gelir. Değilse aracı ve müşteriyi elle yazın.</>,
+      <>Müşterinin söylediği arızayı, teslim alınanları ve çizik, hasar gibi görünen durumu yazın.</>,
+      <><b>Garanti kapsamında</b> kutusunu yalnız iş ücretsiz yapılacaksa işaretleyin.</>,
+      <><b>Servis kaydını aç</b>, sonra <b>Kabul fişini yazdır</b>; fişi müşteriye imzalatın.</>,
+    ],
+  },
+  {
+    ad: "Servis: tespit ve müşteri onayı", yetki: ["servis.islem"],
+    adimlar: [
+      <>Kaydı açın, <b>Teknik bilgiler</b> bölümüne tespiti yazıp <b>Kaydet</b>&apos;e basın. Ücreti görebiliyorsanız tahmini ücreti de yazın.</>,
+      <>Durumu <b>Müşteri onayı bekleniyor</b> yapın. <b>WhatsApp ile bildir</b> hazır mesajı açar, siz gönderirsiniz.</>,
+      <>Müşteri kabul edince onayı nasıl aldığınızı yazıp <b>Onayı kaydet</b>&apos;e basın; kayıt kendiliğinden Onarımda olur.</>,
+    ],
+  },
+  {
+    ad: "Servis: parça ve işçilik ekleme", yetki: ["servis.islem"],
+    adimlar: [
+      <><b>Parça ve işçilik</b> bölümünde adını yazın ya da barkodu okutun, listeden seçin, <b>Ekle</b>&apos;ye basın.</>,
+      <>Stok kartı olan parça eklenince stoktan düşer. Yanlış eklediyseniz <b>Sil</b>; parça stoğa geri girer.</>,
+      <>Parça garantiden karşılanıyorsa eklemeden önce o satırın garanti kutusunu işaretleyin; müşteriye ücreti yansımaz.</>,
+      <>Parça yoksa durumu <b>Parça bekleniyor</b> yapın.</>,
+    ],
+  },
+  {
+    ad: "Servis: teslim ve ödeme", yetki: ["servis.teslim"],
+    adimlar: [
+      <>Yapılan işlemi yazın (teslim fişine basılır), durumu <b>Teslime hazır</b> yapın.</>,
+      <><b>Teslim et</b>&apos;e basın; tutar dolu gelir. Ödeme şeklini seçin, iki ayrı şekilde ödeniyorsa <b>Ödeme satırı ekle</b>.</>,
+      <>Müşteri şimdi ödemiyorsa tutarı düşürün; kalan, onayınızla müşterinin borcuna yazılır.</>,
+      <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın.</>,
+    ],
+  },
+  {
+    ad: "Satış yapma", yetki: ["satis.arac", "satis.hizli"],
+    adimlar: [
+      <>Üstteki mavi satış düğmesine basın.</>,
+      <>Barkodu okutun ya da ürünün adını, aracın şasesini yazıp seçin. Araç satışında müşteri bilgileri zorunludur.</>,
+      <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
+    ],
+  },
+  {
+    ad: "Tahsilat alma", yetki: ["tahsilat.al"],
+    adimlar: [
+      <><b>Tahsilat al</b>&apos;a basın, müşteriyi arayın ya da listeden borcu olan satışın yanındaki <b>Seç</b>&apos;e basın.</>,
+      <>Tutarı ve ödeme şeklini yazıp <b>Tahsilatı kaydet</b>&apos;e basın.</>,
+    ],
+  },
+  {
+    ad: "İade alma", yetki: ["satis.iade"],
+    adimlar: [
+      <><b>Satışlar</b>&apos;dan satışı açın, <b>İade al</b>&apos;a basın.</>,
+      <>Geri gelen adedi, nedeni ve müşteriye ödenen parayı yazıp <b>İadeyi kaydet</b>&apos;e basın. Ürün stoğa geri girer.</>,
+    ],
+  },
+  {
+    ad: "Gelen malı stoğa alma", yetki: ["stok.kabul"],
+    adimlar: [
+      <><b>Stok → Mal kabul → Yeni mal kabul</b>; tedarikçiyi seçip <b>Kabulü aç ve saymaya başla</b>&apos;ya basın.</>,
+      <>Gelenleri okutup sayın, <b>Kabulü tamamla</b>, sonra <b>Tamamla ve stoğa al</b>. Stok ancak o zaman artar.</>,
+    ],
+  },
+];
+
+const Tuslar = ({ liste }: { liste: readonly { tus: string; ad: string }[] }) => (
+  <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
+    {liste.map((x) => (
+      <div key={x.tus} className="contents">
+        <dt><kbd className="inline-block min-w-9 whitespace-nowrap rounded border border-zinc-300 bg-zinc-50 px-1.5 py-0.5 text-center font-sans text-xs font-medium">{x.tus}</kbd></dt>
+        <dd>{x.ad}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+export default async function Yardim() {
+  const k = await yetkiIste();
+  return (
+    <>
+      <SayfaBaslik baslik="Yardım" aciklama="Klavye kısayolları ve sık yapılan işler. Yalnız sizin yapabildiğiniz işler görünür." />
+      <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
+        <Kart baslik="Klavye kısayolları">
+          <Tuslar liste={KISAYOLLAR.filter((x) => !x.yetki || yetkiVar(k, ...x.yetki))} />
+          <div className="mt-4 border-t border-zinc-100 pt-4"><Tuslar liste={DIGER_TUSLAR} /></div>
+        </Kart>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {KONULAR.filter((x) => yetkiVar(k, ...x.yetki)).map((x) => (
+            <Kart key={x.ad} baslik={x.ad}>
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm">{x.adimlar.map((a, i) => <li key={i}>{a}</li>)}</ol>
+            </Kart>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}

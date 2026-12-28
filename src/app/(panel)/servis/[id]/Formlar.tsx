@@ -24,12 +24,12 @@ const Sonuc = ({ d }: { d: ServisDurumu }) => (
 const virgul = (n: number) => String(n).replace(".", ",");
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
-export function DurumFormu({ id, secenekler }: { id: number; secenekler: { kod: string; ad: string }[] }) {
+export function DurumFormu({ id, secenekler, oneri }: { id: number; oneri?: string; secenekler: { kod: string; ad: string }[] }) {
   const [d, gonder, bekliyor] = useActionState(servisDurumDegistir.bind(null, id) as Eylem, undefined);
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <Secim name="durum" className="w-auto flex-1" defaultValue={secenekler[0]?.kod}>{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.ad}</option>)}</Secim>
+        <Secim name="durum" className="w-auto flex-1" defaultValue={oneri ?? secenekler[0]?.kod}>{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.ad}</option>)}</Secim>
         <Buton disabled={bekliyor}>Durumu değiştir</Buton>
       </div>
       <Girdi name="aciklama" placeholder="Not (isteğe bağlı): ör. parça siparişi verildi" />

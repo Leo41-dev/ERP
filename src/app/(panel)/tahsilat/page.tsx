@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { Tus } from "@/components/Tus";
 import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
@@ -36,7 +37,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <SayfaBaslik baslik="Tahsilat" aciklama="Açık satışlar, senet/çek portföyü ve son tahsilatlar" sag={<BaglantiButon href="/tahsilat/yeni">Tahsilat al</BaglantiButon>} />
+      <SayfaBaslik baslik="Tahsilat" aciklama="Açık satışlar, senet/çek portföyü ve son tahsilatlar" sag={<BaglantiButon href="/tahsilat/yeni">Tahsilat al<Tus href="/tahsilat/yeni" /></BaglantiButon>} />
 
       {makbuz && (
         <Kart className="mb-4 border-green-300 bg-green-50">

@@ -99,7 +99,7 @@ export default async function Akis({ searchParams }: { searchParams: Promise<{ q
           {asamalar.map((a) => sekme(a.ad, adres({ asama: a.id }), !kapali && asama?.id === a.id, kapali ? undefined : sayi(a.id)))}
           {sekme("Kapananlar", adres({ kapali: true }), kapali)}
         </nav>
-        <form className="flex flex-wrap gap-2">
+        <form role="search" className="flex flex-wrap gap-2">
           {tumu && saticilar.length > 0 && (
             <Secim name="satici" defaultValue={p.satici ?? ""} className="!w-44" aria-label="Satıcı"><option value="">Bütün satıcılar</option>{saticilar.map((x) => <option key={x.id} value={x.id}>{x.adSoyad}</option>)}</Secim>
           )}
