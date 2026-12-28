@@ -2,8 +2,10 @@ import "server-only";
 import { YAS_KOVALARI } from "../../analizHesap";
 import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
-import { acikSatislar, cariBakiyeleri } from "../../cari";
+import { KULLANILABILIR, acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
+import { ortakKart, saklamaYillari, sonTarihler } from "../../kisiselVeri";
+import { SILINDI, gunBitis, saklamaDurumu } from "../../kisiselVeriHesap";
 import { gunFarki, trKunye } from "../../panoHesap";
 import { vadeDurumu } from "../../satis/vade";
 import { yalnizKendi, yetkiVar } from "../../yetki";
@@ -192,4 +194,42 @@ const cariHareketleri: Rapor = {
     }),
 };
 
-export const CARI_RAPORLARI = [tahsilatlar, senetCek, acikAlacaklar, cariler, cariHareketleri];
+const saklama: Rapor = {
+  a: "saklama-suresi", modul: "cari", ad: "Saklama süresi dolan müşteriler", yetki: ["kvkk.dokum"], sirala: "bitis",
+  aciklama: "Kişisel verisi artık saklanmaması gereken kayıtlar. Yasal süresi dolmuş, uzun süredir işlem yapılmamış müşteriler ve müşteri kartı açılmadan kalmış eski teklif, görüşme ve servis randevuları. Müşteride “Kişisel veriler” ekranından, diğerlerinde kaydın kendi ekranından silinir. Süreler Ayarlar → İş akışı ve izinler bölümündedir.",
+  kolonlar: [
+    { a: "unvan", ad: "Ad soyad / ünvan", tur: "metin" },
+    { a: "tur", ad: "Kayıt", tur: "metin", suz: true, grup: true },
+    { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
+    { a: "bitis", ad: "Silinebileceği gün", tur: "tarih" },
+    { a: "mali", ad: "Son satış / ödeme", tur: "tarih" },
+    { a: "servis", ad: "Son servis", tur: "tarih" },
+    { a: "hareket", ad: "Son görüşme / kayıt", tur: "tarih" },
+    { a: "once", ad: "Daha önce kısmen silindi", tur: "tarih", gizli: true },
+  ],
+  hazir: [{ ad: "Süresi dolanlar", sorgu: "s_durum=Süresi doldu" }, { ad: "Bütün kayıtlar", sorgu: "" }],
+  veri: async () => {
+    const y = await saklamaYillari(), bugun = trKunye(new Date());
+    const [l, son, teklifler, surecler, randevular] = await Promise.all([
+      db.cari.findMany({ where: KULLANILABILIR, select: { id: true, unvan: true, tckn: true, vkn: true, kisiselSilme: true } }),
+      sonTarihler(db),
+      db.teklif.findMany({ where: { cariId: null, satisId: null, musteriAd: { not: SILINDI } }, select: { id: true, musteriAd: true, tarih: true } }),
+      db.surec.findMany({ where: { cariId: null, musteriAd: { not: SILINDI } }, select: { id: true, musteriAd: true, guncelleme: true } }),
+      db.servisRandevu.findMany({ where: { cariId: null, musteriAd: { not: SILINDI } }, select: { id: true, musteriAd: true, tarih: true } }),
+    ]);
+    const satir = (unvan: string, tur: string, yol: string, bitis: Date, x: Partial<Satir>): Satir => ({ _yol: yol, unvan, tur, durum: bitis <= bugun ? "Süresi doldu" : "Saklanıyor", bitis, mali: null, servis: null, hareket: null, once: null, ...x });
+    return [
+      ...l.filter((c) => !ortakKart(c)).map((c) => {
+        const s = son.get(c.id)!, d = saklamaDurumu(s, y);
+        // kısmen silinmiş müşteride hareketsizlik beklenmez: silinmesi zaten istenmiştir
+        const bitis = [d.mali, d.servis, c.kisiselSilme ? null : gunBitis(s.hareket, y.hareketsiz)].reduce<Date>((a, b) => (b && b > a ? b : a), c.kisiselSilme ? trKunye(c.kisiselSilme) : new Date(0));
+        return satir(c.unvan, "Müşteri", `/musteriler/${c.id}/kisisel-veri`, bitis, { mali: s.mali, servis: s.servis, hareket: s.hareket, once: c.kisiselSilme });
+      }),
+      ...teklifler.map((t) => satir(t.musteriAd, "Kartsız teklif", `/teklifler/${t.id}`, gunBitis(t.tarih, y.hareketsiz), { hareket: t.tarih })),
+      ...surecler.map((s) => satir(s.musteriAd, "Kartsız görüşme", `/akis/${s.id}`, gunBitis(s.guncelleme, y.hareketsiz), { hareket: s.guncelleme })),
+      ...randevular.map((r) => satir(r.musteriAd, "Kartsız randevu", `/servis/randevu/${r.id}`, gunBitis(r.tarih, y.hareketsiz), { hareket: r.tarih })),
+    ];
+  },
+};
+
+export const CARI_RAPORLARI = [tahsilatlar, senetCek, acikAlacaklar, cariler, cariHareketleri, saklama];

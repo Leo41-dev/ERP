@@ -2,6 +2,7 @@ import { SilButonu } from "@/components/SilButonu";
 import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tarihSaat, teklifDurum, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
@@ -116,6 +117,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
           <YenidenAcButonu eylem={teklifYenidenAc.bind(null, t.id)} />
         </Kart>
       )}
+      <KayitGecmisi tablo="Teklif" id={t.id} className="mt-6" />
       </div>
       </div>
     </>

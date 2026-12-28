@@ -2,6 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { tl } from "@/lib/bicim";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
@@ -28,7 +29,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   if (!odemeler.length && !h.odemeler) h.odemeler = "Tahsil edilen tutarı girin.";
   if (Object.keys(h).length) return { hatalar: h };
 
-  const cari = Number.isInteger(cariId) ? await db.cari.findUnique({ where: { id: cariId } }) : null;
+  const cari = Number.isInteger(cariId) ? await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR } }) : null;
   if (!cari) return { genel: "Müşteri bulunamadı." };
   const satis = satisId ? await db.satis.findFirst({ where: { id: satisId, cariId, ...yalnizKendi(k) } }) : null;
   if (satisId && (!satis || satis.durum === "IPTAL")) return { genel: "Seçilen satış bu müşteriye ait değil ya da iptal edilmiş." };

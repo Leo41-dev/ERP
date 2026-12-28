@@ -2,12 +2,19 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { degisenler } from "@/lib/denetim";
 import { aracAlisYaz } from "@/lib/aracAlis";
 import { alisBorcuOku, aracDogrula } from "@/lib/dogrulama/arac";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
+
+/** İşlem geçmişinde adı geçen alanlar */
+const ARAC_ALANLARI = {
+  sase: "Şase", motorNo: "Motor no", modelId: "Model", yil: "Yıl", renk: "Renk", euroStandart: "Euro standardı", kondisyon: "Kondisyon", durum: "Durum", konumId: "Konum", gelisTarihi: "Geliş tarihi", tedarikciId: "Tedarikçi",
+  alisFaturaNo: "Alış fatura no", alisSekli: "Alış şekli", kdvOrani: "KDV oranı", otvOrani: "ÖTV oranı", tescilDurum: "Tescil durumu", plaka: "Plaka", ruhsatSeriNo: "Ruhsat seri no", tescilTarihi: "Tescil tarihi", not: "Not",
+};
 
 export type AracDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
@@ -32,9 +39,9 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
   const data = { ...veri, kdvOrani: dec(veri.kdvOrani), otvOrani: dec(veri.otvOrani) };
   const maliyetYaz = maliyetGorur(k);
   const arac = await db.$transaction(async (tx) => {
-    let a;
+    let a, eski = null;
     if (id) {
-      const eski = await tx.arac.findUniqueOrThrow({ where: { id } });
+      eski = await tx.arac.findUniqueOrThrow({ where: { id } });
       a = await tx.arac.update({ where: { id }, data });
       if (borclu && borclu.sase !== a.sase) await tx.aracAlisKalemi.update({ where: { id: borclu.id }, data: { sase: a.sase } });
       if (eski.konumId !== a.konumId && a.konumId) {
@@ -50,7 +57,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
     if (maliyetYaz && maliyetler.length) {
       await tx.aracMaliyet.createMany({ data: maliyetler.map((m) => ({ aracId: a.id, tur: m.tur, tutar: new Prisma.Decimal(m.tutar) })) });
     }
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Arac", kayitId: String(a.id) } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Arac", kayitId: String(a.id), detay: degisenler(eski, data, ARAC_ALANLARI) } });
     return a;
   });
   revalidatePath("/", "layout");
@@ -65,6 +72,7 @@ export async function konumDegistir(aracId: number, form: FormData) {
   await db.$transaction([
     db.arac.update({ where: { id: aracId }, data: { konumId: yeniKonumId } }),
     db.konumTransferi.create({ data: { aracId, eskiKonumId: arac.konumId, yeniKonumId, yapan: k.adSoyad } }),
+    db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "KONUM", tablo: "Arac", kayitId: String(aracId), detay: { eski: arac.konumId, yeni: yeniKonumId } } }),
   ]);
   revalidatePath(`/araclar/${aracId}`);
 }

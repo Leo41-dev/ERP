@@ -2,14 +2,20 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { AYAR_ANAHTARLARI, efaturaAyarlari, saglayiciAc, SAGLAYICILAR } from "@/lib/efatura/ayar";
-import { gizle } from "@/lib/gizli";
+import { coz, gizle } from "@/lib/gizli";
 import { yetkiIste } from "@/lib/oturum";
 import type { AyarDurum } from "../eylem";
 
+const ALAN_AD: Record<string, string> = { saglayici: "Entegratör", ortam: "Ortam", kullanici: "Kullanıcı", sifre: "Şifre", gonderimAcik: "Gerçek gönderim" };
+
 async function yaz(kullanici: string, degerler: Record<string, string>) {
+  const once = new Map((await db.ayar.findMany({ where: { anahtar: { in: Object.keys(degerler).map((a) => `efatura.${a}`) } } })).map((a) => [a.anahtar, a.deger]));
+  // şifre her kayıtta yeniden gizlendiği için değişip değişmediği açık halinden anlaşılır; değerler geçmişe yazılmaz
+  const duz = (a: string, d: string) => (a === "sifre" ? coz(d) : d);
+  const degisen = Object.entries(degerler).filter(([a, d]) => duz(a, once.get(`efatura.${a}`) ?? "") !== duz(a, d)).map(([a]) => ALAN_AD[a] ?? a);
   await db.$transaction([
     ...Object.entries(degerler).map(([a, deger]) => db.ayar.upsert({ where: { anahtar: `efatura.${a}` }, create: { anahtar: `efatura.${a}`, deger }, update: { deger } })),
-    db.denetimKaydi.create({ data: { kullanici, islem: "GUNCELLE", tablo: "Ayar", kayitId: "efatura" } }), // şifre denetim kaydına yazılmaz
+    db.denetimKaydi.create({ data: { kullanici, islem: "GUNCELLE", tablo: "Ayar", kayitId: "efatura", detay: { degisen, ...("gonderimAcik" in degerler ? { gonderimAcik: degerler.gonderimAcik } : {}) } } }),
   ]);
   revalidatePath("/ayarlar", "layout");
 }

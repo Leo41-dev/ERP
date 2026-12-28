@@ -37,6 +37,10 @@ export const BELGE_AYARLARI = {
   "belge.akisKayipNedenleri": { ad: "Satış neden olmadı (virgülle)", varsayilan: "Fiyat yüksek, Başka bayiden aldı, Kredi çıkmadı, İstediği model yok, Vazgeçti, Ulaşılamadı", cokSatir: false },
   "belge.akisHareketsizGun": { ad: "Kaç gün işlem yapılmayan süreç hatırlatılsın", varsayilan: "7", cokSatir: false },
   "belge.akisOtomatik": { ad: "Akış dışından yapılan araç satışına kendiliğinden süreç açılsın mı (evet / hayır)", varsayilan: "evet", cokSatir: false },
+  // kişisel verilerin saklama süreleri (lib/kisiselVeriHesap.ts; yasal en azın altı yazılırsa en az uygulanır)
+  "belge.kvkkMaliYil": { ad: "Satış, fatura, ödeme ve cari kayıtları (yıl; en az 5, Türk Ticaret Kanunu 10 yıl ister)", varsayilan: "10", cokSatir: false },
+  "belge.kvkkServisYil": { ad: "Servis kayıtları (yıl; yönetmelik gereği en az 3)", varsayilan: "3", cokSatir: false },
+  "belge.kvkkHareketsizYil": { ad: "Hiç işlem yapılmayan müşteri kaç yıl sonra silinecekler raporuna düşsün", varsayilan: "3", cokSatir: false },
   // teknik servis
   "belge.servisAzamiGun": { ad: "Azami tamir süresi (iş günü, yasal üst sınır 20)", varsayilan: "20", cokSatir: false },
   "belge.servisUyariGun": { ad: "Süre dolmadan kaç iş günü önce uyarılsın", varsayilan: "3", cokSatir: false },

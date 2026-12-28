@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { HataKutusu, SayfaBaslik } from "@/components/ui";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
@@ -16,7 +17,7 @@ export default async function SiparisDuzenle({ params }: { params: Promise<{ id:
   if (!s) notFound();
   if (s.durum !== "ACIK") return <><SayfaBaslik baslik={`Sipariş ${s.belgeNo}`} /><HataKutusu mesaj="Kapatılmış ya da iptal edilmiş sipariş değiştirilemez." /></>;
   const fiyatli = maliyetGorur(k);
-  const tedarikciler = await db.cari.findMany({ where: { OR: [{ rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] } }, { id: s.tedarikciId }] }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } });
+  const tedarikciler = await db.cari.findMany({ where: { OR: [{ rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] }, ...KULLANILABILIR }, { id: s.tedarikciId }] }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } });
   return (
     <>
       <SayfaBaslik baslik={`Siparişi düzenle: ${s.belgeNo}`} aciklama="Gelen malın altına inilemez. Tedarikçiye gönderdiyseniz değişikliği yeniden bildirin." />

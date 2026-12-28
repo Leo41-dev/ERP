@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { saat } from "@/lib/bicim";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { randevuDogrula } from "@/lib/dogrulama/randevu";
@@ -19,7 +20,7 @@ export async function randevuKaydet(id: number | null, _: RandevuDurumu, f: Form
   if (!hatalar.tarih && v.tarih < gunBasi(new Date()) && v.tarih.getTime() !== eski?.tarih.getTime()) hatalar.tarih = "Geçmiş bir güne randevu verilemez.";
   if (Object.keys(hatalar).length) return { hatalar };
   if (v.cariId) {
-    const c = await db.cari.findUnique({ where: { id: v.cariId }, select: { unvan: true, telefon: true } });
+    const c = await db.cari.findUnique({ where: { id: v.cariId, ...KULLANILABILIR }, select: { unvan: true, telefon: true } });
     if (!c) return { genel: "Seçilen müşteri bulunamadı." };
     v.musteriAd = c.unvan;
     v.telefon = c.telefon;
@@ -38,7 +39,7 @@ export async function randevuKaydet(id: number | null, _: RandevuDurumu, f: Form
   } else {
     kayitId = (await db.servisRandevu.create({ data: { ...v, olusturan: k.adSoyad } })).id;
   }
-  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_RANDEVU", tablo: "ServisRandevu", kayitId: String(kayitId), detay: { islem: id ? "değişti" : "verildi", musteri: v.musteriAd, tarih: v.tarih.toISOString() } } });
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_RANDEVU", tablo: "ServisRandevu", kayitId: String(kayitId), detay: { islem: id ? "değişti" : "verildi", tarih: v.tarih.toISOString() } } });
   revalidatePath("/servis/randevu");
   const hafta = `/servis/randevu?hafta=${gunKodu(v.tarih)}`;
   return tamamla(f, hafta, { mesaj: `${v.musteriAd} randevusu ${id ? "değiştirildi" : "kaydedildi"}: ${v.tarih.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", weekday: "long" })}, ${saat(v.tarih)}.`, baglantilar: [{ ad: "O haftayı aç", href: hafta }] });

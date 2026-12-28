@@ -1,0 +1,166 @@
+import "server-only";
+import { izinYazisi, KANAL_AD, SUREC_DURUM_AD } from "./akisHesap";
+import { ARAC_DURUM_AD, satisDurumAd, telefonGoster, teklifDurum } from "./bicim";
+import { belgeNoGoster } from "./belgeSeriHesap";
+import { db } from "./db";
+import { bagsizKayitlar, izinSuzgeci, ortakKart, saklamaYillari } from "./kisiselVeri";
+import { KISISEL_ALANLAR } from "./kisiselVeriHesap";
+import { para } from "./normalize";
+import type { OturumKullanici } from "./oturum";
+import { RANDEVU_DURUM_AD } from "./randevuHesap";
+import type { Kolon, KolonTur, Satir } from "./rapor/tur";
+import { SERVIS_DURUM_AD } from "./servisHesap";
+import { siparisGelenleri } from "./siparis";
+import { SIPARIS_DURUM, siparisDurumu } from "./siparisHesap";
+import { smsAdi, SMS_DURUM_AD } from "./sms/metin";
+
+/**
+ * Müşterinin kendisine verilecek veri dökümü (6698 sayılı Kanun m.11): programda onunla ilgili ne varsa, neden ve ne kadar
+ * saklandığı, kime aktarıldığı. İşletmenin iç bilgisi (maliyet, kâr) ve çalışanların adı yazılmaz.
+ */
+export type DokumBolumu = { ad: string; aciklama?: string; kolonlar: Kolon[]; satirlar: Satir[] };
+export type Dokum = { unvan: string; bolumler: DokumBolumu[] };
+
+const kolon = (...l: [a: string, ad: string, tur?: KolonTur][]): Kolon[] => l.map(([a, ad, tur = "metin"]) => ({ a, ad, tur }));
+const n = (x: { toString(): string } | null) => (x === null ? null : Number(x));
+const evet = (b: boolean) => (b ? "Evet" : "Hayır");
+
+export async function kisiselDokum(id: number): Promise<Dokum | null> {
+  const c = await db.cari.findUnique({ where: { id } });
+  if (!c) return null;
+  const [bagsiz, yil] = await Promise.all([bagsizKayitlar(db, c), saklamaYillari()]);
+  const [satislar, iadeler, tahsilatlar, evraklar, hareketler, teklifler, surecler, servisler, izinler, garantiler, araclar, girisler, aracAlislar, eBelge, randevular, siparisler] = await Promise.all([
+    db.satis.findMany({ where: { cariId: id }, orderBy: { tarih: "asc" }, include: { kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true, plaka: true } } } } } }),
+    db.iade.findMany({ where: { satis: { cariId: id } }, orderBy: { tarih: "asc" }, include: { satis: { select: { belgeNo: true, formNo: true } } } }),
+    db.tahsilat.findMany({ where: { cariId: id }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }),
+    db.verilenEvrak.findMany({ where: { cariId: id }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }),
+    db.cariHareket.findMany({ where: { cariId: id }, orderBy: [{ tarih: "asc" }, { id: "asc" }] }),
+    db.teklif.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.teklifler } }] }, orderBy: { tarih: "asc" }, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } } } }),
+    db.surec.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.surecler } }] }, orderBy: { id: "asc" }, include: { gecmis: { orderBy: { id: "asc" } } } }),
+    db.servisKaydi.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { smsler: { orderBy: { id: "asc" } }, imzalar: { select: { teslim: true } }, _count: { select: { fotolar: true } } } }),
+    db.izinKaydi.findMany({ where: izinSuzgeci(id, bagsiz.surecler), orderBy: { id: "asc" }, omit: { imza: true, belge: true, icerik: true } }),
+    db.garanti.findMany({ where: { cariId: id }, include: { arac: { select: { sase: true } } } }),
+    db.arac.findMany({ where: { tedarikciId: id }, orderBy: { id: "asc" }, select: { sase: true, durum: true, gelisTarihi: true, alisFaturaNo: true } }),
+    db.stokGiris.findMany({ where: { tedarikciId: id }, orderBy: { tarih: "asc" } }),
+    db.aracAlisFaturasi.findMany({ where: { tedarikciId: id }, orderBy: { tarih: "asc" }, include: { kalemler: { select: { tutar: true } } } }),
+    db.eBelge.count({ where: { satis: { cariId: id }, durum: { not: "GONDERILMEDI" } } }),
+    db.servisRandevu.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.randevular } }] }, orderBy: { tarih: "asc" } }),
+    db.satinalmaSiparisi.findMany({ where: { tedarikciId: id }, orderBy: { id: "asc" }, include: { satirlar: { orderBy: { sira: "asc" }, select: { id: true, ad: true, miktar: true } } } }),
+  ]);
+  const siparisGelen = await siparisGelenleri(db, siparisler.map((s) => s.id));
+  const smsler = servisler.flatMap((s) => s.smsler.map((m) => ({ ...m, servis: belgeNoGoster(s.belgeNo, s.servisNo) })));
+  const giden = smsler.filter((m) => m.durum === "GONDERILDI" || m.durum === "BELIRSIZ").length;
+  const iys = izinler.filter((i) => i.iysZamani).length;
+  const kimlik: Record<keyof typeof KISISEL_ALANLAR, string | Date | null> = { ...c, telefon: c.telefon && telefonGoster(c.telefon), telefon2: c.telefon2 && telefonGoster(c.telefon2) };
+  const gunYaz = (d: string | Date | null) => (d instanceof Date ? d.toLocaleDateString("tr-TR", { timeZone: "UTC" }) : d);
+
+  const hepsi: DokumBolumu[] = [
+    {
+      ad: "Kimlik ve iletişim", kolonlar: kolon(["alan", "Bilgi"], ["deger", "Kayıtlı değer"]),
+      satirlar: [
+        ...(Object.keys(KISISEL_ALANLAR) as (keyof typeof KISISEL_ALANLAR)[]).map((a) => ({ alan: KISISEL_ALANLAR[a] as string, deger: gunYaz(kimlik[a]) ?? "Kayıtlı değil" })),
+        { alan: "Kayıt tarihi", deger: c.olusturma.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) },
+        { alan: "E-tebligat adresi var", deger: evet(c.eTebligat) },
+        { alan: "KVKK aydınlatması yapıldı", deger: evet(c.kvkkOnay) },
+      ],
+    },
+    {
+      ad: "Neden ve ne kadar saklanıyor", kolonlar: kolon(["veri", "Veri"], ["amac", "Amaç ve dayanak"], ["sure", "Saklama süresi"]),
+      satirlar: [
+        { veri: "Satış, fatura, ödeme ve cari kayıtları", amac: "Satış sözleşmesinin yürütülmesi; Vergi Usul Kanunu ve Türk Ticaret Kanunu gereği saklama", sure: `Belgenin ait olduğu yılın sonundan itibaren ${yil.mali} yıl` },
+        { veri: "Servis kayıtları ve servis SMS'leri", amac: "Bakım ve onarım hizmeti; Satış Sonrası Hizmetler Yönetmeliği gereği saklama", sure: `Son servis tarihinden itibaren ${yil.servis} yıl` },
+        { veri: "Teklif ve görüşme kayıtları", amac: "Talebiniz üzerine teklif hazırlanması ve takibi", sure: `Yukarıdaki kayıtlar yoksa son işlemden itibaren ${yil.hareketsiz} yıl` },
+        { veri: "İzin ve onay kayıtları", amac: "İznin alındığının ispatı", sure: "Geçerli olduğu sürece ve bittikten sonra yasal ispat süresince" },
+      ],
+    },
+    {
+      ad: "Kimlere aktarıldı", aciklama: "Programın kayıtlarına göre. Programın dışında yapılan paylaşımlar burada görünmez.", kolonlar: kolon(["alici", "Alıcı"], ["ne", "Aktarılan"], ["adet", "Kayıt", "adet"]),
+      satirlar: [
+        ...(eBelge ? [{ alici: "E-fatura entegratörü ve Gelir İdaresi Başkanlığı", ne: "Fatura: ad, kimlik numarası, adres, alınan ürün ve tutar", adet: eBelge }] : []),
+        ...(giden ? [{ alici: "SMS firması", ne: "Telefon numarası ve mesaj metni", adet: giden }] : []),
+        ...(iys ? [{ alici: "İleti Yönetim Sistemi (İYS)", ne: "Telefon ya da e-posta ve ticari ileti izni", adet: iys }] : []),
+      ],
+    },
+    {
+      ad: "Satışlar", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["urun", "Araç / ürün"], ["fatura", "Fatura no"], ["vade", "Vade", "tarih"], ["durum", "Durum"], ["not", "Not"], ["tutar", "Tutar", "tl"]),
+      satirlar: satislar.map((s) => ({ no: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, urun: s.kalemler.map((k) => [k.aciklama, k.arac && `şase ${k.arac.sase}`, k.arac?.plaka].filter(Boolean).join(", ")).join(" · "), fatura: s.faturaNo, vade: s.vade, durum: satisDurumAd(s), not: s.not, tutar: n(s.genelToplam) })),
+    },
+    {
+      ad: "İadeler", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["satis", "Satış"], ["neden", "Neden"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),
+      satirlar: iadeler.map((i) => ({ no: belgeNoGoster(i.belgeNo, i.iadeNo), tarih: i.tarih, satis: belgeNoGoster(i.satis.belgeNo, i.satis.formNo), neden: i.neden, durum: i.iptalZamani ? "İptal" : "Geçerli", tutar: n(i.tutar) })),
+    },
+    {
+      ad: "Ödemeleriniz", kolonlar: kolon(["no", "Makbuz no"], ["tarih", "Tarih", "tarih"], ["yontem", "Yöntem"], ["vade", "Vade", "tarih"], ["aciklama", "Açıklama"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),
+      satirlar: tahsilatlar.map((t) => ({ no: t.belgeNo ?? String(t.id), tarih: t.tarih, yontem: t.tanim.ad, vade: t.vade, aciklama: t.aciklama, durum: t.iptalZamani ? "İptal" : "Geçerli", tutar: n(t.tutar) })),
+    },
+    {
+      ad: "Size verilen çek ve senetler", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["yontem", "Tür"], ["evrak", "Evrak no"], ["vade", "Vade", "tarih"], ["aciklama", "Açıklama"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),
+      satirlar: evraklar.map((e) => ({ no: e.belgeNo, tarih: e.tarih, yontem: e.tanim.ad, evrak: e.evrakNo, vade: e.vade, aciklama: e.aciklama, durum: e.iptalZamani ? "İptal" : e.odemeTarihi ? "Ödendi" : e.tahsilatId ? "Ciro" : "Bekliyor", tutar: n(e.tutar) })),
+    },
+    {
+      ad: "Cari hesap hareketleri", kolonlar: kolon(["tarih", "Tarih", "tarih"], ["aciklama", "Açıklama"], ["borc", "Borç", "tl"], ["alacak", "Alacak", "tl"]),
+      satirlar: hareketler.map((h) => ({ tarih: h.tarih, aciklama: h.aciklama, borc: n(h.borc) || null, alacak: n(h.alacak) || null })),
+    },
+    {
+      ad: "Sizden alışlarımız", kolonlar: kolon(["tur", "Tür"], ["tarih", "Tarih", "tarih"], ["fatura", "Fatura no"], ["tutar", "Tutar", "tl"]),
+      satirlar: [
+        ...girisler.map((g) => ({ tur: g.iptalZamani ? "Alış faturası (iptal)" : "Alış faturası", tarih: g.tarih, fatura: g.faturaNo, tutar: n(g.genelToplam) })),
+        ...aracAlislar.map((a) => ({ tur: a.iptalZamani ? "Araç alış faturası (iptal)" : "Araç alış faturası", tarih: a.tarih, fatura: a.faturaNo, tutar: para(a.kalemler.reduce((t, x) => t + Number(x.tutar), 0)) })),
+      ],
+    },
+    {
+      ad: "Size verdiğimiz siparişler", kolonlar: kolon(["no", "Sipariş no"], ["tarih", "Tarih", "tarih"], ["urun", "Ürünler"], ["not", "Not"], ["durum", "Durum"]),
+      satirlar: siparisler.map((s) => ({ no: s.belgeNo, tarih: s.tarih, urun: s.satirlar.map((x) => x.ad).join(" · "), not: [s.not, s.kapanisNedeni].filter(Boolean).join(" · ") || null, durum: SIPARIS_DURUM[siparisDurumu(s.durum, s.satirlar.map((x) => ({ miktar: Number(x.miktar), gelen: siparisGelen.get(x.id) ?? 0 })))][1] })),
+    },
+    {
+      ad: "Sizden gelen araçlar", kolonlar: kolon(["sase", "Şase no"], ["tarih", "Geliş", "tarih"], ["fatura", "Fatura no"], ["durum", "Durum"]),
+      satirlar: araclar.map((a) => ({ sase: a.sase, tarih: a.gelisTarihi, fatura: a.alisFaturaNo, durum: ARAC_DURUM_AD[a.durum] })),
+    },
+    {
+      ad: "Teklifler", kolonlar: kolon(["no", "Teklif no"], ["tarih", "Tarih", "tarih"], ["ad", "Kime"], ["telefon", "Telefon"], ["urun", "Kalemler"], ["not", "Not"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),
+      satirlar: teklifler.map((t) => ({ no: belgeNoGoster(t.belgeNo, t.teklifNo), tarih: t.tarih, ad: t.musteriAd, telefon: t.telefon && telefonGoster(t.telefon), urun: t.kalemler.map((k) => k.aciklama).join(" · "), not: [t.not, t.retNedeni].filter(Boolean).join(" · ") || null, durum: teklifDurum(t).ad, tutar: n(t.genelToplam) })),
+    },
+    {
+      ad: "Satış görüşmeleri", kolonlar: kolon(["tarih", "Başlangıç", "tarih"], ["kaynak", "Bizi nereden buldunuz"], ["ilgi", "İlgilendiğiniz"], ["not", "Not"], ["durum", "Durum"]),
+      satirlar: surecler.map((s) => ({ tarih: s.olusturma, kaynak: s.kaynak, ilgi: s.ilgi, not: [s.not, s.sonrakiNot, s.kapanisNedeni].filter(Boolean).join(" · ") || null, durum: SUREC_DURUM_AD[s.durum] })),
+    },
+    {
+      ad: "Görüşme notları", kolonlar: kolon(["zaman", "Zaman", "zaman"], ["aciklama", "Kayıt"]),
+      satirlar: surecler.flatMap((s) => s.gecmis.map((g) => ({ zaman: g.zaman, aciklama: g.aciklama }))),
+    },
+    {
+      ad: "Servis kayıtları", aciklama: "Fotoğraf ve imzaların kopyası ayrıca istenebilir.", kolonlar: kolon(["no", "Servis no"], ["kabul", "Kabul", "tarih"], ["teslim", "Teslim", "tarih"], ["cihaz", "Araç / cihaz"], ["sikayet", "Bildirdiğiniz arıza"], ["islem", "Yapılan işlem"], ["diger", "Diğer notlar"], ["durum", "Durum"]),
+      satirlar: servisler.map((s) => ({
+        no: belgeNoGoster(s.belgeNo, s.servisNo), kabul: s.kabulTarihi, teslim: s.teslimTarihi, cihaz: [s.cihaz, s.marka, s.model, s.seriNo, s.plaka].filter(Boolean).join(" "), sikayet: s.sikayet, islem: [s.onTespit, s.yapilanIslem].filter(Boolean).join(" · ") || null,
+        diger: [s.teslimAlinanlar && `Bırakılanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Görünüm: ${s.gorselDurum}`, s.onayNotu && `Onay: ${s.onayNotu}`, s.teslimAlan && `Teslim alan: ${s.teslimAlan}`, s._count.fotolar > 0 && `${s._count.fotolar} fotoğraf`, s.imzalar.some((i) => !i.teslim) && "Kabul fişinde ekran imzası", s.imzalar.some((i) => i.teslim) && "Teslim fişinde ekran imzası"].filter(Boolean).join(" · ") || null, durum: SERVIS_DURUM_AD[s.durum],
+      })),
+    },
+    {
+      ad: "Servis randevuları", kolonlar: kolon(["tarih", "Zaman", "zaman"], ["ad", "Kimin adına"], ["telefon", "Telefon"], ["cihaz", "Araç / cihaz"], ["konu", "Yapılacak iş"], ["neden", "İptal nedeni"], ["durum", "Durum"]),
+      satirlar: randevular.map((r) => ({ tarih: r.tarih, ad: r.musteriAd, telefon: r.telefon && telefonGoster(r.telefon), cihaz: [r.cihaz, r.marka, r.model, r.seriNo, r.plaka].filter(Boolean).join(" "), konu: r.konu, neden: r.iptalNedeni, durum: RANDEVU_DURUM_AD[r.durum] })),
+    },
+    {
+      ad: "Size gönderilen SMS'ler", kolonlar: kolon(["zaman", "Zaman", "zaman"], ["servis", "Servis no"], ["konu", "Konu"], ["telefon", "Telefon"], ["metin", "Metin"], ["durum", "Durum"]),
+      satirlar: smsler.map((m) => ({ zaman: m.gonderim ?? m.olusturma, servis: m.servis, konu: smsAdi(m), telefon: m.telefon ? telefonGoster(m.telefon) : null, metin: m.metin, durum: SMS_DURUM_AD[m.durum] })),
+    },
+    {
+      ad: "Garantiler", kolonlar: kolon(["sase", "Şase no"], ["bas", "Başlangıç", "tarih"], ["bit", "Bitiş", "tarih"], ["kapsam", "Kapsam"]),
+      satirlar: garantiler.map((g) => ({ sase: g.arac.sase, bas: g.baslangic, bit: g.bitis, kapsam: g.kapsam })),
+    },
+    {
+      ad: "KVKK ve ileti izinleri", aciklama: "İmzaladığınız metnin tamamı ayrıca istenebilir.", kolonlar: kolon(["zaman", "Zaman", "zaman"], ["metin", "Metin"], ["cevap", "Cevap"], ["kanal", "Kanal"], ["iletisim", "Telefon / e-posta"], ["yontem", "Yöntem"], ["geri", "Geri çekilme", "zaman"]),
+      satirlar: izinler.map((i) => ({ zaman: i.zaman, metin: `${i.baslik} (sürüm ${i.surum})`, cevap: izinYazisi({ tur: i.tur, onay: i.onay, geri: !!i.geriZamani }), kanal: i.kanallar.map((x) => KANAL_AD[x as keyof typeof KANAL_AD] ?? x).join(", ") || null, iletisim: [i.telefon && telefonGoster(i.telefon), i.eposta].filter(Boolean).join(" · ") || null, yontem: i.yontem === "EKRAN" ? "Ekranda" : "Kâğıt üzerinde", geri: i.geriZamani })),
+    },
+  ];
+  // boş bölümler yazılmaz; aktarım bölümü boşken de "yok" bilgisi olarak kalır
+  return { unvan: c.unvan, bolumler: hepsi.filter((b) => b.satirlar.length || b.ad === "Kimlere aktarıldı") };
+}
+
+/** Dökümü üretir ve kimin aldığını işlem geçmişine yazar (içeriği yazılmaz). Ortak perakende kartı için döküm yoktur. */
+export async function dokumAl(id: number, bicim: "Excel" | "Yazdırma", k: OturumKullanici): Promise<Dokum | null> {
+  const c = await db.cari.findUnique({ where: { id }, select: { unvan: true, tckn: true, vkn: true } });
+  if (!c || ortakKart(c)) return null;
+  const d = await kisiselDokum(id);
+  if (d) await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "KVKK_DOKUM", tablo: "Cari", kayitId: String(id), detay: { bicim } } });
+  return d;
+}

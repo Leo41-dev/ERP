@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HataKutusu, SayfaBaslik } from "@/components/ui";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
@@ -23,7 +24,7 @@ export default async function YeniGiris({ searchParams }: { searchParams: Promis
       </>
     );
   }
-  const tedarikciler = await db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] } }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } });
+  const tedarikciler = await db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] }, ...KULLANILABILIR }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } });
   return (
     <>
       <SayfaBaslik baslik="Stok girişi" aciklama="Tedarikçiden gelen parça ve aksesuarlar. Kaydedince stok artar, ortalama maliyet güncellenir." />

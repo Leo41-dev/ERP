@@ -179,7 +179,7 @@ export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
 
 /** Fatura girişinde listede olmayan modeli hızlıca tanımlamak için (eski paneldeki "yeni model ekle") */
 export async function hizliModelEkle(f: FormData): Promise<{ hata?: string; model?: ModelSatiri }> {
-  await yetkiIste("arac.yonet");
+  const k = await yetkiIste("arac.yonet");
   const markaAd = metin(f.get("marka"));
   const model = metin(f.get("model"));
   const altModel = metin(f.get("altModel"));
@@ -188,5 +188,6 @@ export async function hizliModelEkle(f: FormData): Promise<{ hata?: string; mode
   const marka = await db.marka.upsert({ where: { ad: markaAd }, update: {}, create: { ad: markaAd } });
   const var_ = await db.aracModeli.findUnique({ where: { markaId_model_altModel: { markaId: marka.id, model, altModel } }, include: { tip: true } });
   const m = var_ ?? (await db.aracModeli.create({ data: { markaId: marka.id, model, altModel, tipId }, include: { tip: true } }));
+  if (!var_) await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "EKLE", tablo: "AracModeli", kayitId: String(m.id) } });
   return { model: { id: m.id, marka: marka.ad, model: m.model, alt: m.altModel, tip: m.tip?.ad ?? "" } };
 }

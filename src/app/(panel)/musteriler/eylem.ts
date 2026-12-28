@@ -1,7 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { degisenler } from "@/lib/denetim";
+import { KISISEL_ALANLAR } from "@/lib/kisiselVeriHesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { para, sayi } from "@/lib/normalize";
 import { cariDogrula, formNesne, type Hatalar } from "@/lib/dogrulama/cari";
@@ -20,8 +23,10 @@ export async function cariKaydet(id: number | null, _: CariDurum, form: FormData
     const var_ = await db.cari.findFirst({ where: { ...kimlik, ...(id ? { NOT: { id } } : {}) }, select: { id: true, unvan: true } });
     if (var_) return { genel: `Bu kimlik numarasıyla kayıtlı bir müşteri var: ${var_.unvan} (no ${var_.id}).` };
   }
+  const eski = id ? await db.cari.findUnique({ where: { id } }) : null;
+  if (eski?.kisiselKapsam === "TAM") return { genel: "Bu müşterinin kişisel verileri silindi, kart yeniden doldurulamaz. Yeni müşteri açın." };
   const kayit = id ? await db.cari.update({ where: { id }, data: veri }) : await db.cari.create({ data: veri });
-  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Cari", kayitId: String(kayit.id) } });
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Cari", kayitId: String(kayit.id), detay: degisenler(eski, veri, { ...KISISEL_ALANLAR, tip: "Bireysel / kurumsal", rol: "Rol", eTebligat: "E-tebligat", kvkkOnay: "KVKK aydınlatması" }) } });
   revalidatePath("/musteriler");
   return tamamla(form, `/musteriler/${kayit.id}`, {
     mesaj: `${kayit.unvan} kaydedildi.`,
@@ -45,7 +50,7 @@ export async function acilisBakiyesiKaydet(cariId: number, _: CariDurum, form: F
   if (!/^\d{4}-\d{2}-\d{2}$/.test(gun) || Number.isNaN(Date.parse(gun))) h.tarih = "Tarih geçersiz.";
   else if (gun > bugunTr()) h.tarih = "İleri tarih girilemez.";
   if (Object.keys(h).length) return { hatalar: h };
-  const cari = await db.cari.findUnique({ where: { id: cariId }, select: { unvan: true } });
+  const cari = await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { unvan: true } });
   if (!cari) return { genel: "Müşteri bulunamadı." };
   await db.$transaction(async (tx) => {
     const eski = await tx.cariHareket.findUnique({ where: { acilisCariId: cariId }, select: { borc: true, alacak: true, tarih: true } });

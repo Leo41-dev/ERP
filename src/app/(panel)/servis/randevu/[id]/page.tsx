@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SilButonu } from "@/components/SilButonu";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { tarihSaat } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -16,7 +17,7 @@ export default async function Randevu({ params }: { params: Promise<{ id: string
   const id = Number((await params).id);
   const r = Number.isInteger(id) ? await db.servisRandevu.findUnique({ where: { id }, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } } } }) : null;
   if (!r) notFound();
-  const baslik = <SayfaBaslik baslik={`${r.musteriAd} · randevu`} aciklama={`${tarihSaat(r.tarih)} · ${RANDEVU_DURUM_AD[r.durum]} · randevuyu veren ${r.olusturan}`} />;
+  const baslik = <SayfaBaslik baslik={`${r.musteriAd} · randevu`} aciklama={`${tarihSaat(r.tarih)} · ${RANDEVU_DURUM_AD[r.durum]} · randevuyu veren ${r.olusturan}`} sag={!r.servisId && yetkiVar(k, "kayit.sil") && <SilButonu tur="randevu" id={r.id} ad={`${r.musteriAd} randevusu`} />} />;
   if (!randevuAlinir(r.durum) || !yetkiVar(k, "servis.randevu")) {
     return (
       <>

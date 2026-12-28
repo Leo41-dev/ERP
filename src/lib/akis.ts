@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { akisGorunumu, metniDoldur, type Asama, type IzinOzeti, type Kayitlar, type SatisOzeti } from "./akisHesap";
 import { belgeAyarlari } from "./belgeAyarlari";
 import { telefonGoster } from "./bicim";
+import { KULLANILABILIR } from "./cari";
 import { db } from "./db";
 import { anahtar } from "./normalize";
 import { satisKalani } from "./satis/iade";
@@ -141,7 +142,7 @@ export async function izinKisisi(k: Yetkili, p: { surecId: number | null; cariId
     return { surecId: s.id, cariId: s.cariId, ad: s.cari?.unvan ?? s.musteriAd, telefon: s.cari?.telefon ?? s.telefon, eposta: s.cari?.eposta ?? s.eposta, kurumsal: s.cari?.tip === "KURUMSAL" };
   }
   if (p.cariId && yetkiVar(k, "cari.gor")) {
-    const c = await db.cari.findUnique({ where: { id: p.cariId } });
+    const c = await db.cari.findUnique({ where: { id: p.cariId, ...KULLANILABILIR } });
     if (c) return { surecId: null, cariId: c.id, ad: c.unvan, telefon: c.telefon, eposta: c.eposta, kurumsal: c.tip === "KURUMSAL" };
   }
   return null;
