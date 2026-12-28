@@ -1,4 +1,5 @@
 import "server-only";
+import { aracKari } from "./aracKar";
 import { db } from "./db";
 import { para } from "./normalize";
 import { KALEM_VERGI, iadeEdildi, kalemIadeleri, kalemVergisi } from "./rapor/kaynak/ortak";
@@ -12,7 +13,7 @@ export async function analizVerisi(bas: Date, bit: Date) {
         model: { include: { marka: true } },
         konum: true,
         tedarikci: { select: { unvan: true } },
-        maliyetler: { select: { tutar: true } },
+        maliyetler: { select: { tur: true, tutar: true } },
         kalemler: {
           where: { satis: { durum: { in: ["KAYITLI", "FATURALANDI"] } } },
           include: { vergiler: KALEM_VERGI, satis: { select: { tarih: true, satici: { select: { adSoyad: true } }, iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } },
@@ -40,7 +41,7 @@ export async function analizVerisi(bas: Date, bit: Date) {
       maliyet: a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0),
       stokta: a.durum === "STOKTA" || a.durum === "REZERVE",
       satis: k && net > 0.01 && !iadeEdildi(k, iade) && !(a.durum === "STOKTA")
-        ? { tarih: k.satis.tarih, net, otv: tutar ? kalemVergisi(k, tutar).otv * (net / tutar) : 0, otvOrani: Number(k.otvOrani), satici: k.satis.satici?.adSoyad ?? "-" }
+        ? { tarih: k.satis.tarih, net, kar: aracKari({ net, kdvOrani: k.kdvOrani, maliyetler: a.maliyetler }), otv: tutar ? kalemVergisi(k, tutar).otv * (net / tutar) : 0, otvOrani: Number(k.otvOrani), satici: k.satis.satici?.adSoyad ?? "-" }
         : null,
     };
   });

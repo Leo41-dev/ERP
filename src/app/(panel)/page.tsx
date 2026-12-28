@@ -101,7 +101,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             <Gosterge ad={satisRolu ? "Cirom" : "Ciro"} deger={kisa(o.ciro)} alt={`Araç ${kisa(o.aracCiro)} · parça ve hizmet ${kisa(o.hizliCiro)}`} href="/satislar" />
             <Gosterge ad="Satılan araç" deger={sayi(o.aracAdet)} alt={`${sayi(o.hizliAdet)} parça / hizmet satışı`} />
             {maliyet ? (
-              <Gosterge ad="Kâr (araç)" deger={kisa(o.kar ?? 0)} alt={`Kârlılık ${yuzde(o.marj)} · maliyeti girilmiş araçlar`} />
+              <Gosterge ad="Kâr (araç)" deger={kisa(o.kar ?? 0)} alt={`KDV hariç · kârlılık ${yuzde(o.marj)} · maliyeti girilmiş araçlar`} />
             ) : teklifGorur && (
               <Gosterge ad="Açık teklif" deger={sayi(o.teklifAcikAdet)} alt={kisa(o.teklifAcikTutar)} href="/teklifler?durum=ACIK" />
             )}
@@ -133,7 +133,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             {v.markalar.map((m) => (
               <tr key={m.ad}>
                 <Hucre>{m.ad}</Hucre><Hucre>{m.adet}</Hucre><Hucre>{tl(m.ciro)}</Hucre>
-                {maliyet && <><Hucre>{tl(m.kar)}</Hucre><Hucre>{yuzde(m.ciro ? (m.kar / m.ciro) * 100 : null)}</Hucre></>}
+                {maliyet && <><Hucre>{tl(m.kar)}</Hucre><Hucre>{yuzde(m.karTabani ? (m.kar / m.karTabani) * 100 : null)}</Hucre></>}
                 <Hucre>{m.sureAdet ? `${Math.round(m.sureToplam / m.sureAdet)} gün` : "-"}</Hucre>
               </tr>
             ))}

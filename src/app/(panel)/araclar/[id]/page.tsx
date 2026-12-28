@@ -1,3 +1,5 @@
+import { aracKari } from "@/lib/aracKar";
+import { iadeEdildi, kalemIadeleri } from "@/lib/rapor/kaynak/ortak";
 import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
@@ -25,7 +27,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
           tedarikci: true,
           maliyetler: true,
           transferler: { orderBy: { tarih: "desc" }, include: { eskiKonum: true, yeniKonum: true } },
-          kalemler: { include: { satis: { include: { cari: true } } } },
+          kalemler: { include: { satis: { include: { cari: true, iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } } },
           garanti: true,
           alisKalemi: { include: { fatura: { select: { id: true, iptalZamani: true } } } },
         },
@@ -102,16 +104,23 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
       {satislar && <>
       <h2 className="mb-2 text-sm font-semibold">Satış geçmişi</h2>
       <Tablo basliklar={["Form no", "Tarih", "Müşteri", "Tutar", "Durum", ...(maliyet ? ["Kâr"] : [])]} bos={!satislar.length}>
-        {satislar.map(({ satis: s, tutar }) => (
+        {satislar.map((x) => {
+          const { satis: s, tutar, kdvOrani } = x;
+          // panodaki gibi: iade edilen tutar satış sayılmaz, araç geri geldiyse yalnız kesinti kârdır
+          const iade = kalemIadeleri(s.iadeler).get(x.id);
+          const net = Number(tutar) - (iade?.tutar ?? 0);
+          const kar = s.durum === "IPTAL" || net < 0.01 ? null : aracKari({ net, kdvOrani, maliyetler: a.maliyetler, geldi: iadeEdildi(x, iade) });
+          return (
           <tr key={s.id}>
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.cari.unvan}</Hucre>
             <Hucre>{tl(tutar)}</Hucre>
             <Hucre><Etiket renk={s.durum === "IPTAL" ? "kirmizi" : "gri"}>{satisDurumAd(s)}</Etiket></Hucre>
-            {maliyet && <Hucre>{s.durum === "IPTAL" ? "-" : tl(Number(tutar) - toplamMaliyet)}</Hucre>}
+            {maliyet && <Hucre>{tl(kar?.kar)}</Hucre>}
           </tr>
-        ))}
+          );
+        })}
       </Tablo>
       </>}
       <ServisGecmisi aracId={a.id} seriNo={a.sase} />

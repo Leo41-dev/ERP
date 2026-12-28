@@ -41,7 +41,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
         <p className={`text-2xl font-semibold tabular-nums ${b.bakiye > 0.004 ? "text-red-600" : b.bakiye < -0.004 ? "text-green-700" : ""}`}>
           {tl(Math.abs(b.bakiye))} <span className="text-sm font-medium">{b.bakiye > 0.004 ? "borçlu" : b.bakiye < -0.004 ? "alacaklı" : ""}</span>
         </p>
-        <p className="mt-0.5 text-xs text-zinc-500">Borç {tl(b.borc)} · ödeme {tl(b.alacak)}</p>
+        <p className="mt-0.5 text-xs text-zinc-500">Borç {tl(b.borc)} · alacak {tl(b.alacak)}</p>
         {portfoy && portfoy._count > 0 && <p className="mt-0.5 text-xs text-zinc-500">Vadesi beklenen senet/çek: {tl(portfoy._sum.tutar)} ({portfoy._count})</p>}
       </div>}
       {acik.length > 0 && (

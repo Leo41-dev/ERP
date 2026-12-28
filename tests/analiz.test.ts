@@ -10,8 +10,8 @@ describe("analiz", () => {
   const veri = [
     arac({ id: 1, gelis: gun(10) }),
     arac({ id: 2, gelis: gun(200), maliyet: 300 }),
-    arac({ id: 3, gelis: gun(50), stokta: false, maliyet: 1000, satis: { tarih: gun(5), net: 1200, otv: 80, otvOrani: 0.08, satici: "A" } }),
-    arac({ id: 4, gelis: gun(40), stokta: false, maliyet: 1000, model: "BRP X3", satis: { tarih: gun(2), net: 950, otv: 70, otvOrani: 0.37, satici: "A" } }),
+    arac({ id: 3, gelis: gun(50), stokta: false, maliyet: 1000, satis: { tarih: gun(5), net: 1200, kar: { taban: 1200, kar: 200 }, otv: 80, otvOrani: 0.08, satici: "A" } }),
+    arac({ id: 4, gelis: gun(40), stokta: false, maliyet: 1000, model: "BRP X3", satis: { tarih: gun(2), net: 950, kar: { taban: 800, kar: -50 }, otv: 70, otvOrani: 0.37, satici: "A" } }),
   ];
   const t = analizHesapla(veri, [{ durum: "RET", gecerlilik: gun(1), tutar: 10, retNedeni: "Fiyat" }, { durum: "KABUL", gecerlilik: gun(1), tutar: 20, retNedeni: null }], { bas: gun(30), bit: bugun, bugun });
   it("yaşlandırma kovaları", () => {
