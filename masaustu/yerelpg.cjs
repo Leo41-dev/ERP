@@ -60,6 +60,9 @@ function veriKlasoruBul(port, hatirlanan, adaylar = veriAdaylari()) {
   return adaylar.find((k) => veriMi(k) && ayarPortu(k) === Number(port)) ?? null;
 }
 
+/** Kendi PostgreSQL'iyle kurulmuş, bilinen yerlerden birinde duran veri var mı */
+const eskiVeriVar = (adaylar = veriAdaylari()) => adaylar.some(veriMi);
+
 const duzYol = (k) => path.normalize(String(k)).replace(/[\\/]+$/, "").toLowerCase();
 
 /** Windows'ta PostgreSQL hizmetlerinin veri klasörleri (kayıt defterinden; yönetici izni gerekmez) */
@@ -73,10 +76,10 @@ function hizmetCoz(cikti) {
   return [...String(cikti ?? "").matchAll(/ImagePath.*?\s-D\s+(?:"([^"]+)"|(\S+))/g)].map((m) => duzYol(m[1] ?? m[2]));
 }
 
-/** Sunucuyu başlatır; hazır olunca döner, açılamazsa günlüğün sonunu hata olarak verir */
-function baslat(veri, port, gunlukDosyasi) {
+/** Sunucuyu başlatır; hazır olunca döner, açılamazsa günlüğün sonunu hata olarak verir. pgCtl: verilmezse kurulu PostgreSQL'inki */
+function baslat(veri, port, gunlukDosyasi, pgCtl) {
   const surum = fs.readFileSync(path.join(veri, "PG_VERSION"), "utf8").trim();
-  const pgCtl = aracBul("pg_ctl", surum);
+  pgCtl ??= aracBul("pg_ctl", surum);
   if (!pgCtl) return Promise.reject(new Error(`PostgreSQL ${surum} programı bu bilgisayarda bulunamadı.`));
   return new Promise((coz, red) => {
     // stdio kapalı olmalı: sunucu süreci borulara tutunur, pg_ctl hiç bitmemiş görünür.
@@ -127,4 +130,4 @@ async function acikOlsun(db, { sina, hatirlanan, gunlukDosyasi, gunluk = () => {
   }
 }
 
-module.exports = { yerelMi, kurulumlar, aracBul, ayarPortu, veriAdaylari, veriKlasoruBul, hizmetCoz, baslat, acikOlsun };
+module.exports = { yerelMi, kurulumlar, aracBul, ayarPortu, veriAdaylari, veriKlasoruBul, eskiVeriVar, hizmetCoz, baslat, acikOlsun };

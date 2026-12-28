@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" />
-<title>Kartepe ERP · Bağlantı</title>
+<title>Kurulum</title>
 <style>
   :root { font-family: system-ui, "Segoe UI", sans-serif; color: #18181b; }
   body { margin: 0; background: #fafafa; }
@@ -20,7 +20,7 @@
   .izgara { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .tam { grid-column: 1 / -1; }
   label.alan span { display: block; font-size: 12px; color: #52525b; margin-bottom: 3px; }
-  input[type=text], input[type=password], input[type=number] { width: 100%; box-sizing: border-box; border: 1px solid #d4d4d8; border-radius: 6px; padding: 7px 9px; font-size: 14px; }
+  input[type=text], input[type=password], input[type=number], select { width: 100%; box-sizing: border-box; border: 1px solid #d4d4d8; border-radius: 6px; padding: 7px 9px; font-size: 14px; }
   .kutu { display: flex; align-items: center; gap: 8px; font-size: 13px; }
   .not { font-size: 12px; color: #71717a; margin: 6px 0 0; }
   .dugmeler { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
@@ -28,22 +28,42 @@
   button.ana { background: #18181b; color: #fff; border-color: #18181b; }
   button:disabled { opacity: .5; }
   #mesaj { font-size: 13px; margin-top: 12px; white-space: pre-line; }
+  .uyari { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 0 0 14px; }
+  .bag { border: 0; background: none; padding: 0; color: #52525b; text-decoration: underline; font-size: 12px; }
   .iyi { color: #15803d; } .kotu { color: #b91c1c; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Kartepe ERP bağlantısı</h1>
-  <p class="alt">Bu bilgisayarın nasıl çalışacağını seçin. Ayar daha sonra Dosya → Bağlantı ayarları'ndan değiştirilebilir.</p>
+  <h1 id="baslik"></h1>
+  <p class="alt" id="alt"></p>
+  <p class="uyari" id="uyari" hidden></p>
   <form id="f">
     <div class="secim">
-      <label><input type="radio" name="mod" value="sunucu" checked /><b>Ana bilgisayar (sunucu)</b>Veritabanı bu bilgisayarda ya da bu bilgisayarın eriştiği PostgreSQL'de. Tek bilgisayarlı kullanımda bu seçilir.</label>
-      <label><input type="radio" name="mod" value="istemci" /><b>Ağdaki bilgisayar (istemci)</b>İş yerindeki ana bilgisayara bağlanır. Kendisinde veritabanı gerekmez.</label>
+      <label data-mod="kayitli" hidden><input type="radio" name="mod" value="kayitli" /><b>Kayıtlı verilerimi aç</b>Bu bilgisayarda daha önce kullanılan program verileri bulundu. Program onlarla açılır.</label>
+      <label data-mod="yeni" hidden><input type="radio" name="mod" value="yeni" /><b>Yeni kurulum</b>Programı ilk kez kuruyorum. Kayıtlar bu bilgisayarda tutulur.</label>
+      <label data-mod="sunucu" hidden><input type="radio" name="mod" value="sunucu" /><b>Ana bilgisayar</b><span id="sunucuAciklama"></span></label>
+      <label data-mod="istemci"><input type="radio" name="mod" value="istemci" /><b>Ana bilgisayara bağlan</b>İş yerinde başka bir bilgisayarda kurulu olan programı bu bilgisayardan da kullanmak istiyorum.</label>
+      <label data-mod="yedek" hidden><input type="radio" name="mod" value="yedek" /><b>Yedeğim var, ondan aç</b>Bilgisayarımı değiştirdim, eski kayıtlarımı yedek dosyasından getireceğim.</label>
     </div>
 
-    <div id="sunucu">
+    <div id="yeni" hidden>
       <fieldset>
+        <legend>Firmanız</legend>
+        <div class="izgara">
+          <label class="alan tam"><span>Firma unvanı *</span><input type="text" name="fUnvan" maxlength="200" /></label>
+          <label class="alan"><span>Vergi no ya da TC kimlik no *</span><input type="text" name="fVkn" inputmode="numeric" maxlength="14" /></label>
+          <label class="alan"><span>Vergi dairesi</span><input type="text" name="fVergiDairesi" /></label>
+          <label class="alan"><span>Telefon</span><input type="text" name="fTelefon" /></label>
+          <label class="alan"><span>Adres</span><input type="text" name="fAdres" /></label>
+        </div>
+        <p class="not">Yazdırılan belgelerde görünür. Sonradan Ayarlar'dan değiştirilebilir.</p>
+      </fieldset>
+    </div>
+
+    <div id="sunucu" hidden>
+      <fieldset id="kendiVt">
         <legend>PostgreSQL veritabanı</legend>
         <div class="izgara">
           <label class="alan"><span>Sunucu</span><input type="text" name="sunucuAdi" value="127.0.0.1" /></label>
@@ -54,6 +74,11 @@
         </div>
         <p class="not">Veritabanı yoksa açılır, şema kendiliğinden kurulur ve her yeni sürümde güncellenir.</p>
       </fieldset>
+      <fieldset id="paketVt" hidden>
+        <legend>Veriler</legend>
+        <label class="alan"><span>Kullanılan veritabanı</span><select name="paketVeritabani"></select></label>
+        <p class="not">Yedekten geri yüklenen her kayıt ayrı bir veritabanı olarak burada görünür.</p>
+      </fieldset>
       <fieldset>
         <legend>Uygulama</legend>
         <div class="izgara">
@@ -62,15 +87,18 @@
         </div>
         <p class="not" id="adresler"></p>
       </fieldset>
-      <fieldset id="yonetici" hidden>
-        <legend>İlk yönetici (veritabanı boş)</legend>
-        <div class="izgara">
-          <label class="alan"><span>Kullanıcı adı</span><input type="text" name="yKullanici" placeholder="ör. leo" /></label>
-          <label class="alan"><span>Ad soyad</span><input type="text" name="yAd" /></label>
-          <label class="alan tam"><span>Şifre (en az 8 karakter, harf ve rakam)</span><input type="password" name="ySifre" /></label>
-        </div>
-      </fieldset>
     </div>
+
+    <fieldset id="yonetici" hidden>
+      <legend>Yönetici (programa bununla girilir)</legend>
+      <div class="izgara">
+        <label class="alan"><span>Ad soyad</span><input type="text" name="yAd" /></label>
+        <label class="alan"><span>Kullanıcı adı *</span><input type="text" name="yKullanici" placeholder="ör. ahmet" /></label>
+        <label class="alan"><span>Şifre * (en az 8 karakter, harf ve rakam)</span><input type="password" name="ySifre" maxlength="128" /></label>
+        <label class="alan"><span>Şifre, yeniden *</span><input type="password" name="ySifre2" maxlength="128" /></label>
+      </div>
+      <p class="not">Bu şifreyi unutmayın, bir yere not edin.</p>
+    </fieldset>
 
     <div id="istemci" hidden>
       <fieldset>
@@ -79,23 +107,37 @@
           <label class="alan"><span>Adres (IP ya da bilgisayar adı)</span><input type="text" name="sunucuAdresi" placeholder="ör. 192.168.1.20" /></label>
           <label class="alan"><span>Port</span><input type="number" name="sunucuPortu" value="3000" /></label>
         </div>
-        <p class="not">Ana bilgisayarda Kartepe ERP açık ve "Ağdaki diğer bilgisayarlar bağlanabilsin" seçili olmalı. Adresi ana bilgisayarda Yardım → Hakkında gösterir.</p>
+        <p class="not">Ana bilgisayarda program açık ve "Ağdaki diğer bilgisayarlar bağlanabilsin" seçili olmalı. Adresi ana bilgisayarda Yardım → Hakkında gösterir.</p>
       </fieldset>
     </div>
+
+    <label class="kutu" id="agKutusu" hidden><input type="checkbox" name="ilkAg" /> İş yerindeki diğer bilgisayarlar da bu bilgisayara bağlanacak</label>
 
     <div class="dugmeler">
       <button type="button" id="sina">Bağlantıyı sına</button>
       <button type="submit" class="ana" id="kaydet">Kaydet ve başlat</button>
     </div>
     <div id="mesaj"></div>
+    <p class="not" id="gelismis" hidden><button type="button" class="bag" id="gelismisDugme">Gelişmiş: kendi PostgreSQL sunucumu kullanacağım</button></p>
   </form>
 </main>
 <script>
   const f = document.getElementById("f");
   const $ = (id) => document.getElementById(id);
   const mod = () => f.mod.value;
-  const goster = () => { $("sunucu").hidden = mod() !== "sunucu"; $("istemci").hidden = mod() !== "istemci"; };
-  f.addEventListener("change", goster);
+  const secenek = (m) => document.querySelector(`[data-mod=${m}]`);
+  const DUGME = { yeni: "Kur ve başlat", yedek: "Yedek dosyasını seç", kayitli: "Kayıtlı verilerimi aç" };
+  let paketli = false; // bu bilgisayar programla gelen veritabanını kullanıyor
+  let yoneticiGerek = false; // sınanan veritabanında yönetici yok
+  const goster = () => {
+    const m = mod(), kurulum = m in DUGME;
+    $("yeni").hidden = m !== "yeni"; $("sunucu").hidden = m !== "sunucu"; $("istemci").hidden = m !== "istemci";
+    $("yonetici").hidden = !(m === "yeni" || (m === "sunucu" && yoneticiGerek));
+    $("agKutusu").hidden = !kurulum; $("sina").hidden = kurulum;
+    $("kaydet").textContent = DUGME[m] ?? "Kaydet ve başlat";
+  };
+  const sec = (m) => { secenek(m).hidden = false; f.mod.value = m; goster(); };
+  f.addEventListener("change", (e) => { if (e.target.name === "mod") yaz("", true); goster(); });
   const yaz = (m, iyi) => { $("mesaj").textContent = m; $("mesaj").className = iyi ? "iyi" : "kotu"; };
   const topla = () => mod() === "istemci"
     ? { mod: "istemci", sunucuAdresi: f.sunucuAdresi.value.trim(), sunucuPortu: Number(f.sunucuPortu.value) || 3000 }
@@ -103,41 +145,87 @@
         mod: "sunucu",
         uygulamaPortu: Number(f.uygulamaPortu.value) || 3000,
         agaAcik: f.agaAcik.checked,
-        veritabani: { sunucu: f.sunucuAdi.value.trim() || "127.0.0.1", port: Number(f.port.value) || 5432, kullanici: f.kullanici.value.trim(), sifre: f.sifre.value, veritabani: f.veritabani.value.trim() || "kartepe_erp" },
-        ...(!$("yonetici").hidden ? { yonetici: { kullanici: f.yKullanici.value.trim().toLowerCase(), ad: f.yAd.value.trim(), sifre: f.ySifre.value } } : {}),
+        veritabani: paketli ? { paket: true, veritabani: f.paketVeritabani.value } : { sunucu: f.sunucuAdi.value.trim() || "127.0.0.1", port: Number(f.port.value) || 5432, kullanici: f.kullanici.value.trim(), sifre: f.sifre.value, veritabani: f.veritabani.value.trim() || "kartepe_erp" },
+        ...(yoneticiGerek ? { yonetici: yoneticiTopla() } : {}),
       };
+  const yoneticiTopla = () => ({ kullanici: f.yKullanici.value.trim().toLowerCase(), ad: f.yAd.value.trim(), sifre: f.ySifre.value });
+  const yoneticiHatasi = (y) => {
+    if (!y.kullanici) return "Yöneticinin kullanıcı adını yazın.";
+    if (/\s/.test(y.kullanici)) return "Kullanıcı adında boşluk olmasın.";
+    if (y.sifre.length < 8 || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(y.sifre) || !/\d/.test(y.sifre)) return "Şifre en az 8 karakter olmalı, harf ve rakam içermeli.";
+    if (y.sifre !== f.ySifre2.value) return "İki şifre aynı değil.";
+    return null;
+  };
+  const mesgul = (d) => { for (const x of f.elements) x.disabled = d; };
+  async function kur(tur) {
+    const istek = { tur, agaAcik: f.ilkAg.checked };
+    if (tur === "yeni") {
+      istek.firma = { unvan: f.fUnvan.value.trim(), vkn: f.fVkn.value.replace(/\D/g, ""), vergiDairesi: f.fVergiDairesi.value.trim(), telefon: f.fTelefon.value.trim(), adres: f.fAdres.value.trim() };
+      istek.yonetici = yoneticiTopla();
+      if (!istek.firma.unvan) return yaz("Firma unvanını yazın.", false);
+      if (!/^\d{10,11}$/.test(istek.firma.vkn)) return yaz("Vergi no 10, TC kimlik no 11 haneli olmalı.", false);
+      const h = yoneticiHatasi(istek.yonetici);
+      if (h) return yaz(h, false);
+    }
+    mesgul(true);
+    const r = await window.kurulum.kur(istek);
+    mesgul(false);
+    if (r.kayitliVar) sec("kayitli");
+    if (!r.ok) yaz(r.mesaj, false);
+  }
+  window.kurulum.ilerleme((m) => yaz(m, true));
   async function sina() {
     const a = topla();
     if (a.mod === "istemci" && !a.sunucuAdresi) return yaz("Ana bilgisayarın adresini yazın."), false;
     yaz("Sınanıyor...", true);
     const r = await window.kurulum.sina(a);
     yaz(r.mesaj, r.ok);
-    if (a.mod === "sunucu") $("yonetici").hidden = !(r.ok && r.bos);
+    yoneticiGerek = a.mod === "sunucu" && !!(r.ok && r.bos);
+    goster();
     return r.ok;
   }
   $("sina").addEventListener("click", sina);
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (mod() in DUGME) return kur(mod());
     if (!(await sina())) return;
     const a = topla();
-    if (a.yonetici && (!a.yonetici.kullanici || a.yonetici.sifre.length < 8)) return yaz("İlk yöneticinin kullanıcı adını ve en az 8 karakterlik şifresini yazın.", false);
-    if (a.yonetici && (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(a.yonetici.sifre) || !/\d/.test(a.yonetici.sifre))) return yaz("Yönetici şifresi harf ve rakam içermeli.", false);
+    if (a.yonetici) { const h = yoneticiHatasi(a.yonetici); if (h) return yaz(h, false); }
     $("kaydet").disabled = true;
     yaz("Başlatılıyor... İlk kurulum bir dakika kadar sürebilir.", true);
     await window.kurulum.kaydet(a);
   });
-  window.kurulum.oku().then(({ ayar, adresler }) => {
+  $("gelismisDugme").addEventListener("click", () => { $("gelismis").hidden = true; sec("sunucu"); });
+  window.kurulum.oku().then(({ ayar, adresler, urun, veritabanlari, paketVar, kayitliVar, eskiVar }) => {
+    document.title = urun;
+    $("baslik").textContent = ayar ? `${urun} bağlantısı` : `${urun} kurulumu`;
+    $("alt").textContent = ayar ? "Bu bilgisayarın nasıl çalışacağını seçin." : "Hoş geldiniz. Size uyan seçeneği işaretleyin, gerisini program yapar.";
     if (adresler.length) $("adresler").textContent = `Bu bilgisayarın ağ adresi: ${adresler.join(", ")}`;
-    if (!ayar) return;
-    f.mod.value = ayar.mod;
-    if (ayar.mod === "istemci") { f.sunucuAdresi.value = ayar.sunucuAdresi; f.sunucuPortu.value = ayar.sunucuPortu || 3000; }
-    else {
+    const anaBilgisayar = ayar?.mod === "sunucu";
+    paketli = anaBilgisayar && !!ayar.veritabani?.paket;
+    $("kendiVt").hidden = paketli; $("paketVt").hidden = !paketli;
+    $("sunucuAciklama").textContent = paketli ? "Kayıtlar bu bilgisayarda tutulur." : "Veritabanı bu bilgisayarda ya da bu bilgisayarın eriştiği PostgreSQL'de.";
+    if (!anaBilgisayar && paketVar) {
+      secenek("yeni").hidden = kayitliVar; secenek("yedek").hidden = false; secenek("kayitli").hidden = !kayitliVar;
+      $("gelismis").hidden = eskiVar;
+    }
+    if (!anaBilgisayar && eskiVar) {
+      $("uyari").textContent = "Bu bilgisayarda daha önce kurulmuş bir veritabanı duruyor. Eski kayıtlarınızla devam etmek için \"Ana bilgisayar\" seçili kalsın ve bağlantı bilgilerini yazın. Yeni kurulum boş açılır, eski kayıtlara dokunmaz.";
+      $("uyari").hidden = false;
+    }
+    if (ayar?.mod === "istemci") { f.sunucuAdresi.value = ayar.sunucuAdresi; f.sunucuPortu.value = ayar.sunucuPortu || 3000; }
+    if (anaBilgisayar) {
       f.uygulamaPortu.value = ayar.uygulamaPortu || 3000; f.agaAcik.checked = !!ayar.agaAcik;
       const d = ayar.veritabani || {};
-      f.sunucuAdi.value = d.sunucu || "127.0.0.1"; f.port.value = d.port || 5432; f.kullanici.value = d.kullanici || "postgres"; f.veritabani.value = d.veritabani || "kartepe_erp";
-      f.sifre.placeholder = "Değiştirmeyecekseniz boş bırakın";
+      if (paketli) {
+        for (const x of veritabanlari) f.paketVeritabani.add(new Option(x, x));
+        f.paketVeritabani.value = d.veritabani;
+      } else {
+        f.sunucuAdi.value = d.sunucu || "127.0.0.1"; f.port.value = d.port || 5432; f.kullanici.value = d.kullanici || "postgres"; f.veritabani.value = d.veritabani || "kartepe_erp";
+        f.sifre.placeholder = "Değiştirmeyecekseniz boş bırakın";
+      }
     }
-    goster();
+    sec(ayar ? ayar.mod : eskiVar || !paketVar ? "sunucu" : kayitliVar ? "kayitli" : "yeni");
   });
 </script>
 </body>

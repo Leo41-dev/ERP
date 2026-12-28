@@ -1,2 +1,4 @@
 sunucu/
 node_modules/
+pgsql/
+.pgsql-onbellek/

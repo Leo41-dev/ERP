@@ -1,6 +1,5 @@
 {
   "appId": "tr.kartepe.erp",
-  "productName": "Kartepe ERP",
   "electronVersion": "45.8.2",
   "directories": {
     "output": "../dist-masaustu",
@@ -10,8 +9,10 @@
     "main.cjs",
     "preload.cjs",
     "onay.cjs",
+    "urun.cjs",
     "veritabani.cjs",
     "yerelpg.cjs",
+    "paketpg.cjs",
     "yedek.cjs",
     "deneme.cjs",
     "denemeAdi.cjs",
@@ -20,6 +21,13 @@
     "node_modules/**"
   ],
   "extraResources": [
+    {
+      "from": "pgsql",
+      "to": "pgsql",
+      "filter": [
+        "**/*"
+      ]
+    },
     {
       "from": "sunucu",
       "to": "sunucu",
@@ -36,6 +44,7 @@
     }
   ],
   "asar": true,
+  "publish": null,
   "win": {
     "target": [
       {
@@ -53,7 +62,6 @@
     "perMachine": false,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Kartepe ERP",
     "language": "1055"
   },
   "linux": {

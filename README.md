@@ -15,7 +15,7 @@ Kartepe ATV için sıfırdan tasarlanan web tabanlı ERP. Mevcut sistemler (Bils
 npm install
 cp .env.example .env          # DATABASE_URL'yi düzenleyin
 npm run db:migrate            # şemayı veritabanına uygular
-npm run db:seed               # konumlar, ÖTV oranları, PDI listesi ve ilk yönetici
+npm run db:seed               # konum, ÖTV oranları, PDI listesi ve ilk yönetici
 npm run dev
 ```
 
@@ -31,19 +31,30 @@ npm run build && npm start      # http://localhost:3000
 
 ## Masaüstü uygulaması (Windows)
 
-Aynı uygulama Electron kabuğuyla masaüstü programı olarak da çalışır (`masaustu/`). İlk açılışta bağlantı ekranı gelir:
+Aynı uygulama Electron kabuğuyla masaüstü programı olarak da çalışır (`masaustu/`). PostgreSQL pakettedir, ayrıca kurulmaz. İlk açılışta kurulum ekranı gelir:
 
-- **Ana bilgisayar (sunucu):** PostgreSQL bağlantısı girilir. Veritabanı yoksa açılır, şema kendiliğinden kurulur ve her yeni sürümde güncellenir; boşsa ilk yönetici sorulur. "Ağdaki diğer bilgisayarlar bağlanabilsin" seçilirse iş yerindeki diğer bilgisayarlar bu bilgisayara bağlanır (Yardım → Hakkında adresi gösterir).
-- **Ağdaki bilgisayar (istemci):** ana bilgisayarın adresi girilir; kendisinde veritabanı gerekmez.
+- **Yeni kurulum:** yalnız firma (unvan, VKN/TCKN) ve yönetici bilgisi sorulur. Veritabanı, şema ve başlangıç tanımları kendiliğinden kurulur.
+- **Yedeğim var, ondan aç:** bilgisayar değişince; seçilen yedek dosyası yeni kurulan veritabanına açılır.
+- **Kayıtlı verilerimi aç:** program ayarları silinmiş ama veriler duruyorsa çıkar.
+- **Gelişmiş, kendi PostgreSQL sunucum:** bağlantı bilgisi elle girilir. Veritabanı yoksa açılır, şema kendiliğinden kurulur ve her yeni sürümde güncellenir; boşsa ilk yönetici sorulur. "Ağdaki diğer bilgisayarlar bağlanabilsin" seçilirse iş yerindeki diğer bilgisayarlar bu bilgisayara bağlanır (Yardım → Hakkında adresi gösterir).
+- **Ana bilgisayara bağlan (istemci):** ana bilgisayarın adresi girilir; kendisinde veritabanı gerekmez.
 
-**Açılış:** ana bilgisayarda PostgreSQL kapalıysa program onu kendisi başlatır (`masaustu/yerelpg.cjs`); veri klasörü ilk başarılı bağlantıda öğrenilir. Windows hizmeti olarak kurulu PostgreSQL'e dokunulmaz, açılması beklenir. Program kapanınca veritabanı durdurulmaz. Kurulu sürüm ilk açılışta kendini Windows oturumuyla başlayacak biçimde ayarlar (pencere küçültülmüş gelir); Dosya → "Bilgisayar açılınca başlat" ile kapatılır.
+**Programla gelen PostgreSQL** (`masaustu/paketpg.cjs`): yalnız `baglanti.json` içinde `veritabani.paket` (kök klasör) yazan kurulumlarda kullanılır; kendi PostgreSQL'iyle çalışan kurulumlara güncelleme dokunmaz.
+
+- Kök klasör: kullanıcı klasöründe `Kartepe ERP Veri` (yolda İngilizce dışı harf varsa `ProgramData` altında, izni kişiye özel): `veri`, `program/<sürüm>`, `paket.json` (port ve kendiliğinden üretilen şifre).
+- Yalnız 127.0.0.1'i dinler, 54330'dan başlayan ilk boş portu kullanır; port sonradan dolarsa yenisine geçer. Program kapanınca durdurulur.
+- Dosyaları derlemede `masaustu/pgsql-indir.cjs` indirir (conda-forge, sabit sürüm ve sha256) ve lisanslarını `pgsql/lisanslar` altına koyar. Linux'ta denemek için `ERP_PG_PAKETI=<bin/ ve surum.txt içeren klasör>`.
+
+**Ürün adı** tek yerdedir: `masaustu/package.json` → `productName` (`masaustu/urun.cjs`). `appId` değiştirilmez; önceki adla açılmış ayar, veri ve yedek klasörleri kullanılmaya devam eder.
+
+**Açılış (kendi PostgreSQL'i olan kurulum):** ana bilgisayarda PostgreSQL kapalıysa program onu kendisi başlatır (`masaustu/yerelpg.cjs`); veri klasörü ilk başarılı bağlantıda öğrenilir. Windows hizmeti olarak kurulu PostgreSQL'e dokunulmaz, açılması beklenir. Program kapanınca veritabanı durdurulmaz. Kurulu sürüm ilk açılışta kendini Windows oturumuyla başlayacak biçimde ayarlar (pencere küçültülmüş gelir); Dosya → "Bilgisayar açılınca başlat" ile kapatılır.
 
 **Yedekler** (`masaustu/yedek.cjs`, Dosya → Yedekler):
 
 - Program açıkken 4 saatte bir ve şemayı değiştiren her sürüm geçişinden önce kendiliğinden yedek alınır; dosya baştan sona okunarak doğrulanır.
 - Yer: kullanıcı klasöründe `Kartepe ERP Yedekleri`. Menüden başka disk ya da USB bellek seçilebilir; oraya yazılamazsa yedek varsayılan klasöre alınır ve haber verilir.
 - Son 2 günün hepsi, sonra 30 günün ve 12 ayın birer yedeği, güncelleme öncesi son 5 yedek kalır. Elle alınanlar silinmez.
-- "Yedekten geri yükle" yedeği yeni bir veritabanına (`<ad>_geri_<tarih>`) açar ve ona geçer; önceki veritabanı silinmez, adı bağlantı ayarlarına yazılarak geri dönülür.
+- "Yedekten geri yükle" yedeği yeni bir veritabanına (`<ad>_geri_<tarih>`) açar ve ona geçer; önceki veritabanı silinmez, bağlantı ayarlarından seçilerek ya da adı yazılarak geri dönülür.
 - E-fatura şifresinin anahtarı (`~/.erp/gizli.anahtar`) yedekte yoktur; başka bilgisayara geçince e-fatura şifresi yeniden girilir.
 
 Menüde ayrıca yazdırma (Ctrl+P), bağlantı ayarları ve günlük dosyası var. Yazdırılan belgeler ayrı pencerede açılır, WhatsApp ve e-posta bağlantıları varsayılan tarayıcıda.
@@ -57,7 +68,7 @@ npm run masaustu:paket     # Windows kurulum dosyası (dist-masaustu/); Windows'
 npx electron-builder --projectDir masaustu --config electron-builder.json --win portable   # kurulumsuz tek exe
 ```
 
-PostgreSQL ana bilgisayarda ayrıca kurulur (ör. `winget install PostgreSQL.PostgreSQL.16`). Prisma şemasında Windows motoru da üretilir (`binaryTargets`), paket Linux'ta derlenebilir.
+Prisma şemasında Windows motoru da üretilir (`binaryTargets`), paket Linux'ta derlenebilir.
 
 ## Komutlar
 
@@ -68,7 +79,7 @@ PostgreSQL ana bilgisayarda ayrıca kurulur (ör. `winget install PostgreSQL.Pos
 | `npm run typecheck` | Tip kontrolü |
 | `npm run lint` | ESLint |
 | `.github/workflows/kontrol.yml` | GitHub'da her istekte test, tip, lint, boş veritabanına göç ve derleme |
-| `npm run db:seed` | Başlangıç tanımları; tekrar çalıştırmak güvenli |
+| `npm run db:seed` | Başlangıç tanımları; yöneticisi olan veritabanında hiçbir şey yazmaz |
 
 ## Modüller
 
@@ -83,7 +94,7 @@ PostgreSQL ana bilgisayarda ayrıca kurulur (ör. `winget install PostgreSQL.Pos
 - **Listeler:** hiçbir liste kayıt gizlemez: toplam kayıt sayısı üstte yazar, 50'şer kayıtlık sayfalar arasında gezilir, arama ve tarih süzgeci bütün kayıtlarda çalışır, toplamlar süzülen bütün kayıtlarındır. Yeni liste `components/Liste.tsx` (`SuzgecFormu`, `ListeOzeti`, `Sayfalar`) ve `lib/liste.ts` (`dilimle`, `tarihKosulu`; @db.Date sütunda `saatsiz`) ile yazılır; yetki koşulu sorguda, sayımda ve toplamda aynı `where` ile uygulanır. Sık bağlanan yabancı anahtara `@@index` konur.
 - **Yeni ekran eklerken yetki:** anahtar `src/lib/yetki.ts`'ye eklenir; sayfa, sunucu işlemi ve rota ayrı ayrı `yetkiIste("anahtar")` çağırır (düzenin kontrolüne güvenilmez, pencereler onu atlar). Tutar gösteren bölüm `yetkiVar(k, "anahtar")` ile sunucuda hiç üretilmez; istemci bileşenine de gönderilmez. Satış ve teklif sorgularına `yalnizKendi(k)` eklenir.
 - **Müşteriler:** aynı TCKN/VKN ile ikinci kayıt açılmaz. Listede her carinin borcu, alacağı ve bakiyesi, üstte toplamlar görünür; borçlular ve alacaklılar ayrı süzülür (cari bakiye yetkisi olanlara; varsayılan yönetici ve muhasebe).
-- **Araçlar:** şase bazlı stok, konum (Başiskele, Acısu, Atölye) ve transfer geçmişi, maliyet kalemleri, tescil bilgisi.
+- **Araçlar:** şase bazlı stok, konum (Ayarlar → Araçlar) ve transfer geçmişi, maliyet kalemleri, tescil bilgisi.
 - **Fatura ile araç girişi:** tedarikçi e-Fatura (UBL-TR) XML'lerinden şase, motor, yıl, renk ve alış fiyatı okunur; model önerilir, onaylanan eşleme tedarikçi bazında hatırlanır. Stokta olan şase tekrar girilmez.
 - **QR etiket:** araçlar için; QR aracın ERP sayfasını açar, şase yazıyla durur. Barkod etiketiyle aynı şablonları kullanır, baskı ekranında şablon seçilir.
 - **Barkod etiketi:** stok listesinden seçilen ürünlere, ürün kartından ya da stok girişinden (gelen adet kadar) etiket; adres `/stok/etiket?u=<ürün>:<adet>&u=...`. Şablon sayısı sınırsızdır, basarken seçilir (son seçim bilgisayarda hatırlanır); Ayarlar → Stok'ta eklenir ya da kopyalanır: rulo (tek ya da yan yana) veya A4 yapraklı kağıt, ölçü, boşluk, görünecek alanlar, çizgi barkod ya da QR, yazıcı çözünürlüğü, kaydırma ve 90° çevirme; önizlemeli. Geçerli EAN-13/EAN-8 kendi türünde, diğerleri Code 128 basılır; çubuk kalınlığı yazıcı noktasına oturtulur, sığmayan barkodda uyarı verilir. Barkodu olmayan ürüne iş yeri içi EAN-13 (önek 20-29) verilir; verilmezse ürün kodu basılır. A4'te daha önce kullanılmış hücreler atlanabilir.
