@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
+import { islemZamani, tarih, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
@@ -40,7 +40,7 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
             </td>
             <td className={`${kenar} w-[34%]`}>
               <p><b>Makbuz No:</b> {liste[0].belgeNo ?? liste[0].id}{liste.length > 1 ? ` – ${liste[liste.length - 1].belgeNo ?? liste[liste.length - 1].id}` : ""}</p>
-              <p><b>Tarih:</b> {tarihSaat(liste[0].tarih)}</p>
+              <p><b>Tarih:</b> {islemZamani(liste[0].tarih)}</p>
             </td>
           </tr>
           <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>TAHSİLAT MAKBUZU{gecerli.length < liste.length ? " (İPTAL SATIR VAR)" : ""}</th></tr>

@@ -72,7 +72,7 @@ export default async function Ekstre({ params, searchParams }: { params: Promise
           {e.satirlar.map((s) => (
             <tr key={s.id}>
               <td className={kenar}>{tarih(s.tarih)}</td>
-              <td className={kenar}>{s.aciklama}</td>
+              <td className={kenar}>{s.aciklama}{s.vade && ` · vade ${tarih(s.vade)}`}</td>
               <td className={`${kenar} text-right`}>{s.borc ? tl(s.borc) : ""}</td>
               <td className={`${kenar} text-right`}>{s.alacak ? tl(s.alacak) : ""}</td>
               <td className={`${kenar} text-right`}>{bakiyeYaz(s.bakiye)}</td>
