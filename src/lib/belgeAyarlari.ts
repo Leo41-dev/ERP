@@ -3,7 +3,7 @@ import { db } from "./db";
 
 /** Yazdırılan belgelerde Ayarlar'dan değiştirilebilen başlık ve metinler; boş bırakılan alan varsayılana döner. */
 export const BELGE_AYARLARI = {
-  "belge.baslik": { ad: "Belge üst başlığı (boşsa varsayılan firmanın unvanı)", varsayilan: "", cokSatir: false },
+  "belge.baslik": { ad: "Belge üst başlığı (boşsa belgenin firmasının unvanı)", varsayilan: "", cokSatir: false },
   "belge.satisFormuBaslik": { ad: "Satış formu başlığı", varsayilan: "CARİ HESAP TANIMLAMA VE SATIŞ FORMU", cokSatir: false },
   "belge.pdiBaslik": { ad: "PDI başlığı", varsayilan: "ARAÇ TESLİM VE SON KONTROL LİSTESİ", cokSatir: false },
   "belge.satisFormuNotu": { ad: "Satış formu alt metni", varsayilan: "", cokSatir: true },

@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { paraYaz, tarihSaat } from "@/lib/bicim";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { HESAP_TUR_AD } from "@/lib/hesapBolum";
 import { yetkiIste } from "@/lib/oturum";
@@ -15,7 +14,7 @@ export default async function VirmanFisi({ searchParams }: { searchParams: Promi
   const id = Number((await searchParams).id);
   const x = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await db.hesapHareketi.findUnique({ where: { id }, select: { virmanNo: true } }) : null;
   if (!x?.virmanNo) notFound();
-  const [uclar, ayar, firma] = await Promise.all([db.hesapHareketi.findMany({ where: { virmanNo: x.virmanNo }, orderBy: { id: "asc" }, include: { hesap: true } }), belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true } })]);
+  const uclar = await db.hesapHareketi.findMany({ where: { virmanNo: x.virmanNo }, orderBy: { id: "asc" }, include: { hesap: true } });
   const cikan = uclar.find((u) => Number(u.cikis) > 0), giren = uclar.find((u) => Number(u.giris) > 0);
   if (!cikan || !giren) notFound();
   const tutar = Number(cikan.cikis);
@@ -23,7 +22,7 @@ export default async function VirmanFisi({ searchParams }: { searchParams: Promi
   const satir = (ad: string, d: React.ReactNode) => <tr><td className={`${kenar} w-[28%] bg-zinc-50 font-semibold`}>{ad}</td><td className={kenar}>{d}</td></tr>;
   return (
     <BelgeKagidi boy="A5">
-      <BelgeUstu ad={ayar["belge.baslik"]} firma={firma} baslik={`VİRMAN FİŞİ${cikan.iptalZamani ? " (İPTAL)" : ""}`} sag={<><p><b>Fiş No:</b> V-{cikan.id}</p><p><b>Tarih:</b> {tarihSaat(cikan.tarih)}</p></>} />
+      <BelgeUstu baslik={`VİRMAN FİŞİ${cikan.iptalZamani ? " (İPTAL)" : ""}`} sag={<><p><b>Fiş No:</b> V-{cikan.id}</p><p><b>Tarih:</b> {tarihSaat(cikan.tarih)}</p></>} />
       <table className="w-full border-collapse">
         <tbody>
           {satir("ÇIKAN HESAP", hesap(cikan.hesap))}

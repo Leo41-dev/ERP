@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 
 export const kenar = "border border-zinc-800 px-2 py-1";
-type Firma = { unvan: string; adres: string | null; vergiDairesi: string | null; vkn: string; telefon: string | null } | null;
 
 /** Yazdırılan finans belgelerinin kâğıt düzeni; sol üstteki seçenekler kâğıda çıkmaz */
 export function BelgeKagidi({ boy, secenek, children }: { boy: "A4" | "A5"; secenek?: ReactNode; children: ReactNode }) {
@@ -15,16 +15,13 @@ export function BelgeKagidi({ boy, secenek, children }: { boy: "A4" | "A5"; sece
   );
 }
 
-/** Firma adı ve bilgisi, sağda numara ve tarih, altta belge başlığı */
-export function BelgeUstu({ ad, firma, sag, baslik }: { ad: string; firma: Firma; sag: ReactNode; baslik: string }) {
+/** Firma logosu ve bilgisi, sağda numara ve tarih, altta belge başlığı */
+export function BelgeUstu({ sag, baslik }: { sag: ReactNode; baslik: string }) {
   return (
     <table className="w-full border-collapse">
       <tbody>
         <tr>
-          <td className={kenar}>
-            <p className="text-[13px] font-bold">{ad}</p>
-            {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / "), firma.telefon].filter(Boolean).join(" · ")}</p>}
-          </td>
+          <td className={kenar}><BelgeKimligi firmaId={null} boy="kucuk" /></td>
           <td className={`${kenar} w-[34%]`}>{sag}</td>
         </tr>
         <tr><th colSpan={2} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>{baslik}</th></tr>

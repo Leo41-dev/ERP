@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
+import { belgeKimligi } from "@/lib/belgeKimligi";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { bakiyeler, bekleyenEvraklar, gunSonu } from "@/lib/mutabakat";
@@ -26,11 +27,11 @@ export default async function Mutabakat({ searchParams }: { searchParams: Promis
   const yon = p.yon === "borcumuz" ? "borcumuz" : "alacagimiz";
   const bakiye = await bakiyeler(son, tek ? [id] : undefined);
   const secilen = tek ? [id] : [...bakiye].filter(([, b]) => (yon === "borcumuz" ? b < -0.004 : b > 0.004)).map(([c]) => c);
-  const [cariler, evrak, ayar, firma] = await Promise.all([
+  const [cariler, evrak, ayar, kimlik] = await Promise.all([
     db.cari.findMany({ where: { id: { in: secilen } }, orderBy: { unvan: "asc" }, take: EN_COK }),
     bekleyenEvraklar(son, tek ? [id] : undefined),
     belgeAyarlari(),
-    db.firma.findFirst({ where: { varsayilan: true } }),
+    belgeKimligi(null),
   ]);
   if (tek && !cariler.length) notFound();
   const gunYazi = tarih(new Date(`${gun}T12:00:00Z`));
@@ -49,7 +50,7 @@ export default async function Mutabakat({ searchParams }: { searchParams: Promis
         const evraklar = [[evrak.alinan.get(c.id) ?? 0, "sizden alınan ve henüz tahsil edilmemiş"], [evrak.verilen.get(c.id) ?? 0, "size verilen ve henüz ödenmemiş"]] as const;
         return (
           <section key={c.id} className={i ? "mt-10 border-t border-dashed border-zinc-400 pt-6 print:mt-0 print:break-before-page print:border-0 print:pt-0" : ""}>
-            <BelgeUstu ad={ayar["belge.baslik"]} firma={firma} baslik={ayar["belge.mutabakatBaslik"]} sag={<><p><b>Düzenleme:</b> {tarih(new Date())}</p><p><b>Bakiye tarihi:</b> {gunYazi}</p></>} />
+            <BelgeUstu baslik={ayar["belge.mutabakatBaslik"]} sag={<><p><b>Düzenleme:</b> {tarih(new Date())}</p><p><b>Bakiye tarihi:</b> {gunYazi}</p></>} />
             <table className="w-full border-collapse">
               <tbody>
                 <tr><td className={`${kenar} w-[18%] bg-zinc-50 font-semibold`}>CARİ</td><td className={kenar}>{c.unvan}</td><td className={`${kenar} w-[18%] bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar}>{[c.vkn ?? c.tckn, c.vergiDairesi].filter(Boolean).join(" · ") || "-"}</td></tr>
@@ -64,7 +65,7 @@ export default async function Mutabakat({ searchParams }: { searchParams: Promis
                 {evraklar.map(([tutar, ad]) => tutar > 0 && <tr key={ad}><td className={kenar} colSpan={2}>Bakiyeden düşülmüş olan, {ad} çek ve senet toplamı: {tl(tutar)}</td></tr>)}
               </tbody>
             </table>
-            <Imzalar alanlar={[{ baslik: "DÜZENLEYEN (KAŞE, İMZA)", ad: firma?.unvan ?? ayar["belge.baslik"] }]} />
+            <Imzalar alanlar={[{ baslik: "DÜZENLEYEN (KAŞE, İMZA)", ad: kimlik.firma?.unvan ?? kimlik.baslik }]} />
             <p className="mb-1 mt-8 border-t-2 border-dashed border-zinc-500 pt-4 text-center text-[12px] font-bold">CEVAP BÖLÜMÜ</p>
             <p className="mb-3 text-[12px]">{gunYazi} tarihi itibarıyla {tl(Math.abs(b))} tutarındaki bakiye konusunda:</p>
             <table className="w-full border-collapse text-[12px]">

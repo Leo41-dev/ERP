@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { tarih, tl } from "@/lib/bicim";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { ortalamaVade } from "@/lib/cekSenetHesap";
 import { db } from "@/lib/db";
 import { para } from "@/lib/normalize";
@@ -16,11 +15,7 @@ export default async function Bordro({ searchParams }: { searchParams: Promise<{
   const id = Number((await searchParams).evrak);
   const e = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await db.verilenEvrak.findUnique({ where: { id }, include: { cari: true } }) : null;
   if (!e) notFound();
-  const [hepsi, ayar, firma] = await Promise.all([
-    db.verilenEvrak.findMany({ where: { belgeNo: e.belgeNo, cariId: e.cariId }, orderBy: [{ vade: "asc" }, { id: "asc" }], include: { tanim: { select: { ad: true } }, hesap: { select: { ad: true, banka: true, sube: true } }, tahsilat: { select: { cari: { select: { unvan: true } } } } } }),
-    belgeAyarlari(),
-    db.firma.findFirst({ where: { varsayilan: true } }),
-  ]);
+  const hepsi = await db.verilenEvrak.findMany({ where: { belgeNo: e.belgeNo, cariId: e.cariId }, orderBy: [{ vade: "asc" }, { id: "asc" }], include: { tanim: { select: { ad: true } }, hesap: { select: { ad: true, banka: true, sube: true } }, tahsilat: { select: { cari: { select: { unvan: true } } } } } });
   const gecerli = hepsi.filter((x) => !x.iptalZamani);
   const l = gecerli.length ? gecerli : hepsi; // tümü iptal edildiyse iptal bordrosu olarak basılır
   const toplam = para(l.reduce((t, x) => t + Number(x.tutar), 0));
@@ -28,7 +23,7 @@ export default async function Bordro({ searchParams }: { searchParams: Promise<{
   const c = e.cari;
   return (
     <BelgeKagidi boy="A4">
-      <BelgeUstu ad={ayar["belge.baslik"]} firma={firma} baslik={`${e.tahsilatId ? "ÇEK / SENET CİRO BORDROSU" : "ÇEK / SENET ÇIKIŞ BORDROSU"}${gecerli.length ? "" : " (İPTAL)"}`} sag={<><p><b>Bordro No:</b> {e.belgeNo}</p><p><b>Tarih:</b> {tarih(e.tarih)}</p></>} />
+      <BelgeUstu baslik={`${e.tahsilatId ? "ÇEK / SENET CİRO BORDROSU" : "ÇEK / SENET ÇIKIŞ BORDROSU"}${gecerli.length ? "" : " (İPTAL)"}`} sag={<><p><b>Bordro No:</b> {e.belgeNo}</p><p><b>Tarih:</b> {tarih(e.tarih)}</p></>} />
       <table className="w-full border-collapse">
         <tbody>
           <tr><td className={`${kenar} w-[18%] bg-zinc-50 font-semibold`}>VERİLEN</td><td className={kenar}>{c.unvan}</td><td className={`${kenar} w-[18%] bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar}>{[c.vkn ?? c.tckn, c.vergiDairesi].filter(Boolean).join(" · ") || "-"}</td></tr>

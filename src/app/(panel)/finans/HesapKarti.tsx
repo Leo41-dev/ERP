@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SilButonu } from "@/components/SilButonu";
 import { AcilirPencere } from "@/components/Pencere";
-import { BaglantiButon, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { paraYaz, tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { hesapDokumu } from "@/lib/finans";
 import { HESAP_TUR_AD, bolumTurleri, hesapBolumu, hesapYolu, type HesapBolumu } from "@/lib/hesapBolum";
+import { gunler, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { HareketIlgisi } from "./BolumSayfasi";
@@ -15,9 +17,8 @@ import { hesapKaydet } from "./eylem";
 import { HareketIptalButonu, HesapFormu } from "./Formlar";
 
 const KAYNAK_AD = { MANUEL: "Elle", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi" } as const;
-const gunAl = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
 
-export type HesapKartiProps = { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string; kayit?: string }> };
+export type HesapKartiProps = { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> };
 
 /** Kasa ya da banka hesabının dökümü; adres öbür bölümünkiyse doğru bölüme gider */
 export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProps & { bolum: HesapBolumu }) {
@@ -25,15 +26,16 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
   const id = Number((await params).id);
   const p = await searchParams;
   const bugun = bugunTr();
-  const bas = gunAl(p.bas) ?? `${bugun.slice(0, 7)}-01`;
-  const bit = gunAl(p.bit) ?? bugun;
-  const d = Number.isInteger(id) ? await hesapDokumu(id, new Date(`${bas}T00:00:00+03:00`), new Date(new Date(`${bit}T00:00:00+03:00`).getTime() + 86_400_000)) : null;
+  // tarih seçilmediyse bu ay; tek gün seçildiyse öbür ucu ona uydurulur
+  const g = gunler(p);
+  const bit = g.bit ?? (g.bas && g.bas > bugun ? g.bas : bugun);
+  const bas = g.bas ?? `${bit.slice(0, 7)}-01`;
+  const d = Number.isInteger(id) ? await hesapDokumu(id, new Date(`${bas}T00:00:00+03:00`), new Date(new Date(`${bit}T00:00:00+03:00`).getTime() + 86_400_000), p.sayfa) : null;
   if (!d) notFound();
   const h = d.hesap;
   if (hesapBolumu(h.tur) !== bolum) redirect(hesapYolu(h));
   const para = (n: number) => paraYaz(n, h.paraBirimi);
   const firmalar = await db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } });
-  const gecerli = d.satirlar.filter((x) => !x.iptalZamani);
   return (
     <>
       <SayfaBaslik
@@ -58,15 +60,12 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Hareket kaydedildi.</p>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kart><p className="text-xs text-zinc-500">Devreden ({tarih(new Date(`${bas}T12:00:00Z`))})</p><p className="mt-1 text-lg font-semibold tabular-nums">{para(d.devreden)}</p></Kart>
-        <Kart><p className="text-xs text-zinc-500">Giriş</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{para(gecerli.reduce((a, x) => a + x.giris, 0))}</p></Kart>
-        <Kart><p className="text-xs text-zinc-500">Çıkış</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{para(gecerli.reduce((a, x) => a + x.cikis, 0))}</p></Kart>
+        <Kart><p className="text-xs text-zinc-500">Giriş</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{para(d.giris)}</p></Kart>
+        <Kart><p className="text-xs text-zinc-500">Çıkış</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{para(d.cikis)}</p></Kart>
         <Kart><p className="text-xs text-zinc-500">Bakiye ({tarih(new Date(`${bit}T12:00:00Z`))})</p><p className="mt-1 text-lg font-semibold tabular-nums">{para(d.kapanis)}</p></Kart>
       </div>
-      <form role="search" className="mb-3 flex flex-wrap items-end gap-2">
-        <label className="text-xs text-zinc-500">Başlangıç<Girdi type="date" name="bas" defaultValue={bas} /></label>
-        <label className="text-xs text-zinc-500">Bitiş<Girdi type="date" name="bit" defaultValue={bit} /></label>
-        <button className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">Göster</button>
-      </form>
+      <SuzgecFormu yol={hesapYolu(h)} p={p} suz={[]} tarih="Tarih" ilk={{ bas, bit }} className="mb-3" />
+      <ListeOzeti d={d.dilim} birim="hareket" />
       <Tablo basliklar={["Tarih", "Açıklama", "Kategori / cari", "Kaynak", "Giriş", "Çıkış", "Bakiye", ""]} sagaYasli={["Giriş", "Çıkış", "Bakiye"]} bos={!d.satirlar.length}>
         {d.satirlar.map((x) => {
           const satisId = x.tahsilat?.satisId ?? x.geriOdeme?.iade.satisId;
@@ -95,6 +94,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
           );
         })}
       </Tablo>
+      <Sayfalar yol={hesapYolu(h)} p={p} d={d.dilim} />
     </>
   );
 }
