@@ -66,6 +66,8 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     const son = await satisKilitle(tx, satisId);
     if (son.gonderimSuruyor) return { hata: GONDERIM_SURUYOR };
     if (son.durum !== s.durum) return { hata: "Satışın durumu bu sırada değişti; sayfayı yenileyin." };
+    // kalan miktar ve geri ödeme sınırı kilitten önce okunan iadelere göre hesaplandı
+    if ((await tx.iade.count({ where: { satisId } })) !== s.iadeler.length) return { hata: "Bu satıştan bu sırada başka bir iade alındı; sayfayı yenileyip kontrol edin." };
     const iade = await tx.iade.create({
       data: { belgeNo: await belgeNoAl(tx, "IADE"),
         satisId,
