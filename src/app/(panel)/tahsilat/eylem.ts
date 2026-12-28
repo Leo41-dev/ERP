@@ -71,13 +71,15 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
   // iptal edilen satışın cari kayıtları satış iptalinde zaten ters çevrildi
   if (t.satis?.durum === "IPTAL") return { hata: "Satış iptal edildiği için tahsilatı da kapatıldı." };
   if (t.ciroTarihi) return { hata: CIRO_ENGELI };
-  await db.$transaction(async (tx) => {
+  const iptal = await db.$transaction(async (tx) => {
     const g = await tx.tahsilat.updateMany({ where: { id, iptalZamani: null, ciroTarihi: null }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
-    if (g.count !== 1) throw new Error("Bu tahsilat bu sırada iptal ya da ciro edildi.");
+    if (g.count !== 1) return false; // henüz bir şey yazılmadı
     await tahsilatHareketleriniIptalEt(tx, [id], k.adSoyad, neden);
     await tx.cariHareket.create({ data: { cariId: t.cariId, tarih: new Date(), borc: t.tutar, aciklama: `Tahsilat iptali (${t.tanim.ad}): ${neden}`, satisId: t.satisId } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Tahsilat", kayitId: String(id), detay: { neden } } });
+    return true;
   });
+  if (!iptal) return { hata: "Bu tahsilat bu sırada iptal ya da ciro edildi; sayfayı yenileyin." };
   revalidatePath("/tahsilat");
   revalidatePath(`/musteriler/${t.cariId}`);
   if (t.satisId) revalidatePath(`/satislar/${t.satisId}`);

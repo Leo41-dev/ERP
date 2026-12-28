@@ -228,12 +228,12 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   if (!neden) return { genel: "İptal nedeni yazılmalı." };
   const s = await satisGetir(k, id);
   if (s.durum !== "KAYITLI") return { genel: "Yalnızca kayıtlı (faturası kesilmemiş) satış iptal edilebilir. Faturalı satış için iade yapılır." };
-  if (await db.iade.count({ where: { satisId: id } })) return { genel: "İade alınmış satış iptal edilemez." };
   const engel = await db.$transaction(async (tx): Promise<string | null> => {
     // kilit altında yeniden bakılır: bu sırada fatura kesiliyor olabilir
     const son = await satisKilitle(tx, id);
     if (son.gonderimSuruyor) return GONDERIM_SURUYOR;
     if (son.durum !== "KAYITLI") return "Satışın durumu bu sırada değişti; sayfayı yenileyin.";
+    if (await tx.iade.count({ where: { satisId: id } })) return "İade alınmış satış iptal edilemez.";
     // ciro edilmiş çek / senet artık bizde değildir; kilit, bu sırada ciro edilmesini de önler
     const evraklar = await tx.$queryRaw<{ ciro: boolean }[]>`SELECT "ciroTarihi" IS NOT NULL AS ciro FROM "Tahsilat" WHERE "satisId" = ${id} AND "iptalZamani" IS NULL FOR UPDATE`;
     if (evraklar.some((x) => x.ciro)) return "Bu satışta alınan çek ya da senet ciro edilmiş; önce Çek ve senet ekranından ciroyu iptal edin.";
