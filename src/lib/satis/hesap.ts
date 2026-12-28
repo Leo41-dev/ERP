@@ -56,14 +56,23 @@ export function kalemHesapla<K extends KalemGirdisi>(kalemler: K[]) {
   return { satirlar, genelToplam, matrah: toplam("matrah"), otv: toplam("otv"), kdv: toplam("kdv"), ekVergi: toplam("ekVergi"), kesinti, tahsilEdilecek: para(genelToplam - kesinti), vergiOzeti: [...vergiOzeti.values()] };
 }
 
-export type TeklifKalemGirdisi = { aciklama: string; modelId: number | null; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani: number }; // birim fiyat vergiler dahil
+export type TeklifKalemGirdisi = { aciklama: string; modelId: number | null; urunId?: number | null; ekler?: EkVergi[]; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani: number }; // birim fiyat vergiler dahil
 
-/** Teklif kalemleri: vergiler dahil birim fiyattan satır tutarı ve satır bazında ÖTV/KDV kırılımı */
+/**
+ * Teklif kalemleri: vergiler dahil birim fiyattan satır tutarı ve satır bazında ÖTV/KDV kırılımı.
+ * Stok kartında ek vergi varsa satıştaki hesapla aynıdır; ek verginin tutarı toplam ile matrah + ÖTV + KDV arasındaki farktır (teklifEkVergi).
+ */
 export function teklifHesapla(kalemler: TeklifKalemGirdisi[]) {
   const satirlar = kalemler.map((k) => {
     const tutar = para(k.miktar * k.birimFiyat);
-    return { ...k, tutar, ...vergiKirilimi(tutar, k.kdvOrani, k.otvOrani) };
+    if (!k.ekler?.length) return { ...k, tutar, ...vergiKirilimi(tutar, k.kdvOrani, k.otvOrani) };
+    const { matrah, otv, kdv } = kalemHesapla([k]).satirlar[0];
+    return { ...k, tutar, matrah, otv, kdv };
   });
   const toplam = (a: "tutar" | "matrah" | "otv" | "kdv") => para(satirlar.reduce((t, s) => t + s[a], 0));
   return { satirlar, genelToplam: toplam("tutar"), matrah: toplam("matrah"), otv: toplam("otv"), kdv: toplam("kdv") };
 }
+
+/** Teklifin ÖTV ve KDV dışındaki vergileri (ürün kartındaki ek vergiler) */
+export const teklifEkVergi = (t: { genelToplam: unknown; araToplam: unknown; otvToplam: unknown; kdvToplam: unknown }) =>
+  para(Number(t.genelToplam) - Number(t.araToplam) - Number(t.otvToplam) - Number(t.kdvToplam));
