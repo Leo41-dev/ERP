@@ -84,7 +84,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
       </form>
       <div className="mb-2 flex justify-between text-xs text-zinc-500">
         <span>{urunler.length} ürün{urunler.length === 300 ? " (ilk 300, aramayı daraltın)" : ""}</span>
-        <div className="flex gap-4"><EtiketSecim />{maliyet && <a href={`/stok/csv${sorgu({ ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}</div>
+        <div className="flex gap-4"><EtiketSecim />{maliyet && yetkiVar(k, "rapor.aktar") && <a href={`/stok/csv${sorgu({ ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}</div>
       </div>
       <Tablo basliklar={[" ", "Kod", "Ürün", "Grup", "Marka", "Raf", "Miktar", "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : [])]} bos={!urunler.length}>
         {urunler.map((u) => {

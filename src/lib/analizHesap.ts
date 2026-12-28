@@ -190,8 +190,8 @@ export function analizHesapla(araclar: AracVeri[], teklifler: TeklifVeri[], o: {
 export function csv(t: Tablo) {
   const hucre = (v: string | number | null) => {
     if (v === null) return "";
-    const s = typeof v === "number" ? (Math.round(v * 100) / 100).toString().replace(".", ",") : v;
-    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    const s = typeof v === "number" ? (Math.round(v * 100) / 100).toString().replace(".", ",") : /^[=+\-@\t]./.test(v) ? `'${v}` : v; // Excel, bu işaretlerle başlayan metni formül sayıp çalıştırmasın
+    return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return "﻿" + [t.kolonlar.map((k) => hucre(k.ad)), ...t.satirlar.map((r) => r.map(hucre))].map((r) => r.join(";")).join("\r\n");
 }

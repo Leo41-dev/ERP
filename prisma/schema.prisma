@@ -210,6 +210,7 @@ model Kullanici {
   sonGiris     DateTime?
   hataliDeneme Int           @default(0)
   kilitBitis   DateTime?
+  sifreDegismeli Boolean @default(false) // şifreyi yönetici verdiyse: girişte kişi kendi şifresini belirler (/giris/sifre)
   oturumlar    Oturum[]
   olusturma    DateTime      @default(now())
   satislar     Satis[]       @relation("Satici")

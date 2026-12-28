@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { BELGE_AYARLARI, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { ODEME_HESABI } from "@/lib/finans";
+import { kullaniciAdiDuzelt } from "@/lib/girisSiniri";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
@@ -32,7 +33,7 @@ function benzersiz(e: unknown, mesaj: string): AyarDurum {
 
 export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormData): Promise<AyarDurum> {
   const k = await yetkiIste("kullanici.yonet");
-  const kullaniciAdi = yazi(f, "kullaniciAdi").toLocaleLowerCase("tr-TR");
+  const kullaniciAdi = kullaniciAdiDuzelt(yazi(f, "kullaniciAdi"));
   const adSoyad = yazi(f, "adSoyad");
   const epostaHam = yazi(f, "eposta");
   const eposta = epostaHam ? epostaNormalize(epostaHam) : null;
@@ -44,6 +45,8 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
   if (!adSoyad) return { hata: "Ad soyad gerekli." };
   if (epostaHam && !eposta) return { hata: "E-posta geçersiz." };
   if (!ROLLER.includes(rol)) return { hata: "Rol seçin." };
+  // açık bırakılmış bir oturumdan şifre sorulmadan değiştirilemesin
+  if (id === k.id && sifre) return { hata: "Kendi şifrenizi Hesabım ekranından değiştirin." };
   if (!id || sifre) {
     const h = sifreKurali(sifre);
     if (h) return { hata: h };
@@ -57,7 +60,7 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
   if (engel) return { hata: engel };
   if (id === k.id && (rol !== "YONETICI" || !aktif)) return { hata: "Kendi yönetici yetkinizi kaldıramaz veya hesabınızı pasif yapamazsınız." };
 
-  const veri = { kullaniciAdi, adSoyad, eposta, rol, ozelYetki, yetkiler: ozelYetki ? secilen : [], aktif, ...(sifre ? { sifreOzet: await sifreOzetle(sifre), hataliDeneme: 0, kilitBitis: null } : {}) };
+  const veri = { kullaniciAdi, adSoyad, eposta, rol, ozelYetki, yetkiler: ozelYetki ? secilen : [], aktif, ...(sifre ? { sifreOzet: await sifreOzetle(sifre), sifreDegismeli: f.get("sifreDegismeli") === "on", hataliDeneme: 0, kilitBitis: null } : {}) };
   let kayitId: number;
   try {
     const kayit = id ? await db.kullanici.update({ where: { id }, data: veri }) : await db.kullanici.create({ data: veri });

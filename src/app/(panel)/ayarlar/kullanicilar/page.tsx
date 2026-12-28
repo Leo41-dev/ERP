@@ -27,7 +27,7 @@ export default async function Kullanicilar() {
                 })()}
               </span>
             </Hucre>
-            <Hucre>{x.aktif ? <Etiket renk="yesil">Aktif</Etiket> : <Etiket>Pasif</Etiket>}</Hucre>
+            <Hucre>{!x.aktif ? <Etiket>Pasif</Etiket> : x.kilitBitis && x.kilitBitis > new Date() ? <Etiket renk="kirmizi">Hatalı şifre, kısa süre kilitli</Etiket> : <Etiket renk="yesil">Aktif</Etiket>}</Hucre>
             <Hucre>{x.sonGiris ? tarihSaat(x.sonGiris) : "-"}</Hucre>
           </tr>
         ))}
