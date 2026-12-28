@@ -56,7 +56,12 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <SayfaBaslik baslik="Müşteriler" sag={yetkiVar(k, "cari.duzenle") && <BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>} />
+      <SayfaBaslik baslik="Müşteriler" sag={yetkiVar(k, "cari.duzenle") && (
+        <div className="flex gap-2">
+          <BaglantiButon href="/musteriler/yukle" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Excel&apos;den yükle</BaglantiButon>
+          <BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>
+        </div>
+      )} />
       {bakiyeGorur && (
         <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Kart><p className="text-xs text-zinc-500">Müşterilerin borcu, alacağımız ({borclular.length} cari)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-600">{tl(alacagimiz)}</p></Kart>

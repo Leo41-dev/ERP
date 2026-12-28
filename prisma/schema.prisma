@@ -369,6 +369,8 @@ model Cari {
   kvkkOnay         Boolean            @default(false)
   not              String?
   olusturma        DateTime           @default(now())
+  yuklemeId        Int? // Excel'den toplu yüklendiyse
+  yukleme          TopluYukleme?      @relation(fields: [yuklemeId], references: [id])
   satislar         Satis[]
   teklifler        Teklif[]
   tahsilatlar      Tahsilat[]
@@ -388,6 +390,7 @@ model Cari {
   @@index([vkn])
   @@index([telefon])
   @@index([unvan])
+  @@index([yuklemeId])
 }
 
 model CariHareket {
@@ -457,6 +460,8 @@ model Urun {
   garantiAy       Int?
   mensei          String?
   olusturma       DateTime          @default(now())
+  yuklemeId       Int? // Excel'den toplu yüklendiyse
+  yukleme         TopluYukleme?     @relation(fields: [yuklemeId], references: [id])
   ozellikler      UrunOzellik[]
   uyumlar         UrunUyum[]
   resimler        UrunResim[]
@@ -471,6 +476,7 @@ model Urun {
 
   @@index([barkod])
   @@index([ad])
+  @@index([yuklemeId])
 }
 
 /// Karta serbestçe eklenen özellikler: "Beden: L", "Viskozite: 10W-40"
@@ -548,6 +554,8 @@ model StokHareketi {
   malKabul       MalKabul?      @relation(fields: [malKabulId], references: [id])
   alisIadeId     Int?
   alisIade       AlisIade?      @relation(fields: [alisIadeId], references: [id])
+  yuklemeId      Int? // toplu yüklemenin açılış stoğu; yükleme geri alınınca kartla birlikte silinir
+  yukleme        TopluYukleme?  @relation(fields: [yuklemeId], references: [id])
   aciklama       String?
   kaydeden       String?
 
@@ -555,6 +563,7 @@ model StokHareketi {
   @@index([satisId])
   @@index([servisId])
   @@index([malKabulId])
+  @@index([yuklemeId])
 }
 
 /// Tedarikçiden mal girişi (alış faturası ya da irsaliye). Elle ya da e-fatura XML'inden.
@@ -1523,4 +1532,27 @@ model EBelge {
   @@index([alisIadeId])
   @@index([durum])
   @@index([gonderim])
+}
+
+enum YuklemeTur {
+  URUN
+  CARI
+}
+
+/// Excel'den toplu yükleme; açtığı kayıtlar yuklemeId ile bağlıdır, hiçbiri kullanılmadıysa hepsi birden geri alınır
+model TopluYukleme {
+  id           Int            @id @default(autoincrement())
+  tur          YuklemeTur
+  dosyaAdi     String
+  adet         Int // açılan kayıt sayısı
+  zaman        DateTime       @default(now())
+  kaydedenId   Int
+  kaydeden     String
+  yeniGruplar  Int[] // yüklemenin açtığı tanımlar; geri alınınca kullanılmıyorsa silinir
+  yeniMarkalar Int[]
+  geriAlma     DateTime?
+  geriAlan     String?
+  urunler      Urun[]
+  cariler      Cari[]
+  hareketler   StokHareketi[]
 }
