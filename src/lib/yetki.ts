@@ -62,6 +62,7 @@ export const YETKI_GRUPLARI = [
       "arac.konum": { ad: "Araç konumunu değiştirme", gerek: ["arac.gor"] },
       "stok.gor": { ad: "Stok ve satış fiyat listesini görme" },
       "stok.kart": { ad: "Ürün kartı ekleme, düzenleme, stok düzeltme", gerek: ["stok.gor"] },
+      "stok.siparis": { ad: "Tedarikçiye sipariş verme", aciklama: "Satın alma siparişi hazırlama, düzenleme, yazdırma, kapatma; fiyatları yalnız alış fiyatını görebilen görür", gerek: ["stok.gor"] },
       "stok.kabul": { ad: "Mal kabul açma ve sayma", aciklama: "Gelen malı sayar; stok değişmez, tutar görünmez", gerek: ["stok.gor"] },
       "stok.kabulTamamla": { ad: "Mal kabulü stoğa işleme", gerek: ["stok.gor", "stok.kabul"] },
       "stok.kabulIptal": { ad: "Stoğa işlenmiş mal kabulü iptal etme", gerek: ["stok.gor", "stok.kabul"] },

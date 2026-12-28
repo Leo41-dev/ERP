@@ -87,6 +87,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Tedarikçiye sipariş verme", yetki: ["stok.siparis"],
+    adimlar: [
+      <><b>Stok → Satın alma siparişi → Yeni sipariş</b>; tedarikçiyi ve ürünleri yazıp <b>Siparişi kaydet</b>&apos;e basın. Azalan ürünler için <b>Sipariş önerisi</b>&apos;nden başlayabilirsiniz.</>,
+      <>Siparişi <b>Yazdır / PDF</b>, <b>Excel</b> ya da <b>WhatsApp ile gönder</b> ile tedarikçiye iletin.</>,
+      <>Mal gelince siparişi açıp <b>Mal geldi, kabule başla</b>&apos;ya basın. Eksik gelen, siparişte bekler; hiç gelmeyecekse <b>Kalanı kapat</b>.</>,
+    ],
+  },
+  {
     ad: "Gelen malı stoğa alma", yetki: ["stok.kabul"],
     adimlar: [
       <><b>Stok → Mal kabul → Yeni mal kabul</b>; tedarikçiyi seçip <b>Kabulü aç ve saymaya başla</b>&apos;ya basın.</>,

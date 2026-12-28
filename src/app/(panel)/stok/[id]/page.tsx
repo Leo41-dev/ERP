@@ -9,6 +9,7 @@ import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { kritikDurum, fiyattanKarOrani } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
+import { yoldakiler } from "@/lib/siparis";
 import { stokDuzelt } from "../eylem";
 import { modelAdi } from "@/lib/stokTanim";
 import { ResimGalerisi } from "./ResimGalerisi";
@@ -27,7 +28,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const maliyet = maliyetGorur(k);
   const yonetebilir = yetkiVar(k, "stok.kart");
   const sinir = p.tum ? undefined : 50;
-  const [hareketler, adet, satis90] = await Promise.all([
+  const [hareketler, adet, satis90, yolda] = await Promise.all([
     db.stokHareketi.findMany({
       where: { urunId: id },
       orderBy: { id: "desc" },
@@ -36,6 +37,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
     }),
     db.stokHareketi.count({ where: { urunId: id } }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
+    yoldakiler(db, id),
   ]);
   const m = Number(u.miktar);
   const d = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
@@ -58,11 +60,11 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       <SayfaBaslik
         baslik={u.ad}
         aciklama={<><span className="font-mono">{u.kod}</span>{u.tur === "HIZMET" && " · hizmet"}{u.grup ? ` · ${u.grup.ad}` : ""}{u.marka ? ` · ${u.marka.ad}` : ""}{!u.aktif && " · pasif"}</>}
-        sag={<div className="flex gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}</div>}
+        sag={<div className="flex flex-wrap gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}{u.tur !== "HIZMET" && yetkiVar(k, "stok.siparis") && <BaglantiButon href={`/stok/siparis/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sipariş ver</BaglantiButon>}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}</div>}
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Ürün kartı kaydedildi.</p>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Bilgi ad="Stoktaki miktar" deger={u.tur === "HIZMET" ? "Stok tutulmaz" : `${miktar(m)} ${u.birim}`} ek={d && <Etiket renk={d[0]}>{d[1]}</Etiket>} />
+        <Bilgi ad="Stoktaki miktar" deger={u.tur === "HIZMET" ? "Stok tutulmaz" : `${miktar(m)} ${u.birim}`} ek={d && <><Etiket renk={d[0]}>{d[1]}</Etiket>{yolda.get(id) ? <span className="ml-2 text-xs text-zinc-500">yolda {miktar(yolda.get(id))} {u.birim}</span> : null}</>} />
         <Bilgi
           ad="Satış fiyatı (vergiler dahil)"
           deger={tl(u.satisFiyati)}
