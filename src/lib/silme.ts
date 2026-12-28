@@ -111,6 +111,7 @@ export type SilinebilirTur = keyof typeof SILINEBILIR;
 
 const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   StokHareketi: "stok hareketi",
+  ServisKaydi: "servis kaydı",
   StokGiris: "stok girişi",
   StokGirisKalemi: "stok giriş satırı",
   SayimSatiri: "sayım satırı",
@@ -131,7 +132,6 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   SurecAdimi: "işaretlenmiş adım",
   AkisAdimi: "akış adımı",
   IzinKaydi: "izin kaydı",
-  ServisKaydi: "servis kaydı",
   ServisRandevu: "servis randevusu",
   Urun: "ürün",
   UrunVergi: "ürün kartı",
@@ -183,10 +183,11 @@ export async function kullanimlar(model: Prisma.ModelName, id: number, sahipli: 
 /**
  * Birden çok kaydın kullanıldığı yerler: kayıt no → "2 satış kalemi, 1 teklif kalemi". `haric`, o modelde kullanım
  * sayılmayacak kayıtların dışında kalanları seçen koşuldur (ör. toplu yüklemenin kendi açılış hareketi).
+ * `sahipli` kayıtlar tek kayıt silmedeki gibi kullanım sayılmaz, silmeden önce çağıran siler.
  */
-export async function topluKullanimlar(tx: Prisma.TransactionClient, model: Prisma.ModelName, idler: number[], haric: Partial<Record<Prisma.ModelName, object>> = {}) {
+export async function topluKullanimlar(tx: Prisma.TransactionClient, model: Prisma.ModelName, idler: number[], haric: Partial<Record<Prisma.ModelName, object>> = {}, sahipli: Prisma.ModelName[] = []) {
   const say = new Map<number, Map<string, number>>();
-  for (const b of baglantilar(model)) {
+  for (const b of baglantilar(model, sahipli).filter((x) => !x.sahipli)) {
     const l = (await delege(tx, b.model).findMany({ where: { [b.alan]: { in: idler }, ...haric[b.model] }, select: { [b.alan]: true } })) as Record<string, number>[];
     for (const x of l) {
       const m = say.get(x[b.alan]) ?? new Map<string, number>();
