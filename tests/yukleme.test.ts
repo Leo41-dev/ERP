@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import { CARI_ALANLARI, URUN_ALANLARI, alanlari, eslemeOner, eslemeTemizle, hucreKod, listeBul, yaziSayi } from "../src/lib/yukleme/alanlar";
+import { ARAC_ALANLARI, CARI_ALANLARI, URUN_ALANLARI, alanlari, eslemeOner, eslemeTemizle, hucreKod, listeBul, yaziSayi } from "../src/lib/yukleme/alanlar";
+import { alisGruplari, araclariDenetle, tarihOku, type AracMevcut, type AracSecenek } from "../src/lib/yukleme/arac";
 import { carileriDenetle, vknGecerli, type CariMevcut } from "../src/lib/yukleme/cari";
 import { sablonExcel } from "../src/lib/yukleme/sablon";
 import { yuklenecek } from "../src/lib/yukleme/sonuc";
@@ -153,5 +154,72 @@ describe("müşteri listesi", () => {
   it("kayıtlı, benzer ve dosyada tekrar", async () => {
     const s = await cari(metin("Ünvan;TCKN / VKN;Telefon\nBAŞKA AD;10000000146;\nVeli Taş;;05320000002\nVeli Taş;;05320000009\nYENİ;;05320000001\nALİ KAYA;1234567890;05320000001\nCAN;;\nCAN;;\n"), M);
     expect(s.map((x) => x.durum)).toEqual(["kayitli", "kayitli", "benzer", "benzer", "yeni", "yeni", "hata"]);
+  });
+});
+
+const ARAC_MEVCUT: AracMevcut = {
+  araclar: [{ sase: "LCEVAR00000000001", motorNo: "MTR1", plaka: "41ABC41", durum: "SATILDI" }],
+  modeller: [{ id: 1, marka: "CFMOTO", model: "CFORCE", altModel: "450", otv: 0.25 }, { id: 2, marka: "BRP", model: "MAVERICK", altModel: "X3", otv: null }],
+  markalar: ["CFMOTO", "BRP"], konumlar: [{ id: 7, ad: "Başiskele" }],
+  cariler: [{ id: 5, unvan: "ÖRNEK MOTOR A.Ş.", vkn: "1234567890", tckn: null, rol: "TEDARIKCI" }, { id: 6, unvan: "ALİ VELİ", vkn: null, tckn: null, rol: "MUSTERI" }, { id: 8, unvan: "ALİ VELİ", vkn: null, tckn: null, rol: "MUSTERI" }],
+  kdvOranlari: [0.2, 0.1], otvOranlari: [0, 0.08, 0.25],
+  faturalar: [{ tedarikciId: 5, faturaNo: "F1", yer: "arac" }], bugun: "2026-12-28",
+};
+async function arac(dosya: Uint8Array | string, s: Partial<AracSecenek> = {}, izin = { maliyet: true, cari: true }) {
+  const l = listeBul(await dosyaOku(typeof dosya === "string" ? metin(dosya) : dosya), alanlari("ARAC", izin.maliyet))!;
+  return araclariDenetle(l.satirlar, l.oneri, { kdvOrani: 0.2, alisKdv: "haric", ...s }, ARAC_MEVCUT, izin);
+}
+
+describe("araç listesi", () => {
+  it("şablon tam eşleşir, maliyeti görmeyenin şablonunda alış fiyatı yoktur", async () => {
+    const l = listeBul(await dosyaOku(new Uint8Array(await sablonExcel("ARAC", true))), ARAC_ALANLARI)!;
+    expect(Object.keys(l.oneri)).toHaveLength(ARAC_ALANLARI.length);
+    expect(alanlari("ARAC", false).map((x) => x.a)).toEqual(expect.not.arrayContaining(["alis", "otvTutari", "masraf"]));
+  });
+  it("tarih: Excel tarihi, gün.ay.yıl ve olmayan gün", () => {
+    expect(["2026-11-15", "5.1.2026", "05/01/2026", "31.02.2026", "11-15-2026", "45000"].map((y) => tarihOku({ y }))).toEqual(["2026-11-15", "2026-01-05", "2026-01-05", null, null, null]);
+  });
+  it("model, konum ve tedarikçi kayıtlılarla eşleşir; ÖTV boşsa tipin oranı gelir", async () => {
+    const r = await arac(await excel([["Şasi No", "Marka Model", "Yıl", "Konum", "Geliş Tarihi", "Tedarikçi", "Alış Fiyatı", "ÖTV tutarı", "ÖTV"], ["lce aaa 001", "cfmoto cforce 450", 2026, "BAŞİSKELE", new Date("2026-11-15"), "örnek motor aş", 1000, 250, null], ["LCEAAA002", "BRP X3", 2025, null, "1.12.2026", null, 5, null, 0.08]]));
+    expect(r.satirlar[0]).toMatchObject({ durum: "yeni", hatalar: [], uyarilar: [], veri: { sase: "LCEAAA001", modelId: 1, konumId: 7, tedarikciId: 5, otvOrani: 0.25, kdvOrani: 0.2, alis: 1000, otvTutari: 250, borc: null } });
+    expect(r.satirlar[0].veri.gelisTarihi?.toISOString().slice(0, 10)).toBe("2026-11-15");
+    expect(r.satirlar[1].veri).toMatchObject({ modelId: 2, otvOrani: 0.08 });
+    expect(r.satirlar[1].uyarilar.join()).toContain("ÖTV tutarı yok");
+  });
+  it("yeni model ve tedarikçi dosyada kaç kez geçerse geçsin bir kez açılır; hatalı satır tanım açmaz", async () => {
+    const r = await arac("Şase no;Marka;Model;Alt model;Tedarikçi;Tedarikçi VKN / TCKN\nS00001;Segway;Snarler;at6;Yeni Ltd;\nS00002;SEGWAY;SNARLER;AT6;YENİ LTD;9876543210\nS1;Kymco;MXU;;Hatalı Ltd;\n");
+    expect(r.satirlar.map((x) => x.durum)).toEqual(["yeni", "yeni", "hata"]);
+    expect(r.yeniModeller).toEqual([{ marka: "SEGWAY", model: "SNARLER", altModel: "AT6" }]);
+    expect(r.yeniTedarikciler).toEqual([{ unvan: "YENİ LTD", vkn: "9876543210", tckn: null }]);
+    expect(r.satirlar[0].veri.yeniTedarikci).toBe(r.satirlar[1].veri.yeniTedarikci);
+  });
+  it("borç yalnız yeni alışta yazılır; açılış stoğunda ve konsinyede yazılmaz", async () => {
+    const d = "Şase no;Marka;Model;Alt model;Tedarikçi;Alış fatura no;Fatura tutarı;Kondisyon\nS00001;CFMOTO;CFORCE;450;ÖRNEK MOTOR A.Ş.;F1;540.000,00;\nS00002;CFMOTO;CFORCE;450;ÖRNEK MOTOR A.Ş.;F2;;\nS00003;CFMOTO;CFORCE;450;;;100;\nS00004;CFMOTO;CFORCE;450;ÖRNEK MOTOR A.Ş.;;;konsinye\n";
+    const y = await arac(d, { girisTuru: "YENI" });
+    expect(y.satirlar.map((x) => [x.durum, x.veri.borc])).toEqual([["yeni", 540000], ["hata", null], ["yeni", null], ["yeni", null]]);
+    expect(y.satirlar[0].uyarilar.join()).toContain("ona eklenecek");
+    expect((await arac(d, { girisTuru: "ACILIS" })).satirlar.map((x) => [x.durum, x.veri.borc])).toEqual([["yeni", null], ["yeni", null], ["yeni", null], ["yeni", null]]);
+  });
+  it("kayıtlı şase atlanır, aynı plaka ya da motor sorulur, dosyada tekrar hatadır", async () => {
+    const r = await arac("Şase no;Marka;Model;Plaka;Motor no\nLCEVAR00000000001;;;;\nS00001;;;41 abc 41;\nS00002;;;;mtr1\nS00003;;;;\nS00003;;;;\n");
+    expect(r.satirlar.map((x) => x.durum)).toEqual(["kayitli", "benzer", "benzer", "yeni", "hata"]);
+    expect(r.satirlar[0].eslesen).toContain("Satıldı");
+    expect(r.satirlar[1].veri).toMatchObject({ plaka: "41ABC41", tescilDurum: "TESCILLI" });
+  });
+  it("hatalı satırlar: konum, oran, tarih, kondisyon, model, plaka, belirsiz tedarikçi, bozuk sayı, KDV dahil alış", async () => {
+    const r = await arac("Şase no;Marka;Model;Konum;ÖTV oranı;Geliş tarihi;Kondisyon;Tescil durumu;Tedarikçi;Alış fiyatı\nS00001;;;Ay;;;;;;\nS00002;;;;37;;;;;\nS00003;;;;;01.01.2027;;;;\nS00004;;;;;;az;;;\nS00005;Marka;;;;;;;;\nS00006;;;;;;;Tescilli;;\nS00007;;;;;;;;Ali Veli;\nS00008;;;;;;;;;bin\n");
+    expect(r.satirlar.map((x) => [x.durum, x.hatalar.length])).toEqual(Array(8).fill(["hata", 1]));
+    expect((await arac("Şase no;Alış fiyatı\nS00001;120\n", { alisKdv: "dahil" })).satirlar[0].hatalar[0]).toContain("KDV hariç");
+  });
+  it("yetki: maliyeti görmeyenin alış fiyatı okunmaz, müşteri ekleyemeyen yeni tedarikçi açamaz", async () => {
+    const r = await arac("Şase no;Alış fiyatı;Tedarikçi\nS00001;777;\nS00002;;Yeni Ltd\n", {}, { maliyet: false, cari: false });
+    expect(JSON.stringify(r.satirlar)).not.toContain("777");
+    expect(r.satirlar.map((x) => x.durum)).toEqual(["yeni", "hata"]);
+  });
+  it("aynı faturadaki araçlar tek alış olur, numarasızlar ayrı kalır", () => {
+    const t = (g: number) => new Date(Date.UTC(2026, 10, g));
+    const g = alisGruplari([{ tedarikciId: 9, faturaNo: "A", tarih: t(5) }, { tedarikciId: 9, faturaNo: "A", tarih: t(3) }, { tedarikciId: 9, faturaNo: null, tarih: t(1) }, { tedarikciId: 9, faturaNo: null, tarih: t(1) }, { tedarikciId: 2, faturaNo: "A", tarih: t(1) }]);
+    expect(g.map((x) => [x.tedarikciId, x.faturaNo, x.satirlar.length])).toEqual([[2, "A", 1], [9, "A", 2], [9, null, 1], [9, null, 1]]);
+    expect(g[1].tarih).toEqual(t(3));
   });
 });

@@ -4,9 +4,10 @@ import { useActionState, useRef, useState, useTransition } from "react";
 import { FormAlt, usePencere } from "@/components/Pencere";
 import { Alan, Buton, Etiket, HataKutusu, Hucre, Kart, Secim, Tablo } from "@/components/ui";
 import { yuzde } from "@/lib/bicim";
-import type { Alan as YuklemeAlani, Esleme, YuklemeTuru } from "@/lib/yukleme/alanlar";
+import { YUKLEME_AD, type Alan as YuklemeAlani, type Esleme, type YuklemeTuru } from "@/lib/yukleme/alanlar";
 import type { Durum } from "@/lib/yukleme/sonuc";
-import type { UrunSecenek } from "@/lib/yukleme/urun";
+import type { YuklemeSecenek } from "@/lib/yukleme/kaydet";
+import { GirisTuru } from "../araclar/GirisTuru";
 import { listeOnizle, listeYukle, yuklemeGeriAl, type GeriAlDurum, type Onizleme } from "./eylem";
 
 type Gecmis = { id: number; dosyaAdi: string; adet: number; zaman: string; kaydeden: string; geriAlma: string | null; geriAlinabilir: boolean };
@@ -31,10 +32,9 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
   const [okunuyor, oku] = useTransition();
   const [yukleniyor, yukle] = useTransition();
   const girdi = useRef<HTMLInputElement>(null);
-  const kayitAdi = tur === "URUN" ? "ürün" : "müşteri";
-  const yol = tur === "URUN" ? "/stok" : "/musteriler";
+  const { ad: kayitAdi, yol } = YUKLEME_AD[tur];
 
-  const paket = (f: File, istek?: { sayfa?: number; esleme?: Esleme; secenek?: Partial<UrunSecenek> }) => {
+  const paket = (f: File, istek?: { sayfa?: number; esleme?: Esleme; secenek?: Partial<YuklemeSecenek> }) => {
     const fd = new FormData();
     fd.set("tur", tur);
     fd.set("dosya", f);
@@ -58,7 +58,7 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
         setHata("Dosya okunamadı. Dosya Excel'de değiştiyse yeniden seçin.");
       }
     });
-  const degistir = (y: { sayfa?: number; esleme?: Esleme; secenek?: Partial<UrunSecenek> }) => {
+  const degistir = (y: { sayfa?: number; esleme?: Esleme; secenek?: Partial<YuklemeSecenek> }) => {
     if (!dosya || !o) return;
     onizle(dosya, y.sayfa !== undefined ? { sayfa: y.sayfa } : { sayfa: o.sayfa, esleme: y.esleme ?? o.esleme, secenek: { ...o.secenek, ...y.secenek } });
   };
@@ -103,7 +103,7 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
         {!o && (
           <p className="mt-3 text-sm text-zinc-500">
             Şablonu doldurabilir ya da başka programdan aldığınız listeyi olduğu gibi seçebilirsiniz. Önce ne yükleneceğini görürsünüz, siz onaylamadan hiçbir şey yazılmaz.
-            {tur === "URUN" ? " Eldeki miktar açılış stoğu olur, tedarikçiye borç yazmaz." : " Borç ve alacak yüklenmez."}
+            {{ URUN: " Eldeki miktar açılış stoğu olur, tedarikçiye borç yazmaz.", CARI: " Borç ve alacak yüklenmez.", ARAC: " Tedarikçiye borç yazılıp yazılmayacağını dosyayı seçtikten sonra siz belirlersiniz." }[tur]}
           </p>
         )}
       </Kart>
@@ -135,13 +135,19 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
               ))}
             </div>
           </details>
+          {tur === "ARAC" && !o.eksik.length && (
+            <Kart>
+              <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+                <GirisTuru deger={o.secenek.girisTuru ?? ""} degistir={(x) => { if (!mesgul) degistir({ secenek: { girisTuru: x as "YENI" | "ACILIS" } }); }} hata={o.secenek.girisTuru ? undefined : "Yüklemeden önce seçin. Program ilk kurulurken eldeki araçlar açılış stoğudur."} />
+                <Kdv etiket={"kdv" in o.esleme ? "KDV'si boş olanlar" : "Bütün araçların KDV'si"} deger={o.secenek.kdvOrani} oranlar={kdvOranlari} kapali={mesgul} sec={(kdvOrani) => degistir({ secenek: { kdvOrani } })} />
+              </div>
+            </Kart>
+          )}
           {tur === "URUN" && !o.eksik.length && (
             <div className="flex flex-wrap gap-3">
               {"satis" in o.esleme && <Yon etiket="Dosyadaki satış fiyatları" deger={o.secenek.satisKdv} kapali={mesgul} sec={(satisKdv) => degistir({ secenek: { satisKdv } })} />}
               {"alis" in o.esleme && <Yon etiket="Dosyadaki alış fiyatları" deger={o.secenek.alisKdv} kapali={mesgul} sec={(alisKdv) => degistir({ secenek: { alisKdv } })} />}
-              <Alan etiket={"kdv" in o.esleme ? "KDV'si boş olanlar" : "Bütün ürünlerin KDV'si"} className="w-48">
-                <Secim value={String(o.secenek.kdvOrani)} disabled={mesgul} onChange={(e) => degistir({ secenek: { kdvOrani: Number(e.target.value) } })}>{kdvOranlari.map((x) => <option key={x} value={x}>{yuzde(Number(x))}</option>)}</Secim>
-              </Alan>
+              <Kdv etiket={"kdv" in o.esleme ? "KDV'si boş olanlar" : "Bütün ürünlerin KDV'si"} deger={o.secenek.kdvOrani} oranlar={kdvOranlari} kapali={mesgul} sec={(kdvOrani) => degistir({ secenek: { kdvOrani } })} />
             </div>
           )}
 
@@ -156,13 +162,13 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
                 {sekme === "yeni" && (o.adet.yeni ? `Bu satırlar yeni ${kayitAdi} olarak açılacak.${o.uyarili ? ` ${sayi(o.uyarili)} satırda uyarı var, en üstte duruyor.` : ""}` : `Dosyada yüklenecek yeni ${kayitAdi} yok.`)}
                 {sekme === "kayitli" && "Programda zaten var, atlanacak. Kayıtlı bilgiler değişmez."}
                 {sekme === "hata" && "Bu satırlar yüklenmeyecek. Dosyada düzeltip yeniden seçebilirsiniz; o zamana kadar yüklenenler atlanır, yalnız eksikler eklenir."}
-                {sekme === "benzer" && `Aynı ${tur === "URUN" ? "adla ya da üretici koduyla" : "adla ya da telefonla"} kayıt var ama aynısı olduğu kesin değil. İşaretlemezseniz atlanır.`}
+                {sekme === "benzer" && `Aynı ${{ URUN: "adla ya da üretici koduyla", CARI: "adla ya da telefonla", ARAC: "plakayla ya da motor numarasıyla" }[tur]} kayıt var ama aynısı olduğu kesin değil. İşaretlemezseniz atlanır.`}
               </p>
               {sekme === "benzer" && (
                 <label className="mb-3 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={benzer} onChange={(e) => setBenzer(e.target.checked)} /> Bunları da ayrı {kayitAdi} olarak yükle</label>
               )}
-              {sekme === "yeni" && [["grup", o.yeniGruplar], ["marka", o.yeniMarkalar]].map(([ad, l]) => l.length > 0 && (
-                <p key={String(ad)} className="mb-2 text-sm text-zinc-600">Açılacak yeni {ad}: {(l as string[]).slice(0, 15).join(", ")}{l.length > 15 ? ` ve ${l.length - 15} tane daha` : ""}</p>
+              {sekme === "yeni" && o.acilacak.map(({ ad, liste: l }) => (
+                <p key={ad} className="mb-2 text-sm text-zinc-600">Açılacak yeni {ad}: {l.slice(0, 15).join(", ")}{l.length > 15 ? ` ve ${l.length - 15} tane daha` : ""}</p>
               ))}
               <div className="max-h-[45vh] overflow-y-auto">
                 <Tablo basliklar={["Satır", ...o.kolonlar.map((x) => x.ad), "Bilgi"]} sagaYasli={o.kolonlar.filter((x) => x.sag).map((x) => x.ad)}>
@@ -179,7 +185,7 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
             </div>
           )}
           <FormAlt>
-            <Buton type="button" disabled={mesgul || !adet || o.eksik.length > 0} onClick={onayla}>{yukleniyor ? "Yükleniyor..." : `${sayi(adet)} ${kayitAdi} yükle`}</Buton>
+            <Buton type="button" disabled={mesgul || !adet || o.eksik.length > 0 || (tur === "ARAC" && !o.secenek.girisTuru)} onClick={onayla}>{yukleniyor ? "Yükleniyor..." : `${sayi(adet)} ${kayitAdi} yükle`}</Buton>
           </FormAlt>
         </>
       )}
@@ -190,6 +196,14 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
         </Kart>
       )}
     </div>
+  );
+}
+
+function Kdv({ etiket, deger, oranlar, kapali, sec }: { etiket: string; deger: number; oranlar: string[]; kapali: boolean; sec: (o: number) => void }) {
+  return (
+    <Alan etiket={etiket} className="w-48">
+      <Secim value={String(deger)} disabled={kapali} onChange={(e) => sec(Number(e.target.value))}>{oranlar.map((x) => <option key={x} value={x}>{yuzde(Number(x))}</option>)}</Secim>
+    </Alan>
   );
 }
 
@@ -213,7 +227,7 @@ function GecmisSatiri({ y, kayitAdi }: { y: Gecmis; kayitAdi: string }) {
         <span className="text-zinc-500">{sayi(y.adet)} {kayitAdi} · {y.zaman} · {y.kaydeden}</span>
         <span className="ml-auto">
           {y.geriAlma ? <Etiket>Geri alındı {y.geriAlma}</Etiket> : y.geriAlinabilir && (
-            <form action={gonder} onSubmit={(e) => { if (!confirm(`"${y.dosyaAdi}" ile yüklenen ${kayitAdi} kayıtlarının hepsi silinsin mi? Sonradan bu kartlarda yaptığınız değişiklikler de silinir.`)) e.preventDefault(); }}>
+            <form action={gonder} onSubmit={(e) => { if (!confirm(`"${y.dosyaAdi}" ile yüklenen ${kayitAdi} kayıtlarının hepsi silinsin mi? Sonradan bu kartlarda yaptığınız değişiklikler de silinir.${kayitAdi === "araç" ? " Tedarikçiye yazılan borç ters kayıtla geri alınır." : ""}`)) e.preventDefault(); }}>
               <button disabled={bekliyor} className="text-sm font-medium text-red-700 hover:underline disabled:opacity-50">{bekliyor ? "Geri alınıyor..." : "Geri al"}</button>
             </form>
           )}
