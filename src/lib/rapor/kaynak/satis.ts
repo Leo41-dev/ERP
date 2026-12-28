@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { KONDISYON_AD, TESCIL_AD, URUN_TUR_AD, satisDurumAd, teklifDurum, yuzde } from "../../bicim";
+import { KONDISYON_AD, TESCIL_AD, satisDurumAd, teklifDurum, yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { para } from "../../normalize";
@@ -136,7 +136,7 @@ const kalemRaporu: Rapor = {
     { a: "satisTuru", ad: "Satış türü", tur: "metin", suz: true, grup: true },
     { a: "kod", ad: "Ürün kodu", tur: "metin", gizli: true },
     { a: "urun", ad: "Ürün / araç", tur: "metin", grup: true },
-    { a: "urunTuru", ad: "Ürün türü", tur: "metin", suz: true, grup: true },
+    { a: "cins", ad: "Cins", tur: "metin", suz: true, grup: true },
     { a: "grup", ad: "Ürün grubu", tur: "metin", suz: true, grup: true },
     { a: "marka", ad: "Marka", tur: "metin", suz: true, grup: true },
     { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
@@ -156,7 +156,7 @@ const kalemRaporu: Rapor = {
   ],
   hazir: [
     { ad: "Kalem listesi", sorgu: "" },
-    { ad: "En çok satılan ürünler", sorgu: "donem=365&s_urunTuru=Yedek parça&s_urunTuru=Aksesuar&s_urunTuru=Diğer&g1=urun&gor=ozet" },
+    { ad: "En çok satılan ürünler", sorgu: "donem=365&s_cins=Ürün&g1=urun&gor=ozet" },
     { ad: "Ürün grubuna göre", sorgu: "donem=365&g1=grup&gor=ozet" },
     { ad: "Markaya göre", sorgu: "donem=365&g1=marka&gor=ozet" },
     { ad: "Müşteri ne aldı", sorgu: "donem=365&g1=musteri&g2=urun&gor=ozet" },
@@ -168,7 +168,7 @@ const kalemRaporu: Rapor = {
         belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, satisTuru: SATIS_TUR_AD[s.tur], musteri: s.cari.unvan, satici: s.satici?.adSoyad ?? null,
         kod: k.urun?.kod ?? k.arac?.sase ?? null,
         urun: k.arac ? modelYaz(k.arac.model) : k.urun?.ad ?? k.aciklama,
-        urunTuru: k.arac ? "Araç" : k.urun ? URUN_TUR_AD[k.urun.tur] : "Serbest satır",
+        cins: k.arac ? "Araç" : k.urun ? (k.urun.tur === "HIZMET" ? "Hizmet" : "Ürün") : "Serbest satır",
         grup: k.arac ? "Araç" : k.urun?.grup?.ad ?? null, marka: k.arac?.model?.marka.ad ?? k.urun?.marka?.ad ?? null,
         miktar: s0(k.miktar), birim: k.arac ? "Adet" : k.urun?.birim ?? null, iadeMiktar: iade.miktar, birimFiyat: s0(k.birimFiyat), kdvOrani: yuzde(k.kdvOrani),
         otv: v.otv, kdv: v.kdv, tutar, iade: para(iade.tutar), net, matrahNet, ...karAlanlari([x]),

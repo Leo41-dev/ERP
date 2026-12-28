@@ -1,5 +1,5 @@
 import "server-only";
-import type { EtiketSablonu } from "@prisma/client";
+import type { EtiketSablonu, Prisma } from "@prisma/client";
 import { IC_BARKOD_ONEKLERI, icBarkod } from "./barkod";
 import { db } from "./db";
 import type { EtiketUrun, Sablon } from "./etiketHesap";
@@ -29,6 +29,21 @@ export async function barkodOneki() {
   return IC_BARKOD_ONEKLERI.includes(d) ? d : IC_BARKOD_ONEKLERI[0];
 }
 
+/** Sıra numarasının barkodu; elle aynı barkod yazılmışsa bir üst öbeğe geçilir */
+async function bosBarkod(tx: Prisma.TransactionClient, onek: string, no: number) {
+  while (await tx.urun.findFirst({ where: { barkod: icBarkod(onek, no) }, select: { id: true } })) no += 1_000_000_000;
+  return icBarkod(onek, no);
+}
+
+/**
+ * Ürün formu için barkod; karta yazmaz, form kaydedilince geçerli olur. Sıra kartın kayıt numarasıdır. Kaydedilmemiş
+ * üründe sayaçtan bir numara ayrılır: o numara başka karta verilmeyeceği için barkodu da başka ürüne düşmez.
+ */
+export async function formBarkodu(id: number | null): Promise<string> {
+  const no = id ?? Number((await db.$queryRaw<{ no: bigint }[]>`SELECT nextval(pg_get_serial_sequence('"Urun"', 'id')) AS no`)[0].no);
+  return bosBarkod(db, await barkodOneki(), no);
+}
+
 /** Barkodu olmayan ürünlere iş yeri içi EAN-13 verir; barkodu olana dokunmaz. Verilen adet döner. */
 export async function barkodVer(idler: number[], kullanici: string): Promise<number> {
   const onek = await barkodOneki();
@@ -36,10 +51,7 @@ export async function barkodVer(idler: number[], kullanici: string): Promise<num
     const urunler = await tx.urun.findMany({ where: { id: { in: idler }, tur: { not: "ARAC" }, OR: [{ barkod: null }, { barkod: "" }] }, select: { id: true } });
     let adet = 0;
     for (const u of urunler) {
-      // sıra ürünün kayıt numarasıdır; elle aynı barkod yazılmışsa bir üst öbeğe geçilir
-      let no = u.id;
-      while (await tx.urun.findFirst({ where: { barkod: icBarkod(onek, no) }, select: { id: true } })) no += 1_000_000_000;
-      const barkod = icBarkod(onek, no);
+      const barkod = await bosBarkod(tx, onek, u.id); // sıra ürünün kayıt numarasıdır
       const { count } = await tx.urun.updateMany({ where: { id: u.id, OR: [{ barkod: null }, { barkod: "" }] }, data: { barkod } });
       if (!count) continue;
       adet++;

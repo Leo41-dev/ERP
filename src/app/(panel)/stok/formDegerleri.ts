@@ -13,7 +13,7 @@ export const URUN_FORM_ALANLARI = {
 /** Kayıtlı ürünü form alanlarına çevirir (düzenleme ve karttan kopyalama). Maliyeti göremeyene alış fiyatı ve kâr oranı gönderilmez. */
 export function urunFormDegerleri(u: Prisma.UrunGetPayload<{ include: typeof URUN_FORM_ALANLARI }>, maliyet: boolean) {
   const v: UrunVarsayilan = {
-    ad: u.ad, tur: u.tur, kod: u.kod, barkod: u.barkod ?? undefined, grupId: u.grupId ? String(u.grupId) : undefined, markaId: u.markaId ? String(u.markaId) : undefined, birim: u.birim, raf: u.raf ?? undefined,
+    ad: u.ad, hizmet: u.tur === "HIZMET", kod: u.kod, barkod: u.barkod ?? undefined, grupId: u.grupId ? String(u.grupId) : undefined, markaId: u.markaId ? String(u.markaId) : undefined, birim: u.birim, raf: u.raf ?? undefined,
     kritikStok: yaz(u.kritikStok), satisFiyati: yaz(u.satisFiyati), kdvOrani: String(Number(u.kdvOrani)), otvOrani: String(Number(u.otvOrani)), fiyatTipi: u.fiyatTipi,
     karOrani: !maliyet || u.karOrani === null ? undefined : yaz(Math.round(Number(u.karOrani) * 10000) / 100), alisFiyati: maliyet ? yaz(u.alisFiyati) : undefined, not: u.not ?? undefined, aktif: u.aktif,
     aciklama: u.aciklama ?? undefined, ureticiKodu: u.ureticiKodu ?? undefined, esdegerKodlar: u.esdegerKodlar ?? undefined, tedarikciId: u.tedarikciId ? String(u.tedarikciId) : undefined, tedarikciKodu: u.tedarikciKodu ?? undefined,

@@ -7,7 +7,7 @@ import { URUN_VERGILERI, ekVergi } from "./urunVergi";
 type Tx = Prisma.TransactionClient;
 const dec = (n: number) => new Prisma.Decimal(n);
 
-export type YeniKart = Pick<GirisSatiri, "yeniAd" | "yeniTur" | "birim" | "barkod"> & { kdvOrani: number; birimFiyat: number | null };
+export type YeniKart = Pick<GirisSatiri, "yeniAd" | "birim" | "barkod"> & { kdvOrani: number; birimFiyat: number | null };
 
 /** Listede olmayan ürüne kart açar; aynı adda kart varsa onu kullanır. Barkod başka üründe kayıtlıysa yazılmaz. */
 export async function kartAc(tx: Tx, x: YeniKart): Promise<number> {
@@ -16,7 +16,7 @@ export async function kartAc(tx: Tx, x: YeniKart): Promise<number> {
   const barkod = x.barkod && !(await tx.urun.findFirst({ where: { barkod: x.barkod }, select: { id: true } })) ? x.barkod : null;
   const u = await tx.urun.create({
     data: {
-      kod: await yeniUrunKodu(tx, x.yeniTur), ad: x.yeniAd, tur: x.yeniTur, birim: x.birim, barkod,
+      kod: await yeniUrunKodu(tx), ad: x.yeniAd, tur: "DIGER", birim: x.birim, barkod,
       kdvOrani: dec(x.kdvOrani), alisFiyati: x.birimFiyat === null ? null : dec(x.birimFiyat), kdvDahil: true,
     },
   });

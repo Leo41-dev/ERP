@@ -1,12 +1,11 @@
-import type { UrunTur } from "@prisma/client";
 import { metin, oran, sayi } from "../normalize";
 import { kodAramaMetni, kodDuzelt, kodListesi } from "../urunDetay";
 import type { Hatalar } from "./cari";
 
 export type UrunVeri = {
-  kod: string; // boşsa kaydederken türüne göre üretilir
+  kod: string; // boşsa kaydederken üretilir
   ad: string;
-  tur: Exclude<UrunTur, "ARAC">;
+  hizmet: boolean; // stok tutulmaz
   grupId: number | null;
   markaId: number | null;
   birim: string;
@@ -31,8 +30,6 @@ export type UrunVeri = {
   mensei: string | null;
 };
 
-export const URUN_TURLERI = ["YEDEK_PARCA", "AKSESUAR", "HIZMET", "DIGER"] as const;
-export const KOD_ONEK: Record<string, string> = { YEDEK_PARCA: "YP", AKSESUAR: "AK", HIZMET: "HZ", DIGER: "DG" };
 export const BIRIMLER = ["Adet", "Takım", "Çift", "Litre", "Kg", "Metre", "Paket", "Saat"];
 
 export const ACIKLAMA_SINIR = 5000;
@@ -43,8 +40,6 @@ export function urunDogrula(f: FormData): { veri: UrunVeri; hatalar: Hatalar } {
   const kod = metin(s("kod")).replace(/\s+/g, "");
   const ad = metin(s("ad"));
   if (!ad) h.ad = "Ürün adı boş olamaz.";
-  const tur = s("tur") as UrunVeri["tur"];
-  if (!URUN_TURLERI.includes(tur)) h.tur = "Tür seçilmeli.";
   const kdvOrani = oran(s("kdvOrani") || "0.2");
   if (kdvOrani === null) h.kdvOrani = "KDV oranı geçersiz.";
   const para = (k: string) => {
@@ -81,7 +76,7 @@ export function urunDogrula(f: FormData): { veri: UrunVeri; hatalar: Hatalar } {
     veri: {
       kod,
       ad,
-      tur,
+      hizmet: f.get("hizmet") !== null,
       grupId: Number(s("grupId")) || null,
       markaId: Number(s("markaId")) || null,
       birim: s("birim") || "Adet",
@@ -122,7 +117,7 @@ export function urunDetayDogrula(f: FormData): { detay: UrunDetayVeri; hatalar: 
 
   let acilis: UrunDetayVeri["acilis"] = null;
   const ham = String(f.get("acilisMiktar") ?? "").trim();
-  if (f.get("yeni") === "1" && ham && f.get("tur") !== "HIZMET") {
+  if (f.get("yeni") === "1" && ham && f.get("hizmet") === null) {
     const miktar = sayi(ham);
     const maliyetHam = String(f.get("acilisMaliyet") ?? "").trim() || String(f.get("alisFiyati") ?? "").trim();
     const maliyet = sayi(maliyetHam);

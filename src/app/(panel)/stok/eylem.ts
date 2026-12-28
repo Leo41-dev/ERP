@@ -1,5 +1,5 @@
 "use server";
-import { Prisma } from "@prisma/client";
+import { Prisma, type UrunTur } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
@@ -7,6 +7,7 @@ import { urunDetayDogrula, urunDogrula } from "@/lib/dogrulama/urun";
 import { metin, sayi } from "@/lib/normalize";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
+import { barkodVer, formBarkodu } from "@/lib/etiket";
 import { stokHareketYaz, yeniUrunKodu } from "@/lib/stok";
 import { marjliFiyat } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi, formVergileri } from "@/lib/urunVergi";
@@ -57,7 +58,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   const resim = await resimleriOku(form);
   if ("hata" in resim) hatalar.resimler = resim.hata;
   if ("hata" in resim || Object.keys(hatalar).length) return { hatalar };
-  const kod = veri.kod || (await yeniUrunKodu(db, veri.tur));
+  const kod = veri.kod || (await yeniUrunKodu(db, veri.hizmet));
   if (await db.urun.findFirst({ where: { kod, ...(id ? { NOT: { id } } : {}) }, select: { id: true } })) return { hatalar: { kod: "Bu kodla kayıtlı ürün var." } };
   if (veri.barkod) {
     const b = await db.urun.findFirst({ where: { barkod: veri.barkod, ...(id ? { NOT: { id } } : {}) }, select: { kod: true } });
@@ -81,7 +82,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   const eski = id ? await db.urun.findUnique({ where: { id }, select: { tur: true, miktar: true, alisFiyati: true, ortMaliyet: true, fiyatTipi: true, karOrani: true, ...URUN_VERGILERI } }) : null;
   if (id) {
     if (!eski) return { genel: "Ürün bulunamadı." };
-    if (veri.tur === "HIZMET" && eski.tur !== "HIZMET" && Number(eski.miktar) !== 0) return { hatalar: { tur: "Stokta miktarı olan ürün hizmete çevrilemez." } };
+    if (veri.hizmet && eski.tur !== "HIZMET" && Number(eski.miktar) !== 0) return { hatalar: { hizmet: "Stokta miktarı olan ürün hizmete çevrilemez." } };
   }
   const secilen = await formVergileri(db, form);
   if (secilen && "hata" in secilen) return { hatalar: { vergiler: secilen.hata } };
@@ -96,10 +97,13 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
     if (!baz) return { hatalar: { karOrani: "Kâr oranıyla fiyat için alış fiyatı yazılmalı." } };
     satisFiyati = marjliFiyat(baz, kar, veri.kdvOrani, veri.otvOrani, ekler);
   }
-  const { fiyatTipi, ...kalan } = veri;
+  const { fiyatTipi, hizmet, ...kalan } = veri;
+  // Tür artık sorulmaz, ürünler grupla ayrılır; sütun yalnız hizmeti ayırır. Eski kartın türü korunur.
+  const tur: UrunTur = hizmet ? "HIZMET" : eski && eski.tur !== "HIZMET" ? eski.tur : "DIGER";
   const data = {
     ...kalan,
     kod,
+    tur,
     kdvOrani: new Prisma.Decimal(veri.kdvOrani),
     otvOrani: new Prisma.Decimal(veri.otvOrani),
     alisFiyati: dec(veri.alisFiyati),
@@ -138,6 +142,19 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   });
   revalidatePath("/stok");
   return tamamla(form, `/stok/${u.id}?kayit=1`, { mesaj: `${u.kod} · ${u.ad} kaydedildi.`, baglantilar: id ? undefined : [{ ad: "Ürün kartını aç", href: `/stok/${u.id}` }, { ad: "Benzerini ekle", href: `/stok/yeni?kopya=${u.id}` }] });
+}
+
+/** Formdaki "Barkod oluştur": numarayı döndürür, kart kaydedilince yazılır */
+export async function barkodOlustur(id: number | null): Promise<string> {
+  await yetkiIste("stok.kart");
+  return formBarkodu(Number.isInteger(id) ? id : null);
+}
+
+/** Stok kartındaki "Barkod oluştur": barkodu olmayan karta hemen yazar, olana dokunmaz */
+export async function kartaBarkodVer(id: number): Promise<void> {
+  const k = await yetkiIste("stok.kart");
+  if (Number.isInteger(id)) await barkodVer([id], k.kullaniciAdi);
+  revalidatePath("/stok", "layout");
 }
 
 /** Elle stok hareketi: çıkış (fire, kayıp, iç kullanım) ya da açılış girişi */

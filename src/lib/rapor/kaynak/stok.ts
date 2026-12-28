@@ -1,5 +1,5 @@
 import "server-only";
-import { STOK_HAREKET_AD, URUN_TUR_AD, yuzde } from "../../bicim";
+import { STOK_HAREKET_AD, yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { KABUL_SATIR_AD, kabulSatirDurumu } from "../../kabulHesap";
@@ -14,11 +14,10 @@ const GUN90 = 90;
 const utc = (d: Date) => d.toISOString().slice(0, 23);
 const DURUM_AD = { eksi: "Eksi", yok: "Yok", kritik: "Kritik", normal: "Yeterli" } as const;
 const URUN = { include: { grup: { select: { ad: true } }, marka: { select: { ad: true } } } } as const;
-const urunAlanlari = (u: { kod: string; ad: string; tur: string; birim: string; grup: { ad: string } | null; marka: { ad: string } | null }) => ({ kod: u.kod, urun: u.ad, urunTuru: URUN_TUR_AD[u.tur], birim: u.birim, grup: u.grup?.ad ?? null, marka: u.marka?.ad ?? null });
+const urunAlanlari = (u: { kod: string; ad: string; birim: string; grup: { ad: string } | null; marka: { ad: string } | null }) => ({ kod: u.kod, urun: u.ad, birim: u.birim, grup: u.grup?.ad ?? null, marka: u.marka?.ad ?? null });
 const URUN_KOLON: Kolon[] = [
   { a: "kod", ad: "Kod", tur: "metin" },
   { a: "urun", ad: "Ürün", tur: "metin", grup: true },
-  { a: "urunTuru", ad: "Ürün türü", tur: "metin", suz: true, grup: true, gizli: true },
   { a: "grup", ad: "Ürün grubu", tur: "metin", suz: true, grup: true },
   { a: "marka", ad: "Marka", tur: "metin", suz: true, grup: true },
   { a: "birim", ad: "Birim", tur: "metin", gizli: true },

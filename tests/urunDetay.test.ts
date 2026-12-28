@@ -19,7 +19,7 @@ describe("parça kodları", () => {
 });
 
 describe("ürün kartı ayrıntıları", () => {
-  const temel: [string, string][] = [["ad", "yağ filtresi"], ["tur", "YEDEK_PARCA"], ["yeni", "1"]];
+  const temel: [string, string][] = [["ad", "yağ filtresi"], ["yeni", "1"]];
   it("açıklama satırları ve kodlar korunur", () => {
     const { veri, hatalar } = urunDogrula(form([...temel, ["aciklama", " Birinci satır\r\nİkinci "], ["ureticiKodu", "0800-011300"], ["esdegerKodlar", "hf204"], ["garantiAy", "24"]]));
     expect(hatalar).toEqual({});
@@ -35,8 +35,8 @@ describe("ürün kartı ayrıntıları", () => {
   it("açılış stoğu yalnızca yeni kartta, maliyet boşsa alış fiyatından", () => {
     expect(urunDetayDogrula(form([...temel, ["acilisMiktar", "5"], ["alisFiyati", "145,50"]])).detay.acilis).toEqual({ miktar: 5, maliyet: 145.5 });
     expect(urunDetayDogrula(form([...temel, ["acilisMiktar", "5"]])).hatalar.acilisMaliyet).toBeTruthy();
-    expect(urunDetayDogrula(form([["tur", "YEDEK_PARCA"], ["acilisMiktar", "5"]])).detay.acilis).toBeNull();
-    expect(urunDetayDogrula(form([["yeni", "1"], ["tur", "HIZMET"], ["acilisMiktar", "5"]])).detay.acilis).toBeNull();
+    expect(urunDetayDogrula(form([["acilisMiktar", "5"]])).detay.acilis).toBeNull();
+    expect(urunDetayDogrula(form([["yeni", "1"], ["hizmet", "on"], ["acilisMiktar", "5"]])).detay.acilis).toBeNull();
   });
   it("dosya türü içeriğinden anlaşılır", () => {
     expect(resimTuru(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");

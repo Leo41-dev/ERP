@@ -1,5 +1,4 @@
 import { Prisma, type StokHareketTur } from "@prisma/client";
-import { KOD_ONEK } from "./dogrulama/urun";
 import { kodOner, miktarYuvarla, yeniOrtalama } from "./stokHesap";
 
 type Tx = Prisma.TransactionClient;
@@ -79,9 +78,9 @@ export async function satisStoguGeriAl(tx: Tx, satisId: number, kaydeden: string
   }
 }
 
-/** Türün ön ekiyle ("YP-00012") sıradaki boş ürün kodu */
-export async function yeniUrunKodu(tx: Tx, tur: string) {
-  const onEk = KOD_ONEK[tur] ?? "DG";
+/** Sıradaki boş ürün kodu: ürünlerde "UR-00012", hizmetlerde "HZ-00012" */
+export async function yeniUrunKodu(tx: Tx, hizmet = false) {
+  const onEk = hizmet ? "HZ" : "UR";
   const son = await tx.urun.findFirst({ where: { kod: { startsWith: `${onEk}-` } }, orderBy: { kod: "desc" }, select: { kod: true } });
   let no = Number(son?.kod.slice(onEk.length + 1)) || 0;
   for (;;) {

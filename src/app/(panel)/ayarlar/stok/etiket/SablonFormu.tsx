@@ -9,7 +9,7 @@ import { ETIKET_ALANLARI, aracEtiketi, sablonHatasi, sayfadaki, sayfaOlcusu, yer
 import type { AyarDurum } from "../../eylem";
 
 const YENI: Sablon = { id: 0, ad: "", kagit: "RULO", en: 50, boy: 30, sutun: 1, satir: 1, boslukX: 0, boslukY: 0, kenarSol: 0, kenarUst: 0, sayfaEn: 210, sayfaBoy: 297, dondur: false, kaymaX: 0, kaymaY: 0, dpi: 203, qr: false, yaziOlcek: 100, alanlar: ["AD", "KOD", "BARKODNO", "FIYAT"], serbestYazi: null, varsayilan: false, aracVarsayilan: false };
-const ORNEK: EtiketUrun = { id: 0, kod: "YP-00012", ad: "ÖRNEK ÜRÜN YAĞ FİLTRESİ 500CC", barkod: "2000000000121", marka: "MARKA", raf: "A-3", fiyat: 1249.9, birim: "Adet", miktar: 1, hizmet: false };
+const ORNEK: EtiketUrun = { id: 0, kod: "UR-00012", ad: "ÖRNEK ÜRÜN YAĞ FİLTRESİ 500CC", barkod: "2000000000121", marka: "MARKA", raf: "A-3", fiyat: 1249.9, birim: "Adet", miktar: 1, hizmet: false };
 const ORNEK_ARAC = aracEtiketi({ id: 0, ad: "ÖRNEK MARKA ATV 625", sase: "LCELDTZ30P6000123", adres: "http://192.168.1.100:3100/araclar/12345" });
 
 export function SablonFormu({ eylem, s = YENI, firma }: { eylem: (d: AyarDurum, f: FormData) => Promise<AyarDurum>; s?: Sablon; firma: string }) {

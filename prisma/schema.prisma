@@ -429,7 +429,7 @@ model Urun {
   grup            UrunGrubu?        @relation(fields: [grupId], references: [id])
   markaId         Int?
   marka           UrunMarkasi?      @relation(fields: [markaId], references: [id])
-  tur             UrunTur
+  tur             UrunTur // ekranda sorulmaz: yalnız HIZMET (stok tutulmaz) ve ARAC işlevseldir, ayrım grupla yapılır
   birim           String            @default("Adet")
   barkod          String?
   kdvOrani        Decimal           @default(0.2) @db.Decimal(6, 4)

@@ -80,7 +80,7 @@ export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not
     const f = await alisFaturasiYaz(tx, {
       tedarikciId: kabul.tedarikciId, faturaNo: kabul.faturaNo, tarih: kabul.faturaTarihi ?? kabul.tarih, kaynak: "XML", not: `Mal kabul ${kabul.belgeNo}`,
       satirlar: kalemler.map((x): GirisSatiri => ({
-        urunId: x.urunId, yeniAd: x.belgeAdi ?? "", yeniTur: x.yeniTur as GirisSatiri["yeniTur"], birim: x.birim, barkod: x.barkod, faturaAdi: x.belgeAdi, anahtar: x.anahtar,
+        urunId: x.urunId, yeniAd: x.belgeAdi ?? "", birim: x.birim, barkod: x.barkod, faturaAdi: x.belgeAdi, anahtar: x.anahtar,
         miktar: Number(x.beklenen), birimFiyat: Number(x.birimFiyat), kdvOrani: Number(x.kdvOrani ?? 0.2),
       })),
     }, k.adSoyad);
@@ -92,7 +92,7 @@ export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not
   for (const x of satirlar) {
     let urunId = urunIdler.get(x.id) ?? null;
     if (!urunId && x.kabul > 0) {
-      urunId = await kartAc(tx, { yeniAd: x.belgeAdi!, yeniTur: x.yeniTur as GirisSatiri["yeniTur"], birim: x.birim, barkod: x.barkod, kdvOrani: Number(x.kdvOrani ?? 0.2), birimFiyat: x.birimFiyat === null ? null : Number(x.birimFiyat) });
+      urunId = await kartAc(tx, { yeniAd: x.belgeAdi!, birim: x.birim, barkod: x.barkod, kdvOrani: Number(x.kdvOrani ?? 0.2), birimFiyat: x.birimFiyat === null ? null : Number(x.birimFiyat) });
     }
     if (!urunId) continue;
     if (x.urunId !== urunId) await tx.malKabulSatiri.update({ where: { id: x.id }, data: { urunId } });

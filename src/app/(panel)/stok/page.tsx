@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
-import { URUN_TUR_AD, miktar, tl } from "@/lib/bicim";
+import { miktar, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
@@ -13,13 +13,13 @@ export const metadata = { title: "Stok" };
 
 const DURUM = { eksi: ["kirmizi", "Eksi"], yok: ["gri", "Yok"], kritik: ["sari", "Kritik"], normal: null } as const;
 
-export default async function Stok({ searchParams }: { searchParams: Promise<{ q?: string; tur?: string; grup?: string; marka?: string; model?: string; durum?: string; pasif?: string }> }) {
+export default async function Stok({ searchParams }: { searchParams: Promise<{ q?: string; grup?: string; marka?: string; model?: string; durum?: string; pasif?: string }> }) {
   const k = await yetkiIste("stok.gor");
   const p = await searchParams;
   const where: Prisma.UrunWhereInput = {
     ...urunFiltresi(p),
     ...(p.pasif ? {} : { aktif: true }),
-    ...(p.durum === "eksi" ? { miktar: { lt: 0 } } : p.durum === "stokta" ? { miktar: { gt: 0 } } : {}),
+    ...(p.durum === "eksi" ? { miktar: { lt: 0 } } : p.durum === "stokta" ? { miktar: { gt: 0 } } : p.durum === "hizmet" ? { tur: "HIZMET" as const } : {}),
   };
   const maliyet = maliyetGorur(k);
   const [hepsi, gruplar, markalar, modeller, ozet] = await Promise.all([
@@ -58,12 +58,8 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
         <Kutu ad="Kritik seviyede" deger={Number(o.kritik).toLocaleString("tr-TR")} href={sorgu({ durum: "kritik" })} uyari={Number(o.kritik) > 0} />
         <Kutu ad="Eksi stokta" deger={Number(o.eksi).toLocaleString("tr-TR")} href={sorgu({ durum: "eksi" })} uyari={Number(o.eksi) > 0} />
       </div>
-      <form className="mb-4 grid gap-2 md:grid-cols-7">
+      <form className="mb-4 grid gap-2 md:grid-cols-6">
         <Girdi name="q" defaultValue={p.q} placeholder="Ad, kod, parça no, barkod, marka, raf" className="md:col-span-2" autoFocus />
-        <Secim name="tur" defaultValue={p.tur ?? ""}>
-          <option value="">Tüm türler</option>
-          {["YEDEK_PARCA", "AKSESUAR", "HIZMET", "DIGER"].map((t) => <option key={t} value={t}>{URUN_TUR_AD[t]}</option>)}
-        </Secim>
         <Secim name="grup" defaultValue={p.grup ?? ""}>
           <option value="">Tüm gruplar</option>
           {gruplar.map((g) => <option key={g.id} value={g.id}>{g.ad}</option>)}
@@ -81,12 +77,13 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
           <option value="stokta">Stokta olanlar</option>
           <option value="kritik">Kritik seviyede</option>
           <option value="eksi">Eksi stokta</option>
+          <option value="hizmet">Stok tutulmayan (hizmet)</option>
         </Secim>
         <button className="hidden" />
       </form>
       <div className="mb-2 flex justify-between text-xs text-zinc-500">
         <span>{urunler.length} ürün{urunler.length === 300 ? " (ilk 300, aramayı daraltın)" : ""}</span>
-        <div className="flex gap-4"><EtiketSecim />{maliyet && <a href={`/stok/csv${sorgu({ ...(p.tur ? { tur: p.tur } : {}), ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}</div>
+        <div className="flex gap-4"><EtiketSecim />{maliyet && <a href={`/stok/csv${sorgu({ ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}</div>
       </div>
       <Tablo basliklar={[" ", "Kod", "Ürün", "Grup", "Marka", "Raf", "Miktar", "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : [])]} bos={!urunler.length}>
         {urunler.map((u) => {

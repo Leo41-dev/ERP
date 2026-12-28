@@ -35,11 +35,11 @@ export const modelAdi = (m: { marka: { ad: string }; model: string; altModel: st
 export const buyukHarfler = (w: string) => [...new Set([w.toLocaleUpperCase("tr-TR"), w.toUpperCase()])];
 
 /** Stok listesi ve CSV'de ortak filtre */
-export function urunFiltresi(p: { q?: string | null; tur?: string | null; grup?: string | null; marka?: string | null; model?: string | null }): Prisma.UrunWhereInput {
+export function urunFiltresi(p: { q?: string | null; grup?: string | null; marka?: string | null; model?: string | null }): Prisma.UrunWhereInput {
   const q = (p.q ?? "").trim();
   const kod = kodAnahtari(q);
   return {
-    tur: p.tur ? (p.tur as Prisma.UrunWhereInput["tur"]) : { not: "ARAC" },
+    tur: { not: "ARAC" },
     ...(p.grup ? { grupId: Number(p.grup) || -1 } : {}),
     ...(p.marka ? { markaId: Number(p.marka) || -1 } : {}),
     ...(p.model ? { uyumlar: { some: { modelId: Number(p.model) || -1 } } } : {}),
