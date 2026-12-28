@@ -1,7 +1,9 @@
 "use client";
 import { useActionState } from "react";
+import { sifirlamadan } from "@/components/form";
+import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu } from "@/components/ui";
-import type { SatisDurum } from "../eylem";
+import { vadeKaydet, type SatisDurum } from "../eylem";
 
 type Eylem = (d: SatisDurum, f: FormData) => Promise<SatisDurum>;
 
@@ -22,7 +24,28 @@ export function FaturaFormu({ eylem }: { eylem: Eylem }) {
     <form action={gonder} className="space-y-2">
       <HataKutusu mesaj={d?.genel} />
       <Alan etiket="Fatura no"><Girdi name="faturaNo" required className="uppercase" /></Alan>
+      <Alan etiket="Fatura tarihi (boşsa bugün)"><Girdi name="faturaTarihi" type="date" /></Alan>
       <Buton disabled={bekliyor}>Faturalandı olarak işaretle</Buton>
+    </form>
+  );
+}
+
+/** Satış kartındaki vade satırı */
+export function VadeDegistir({ id, vade, satisGunu }: { id: number; vade: string; satisGunu: string }) {
+  return (
+    <AcilirPencere tur="yazi" dugme={vade ? "Değiştir" : "Vade yaz"} dugmeSinif="text-xs text-zinc-600 hover:underline" baslik="Vade" genislik="dar">
+      <VadeFormu id={id} vade={vade} satisGunu={satisGunu} />
+    </AcilirPencere>
+  );
+}
+
+function VadeFormu({ id, vade, satisGunu }: { id: number; vade: string; satisGunu: string }) {
+  const [d, gonder, bekliyor] = useFormEylemi(vadeKaydet.bind(null, id));
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
+      <HataKutusu mesaj={d?.genel} />
+      <Alan etiket="Kalan tutarın vadesi (kaldırmak için boş bırakın)" hata={d?.hatalar?.vade}><Girdi name="vade" type="date" defaultValue={vade} min={satisGunu} /></Alan>
+      <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt>
     </form>
   );
 }
