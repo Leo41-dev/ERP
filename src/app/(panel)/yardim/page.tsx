@@ -84,6 +84,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Satışlar</b>&apos;dan satışı açın, <b>İade al</b>&apos;a basın.</>,
       <>Geri gelen adedi, nedeni ve müşteriye ödenen parayı yazıp <b>İadeyi kaydet</b>&apos;e basın. Ürün stoğa geri girer.</>,
+      <>Müşteri şirket değilse satış kartındaki <b>İadeler</b> bölümünden <b>Gider pusulası</b>&apos;na basın: numara verin, iki nüsha yazdırın, müşteriye imzalatın.</>,
     ],
   },
   {
@@ -91,6 +92,13 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Stok → Mal kabul → Yeni mal kabul</b>; tedarikçiyi seçip <b>Kabulü aç ve saymaya başla</b>&apos;ya basın.</>,
       <>Gelenleri okutup sayın, <b>Kabulü tamamla</b>, sonra <b>Tamamla ve stoğa al</b>. Stok ancak o zaman artar.</>,
+    ],
+  },
+  {
+    ad: "Belgelere firma logosu ekleme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Genel</b>&apos;de firmanın altındaki <b>Logo seç</b>&apos;e basıp dosyayı seçin. Boş kenarlar kendiliğinden kırpılır.</>,
+      <>Logo satış formu, teklif, servis fişi, makbuz, ekstre ve raporlarda çıkar. E-fatura görselinde ve barkod etiketinde çıkmaz.</>,
     ],
   },
   {

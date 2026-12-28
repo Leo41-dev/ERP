@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
@@ -16,13 +16,11 @@ const kenar = "border border-zinc-800 px-2 py-1";
 export default async function Makbuz({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const k = await yetkiIste("tahsilat.al", "satis.gor", "servis.teslim");
   const idler = String((await searchParams).id ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 20);
-  const liste = await db.tahsilat.findMany({ where: { id: { in: idler }, ...(yetkiVar(k, "satis.tumu") ? {} : { OR: [{ kaydeden: k.adSoyad }, { satis: { saticiId: k.id } }] }) }, orderBy: { id: "asc" }, include: { cari: true, tanim: { select: { ad: true } }, satis: { include: { firma: true } } } });
+  const liste = await db.tahsilat.findMany({ where: { id: { in: idler }, ...(yetkiVar(k, "satis.tumu") ? {} : { OR: [{ kaydeden: k.adSoyad }, { satis: { saticiId: k.id } }] }) }, orderBy: { id: "asc" }, include: { cari: true, tanim: { select: { ad: true } }, satis: true } });
   if (!liste.length || new Set(liste.map((t) => t.cariId)).size > 1) notFound();
   const c = liste[0].cari;
   const satis = liste.find((t) => t.satis)?.satis ?? null;
-  const [ayar, firma, bakiye, acik] = await Promise.all([
-    belgeAyarlari(),
-    satis?.firma ? Promise.resolve(satis.firma) : db.firma.findFirst({ where: { varsayilan: true } }),
+  const [bakiye, acik] = await Promise.all([
     cariBakiyeGorur(k) ? cariBakiye(c.id) : Promise.resolve(null),
     satis ? acikSatislar({ cariId: c.id }) : Promise.resolve([]),
   ]);
@@ -38,8 +36,7 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
         <tbody>
           <tr>
             <td className={kenar} colSpan={2}>
-              <p className="text-[13px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={satis?.firmaId ?? null} boy="kucuk" />
             </td>
             <td className={`${kenar} w-[34%]`}>
               <p><b>Makbuz No:</b> {liste[0].belgeNo ?? liste[0].id}{liste.length > 1 ? ` – ${liste[liste.length - 1].belgeNo ?? liste[liste.length - 1].id}` : ""}</p>
