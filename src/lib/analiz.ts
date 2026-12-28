@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { para } from "./normalize";
-import { KALEM_VERGI, kalemIadeleri, kalemVergisi } from "./rapor/kaynak/ortak";
+import { KALEM_VERGI, iadeEdildi, kalemIadeleri, kalemVergisi } from "./rapor/kaynak/ortak";
 import { analizHesapla, type AracVeri } from "./analizHesap";
 
 /** Analiz merkezi: araçlar, satışları ve dönemdeki teklifler veritabanından okunup hesaplanır. */
@@ -27,7 +27,8 @@ export async function analizVerisi(bas: Date, bit: Date) {
     const k = a.kalemler[0];
     // satışta başka satırlar da olabilir: yalnız bu aracın satırı sayılır
     const tutar = k ? Number(k.tutar) : 0;
-    const net = k ? para(tutar - (kalemIadeleri(k.satis.iadeler).get(k.id)?.tutar ?? 0)) : 0;
+    const iade = k ? kalemIadeleri(k.satis.iadeler).get(k.id) : undefined;
+    const net = para(tutar - (iade?.tutar ?? 0));
     return {
       id: a.id,
       marka: a.model?.marka.ad ?? "Markasız",
@@ -38,7 +39,7 @@ export async function analizVerisi(bas: Date, bit: Date) {
       gelis: a.gelisTarihi ?? a.olusturma,
       maliyet: a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0),
       stokta: a.durum === "STOKTA" || a.durum === "REZERVE",
-      satis: k && net > 0.01 && !(a.durum === "STOKTA")
+      satis: k && net > 0.01 && !iadeEdildi(k, iade) && !(a.durum === "STOKTA")
         ? { tarih: k.satis.tarih, net, otv: tutar ? kalemVergisi(k, tutar).otv * (net / tutar) : 0, otvOrani: Number(k.otvOrani), satici: k.satis.satici?.adSoyad ?? "-" }
         : null,
     };

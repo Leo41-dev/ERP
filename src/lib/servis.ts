@@ -25,6 +25,24 @@ export async function servisAyarlari() {
   };
 }
 
+/** Kaydı kilitler ve güncel durumunu verir: parça ekleme, teslim ve iptal aynı anda çalışamaz. */
+export async function servisKilitle(tx: Tx, id: number) {
+  await tx.$queryRaw`SELECT 1 FROM "ServisKaydi" WHERE "id" = ${id} FOR UPDATE`;
+  return tx.servisKaydi.findUnique({ where: { id }, select: { id: true, servisNo: true, belgeNo: true, durum: true, cariId: true } });
+}
+
+/**
+ * Teslimde oluşan satış iptal edilince servis kaydı "Teslime hazır" durumuna döner: kullanılan parçalar kayıtta kalır,
+ * kayıt düzeltilip yeniden teslim edilebilir ya da iptal edilip parçalar stoğa alınabilir.
+ */
+export async function servisTeslimiGeriAl(tx: Tx, satisId: number, kullanici: string, neden: string) {
+  const s = await tx.servisKaydi.findUnique({ where: { satisId }, select: { id: true } });
+  if (!s) return null;
+  await tx.servisKaydi.update({ where: { id: s.id }, data: { durum: "HAZIR", teslimTarihi: null, teslimAlan: null, satisId: null } });
+  await tx.servisGecmisi.create({ data: { servisId: s.id, durum: "HAZIR", aciklama: `Teslim geri alındı, satış iptal edildi: ${neden}`, kullanici } });
+  return s.id;
+}
+
 /** Kalemin stoktan düşen kısmı geri alınır (kalem silinirken ya da kayıt iptalinde) */
 export async function servisKalemStokGeriAl(tx: Tx, servisId: number, kalemId: number, kaydeden: string, aciklama: string) {
   const hareketler = await tx.stokHareketi.findMany({ where: { servisId, servisKalemiId: kalemId } });

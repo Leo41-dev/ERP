@@ -1,6 +1,7 @@
 // Teknik servis: saf hesaplar (veritabanına dokunmaz, testlidir)
 import type { ServisDurum } from "@prisma/client";
 import { para } from "./normalize";
+import { trKunye } from "./panoHesap";
 
 export const SERVIS_DURUM_AD: Record<ServisDurum, string> = {
   KABUL: "Kabul edildi",
@@ -87,8 +88,10 @@ export function isGunuFarki(bas: Date, bit: Date, tatiller?: Set<string>): numbe
  */
 export function sureDurumu(k: { durum: ServisDurum; kabulTarihi: Date }, bugun: Date, azamiGun: number, uyariGun = 3, tatiller?: Set<string>) {
   if (!ACIK_DURUMLAR.includes(k.durum)) return null;
-  const son = isGunuEkle(k.kabulTarihi, azamiGun, tatiller);
-  const gecen = isGunuFarki(k.kabulTarihi, bugun, tatiller);
+  // gece yarısına yakın kabulde gün, Türkiye takvimine göre sayılır
+  const kabul = trKunye(k.kabulTarihi);
+  const son = isGunuEkle(kabul, azamiGun, tatiller);
+  const gecen = isGunuFarki(kabul, trKunye(bugun), tatiller);
   const kalan = azamiGun - gecen;
   return { son, gecen, kalan, seviye: kalan < 0 ? ("gecikti" as const) : kalan <= uyariGun ? ("yakin" as const) : ("normal" as const) };
 }
@@ -104,6 +107,15 @@ export function servisToplam(kalemler: ServisKalemTutar[]) {
     else ucretli += t;
   }
   return { ucretli: para(ucretli), garanti: para(garanti), toplam: para(ucretli + garanti) };
+}
+
+/**
+ * Teslimde satış kalemleri, ücretli servis kalemlerinden aynı sırayla oluşur. Satış kalemi numarasından servis kalemi
+ * numarasına eşleme; iki liste de kayıt sırasında verilir. Sayılar tutmuyorsa eşleme yapılmaz.
+ */
+export function servisKalemEsleri(satisKalemleri: { id: number }[], servisKalemleri: { id: number; garanti: boolean; birimFiyat: { toString(): string } | number }[]) {
+  const ucretli = servisKalemleri.filter((x) => !x.garanti && Number(x.birimFiyat) > 0);
+  return new Map(ucretli.length === satisKalemleri.length ? satisKalemleri.map((k, i) => [k.id, ucretli[i].id] as const) : []);
 }
 
 /** Müşteriye gönderilecek durum mesajı (WhatsApp) */

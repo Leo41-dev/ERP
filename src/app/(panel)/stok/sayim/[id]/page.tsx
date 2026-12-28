@@ -19,7 +19,7 @@ export default async function SayimDetay({ params }: { params: Promise<{ id: str
   const acik = s.durum === "ACIK";
   const maliyet = maliyetGorur(k);
   const satirlar = s.satirlar.map((x) => {
-    const sistem = acik ? Number(x.urun.miktar) : Number(x.sistem ?? 0);
+    const sistem = Number(x.sistem ?? (acik ? x.urun.miktar : 0));
     const fark = sayimFarki(Number(x.sayilan), sistem);
     return { ...x, sistemM: sistem, fark, deger: fark * Number(x.urun.ortMaliyet ?? 0) };
   });
@@ -45,7 +45,7 @@ export default async function SayimDetay({ params }: { params: Promise<{ id: str
         </span>
         {acik && satirlar.length > 0 && <SayimKapatButonu eylem={sayimKapat.bind(null, s.id)} farkli={farkli.length} />}
       </div>
-      <Tablo basliklar={["Kod", "Ürün", "Raf", acik ? "Sistemde (şu an)" : "Sistemdeydi", "Sayılan", "Fark", ...(maliyet ? ["Fark değeri"] : []), ...(acik ? [""] : [])]} bos={!satirlar.length}>
+      <Tablo basliklar={["Kod", "Ürün", "Raf", "Sayıldığında sistemde", "Sayılan", "Fark", ...(maliyet ? ["Fark değeri"] : []), ...(acik ? [""] : [])]} bos={!satirlar.length}>
         {satirlar.map((x) => (
           <tr key={x.id} className={x.fark !== 0 ? "bg-amber-50/40" : ""}>
             <Hucre><Link href={`/stok/${x.urunId}`} className="font-mono hover:underline">{x.urun.kod}</Link></Hucre>

@@ -29,7 +29,7 @@ export function UrunSecici({
   const [acik, setAcik] = useState(false);
   const [imlec, setImlec] = useState(0);
   const sira = useRef(0);
-  const kapat = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const kapanis = useRef<ReturnType<typeof setTimeout>>(undefined);
   const yerel = useRef(yerelAra);
   useEffect(() => { yerel.current = yerelAra; });
   const ara = async (q: string): Promise<UrunBulunan[]> => {
@@ -71,8 +71,9 @@ export function UrunSecici({
           onYazi(e.target.value);
           setAcik(true);
         }}
-        onFocus={() => { clearTimeout(kapat.current); setAcik(true); }}
-        onBlur={() => { kapat.current = setTimeout(() => setAcik(false), 150); }}
+        // kutuya hemen geri dönülürse önceki çıkışın kapatması yeni listeyi gizlemesin
+        onFocus={() => { clearTimeout(kapanis.current); setAcik(true); }}
+        onBlur={() => { kapanis.current = setTimeout(() => setAcik(false), 150); }}
         onKeyDown={async (e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setImlec((i) => Math.min(i + 1, liste.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setImlec((i) => Math.max(i - 1, 0)); }

@@ -2,8 +2,8 @@ import "server-only";
 import { db } from "./db";
 import { acikSatislar } from "./cari";
 import { para } from "./normalize";
-import { kalemIadeleri } from "./rapor/kaynak/ortak";
-import { donemAraligi, gunFarki, hedefHesapla, trKunye, type Donem } from "./panoHesap";
+import { iadeEdildi, kalemIadeleri } from "./rapor/kaynak/ortak";
+import { ayBasi, ayKaydir, buAy, donemAraligi, gunFarki, hedefHesapla, trKunye, type Donem } from "./panoHesap";
 
 export { donemAraligi, type Donem };
 
@@ -16,10 +16,10 @@ const GECERLI = ["KAYITLI", "FATURALANDI", "IADE"] as const;
 export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; maliyet: boolean; oluEsik: number; dusukMarj: number }) {
   const kendi = o.saticiId ? { saticiId: o.saticiId } : {};
   const bugun = new Date();
-  const ucAyOnce = new Date(Date.UTC(bugun.getUTCFullYear(), bugun.getUTCMonth() - 3, 1) - 3 * 3_600_000);
-  const buAyBasi = new Date(Date.UTC(bugun.getUTCFullYear(), bugun.getUTCMonth(), 1) - 3 * 3_600_000);
+  const ay = buAy(bugun);
+  const ucAyOnce = ayBasi(ayKaydir(ay, -3)), buAyBasi = ayBasi(ay);
 
-  const [satislar, stok, tahsilat, geriOdeme, acik, vadesiGecen, teklifAcik, teklifDonem, gecmis, hedefKayitlari, kullanicilar, buAy] = await Promise.all([
+  const [satislar, stok, tahsilat, geriOdeme, acik, vadesiGecen, teklifAcik, teklifDonem, gecmis, hedefKayitlari, kullanicilar, buAySatis] = await Promise.all([
     db.satis.findMany({
       where: { durum: { in: [...GECERLI] }, tarih: { gte: o.bas, lt: o.bit }, ...kendi },
       include: {
@@ -42,14 +42,14 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     // hedef için son 3 tam ayın satışları
     db.satis.findMany({
       where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: ucAyOnce, lt: buAyBasi }, ...kendi },
-      select: { saticiId: true, kalemler: { where: { aracId: { not: null } }, select: { id: true } }, genelToplam: true, iadeler: { select: { tutar: true } } },
+      select: { saticiId: true, kalemler: { where: { aracId: { not: null }, iadeler: { none: {} } }, select: { id: true } }, genelToplam: true, iadeler: { select: { tutar: true } } },
     }),
-    db.satisHedefi.findMany({ where: { ay: new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 7), ...(o.saticiId ? { kullaniciId: o.saticiId } : {}) } }),
+    db.satisHedefi.findMany({ where: { ay, ...(o.saticiId ? { kullaniciId: o.saticiId } : {}) } }),
     db.kullanici.findMany({ where: { aktif: true, rol: "SATIS", ...(o.saticiId ? { id: o.saticiId } : {}) }, select: { id: true, adSoyad: true } }),
     // hedef ilerlemesi dönem filtresinden bağımsız, bu ayın satışlarıyla
     db.satis.findMany({
       where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: buAyBasi }, ...kendi },
-      select: { saticiId: true, kalemler: { where: { aracId: { not: null } }, select: { id: true } }, genelToplam: true, iadeler: { select: { tutar: true } } },
+      select: { saticiId: true, kalemler: { where: { aracId: { not: null }, iadeler: { none: {} } }, select: { id: true } }, genelToplam: true, iadeler: { select: { tutar: true } } },
     }),
   ]);
 
@@ -75,17 +75,24 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     // aynı satışta araç ve parça olabilir: araç satırları araç cirosuna, kalanı araç dışı ciroya yazılır
     const iadeler = kalemIadeleri(s.iadeler);
     const araclar = s.kalemler.flatMap((x) => {
-      const n = para(Number(x.tutar) - (iadeler.get(x.id)?.tutar ?? 0));
-      return x.arac && n >= 0.01 ? [{ a: x.arac, n }] : [];
+      const iade = iadeler.get(x.id);
+      const n = para(Number(x.tutar) - (iade?.tutar ?? 0));
+      return x.arac && n >= 0.01 ? [{ a: x.arac, n, geldi: iadeEdildi(x, iade) }] : [];
     });
     const digerNet = para(net - araclar.reduce((t, x) => t + x.n, 0));
     if (digerNet >= 0.01) { hizliCiro += digerNet; hizliAdet++; p.hizliCiro += digerNet; }
-    for (const { a, n } of araclar) {
-      aracCiro += n; aracAdet++; g.adet++; p.adet++;
+    for (const { a, n, geldi } of araclar) {
+      aracCiro += n;
       const mal = a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0);
-      const k = mal > 0 ? n - mal : 0;
       const mg = grup(markalar, a.model ? [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" ") : "Modelsiz");
-      mg.adet++; mg.ciro += n;
+      mg.ciro += n;
+      // kesintiyle geri alınan araç satılmış sayılmaz: elde kalan kesinti ciro ve kârdır, maliyeti stoktadır
+      if (geldi) {
+        if (mal > 0) { kar += n; maliyetliCiro += n; mg.kar += n; p.kar += n; }
+        continue;
+      }
+      aracAdet++; g.adet++; p.adet++; mg.adet++;
+      const k = n - mal;
       if (mal > 0) {
         kar += k; maliyetliCiro += n; mg.kar += k; p.kar += k;
         const marj = (k / n) * 100;
@@ -120,9 +127,9 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
   const hedefler = kullanicilar.map((u) => {
     const kayit = hedefKayitlari.find((h) => h.kullaniciId === u.id);
     const oneri = hedefHesapla(gecmis.filter((s) => s.saticiId === u.id).map((s) => ({ arac: s.kalemler.length, tutar: Number(s.genelToplam) - s.iadeler.reduce((t, i) => t + Number(i.tutar), 0) })));
-    const ay = buAy.filter((s) => s.saticiId === u.id);
-    const ciro = para(ay.reduce((t, s) => t + Number(s.genelToplam) - s.iadeler.reduce((a, i) => a + Number(i.tutar), 0), 0));
-    return { id: u.id, ad: u.adSoyad, hedefAdet: kayit?.hedefAdet ?? oneri.adet, hedefCiro: kayit ? Number(kayit.hedefCiro) : oneri.ciro, kayitli: !!kayit, adet: ay.reduce((t, s) => t + s.kalemler.length, 0), ciro };
+    const satislari = buAySatis.filter((s) => s.saticiId === u.id);
+    const ciro = para(satislari.reduce((t, s) => t + Number(s.genelToplam) - s.iadeler.reduce((a, i) => a + Number(i.tutar), 0), 0));
+    return { id: u.id, ad: u.adSoyad, hedefAdet: kayit?.hedefAdet ?? oneri.adet, hedefCiro: kayit ? Number(kayit.hedefCiro) : oneri.ciro, kayitli: !!kayit, adet: satislari.reduce((t, s) => t + s.kalemler.length, 0), ciro };
   });
 
   // ---- kampanya önerileri (eski panodaki kurallar sadeleştirildi)

@@ -10,6 +10,7 @@ import { kendiDisi } from "@/lib/yetki";
 import { alinanOdemeler, iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
 import { KALEM_VERGI, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
+import { servisKalemEsleri } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz, odemeYontemleri } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
@@ -23,7 +24,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   const k = await yetkiIste("satis.iade");
   const s = await db.satis.findUnique({
     where: { id: satisId },
-    include: { kalemler: { include: { iadeler: true, vergiler: KALEM_VERGI, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true },
+    include: { kalemler: { orderBy: { id: "asc" }, include: { iadeler: true, vergiler: KALEM_VERGI, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
   });
   if (!s) return { genel: "Satış bulunamadı." };
   if (kendiDisi(k, s.saticiId)) return { genel: "Bu satış üzerinde yetkiniz yok." };
@@ -89,10 +90,13 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     // stok kartlı kalemler satıştaki maliyetle stoğa döner; kusurlu ürün için bu adım kapatılabilir
     if (form.get("stogaAl") === "on") {
       const cikislar = await tx.stokHareketi.findMany({ where: { satisId, tur: "SATIS" }, select: { satisKalemiId: true, birimMaliyet: true } });
+      // servis satışında çıkış, parça servis kaydına eklenirken yazılmıştır
+      const servisCikislari = s.servis ? await tx.stokHareketi.findMany({ where: { servisId: s.servis.id, tur: "SERVIS" }, select: { servisKalemiId: true, birimMaliyet: true } }) : [];
+      const esler = servisKalemEsleri(s.kalemler, s.servis?.kalemler ?? []);
       for (const x of kalem.satirlar) {
         const sk = s.kalemler.find((y) => y.id === x.satisKalemiId);
         if (!sk?.urunId || sk.urun?.tur === "HIZMET") continue;
-        const c = cikislar.find((y) => y.satisKalemiId === sk.id);
+        const c = cikislar.find((y) => y.satisKalemiId === sk.id) ?? servisCikislari.find((y) => y.servisKalemiId !== null && y.servisKalemiId === esler.get(sk.id));
         await stokHareketYaz(tx, { urunId: sk.urunId, tur: "IADE", miktar: x.miktar, birimMaliyet: c?.birimMaliyet ? Number(c.birimMaliyet) : null, satisId, satisKalemiId: sk.id, iadeId: iade.id, kaydeden: k.adSoyad });
       }
     }
