@@ -3,9 +3,11 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { FormAlt } from "@/components/Pencere";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { sifirlamadan } from "@/components/form";
+import { SatisBelgesi } from "@/components/SatisBelgesi";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { yuzde } from "@/lib/bicim";
+import { fisEngeli } from "@/lib/satis/belge";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { sayi } from "@/lib/normalize";
 import { secenekli } from "@/lib/vergi";
@@ -125,7 +127,7 @@ export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number })
 }
 
 /** Teslim: ödeme alınır (bölünebilir); tahsil edilmeyen kısım müşterinin hesabına yazılır */
-export function TeslimFormu({ id, tutar, hesaplar, musteri }: { id: number; tutar: number; hesaplar: OdemeHesaplari; musteri: string }) {
+export function TeslimFormu({ id, tutar, vkn, fisSiniri, hesaplar, musteri }: { id: number; vkn: string | null; fisSiniri: number | null; tutar: number; hesaplar: OdemeHesaplari; musteri: string }) {
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
   const [odemeler, setOdemeler] = useState<Odeme[]>(tutar > 0 ? [yeniOdeme("NAKIT", virgul(tutar))] : []);
@@ -141,6 +143,7 @@ export function TeslimFormu({ id, tutar, hesaplar, musteri }: { id: number; tuta
           <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} guncelle={(a, alan, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, [alan]: v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
           <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme("KART")])}>Ödeme satırı ekle</Buton>
           {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}
+          <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} />
         </>
       ) : (
         <p className="text-sm text-zinc-600">Ücretli kalem yok; satış ve tahsilat oluşmaz.</p>

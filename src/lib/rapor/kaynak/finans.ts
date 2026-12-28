@@ -4,8 +4,9 @@ import { yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { para } from "../../normalize";
+import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
-import { GECERLI, KALEM_VERGI, evet, kalemVergisi, s0, topla } from "./ortak";
+import { GECERLI, KALEM_VERGI, evet, kalemVergisi, s0, satisBelgeNo, satisBelgesi, topla } from "./ortak";
 
 const KAYNAK_AD = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu" } as const;
 
@@ -71,12 +72,12 @@ const bakiyeler: Rapor = {
 
 const kdv: Rapor = {
   a: "kdv", modul: "finans", ad: "KDV ve ÖTV dökümü", yetki: ["satis.tumu", "maliyet"], donem: { ad: "Belge tarihi", varsayilan: "gecenay" }, sirala: "tarih", olcu: "hesaplanan",
-  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok alış faturalarının indirilecek KDV'si, orana göre. Fatura tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Araç alış faturalarının ve masrafların KDV'si programda tutulmadığı için burada yoktur; beyanname öncesi kontrol içindir.",
+  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok alış faturalarının indirilecek KDV'si, orana göre. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Araç alış faturalarının ve masrafların KDV'si programda tutulmadığı için burada yoktur; beyanname öncesi kontrol içindir.",
   kolonlar: [
     { a: "tarih", ad: "Belge tarihi", tur: "tarih" },
     { a: "tur", ad: "Belge türü", tur: "metin", suz: true, grup: true },
     { a: "belge", ad: "Belge no", tur: "metin" },
-    { a: "fatura", ad: "Fatura no", tur: "metin" },
+    { a: "fatura", ad: "Fatura / fiş no", tur: "metin" },
     { a: "faturali", ad: "Faturalı", tur: "metin", suz: true, grup: true },
     { a: "cari", ad: "Cari", tur: "metin", grup: true },
     { a: "kimlik", ad: "TCKN / VKN", tur: "metin", gizli: true },
@@ -93,17 +94,18 @@ const kdv: Rapor = {
     { ad: "Tür ve orana göre özet", sorgu: "g1=tur&g2=oran&gor=ozet" },
     { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=tarih@ay&g2=tur&gor=ozet" },
     { ad: "Belge belge döküm", sorgu: "" },
+    { ad: "KDV'li fişle kapatılan satışlar", sorgu: "s_tur=Satış&s_faturali=Fiş" },
     { ad: "Faturası olmayan satışlar", sorgu: "s_tur=Satış&s_faturali=Hayır" },
   ],
   veri: async (b) => {
-    const aralik = { gte: b.bas, lt: b.bit };
+    const aralik = { gte: b.bas, lt: b.bit }, gunler = gunAraligi(b);
     const kimlik = (c: { tckn: string | null; vkn: string | null } | null) => c?.vkn ?? c?.tckn ?? null;
     const CARI = { select: { unvan: true, tckn: true, vkn: true } } as const;
     const [satislar, iadeler, alislar, alisIadeleri] = await Promise.all([
-      db.satis.findMany({ where: { durum: { in: [...GECERLI] }, OR: [{ faturaTarihi: aralik }, { faturaTarihi: null, tarih: aralik }] }, include: { cari: CARI, firma: { select: { unvan: true } }, kalemler: { include: { vergiler: KALEM_VERGI } } } }),
+      db.satis.findMany({ where: { durum: { in: [...GECERLI] }, OR: [{ faturaTarihi: gunler }, { fisTarihi: gunler }, { faturaTarihi: null, fisTarihi: null, tarih: aralik }] }, include: { cari: CARI, firma: { select: { unvan: true } }, kalemler: { include: { vergiler: KALEM_VERGI } } } }),
       db.iade.findMany({ where: { tarih: aralik }, include: { satis: { select: { id: true, cari: CARI, firma: { select: { unvan: true } } } }, kalemler: { include: { satisKalemi: { include: { vergiler: KALEM_VERGI } } } } } }),
-      db.stokGiris.findMany({ where: { tarih: aralik, iptalZamani: null }, include: { tedarikci: CARI, kalemler: true } }),
-      db.alisIade.findMany({ where: { tarih: aralik, iptalZamani: null }, include: { stokGiris: { select: { tedarikci: CARI } }, kalemler: { include: { girisKalemi: { select: { kdvOrani: true } } } } } }),
+      db.stokGiris.findMany({ where: { tarih: gunler, iptalZamani: null }, include: { tedarikci: CARI, kalemler: true } }),
+      db.alisIade.findMany({ where: { tarih: gunler, iptalZamani: null }, include: { stokGiris: { select: { tedarikci: CARI } }, kalemler: { include: { girisKalemi: { select: { kdvOrani: true } } } } } }),
     ]);
     const satir = (ortak: Satir, oran: unknown, v: { matrah: number; otv: number; kdv: number; ekVergi: number }, tutar: number, yon: number): Satir => ({ ...ortak, oran: yuzde(Number(oran)), matrah: yon * v.matrah, otv: yon * v.otv, ekVergi: yon * v.ekVergi, hesaplanan: yon * v.kdv, indirilecek: 0, toplam: yon * tutar });
     // KDV satır satır değil belgede yuvarlanır; aynı orandaki satırlar toplanıp hesaplanır
@@ -113,7 +115,7 @@ const kdv: Rapor = {
       return [...oranlar].map(([oran, matrah]) => ({ ...ortak, firma: null, oran: yuzde(oran), matrah: yon * para(matrah), otv: 0, ekVergi: 0, hesaplanan: 0, indirilecek: yon * para(matrah * oran), toplam: yon * para(matrah * (1 + oran)) }));
     };
     return [
-      ...satislar.flatMap((s) => s.kalemler.map((k) => satir({ _yol: `/satislar/${s.id}`, tarih: s.faturaTarihi ?? s.tarih, tur: "Satış", belge: belgeNoGoster(s.belgeNo, s.formNo), fatura: s.faturaNo, faturali: evet(!!s.faturaNo || s.durum === "FATURALANDI"), cari: s.cari.unvan, kimlik: kimlik(s.cari), firma: s.firma?.unvan ?? null }, k.kdvOrani, kalemVergisi(k, s0(k.tutar)), s0(k.tutar), 1))),
+      ...satislar.flatMap((s) => s.kalemler.map((k) => satir({ _yol: `/satislar/${s.id}`, tarih: s.faturaTarihi ?? s.fisTarihi ?? s.tarih, tur: "Satış", belge: belgeNoGoster(s.belgeNo, s.formNo), fatura: satisBelgeNo(s), faturali: satisBelgesi(s), cari: s.cari.unvan, kimlik: kimlik(s.cari), firma: s.firma?.unvan ?? null }, k.kdvOrani, kalemVergisi(k, s0(k.tutar)), s0(k.tutar), 1))),
       ...iadeler.flatMap((i) => {
         const kalemToplam = topla(i.kalemler, (x) => x.tutar);
         return i.kalemler.map((x) => {

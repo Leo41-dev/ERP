@@ -8,7 +8,7 @@ import { SUREC_KAYITLARI, akisAyarlari, gecerliSatis, surecGorunumleri, surecSuz
 import { SUREC_DURUM_AD, SUREC_DURUM_RENK, type AdimSonucu } from "@/lib/akisHesap";
 import { adimBaglantisi, adimYapabilir, beklemeAdi, isAdi, isDurumu, satisAdresi, satisGorur, teklifGorur } from "@/lib/akisIslem";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
-import { SATIS_DURUM_AD, SATIS_DURUM_RENK, tarih, tarihSaat, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
+import { satisDurumAd, SATIS_DURUM_RENK, tarih, tarihSaat, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { whatsappBaglanti } from "@/lib/servisHesap";
@@ -57,7 +57,7 @@ export default async function SurecDetay({ params }: { params: Promise<{ id: str
           ? <AdimKutusu surecId={id} adimId={x.id} ad={x.ad} tamam={x.tamam} kapali={!acik} />
           : <span role="img" aria-label={x.tamam ? "tamam" : "bekliyor"} className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${x.tamam ? "bg-green-700 text-white" : "border border-zinc-300"}`}>{x.tamam ? "✓" : ""}</span>}
         <span className={`min-w-0 flex-1 ${x.tamam ? "text-zinc-500" : ""}`}>{x.ad}{x.not && <span className="text-xs text-zinc-500"> · {x.not}</span>}{!x.zorunlu && x.tur === "IZIN" && !x.tamam && <span className="text-xs text-zinc-500"> · isteğe bağlı</span>}</span>
-        {bekler ? <span className="shrink-0 text-xs text-zinc-500">bekleniyor</span> : h && x.id !== simdi?.id && <Link href={h.href} className={`shrink-0 text-sm underline underline-offset-2 ${x.tamam ? "text-zinc-400" : "font-medium"}`}>{h.ad}</Link>}
+        {bekler ? <span className="shrink-0 text-xs text-zinc-500">{x.tur === "FATURA" ? "muhasebeden bekleniyor" : "bekleniyor"}</span> : h && x.id !== simdi?.id && <Link href={h.href} className={`shrink-0 text-sm underline underline-offset-2 ${x.tamam ? "text-zinc-400" : "font-medium"}`}>{h.ad}</Link>}
       </li>
     );
   };
@@ -153,7 +153,7 @@ export default async function SurecDetay({ params }: { params: Promise<{ id: str
             <Kart baslik="Teklif ve satış">
               <ul className="-my-1 divide-y divide-zinc-100 text-sm">
                 {satislar.map((x) => (
-                  <li key={`s${x.id}`} className="flex items-center gap-2 py-2"><Link href={`/satislar/${x.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">Satış {belgeNoGoster(x.belgeNo, x.formNo)}</Link><span>{tl(x.genelToplam)}</span><Etiket renk={SATIS_DURUM_RENK[x.durum]}>{x.durum === "KAYITLI" ? "Fatura bekliyor" : SATIS_DURUM_AD[x.durum]}</Etiket></li>
+                  <li key={`s${x.id}`} className="flex items-center gap-2 py-2"><Link href={`/satislar/${x.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">Satış {belgeNoGoster(x.belgeNo, x.formNo)}</Link><span>{tl(x.genelToplam)}</span><Etiket renk={SATIS_DURUM_RENK[x.durum]}>{x.durum === "KAYITLI" ? "Fatura bekliyor" : satisDurumAd(x)}</Etiket></li>
                 ))}
                 {teklifler.map((x) => {
                   const d = teklifDurum(x);

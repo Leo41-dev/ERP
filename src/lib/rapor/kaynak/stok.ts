@@ -5,6 +5,7 @@ import { db } from "../../db";
 import { KABUL_SATIR_AD, kabulSatirDurumu } from "../../kabulHesap";
 import { para } from "../../normalize";
 import { kritikDurum, miktarYuvarla } from "../../stokHesap";
+import { gunAraligi } from "../donem";
 import type { Kolon, Rapor, Satir } from "../tur";
 import { evet, n, s0 } from "./ortak";
 
@@ -155,7 +156,7 @@ const alislar: Rapor = {
   ],
   hazir: [{ ad: "Alış listesi", sorgu: "" }, { ad: "Tedarikçiye göre", sorgu: "donem=365&g1=tedarikci&gor=ozet" }, { ad: "Fatura fatura", sorgu: "g1=tedarikci&g2=fatura&gor=ozet" }, { ad: "Ürünün alış fiyatı geçmişi", sorgu: "donem=365&s_kayit=Alış&g1=urun&sirala=-tarih" }, { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=tarih@ay&gor=ozet" }],
   veri: async (b) => {
-    const tarih = { gte: b.bas, lt: b.bit };
+    const tarih = gunAraligi(b);
     const GIRIS = { include: { tedarikci: { select: { unvan: true } } } } as const;
     const [kalemler, iadeler] = await Promise.all([
       db.stokGirisKalemi.findMany({ where: { giris: { tarih, iptalZamani: null } }, include: { urun: URUN, giris: GIRIS } }),
@@ -193,7 +194,7 @@ const kabuller: Rapor = {
   ],
   hazir: [{ ad: "Kabul satırları", sorgu: "" }, { ad: "Eksik ve fazla gelenler", sorgu: "donem=365&s_sonuc=Eksik&s_sonuc=Fazla&s_sonuc=Belgede yok&s_sonuc=Gelmedi / sayılmadı" }, { ad: "Tedarikçiye göre", sorgu: "donem=365&g1=tedarikci&g2=sonuc&gor=ozet" }, { ad: "Faturası beklenenler", sorgu: "donem=tumu&s_faturali=Hayır&g1=belge" }],
   veri: async (b) =>
-    (await db.malKabul.findMany({ where: { durum: "TAMAMLANDI", tarih: { gte: b.bas, lt: b.bit } }, include: { tedarikci: { select: { unvan: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { kod: true, ad: true, tur: true } } } } } })).flatMap((m) => {
+    (await db.malKabul.findMany({ where: { durum: "TAMAMLANDI", tarih: gunAraligi(b) }, include: { tedarikci: { select: { unvan: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { kod: true, ad: true, tur: true } } } } } })).flatMap((m) => {
       const belgeli = m.satirlar.some((x) => x.beklenen !== null);
       return m.satirlar.map((x): Satir => {
         const d = kabulSatirDurumu({ beklenen: n(x.beklenen), gelen: s0(x.gelen), hasarli: s0(x.hasarli), hizmet: x.urun?.tur === "HIZMET" }, belgeli);

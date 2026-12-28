@@ -17,7 +17,7 @@ import { faturaToplamlari, faturaXml } from "./ubl";
  */
 
 type Tx = Prisma.TransactionClient;
-type K = { kullaniciAdi: string; adSoyad: string };
+type K = { id: number; kullaniciAdi: string; adSoyad: string };
 export type Sonuc = { hata: string; denetim?: string[] } | { mesaj: string; belgeId: number };
 
 /** Kullanıcıya olduğu gibi gösterilen kural hatası */
@@ -97,7 +97,7 @@ async function belgeIsle(b: EBelge, belgeNo: string | null, durum: BelgeDurumu, 
   await db.$transaction(async (tx) => {
     const r = await tx.eBelge.updateMany({ where: { id: b.id, durum: { in: SONUCSUZ } }, data: { belgeNo, durum: durum.durum, aciklama: durum.aciklama || null, sonKontrol: new Date() } });
     if (!r.count) return;
-    if (b.satisId) await satisFaturalandi(tx, b.satisId, { no: belgeNo, tarih: bugun(), uuid: b.uuid });
+    if (b.satisId) await satisFaturalandi(tx, b.satisId, { no: belgeNo, tarih: bugun(), kesenId: k.id, uuid: b.uuid });
     else await tx.alisIade.update({ where: { id: b.alisIadeId! }, data: { faturaNo: belgeNo } });
     await denetim(tx, k, "EFATURA", b, { uuid: b.uuid, faturaNo: belgeNo, eArsiv: b.eArsiv });
   });

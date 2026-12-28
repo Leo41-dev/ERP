@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { KONDISYON_AD, ODEME_AD, SATIS_DURUM_AD, TESCIL_AD, URUN_TUR_AD, teklifDurum, yuzde } from "../../bicim";
+import { KONDISYON_AD, ODEME_AD, TESCIL_AD, URUN_TUR_AD, satisDurumAd, teklifDurum, yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { para } from "../../normalize";
@@ -8,7 +8,7 @@ import { gunFarki } from "../../panoHesap";
 import { satisKalani } from "../../satis/iade";
 import { yalnizKendi } from "../../yetki";
 import type { Baglam, Kolon, Rapor, Satir } from "../tur";
-import { GECERLI, KALEM_VERGI, MODEL, SATIS_TUR_AD, evet, kalemIadeleri, kalemMaliyetleri, kalemVergisi, modelYaz, n, s0, topla } from "./ortak";
+import { GECERLI, KALEM_VERGI, MODEL, SATIS_TUR_AD, kalemIadeleri, kalemMaliyetleri, kalemVergisi, modelYaz, n, s0, satisBelgeNo, satisBelgesi, topla } from "./ortak";
 
 const DONEM = { ad: "Satış tarihi", varsayilan: "ay" } as const;
 const KAR: Kolon[] = [
@@ -84,7 +84,7 @@ const satislar: Rapor = {
     { a: "satici", ad: "Satıcı", tur: "metin", suz: true, grup: true },
     { a: "firma", ad: "Firma", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
-    { a: "fatura", ad: "Fatura no", tur: "metin", gizli: true },
+    { a: "fatura", ad: "Fatura / fiş no", tur: "metin", gizli: true },
     { a: "faturali", ad: "Faturalandı", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "odeme", ad: "Ödeme yöntemi", tur: "metin", grup: true, gizli: true },
     { a: "matrah", ad: "Vergisiz tutar", tur: "tl", top: "toplam", gizli: true },
@@ -105,6 +105,7 @@ const satislar: Rapor = {
     { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=tarih@ay&gor=ozet" },
     { ad: "Müşteriye göre", sorgu: "donem=365&g1=musteri&gor=ozet" },
     { ad: "Satıcı ve türe göre", sorgu: "g1=satici&g2=tur&gor=ozet" },
+    { ad: "KDV'li fişle kapatılanlar", sorgu: "donem=365&s_faturali=Fiş" },
     { ad: "Faturası kesilmeyenler", sorgu: "donem=365&s_faturali=Hayır" },
   ],
   veri: async (b) =>
@@ -115,7 +116,7 @@ const satislar: Rapor = {
         _yol: `/satislar/${s.id}`,
         belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, tur: SATIS_TUR_AD[s.tur], musteri: s.cari.unvan, telefon: s.cari.telefon, il: s.cari.il, ilce: s.cari.ilce,
         icerik: s.kalemler.map((k) => (k.arac ? `${modelYaz(k.arac.model)} ${k.arac.sase}` : k.aciklama)).join(", "),
-        satici: s.satici?.adSoyad ?? null, firma: s.firma?.unvan ?? null, durum: SATIS_DURUM_AD[s.durum], fatura: s.faturaNo, faturali: evet(!!s.faturaNo || s.durum === "FATURALANDI"),
+        satici: s.satici?.adSoyad ?? null, firma: s.firma?.unvan ?? null, durum: satisDurumAd(s), fatura: satisBelgeNo(s), faturali: satisBelgesi(s),
         odeme: [...new Set(s.tahsilatlar.map((t) => ODEME_AD[t.yontem]))].sort().join(" + ") || null,
         matrah: n(s.araToplam), otv: n(s.otvToplam), kdv: n(s.kdvToplam), ekVergi: s0(s.ekVergiToplam), kesinti: s0(s.kesintiToplam),
         tutar: s0(s.genelToplam), iade, net: para(s0(s.genelToplam) - iade), tahsil: para(tahsil - geri),

@@ -51,7 +51,7 @@ export default async function SatisAyarlari() {
           </ul>
           <AyarFormu eylem={maddeEkle}><Girdi name="ad" placeholder="Yeni madde" className="w-auto flex-1" required /></AyarFormu>
         </Kart>
-        <BelgeAyarKarti baslik="Satış belgeleri" anahtarlar={["belge.satisFormuBaslik", "belge.satisFormuNotu", "belge.pdiBaslik", "belge.teslimBeyani", "belge.kontrolEden", "belge.fisBaslik", "belge.fisNotu"]} />
+        <BelgeAyarKarti baslik="Satış belgeleri" anahtarlar={["belge.satisFormuBaslik", "belge.satisFormuNotu", "belge.pdiBaslik", "belge.teslimBeyani", "belge.kontrolEden", "belge.fisBaslik", "belge.fisNotu", "belge.fisliNotu", "belge.fisSiniri"]} />
       </div>
     </>
   );

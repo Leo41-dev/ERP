@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import { raporAraligi } from "../src/lib/rapor/donem";
+import { gunAraligi, raporAraligi } from "../src/lib/rapor/donem";
 import { raporExcel } from "../src/lib/rapor/excel";
 import { hazirUygun, istekOku, istekYaz, izinliKolonlar, raporHesapla, tabloSatirlari, tarihGrubu } from "../src/lib/rapor/hesap";
 import type { Kolon, Satir } from "../src/lib/rapor/tur";
@@ -116,5 +116,12 @@ describe("Excel", () => {
     expect(ws.getCell("A7").value).toEqual(new Date("2026-11-30T00:00:00Z"));
     expect(ws.getCell("G7").value).toBeCloseTo(0.1);
     expect(wb.getWorksheet("Özet")!.getCell("A6").value).toBe("ÇINAR");
+  });
+});
+
+describe("gunAraligi", () => {
+  it("saatsiz sütunlarda dönemin ilk ve son gününü içerir, komşu günleri almaz", () => {
+    const { gte, lt } = gunAraligi(raporAraligi("ozel", { bas: "2026-12-01", bit: "2026-12-31" }));
+    expect([gte.toISOString(), lt.toISOString()]).toEqual(["2026-12-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z"]);
   });
 });

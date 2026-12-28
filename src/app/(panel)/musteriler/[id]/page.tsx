@@ -4,7 +4,7 @@ import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { SATIS_DURUM_AD, tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
+import { satisDurumAd, tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
 import { izinleriBul, surecSuzgeci } from "@/lib/akis";
 import { SUREC_DURUM_AD } from "@/lib/akisHesap";
 import { cariEkstre } from "@/lib/cari";
@@ -97,7 +97,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.kalemler.map((k) => (k.arac ? `${k.aciklama} (${k.arac.sase})` : k.aciklama)).join(", ")}</Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>
-            <Hucre><Etiket renk={s.durum === "IPTAL" ? "kirmizi" : s.durum === "FATURALANDI" ? "yesil" : "sari"}>{SATIS_DURUM_AD[s.durum]}</Etiket></Hucre>
+            <Hucre><Etiket renk={s.durum === "IPTAL" ? "kirmizi" : s.durum === "FATURALANDI" ? "yesil" : "sari"}>{satisDurumAd(s)}</Etiket></Hucre>
             <Hucre>{s.satici?.adSoyad ?? "-"}</Hucre>
           </tr>
         ))}

@@ -4,6 +4,7 @@ import { ARAC_DURUM_AD, KONDISYON_AD, TESCIL_AD } from "../../bicim";
 import { db } from "../../db";
 import { MALIYET_TURLERI } from "../../dogrulama/arac";
 import { gunFarki } from "../../panoHesap";
+import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
 import { MODEL, modelYaz, s0, topla } from "./ortak";
 
@@ -73,7 +74,7 @@ const girisler: Rapor = {
   hazir: [{ ad: "Tedarikçiye göre", sorgu: "g1=tedarikci&g2=tur&gor=ozet" }, { ad: "Aylara göre alış", sorgu: "g1=gelis@ay&gor=ozet" }, { ad: "Araç araç döküm", sorgu: "g1=sase" }],
   veri: async (b) => {
     const aralik = { gte: b.bas, lt: b.bit };
-    return (await db.aracMaliyet.findMany({ where: { arac: { OR: [{ gelisTarihi: aralik }, { gelisTarihi: null, olusturma: aralik }] } }, include: { arac: { include: { model: MODEL, tedarikci: { select: { unvan: true } } } } } })).map((m): Satir => ({
+    return (await db.aracMaliyet.findMany({ where: { arac: { OR: [{ gelisTarihi: gunAraligi(b) }, { gelisTarihi: null, olusturma: aralik }] } }, include: { arac: { include: { model: MODEL, tedarikci: { select: { unvan: true } } } } } })).map((m): Satir => ({
       _yol: `/araclar/${m.aracId}`, gelis: m.arac.gelisTarihi ?? m.arac.olusturma, sase: m.arac.sase, marka: m.arac.model?.marka.ad ?? null, model: modelYaz(m.arac.model), tedarikci: m.arac.tedarikci?.unvan ?? null, fatura: m.arac.alisFaturaNo, tur: MALIYET_AD[m.tur] ?? m.tur, aciklama: m.aciklama, tutar: s0(m.tutar),
     }));
   },

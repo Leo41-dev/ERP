@@ -60,7 +60,10 @@ export function isAdi(a: Pick<Adim, "tur" | "ad">): string {
     default: return a.ad;
   }
 }
-const BEKLEME: Partial<Record<Adim["tur"], string>> = { SATIS: "Satış kaydı", ODEME: "Ödeme", FATURA: "Fatura", TESCIL: "Tescil", TESLIM: "Teslim kontrolü", TEKLIF: "Teklif" };
-export const beklemeAdi = (l: readonly Pick<Adim, "tur" | "ad">[]) => `${l.map((a) => BEKLEME[a.tur] ?? a.ad).join(" ve ")} bekleniyor`;
+const BEKLEME: Partial<Record<Adim["tur"], string>> = { SATIS: "Satış kaydı", ODEME: "Ödeme", FATURA: "Muhasebeden fatura", TESCIL: "Tescil", TESLIM: "Teslim kontrolü", TEKLIF: "Teklif" };
+export const beklemeAdi = (l: readonly Pick<Adim, "tur" | "ad">[]) => {
+  const adlar = l.map((a, i) => { const ad = BEKLEME[a.tur]; return !ad ? a.ad : i ? ad.toLocaleLowerCase("tr-TR") : ad; });
+  return `${adlar.join(" ve ")} bekleniyor`;
+};
 
 export const isDurumu = (k: Yetkili, g: Gorunum) => siradakiIs(g.akis, !!gecerliSatis(g.surec), (a) => adimYapabilir(k, g.surec, a));
