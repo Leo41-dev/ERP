@@ -2,30 +2,64 @@
 import type { ServisDurum, SmsDurum, SmsOlay } from "@prisma/client";
 import { telefon as telefonSadelestir } from "../normalize";
 
-export const SMS_OLAY: Record<SmsOlay, { ad: string; ne: string; metin: string }> = {
+/** Kendiliğinden mesaj giden anlar */
+export type OtomatikOlay = Exclude<SmsOlay, "DIGER">;
+export const SMS_OLAY: Record<OtomatikOlay, { ad: string; ne: string; metin: string }> = {
   KABUL: { ad: "Servis kabul", ne: "Servis kaydı açılınca", metin: "Sayın {müşteri}, {araç} servisimize kabul edildi. Servis no: {servis no}. {firma} {telefon}" },
   ONAY: { ad: "Müşteri onayı gerekiyor", ne: "Durum \"Müşteri onayı bekleniyor\" olunca", metin: "Sayın {müşteri}, {araç} incelendi. Tahmini ücret {tutar}. Onarım için onayınızı bekliyoruz. {firma} {telefon}" },
   HAZIR: { ad: "Teslime hazır", ne: "Durum \"Teslime hazır\" olunca", metin: "Sayın {müşteri}, {araç} teslime hazır. Ödenecek tutar {tutar}. {firma} {telefon}" },
   TESLIM: { ad: "Teslim edildi", ne: "Teslim kaydedilince", metin: "Sayın {müşteri}, {araç} teslim edildi. Servis no: {servis no}. {firma} {telefon}" },
 };
-export const SMS_OLAYLARI = Object.keys(SMS_OLAY) as SmsOlay[];
+export const SMS_OLAYLARI = Object.keys(SMS_OLAY) as OtomatikOlay[];
+export const smsAdi = (m: { olay: SmsOlay; taslak: string | null }) => (m.olay === "DIGER" ? (m.taslak ?? "Serbest mesaj") : SMS_OLAY[m.olay].ad);
 
 export const SMS_DURUM_AD: Record<SmsDurum, string> = { BEKLIYOR: "Sırada", GONDERILIYOR: "Gönderiliyor", GONDERILDI: "Gönderildi", HATA: "Gitmedi", BELIRSIZ: "Sonucu bilinmiyor", IPTAL: "Gönderilmedi" };
 export const SMS_DURUM_RENK: Record<SmsDurum, "gri" | "mavi" | "sari" | "yesil" | "kirmizi"> = { BEKLIYOR: "mavi", GONDERILIYOR: "mavi", GONDERILDI: "yesil", HATA: "kirmizi", BELIRSIZ: "sari", IPTAL: "gri" };
 
 /** Servis durumunun müşteriye haber verilen anı */
-export const durumOlayi = (d: ServisDurum): SmsOlay | null => (d === "KABUL" ? "KABUL" : d === "ONAY_BEKLIYOR" ? "ONAY" : d === "HAZIR" ? "HAZIR" : d === "TESLIM" ? "TESLIM" : null);
+export const durumOlayi = (d: ServisDurum): OtomatikOlay | null => (d === "KABUL" ? "KABUL" : d === "ONAY_BEKLIYOR" ? "ONAY" : d === "HAZIR" ? "HAZIR" : d === "TESLIM" ? "TESLIM" : null);
 
 /** Sıradaki mesaj hâlâ doğru mu: servis ilerledi ya da geri alındıysa eski haber gönderilmez */
 export function olayGecerli(olay: SmsOlay, durum: ServisDurum): boolean {
+  if (olay === "DIGER") return true; // metni kişi seçip gönderdi
   if (olay === "KABUL") return durum !== "HAZIR" && durum !== "TESLIM" && durum !== "IPTAL";
   return durumOlayi(durum) === olay;
 }
 
-export const SMS_ALANLARI = ["müşteri", "araç", "servis no", "tutar", "firma", "telefon"] as const;
-export type SmsAlani = (typeof SMS_ALANLARI)[number];
+/** Metne servis kaydından çekilen bilgiler ve ayar ekranındaki örnekleri */
+export const SMS_ALANLARI = {
+  "müşteri": "Ahmet Yılmaz",
+  "araç": "Cfmoto Cforce 450",
+  "marka": "Cfmoto",
+  "model": "Cforce 450",
+  "cihaz": "ATV",
+  "plaka": "41 ABC 123",
+  "şase": "LCEPDSL10N6000123",
+  "km": "1.340 km",
+  "servis no": "SRV-2027-0042",
+  "durum": "Teslime hazır",
+  "kabul tarihi": "04.01.2027",
+  "söz verilen tarih": "08.01.2027",
+  "hazır tarihi": "07.01.2027",
+  "teslim tarihi": "08.01.2027",
+  "sonraki bakım": "08.07.2027",
+  "bugün": "07.01.2027",
+  "arıza": "Marş basmıyor",
+  "yapılan işlem": "Akü değişti",
+  "teknisyen": "Mehmet Usta",
+  "tutar": "2.400 TL",
+  "firma": "",
+  "telefon": "",
+} as const;
+export type SmsAlani = keyof typeof SMS_ALANLARI;
+export type SmsAlanlari = Record<SmsAlani, string>;
+export const SMS_ALAN_ADLARI = Object.keys(SMS_ALANLARI) as SmsAlani[];
+/** Boş olsa da cümlesi atılmayan alanlar: atılırsa hitap ya da firma adı kaybolur */
+const CUMLEYI_TUTAN = new Set<string>(["müşteri", "araç", "firma", "telefon"]);
+/** Elle yazarken akla gelen başka adlar */
+const ES_AD: Record<string, SmsAlani> = { ad: "müşteri", isim: "müşteri", "müşteri adı": "müşteri", "şasi": "şase", tarih: "bugün", "ücret": "tutar" };
 const ALAN = /\{([^{}]*)\}/g;
-const alanAdi = (s: string) => s.trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR");
+const alanAdi = (s: string): string => { const a = s.trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR"); return ES_AD[a] ?? a; };
 
 /** Reklam sayılabilecek sözler: işlem bilgilendirmesine eklenirse mesaj ticari ileti olur, İYS izni gerekir (Yönetmelik m.6/2) */
 const REKLAM = /kampanya|indirim|fırsat|promosyon|çekiliş|hediye|özel teklif|kaçırma|avantajlı/;
@@ -33,19 +67,19 @@ const REKLAM = /kampanya|indirim|fırsat|promosyon|çekiliş|hediye|özel teklif
 /** Ayarlarda yazılan metni denetler; sorun yoksa null */
 export function sablonHatasi(metin: string): string | null {
   if (!metin.trim()) return "Mesaj metni boş olamaz.";
-  const bilinmeyen = [...metin.matchAll(ALAN)].map((m) => m[1]).filter((a) => !(SMS_ALANLARI as readonly string[]).includes(alanAdi(a)));
-  if (bilinmeyen.length) return `Bilinmeyen alan: ${bilinmeyen.map((a) => `{${a}}`).join(", ")}. Kullanılabilenler: ${SMS_ALANLARI.map((a) => `{${a}}`).join(" ")}`;
+  const bilinmeyen = [...metin.matchAll(ALAN)].map((m) => m[1]).filter((a) => !(alanAdi(a) in SMS_ALANLARI));
+  if (bilinmeyen.length) return `Bilinmeyen alan: ${bilinmeyen.map((a) => `{${a}}`).join(", ")}. Kullanılabilenler: ${SMS_ALAN_ADLARI.map((a) => `{${a}}`).join(" ")}`;
   if (/[{}]/.test(metin.replace(ALAN, ""))) return "Süslü parantez açılıp kapanmalı, ör. {müşteri}.";
   const reklam = REKLAM.exec(metin.toLocaleLowerCase("tr-TR"));
   if (reklam) return `"${reklam[0]}" reklam sayılır. Bu mesajlar izinsiz gidebilen bilgilendirme mesajlarıdır; reklam eklenirse müşterinin ileti izni ve İYS kaydı gerekir.`;
   return null;
 }
 
-/** Alanları doldurur. Tutar yoksa (garanti, ücret yazılmamış) tutarın geçtiği cümle atlanır. */
-export function sablonDoldur(sablon: string, alanlar: Record<SmsAlani, string>): string {
+/** Alanları doldurur. Kayıtta olmayan bilginin (ör. garantide tutar) geçtiği cümle atlanır. */
+export function sablonDoldur(sablon: string, alanlar: SmsAlanlari): string {
   const cumleler = sablon.replace(/\s+/g, " ").trim().split(/(?<=[.!?]) /);
   return cumleler
-    .filter((c) => alanlar.tutar || ![...c.matchAll(ALAN)].some((m) => alanAdi(m[1]) === "tutar"))
+    .filter((c) => ![...c.matchAll(ALAN)].some((m) => { const a = alanAdi(m[1]); return !CUMLEYI_TUTAN.has(a) && a in SMS_ALANLARI && !alanlar[a as SmsAlani]; }))
     .join(" ")
     .replace(ALAN, (_, a: string) => alanlar[alanAdi(a) as SmsAlani] ?? "")
     .replace(/\s+/g, " ")
@@ -58,6 +92,12 @@ const TEMEL = new Set("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæß
 const CIFT = new Set("^{}\\[~]|€");
 const TURKCE = new Set("şŞğĞıİç");
 const HARFSIZ: Record<string, string> = { ş: "s", Ş: "S", ğ: "g", Ğ: "G", ı: "i", İ: "I", ç: "c", Ç: "C", ö: "o", Ö: "O", ü: "u", Ü: "U" };
+
+/** Doldurulmuş ve elle düzenlenmiş metni denetler: kayıttan gelen ad, arıza gibi bilgiler reklam sözü taramasına girmez */
+export function yaziHatasi(metin: string, alanlar: SmsAlanlari): string | null {
+  const kayittan = Object.values(alanlar).filter(Boolean).sort((a, b) => b.length - a.length);
+  return sablonHatasi(metin) && sablonHatasi(kayittan.reduce((m, d) => m.replaceAll(d, "-"), metin));
+}
 
 /** SMS'te gönderilebilen karakterlere indirger; turkce=false ise ş, ğ, ı gibi harfler s, g, i olur */
 export function smsTemizle(metin: string, turkce: boolean): string {

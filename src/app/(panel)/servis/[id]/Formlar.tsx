@@ -5,6 +5,8 @@ import { FormAlt } from "@/components/Pencere";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { sifirlamadan } from "@/components/form";
 import { SatisBelgesi } from "@/components/SatisBelgesi";
+import { SmsYazi } from "@/components/SmsYazi";
+import { sablonDoldur, yaziHatasi, type SmsAlanlari } from "@/lib/sms/metin";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { yuzde } from "@/lib/bicim";
@@ -177,6 +179,25 @@ export function SmsGonderButonu({ id, olay, gitti }: { id: number; olay: string;
       <input type="hidden" name="olay" value={olay} />
       <Buton tur="ikincil" disabled={bekliyor}>{gitti ? "Yeniden gönder" : "SMS gönder"}</Buton>
       <Sonuc d={d} />
+    </form>
+  );
+}
+
+/** Taslak seçilir, kayıttaki bilgilerle dolar; gönderilmeden önce düzenlenebilir ya da baştan yazılabilir */
+export function SmsYazFormu({ id, taslaklar, alanlar, turkce }: { id: number; taslaklar: { id: number; ad: string; metin: string }[]; alanlar: SmsAlanlari; turkce: boolean }) {
+  const [d, gonder, bekliyor] = useActionState(servisSmsGonder.bind(null, id) as Eylem, undefined);
+  const [secili, setSecili] = useState("");
+  const [metin, setMetin] = useState("");
+  useEffect(() => { if (d?.tamam) { setSecili(""); setMetin(""); } }, [d]);
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="mt-2 space-y-2">
+      <input type="hidden" name="taslak" value={secili} />
+      <Secim value={secili} aria-label="Taslak" onChange={(e) => { const t = taslaklar.find((x) => x.ad === e.target.value); setSecili(e.target.value); setMetin(t ? sablonDoldur(t.metin, alanlar) : ""); }}>
+        <option value="">Taslak seçin ya da aşağıya yazın</option>
+        {taslaklar.map((t) => <option key={t.id} value={t.ad}>{t.ad}</option>)}
+      </Secim>
+      <SmsYazi name="metin" etiket="SMS metni" deger={metin} yaz={setMetin} alanlar={alanlar} turkce={turkce} hata={metin.trim() ? yaziHatasi(metin, alanlar) : null} />
+      <div className="flex flex-wrap items-center gap-3"><Buton tur="ikincil" disabled={bekliyor || !metin.trim()}>Bu mesajı gönder</Buton><Sonuc d={d} /></div>
     </form>
   );
 }

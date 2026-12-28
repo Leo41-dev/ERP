@@ -12,7 +12,7 @@ import { FATURA_BEKLEYEN_SATIS } from "./satis/belge";
 import { gunFarki, trKunye } from "./panoHesap";
 import { servisAyarlari } from "./servis";
 import { ACIK_DURUMLAR, isGunuEkle, sureDurumu } from "./servisHesap";
-import { SMS_OLAY, olayGecerli } from "./sms/metin";
+import { olayGecerli, smsAdi } from "./sms/metin";
 import { kritikStoklar } from "./stok";
 import { yalnizKendi, yetkiVar, type Yetkili } from "./yetki";
 
@@ -110,7 +110,7 @@ async function servis(k: Kisi, simdi: Date): Promise<{ gruplar: (IsGrubu | null)
     db.servisKaydi.findMany({ where: { durum: { in: ACIK_DURUMLAR } }, orderBy: { kabulTarihi: "asc" }, select: { id: true, durum: true, teknisyenId: true, kabulTarihi: true, sozTarihi: true, cihaz: true, marka: true, model: true, cari: { select: { unvan: true } } } }),
     servisAyarlari(),
     // müşterinin beklediği haber gitmedi: onay ve teslime hazır mesajlarının sonuncusu
-    db.smsMesaji.findMany({ where: { olay: { in: ["ONAY", "HAZIR"] }, servis: { durum: { in: ["ONAY_BEKLIYOR", "HAZIR"] } } }, orderBy: [{ servisId: "asc" }, { olay: "asc" }, { id: "desc" }], distinct: ["servisId", "olay"], select: { olay: true, durum: true, servis: { select: { id: true, durum: true, cari: { select: { unvan: true } } } } } }),
+    db.smsMesaji.findMany({ where: { olay: { in: ["ONAY", "HAZIR"] }, servis: { durum: { in: ["ONAY_BEKLIYOR", "HAZIR"] } } }, orderBy: [{ servisId: "asc" }, { olay: "asc" }, { id: "desc" }], distinct: ["servisId", "olay"], select: { olay: true, taslak: true, durum: true, servis: { select: { id: true, durum: true, cari: { select: { unvan: true } } } } } }),
   ]);
   const gitmeyen = sms.filter((m) => (m.durum === "HATA" || m.durum === "BELIRSIZ") && olayGecerli(m.olay, m.servis.durum));
   const kisi = { id: k.id, atolye: k.rol === "SERVIS" || k.rol === "YONETICI", teslim: yetkiVar(k, "servis.teslim") };
@@ -122,7 +122,7 @@ async function servis(k: Kisi, simdi: Date): Promise<{ gruplar: (IsGrubu | null)
     if (g) yer[g].push({ id: s.id, ad: s.cari.unvan, href: `/servis/${s.id}`, gec, not: yaz(sozGecti ? `söz ${tarih(s.sozTarihi)}` : gec ? "yasal süre aşıldı" : sure(s.kabulTarihi, simdi), g === "ONARIM" && s.teknisyenId === null && "teknisyen atanmadı", [s.cihaz, s.marka, s.model].filter(Boolean).join(" ")) });
   }
   const grup = (g: keyof typeof SERVIS_GRUP) => isGrubu({ kod: `servis${g}`, modul: "Teknik servis", ad: SERVIS_GRUP[g].ad, href: SERVIS_GRUP[g].href, isler: yer[g] });
-  const smsGrubu = isGrubu({ kod: "servisSms", modul: "Teknik servis", ad: "SMS gitmedi, müşteri aranacak", isler: gitmeyen.map((m) => ({ id: m.servis.id, ad: m.servis.cari.unvan, href: `/servis/${m.servis.id}`, not: SMS_OLAY[m.olay].ad.toLocaleLowerCase("tr-TR") })) });
+  const smsGrubu = isGrubu({ kod: "servisSms", modul: "Teknik servis", ad: "SMS gitmedi, müşteri aranacak", isler: gitmeyen.map((m) => ({ id: m.servis.id, ad: m.servis.cari.unvan, href: `/servis/${m.servis.id}`, not: smsAdi(m).toLocaleLowerCase("tr-TR") })) });
   return { gruplar: [smsGrubu, grup("GECIKEN"), grup("ONARIM"), grup("ONAY"), grup("HAZIR")], bekleyen: grup("PARCA") };
 }
 

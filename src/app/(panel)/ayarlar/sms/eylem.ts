@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { gizle } from "@/lib/gizli";
 import { yetkiIste } from "@/lib/oturum";
 import { baglantiTamam, firmaAc, GECERLILIK_SAAT, smsAyarlari, SMS_FIRMALARI } from "@/lib/sms/ayar";
+import { GOVDE_TURLERI, httpHatasi, type GovdeTuru, type HttpTanimi } from "@/lib/sms/http";
 import { smsSirayiBosalt } from "@/lib/sms/kuyruk";
 import { cepNumarasi, sablonHatasi, SMS_OLAY, SMS_OLAYLARI, smsTemizle, telefonMaskele } from "@/lib/sms/metin";
 import type { AyarDurum } from "../eylem";
@@ -23,26 +24,20 @@ export async function smsBaglantiKaydet(_: AyarDurum, f: FormData): Promise<Ayar
   const al = (a: string) => String(f.get(a) ?? "").trim();
   const firma = al("firma");
   if (!(firma in SMS_FIRMALARI)) return { hata: "SMS firmasını seçin." };
+  const tur = al("govdeTuru");
+  const http: HttpTanimi = { adres: al("adres"), tur: tur in GOVDE_TURLERI ? (tur as GovdeTuru) : "FORM", govde: al("govde"), basari: al("basari"), basic: f.get("basic") === "on" };
   const musteriNo = al("musteriNo"), kullanici = al("kullanici"), baslik = al("baslik"), sifre = String(f.get("sifre") ?? "");
   const { baglanti: eski, acik, deneme } = await smsAyarlari();
-  // kayıtlı şifre başka firmaya ya da hesaba gönderilmez
-  const ayni = eski.firma === firma && eski.musteriNo === musteriNo && eski.kullanici === kullanici;
+  // kayıtlı şifre başka adrese ya da hesaba gönderilmez
+  const sunucu = (a: string) => { try { return new URL(a).host; } catch { return ""; } };
+  const ayni = eski.firma === firma && sunucu(eski.http.adres) === sunucu(http.adres) && eski.musteriNo === musteriNo && eski.kullanici === kullanici;
   const yeniSifre = sifre || (ayni ? eski.sifre : "");
   if (firma !== "YOK" && (!kullanici || !yeniSifre || !baslik)) return { hata: "Kullanıcı adı, şifre ve gönderici adı yazılmalı." };
-  const kapat = !(ayni && eski.baslik === baslik);
-  await yaz(k.kullaniciAdi, { firma, musteriNo, kullanici, baslik, sifre: gizle(yeniSifre), ...(kapat ? { acik: "HAYIR" } : {}) }, kapat && !deneme ? (tx) => smsSirayiBosalt(tx, "SMS bağlantısı değişti.") : undefined);
-  return { tamam: kapat && acik && !deneme ? "Kaydedildi. Bağlantı değiştiği için gönderim kapandı; deneyip yeniden açın." : "Kaydedildi." };
-}
-
-export async function smsBaglantiDene(): Promise<AyarDurum> {
-  await yetkiIste("ayarlar");
-  const s = firmaAc((await smsAyarlari()).baglanti);
-  if (!s) return { hata: "Önce bağlantıyı kaydedin." };
-  try {
-    return { tamam: await s.hesap() };
-  } catch (e) {
-    return { hata: (e as Error).message };
-  }
+  const tanimHatasi = firma === "YOK" ? null : httpHatasi(http);
+  if (tanimHatasi) return { hata: tanimHatasi };
+  const kapat = !(ayni && !sifre && eski.baslik === baslik && JSON.stringify(eski.http) === JSON.stringify(http));
+  await yaz(k.kullaniciAdi, { firma, musteriNo, kullanici, baslik, sifre: gizle(yeniSifre), firmaAd: al("firmaAd"), adres: http.adres, govdeTuru: http.tur, govde: http.govde, basari: http.basari, basic: http.basic ? "EVET" : "HAYIR", ...(kapat ? { acik: "HAYIR", denendi: "HAYIR" } : {}) }, kapat && !deneme ? (tx) => smsSirayiBosalt(tx, "SMS bağlantısı değişti.") : undefined);
+  return { tamam: kapat && acik && !deneme ? "Kaydedildi. Bağlantı değiştiği için gönderim kapandı; deneme mesajı gönderip yeniden açın." : "Kaydedildi." };
 }
 
 /** Yazılan numaraya tek deneme mesajı: gönderim açılmadan önce bağlantı ve gönderici adı görülsün. Ücretlidir. */
@@ -57,7 +52,8 @@ export async function smsDeneGonder(_: AyarDurum, f: FormData): Promise<AyarDuru
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SMS_DENEME", tablo: "Ayar", kayitId: "sms", detay: { telefon: telefonMaskele(telefon) } } });
   try {
     await s.gonder({ telefon, metin: smsTemizle(`${a.firmaAdi} teknik servis deneme mesajı. Türkçe harfler: ş ğ ı İ ç ö ü`, a.turkce), turkce: a.turkce });
-    return { tamam: s.gercek ? "Gönderildi. Telefona birkaç dakika içinde gelmeli." : "Deneme programı: gerçek SMS gitmedi." };
+    if (s.gercek) await yaz(k.kullaniciAdi, { denendi: "EVET" });
+    return { tamam: s.gercek ? "Gönderildi. Telefona gelip gelmediğine bakın; geldiyse gönderimi açabilirsiniz." : "Deneme programı: gerçek SMS gitmedi." };
   } catch (e) {
     return { hata: (e as Error).message };
   }
@@ -71,13 +67,9 @@ export async function smsGonderimAyarla(ac: boolean, _: AyarDurum, f: FormData):
   }
   if (k.rol !== "YONETICI") return { hata: "SMS gönderimini yalnız yönetici açabilir." };
   if (f.get("onay") !== "on") return { hata: "Açmak için kutuyu işaretleyin." };
-  const { baglanti: b } = await smsAyarlari();
+  const { baglanti: b, denendi } = await smsAyarlari();
   if (!baglantiTamam(b)) return { hata: "Önce bağlantıyı kaydedin." };
-  try {
-    await firmaAc(b)!.hesap();
-  } catch (e) {
-    return { hata: (e as Error).message };
-  }
+  if (!denendi) return { hata: "Önce kendi numaranıza bir deneme mesajı gönderin." };
   await yaz(k.kullaniciAdi, { acik: "EVET" });
   return { tamam: "SMS gönderimi açıldı." };
 }
@@ -99,4 +91,32 @@ export async function smsMesajlariKaydet(_: AyarDurum, f: FormData): Promise<Aya
   }
   await yaz(k.kullaniciAdi, degerler);
   return { tamam: "Kaydedildi." };
+}
+
+/** id null ise yeni taslak */
+export async function smsTaslakKaydet(id: number | null, _: AyarDurum, f: FormData): Promise<AyarDurum> {
+  const k = await yetkiIste("ayarlar");
+  const ad = String(f.get("ad") ?? "").replace(/\s+/g, " ").trim(), metin = String(f.get("metin") ?? "").trim();
+  if (!ad) return { hata: "Taslağa bir ad verin." };
+  const hata = sablonHatasi(metin);
+  if (hata) return { hata };
+  if (await db.smsTaslagi.count({ where: { ad: { equals: ad, mode: "insensitive" }, ...(id ? { id: { not: id } } : {}) } })) return { hata: "Bu adda bir taslak var." };
+  await db.$transaction(async (tx) => {
+    if (id && !(await tx.smsTaslagi.updateMany({ where: { id }, data: { ad, metin } })).count) return;
+    const t = id ? { id } : await tx.smsTaslagi.create({ data: { ad, metin } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "SmsTaslagi", kayitId: String(t.id), detay: { ad, metin } } });
+  });
+  revalidatePath("/ayarlar", "layout");
+  return { tamam: id ? "Kaydedildi." : "Taslak eklendi." };
+}
+
+export async function smsTaslakSil(id: number) {
+  const k = await yetkiIste("ayarlar");
+  await db.$transaction(async (tx) => {
+    const t = await tx.smsTaslagi.findUnique({ where: { id } });
+    if (!t) return;
+    await tx.smsTaslagi.delete({ where: { id } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SIL", tablo: "SmsTaslagi", kayitId: String(id), detay: { ad: t.ad, metin: t.metin } } });
+  });
+  revalidatePath("/ayarlar", "layout");
 }

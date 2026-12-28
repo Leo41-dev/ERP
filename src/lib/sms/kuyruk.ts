@@ -1,9 +1,10 @@
 import "server-only";
 import type { Prisma, ServisDurum, SmsOlay } from "@prisma/client";
 import { db } from "../db";
-import { servisToplam } from "../servisHesap";
+import { tarih } from "../bicim";
+import { SERVIS_DURUM_AD, servisToplam } from "../servisHesap";
 import { firmaAc, smsAyarlari, type SmsAyarlari } from "./ayar";
-import { SMS_OLAY, adYaz, beklemeDk, cepNumarasi, durumOlayi, gonderimSaati, olayGecerli, sablonDoldur, smsTemizle, tutarYaz } from "./metin";
+import { SMS_OLAY, adYaz, beklemeDk, cepNumarasi, durumOlayi, gonderimSaati, olayGecerli, sablonDoldur, smsBoyu, smsTemizle, tutarYaz, yaziHatasi, type OtomatikOlay, type SmsAlanlari } from "./metin";
 import { GeciciHata, KaliciHata, type SmsSaglayici } from "./saglayici";
 
 /**
@@ -15,22 +16,40 @@ type Tx = Prisma.TransactionClient;
 const DK = 60_000;
 /** Yanlış durum seçildiyse düzeltmeye zaman kalsın */
 const BEKLEME = DK;
+const EN_COK_SMS = 4;
 /** Bu durumlardaki mesaj müşteriye gitmiştir ya da gitmek üzeredir */
 const GITTI_SAYILIR = ["BEKLIYOR", "GONDERILIYOR", "GONDERILDI", "BELIRSIZ"] as const;
 
-async function hazirla(tx: Tx, servisId: number, olay: SmsOlay, a: SmsAyarlari) {
+/** Servis kaydından metne çekilebilen bütün bilgiler ve SMS gidecek numara */
+export async function servisAlanlari(tx: Tx, servisId: number, olay: SmsOlay, a: SmsAyarlari): Promise<{ alanlar: SmsAlanlari; telefon: string | null }> {
   const s = await tx.servisKaydi.findUniqueOrThrow({
     where: { id: servisId },
-    select: { servisNo: true, belgeNo: true, cihaz: true, marka: true, model: true, tahminiTutar: true, cari: { select: { unvan: true, tip: true, telefon: true, telefon2: true } }, satis: { select: { genelToplam: true } }, kalemler: { select: { miktar: true, birimFiyat: true, garanti: true } } },
+    include: { cari: { select: { unvan: true, tip: true, telefon: true, telefon2: true } }, satis: { select: { genelToplam: true } }, teknisyen: { select: { adSoyad: true } }, kalemler: { select: { miktar: true, birimFiyat: true, garanti: true } } },
   });
   const ucretli = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti }))).ucretli;
-  const tutar = tutarYaz(olay === "ONAY" ? Number(s.tahminiTutar ?? 0) || ucretli : olay === "KABUL" ? Number(s.tahminiTutar ?? 0) : Number(s.satis?.genelToplam ?? ucretli));
-  const metin = smsTemizle(sablonDoldur(a.olaylar[olay].metin, {
-    "müşteri": s.cari.tip === "KURUMSAL" ? s.cari.unvan : adYaz(s.cari.unvan),
-    "araç": [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz,
-    "servis no": s.belgeNo ?? String(s.servisNo), tutar, firma: a.firmaAdi, telefon: a.telefon,
-  }), a.turkce);
-  return { metin, tutar: tutar && metin.includes(tutar) ? tutar : null, telefon: cepNumarasi(s.cari.telefon) ?? cepNumarasi(s.cari.telefon2) };
+  const tahmini = Number(s.tahminiTutar ?? 0);
+  const tutar = olay === "ONAY" ? tahmini || ucretli : olay === "KABUL" ? tahmini : Number(s.satis?.genelToplam ?? (ucretli || (olay === "DIGER" ? tahmini : 0)));
+  const gun = (d: Date | null) => (d ? tarih(d) : "");
+  const kisa = (m: string | null) => { const x = (m ?? "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim().replace(/\.+$/, ""); return x.length > 80 ? `${x.slice(0, 77)}...` : x; };
+  return {
+    telefon: cepNumarasi(s.cari.telefon) ?? cepNumarasi(s.cari.telefon2),
+    alanlar: {
+      "müşteri": s.cari.tip === "KURUMSAL" ? s.cari.unvan : adYaz(s.cari.unvan),
+      "araç": [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz,
+      marka: s.marka ?? "", model: s.model ?? "", cihaz: s.cihaz, plaka: s.plaka ?? "", "şase": s.seriNo ?? "",
+      km: s.sayac === null ? "" : `${s.sayac.toLocaleString("tr-TR")} ${s.sayacBirim}`,
+      "servis no": s.belgeNo ?? String(s.servisNo), durum: SERVIS_DURUM_AD[s.durum],
+      "kabul tarihi": gun(s.kabulTarihi), "söz verilen tarih": gun(s.sozTarihi), "hazır tarihi": gun(s.hazirTarihi), "teslim tarihi": gun(s.teslimTarihi), "sonraki bakım": gun(s.sonrakiBakimTarihi), "bugün": tarih(new Date()),
+      "arıza": kisa(s.sikayet), "yapılan işlem": kisa(s.yapilanIslem), teknisyen: s.teknisyen?.adSoyad ?? "",
+      tutar: tutarYaz(tutar), firma: a.firmaAdi, telefon: a.telefon,
+    },
+  };
+}
+
+async function hazirla(tx: Tx, servisId: number, olay: SmsOlay, sablon: string, a: SmsAyarlari) {
+  const { alanlar, telefon } = await servisAlanlari(tx, servisId, olay, a);
+  const metin = smsTemizle(sablonDoldur(sablon, alanlar), a.turkce);
+  return { alanlar, telefon, metin, tutar: alanlar.tutar && metin.includes(alanlar.tutar) ? alanlar.tutar : null };
 }
 
 /**
@@ -44,7 +63,7 @@ export async function smsSirala(tx: Tx, servisId: number, durum: ServisDurum, is
   await tx.smsMesaji.updateMany({ where: { servisId, olay, durum: "BEKLIYOR" }, data: { durum: "IPTAL", aciklama: "Yerine yenisi yazıldı." } });
   if (await tx.smsMesaji.count({ where: { servisId, olay, durum: { in: [...GITTI_SAYILIR] } } })) return "Bu mesaj daha önce gönderildi, yeniden gitmedi. Gerekirse kayıttan yeniden gönderin.";
   const simdi = Date.now();
-  const m = await hazirla(tx, servisId, olay, a);
+  const m = await hazirla(tx, servisId, olay, a.olaylar[olay].metin, a);
   const ortak = { servisId, olay, metin: m.metin, tutar: m.tutar, isteyen, sonZaman: new Date(simdi + a.gecerlilikSaat * 60 * DK) };
   if (!m.telefon) {
     await tx.smsMesaji.create({ data: { ...ortak, telefon: "", durum: "HATA", aciklama: "Müşterinin geçerli bir cep numarası yok." } });
@@ -55,14 +74,23 @@ export async function smsSirala(tx: Tx, servisId: number, durum: ServisDurum, is
   return "Müşteriye SMS bir dakika içinde gidecek.";
 }
 
-/** Elle gönderim: beklemez ve daha önce gitmiş olsa da gider. Kayıt kilitli olmalı. Hata metni ya da null döner. */
-export async function smsElleSirala(tx: Tx, servisId: number, durum: ServisDurum, olay: SmsOlay, isteyen: string, a: SmsAyarlari): Promise<string | null> {
+/**
+ * Elle gönderim: beklemez, daha önce gitmiş olsa da gider. Kayıt kilitli olmalı. Hata metni ya da null döner.
+ * serbest: taslaktan doldurulup kullanıcının düzenlediği metin; içinde kalan alanlar burada doldurulur.
+ */
+export async function smsElleSirala(tx: Tx, servisId: number, durum: ServisDurum, ne: { olay: OtomatikOlay } | { serbest: string; taslak: string | null }, isteyen: string, a: SmsAyarlari): Promise<string | null> {
   if (!a.acik) return "SMS gönderimi kapalı (Ayarlar → SMS).";
-  if (!olayGecerli(olay, durum)) return `Servis kaydının durumu değişti; "${SMS_OLAY[olay].ad}" mesajı artık doğru olmaz.`;
-  if (await tx.smsMesaji.count({ where: { servisId, olay, OR: [{ durum: { in: ["BEKLIYOR", "GONDERILIYOR"] } }, { elle: true, durum: { in: ["GONDERILDI", "BELIRSIZ"] }, olusturma: { gt: new Date(Date.now() - 2 * DK) } }] } })) return "Bu mesaj zaten sırada ya da az önce gönderildi.";
-  const m = await hazirla(tx, servisId, olay, a);
+  const olay: SmsOlay = "olay" in ne ? ne.olay : "DIGER";
+  if ("olay" in ne && !olayGecerli(ne.olay, durum)) return `Servis kaydının durumu değişti; "${SMS_OLAY[ne.olay].ad}" mesajı artık doğru olmaz.`;
+  const m = await hazirla(tx, servisId, olay, "olay" in ne ? a.olaylar[ne.olay].metin : ne.serbest, a);
+  const hata = "serbest" in ne ? yaziHatasi(ne.serbest, m.alanlar) : null;
+  if (hata) return hata;
+  if (!m.metin) return "Mesaj boş kaldı: metindeki bilgiler bu servis kaydında yok.";
+  if (smsBoyu(m.metin).adet > EN_COK_SMS) return `Mesaj çok uzun (${smsBoyu(m.metin).adet} SMS). En çok ${EN_COK_SMS} SMS olabilir.`;
   if (!m.telefon) return "Müşterinin geçerli bir cep numarası yok. Önce müşteri kartında düzeltin.";
-  await tx.smsMesaji.create({ data: { servisId, olay, metin: m.metin, tutar: m.tutar, telefon: m.telefon, elle: true, isteyen, sonZaman: new Date(Date.now() + a.gecerlilikSaat * 60 * DK) } });
+  const ayni = olay === "DIGER" ? { olay, metin: m.metin } : { olay };
+  if (await tx.smsMesaji.count({ where: { servisId, ...ayni, OR: [{ durum: { in: ["BEKLIYOR", "GONDERILIYOR"] } }, { elle: true, durum: { in: ["GONDERILDI", "BELIRSIZ"] }, olusturma: { gt: new Date(Date.now() - 2 * DK) } }] } })) return "Bu mesaj zaten sırada ya da az önce gönderildi.";
+  await tx.smsMesaji.create({ data: { servisId, olay, taslak: "serbest" in ne ? ne.taslak : null, metin: m.metin, tutar: m.tutar, telefon: m.telefon, elle: true, isteyen, sonZaman: new Date(Date.now() + a.gecerlilikSaat * 60 * DK) } });
   return null;
 }
 
@@ -87,7 +115,7 @@ export async function smsKuyrugunuIsle(simdi = new Date(), saglayici?: SmsSaglay
     if (!m.elle && !gonderimSaati(simdi)) continue;
     if (!s) { await yaz({ aciklama: "SMS firması bağlantısı eksik (Ayarlar → SMS).", siradaki: new Date(simdi.getTime() + 5 * DK) }); continue; }
     if (!(await yaz({ durum: "GONDERILIYOR", denemeSayisi: { increment: 1 } })).count) continue;
-    const saglayiciAdi = s.gercek ? a.baglanti.firma : "DENEME";
+    const saglayiciAdi = s.gercek ? a.baglanti.firmaAd || a.baglanti.firma : "DENEME";
     try {
       const r = await s.gonder({ telefon: m.telefon, metin: m.metin, turkce: a.turkce });
       await yaz({ durum: "GONDERILDI", gonderim: new Date(), saglayici: saglayiciAdi, disNo: r.disNo, aciklama: null }, "GONDERILIYOR");

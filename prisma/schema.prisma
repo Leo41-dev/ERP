@@ -1566,6 +1566,7 @@ enum SmsOlay {
   ONAY
   HAZIR
   TESLIM
+  DIGER // taslaktan ya da serbest yazılıp elle gönderilen
 }
 
 enum SmsDurum {
@@ -1583,6 +1584,7 @@ model SmsMesaji {
   servisId     Int
   servis       ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
   olay         SmsOlay
+  taslak       String? // elle gönderimde seçilen taslağın o günkü adı
   telefon      String // 5xxxxxxxxx; geçerli cep numarası yoksa boş
   metin        String
   tutar        String? // metindeki tutar; ücret yetkisi olmayana gizlenir
@@ -1601,4 +1603,12 @@ model SmsMesaji {
 
   @@index([servisId])
   @@index([durum, siradaki])
+}
+
+/// Servis kaydından elle gönderilen hazır SMS metinleri (Ayarlar → SMS)
+model SmsTaslagi {
+  id         Int      @id @default(autoincrement())
+  ad         String   @unique
+  metin      String
+  guncelleme DateTime @updatedAt
 }

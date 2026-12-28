@@ -35,6 +35,7 @@ const KONULAR: Konu[] = [
       <>SMS açıksa servis kabulünde, müşteri onayı beklenirken, teslime hazır olunca ve teslimde müşteriye mesaj kendiliğinden gider. Açmak ve metinleri değiştirmek için <b>Ayarlar → SMS</b>.</>,
       <>Mesaj bir dakika bekler. Durumu yanlış seçtiyseniz <b>Müşteriye SMS</b> bölümünden <b>Gönderme</b>&apos;ye basın.</>,
       <>Gitmeyen mesaj İş takibi&apos;nde görünür; numarayı düzeltip <b>SMS gönder</b>&apos;e basın ya da müşteriyi arayın.</>,
+      <>Başka bir şey yazmak için <b>Başka bir mesaj yaz ya da taslak seç</b>&apos;e basın. Taslak müşterinin adı, aracı ve tarihlerle dolu gelir, göndermeden değiştirebilirsiniz.</>,
     ],
   },
   {

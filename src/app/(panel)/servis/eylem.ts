@@ -107,13 +107,14 @@ export async function servisDurumDegistir(id: number, _: ServisDurumu, f: FormDa
 export async function servisSmsGonder(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");
   const olay = SMS_OLAYLARI.find((o) => o === f.get("olay"));
-  if (!olay) return { genel: "Mesaj seçilmedi." };
+  const serbest = String(f.get("metin") ?? "").trim();
+  if (!olay && !serbest) return { genel: "Mesaj boş." };
   const ayar = await smsAyarlari();
   const hata = await db.$transaction(async (tx) => {
     const s = await servisKilitle(tx, id);
     if (!s) return "Servis kaydı bulunamadı.";
-    const h = await smsElleSirala(tx, id, s.durum, olay, k.adSoyad, ayar);
-    if (!h) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_SMS", tablo: "ServisKaydi", kayitId: String(id), detay: { olay } } });
+    const h = await smsElleSirala(tx, id, s.durum, olay ? { olay } : { serbest, taslak: String(f.get("taslak") ?? "").trim() || null }, k.adSoyad, ayar);
+    if (!h) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_SMS", tablo: "ServisKaydi", kayitId: String(id), detay: { mesaj: olay ?? "DIGER" } } });
     return h;
   });
   if (hata) return { genel: hata };

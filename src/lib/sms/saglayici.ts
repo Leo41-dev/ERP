@@ -1,5 +1,5 @@
 /**
- * SMS firmasından bağımsız arayüz. Yeni firma: bu arayüzü uygulayan bir sınıf + ayar.ts içinde SMS_FIRMALARI ve firmaAc.
+ * SMS firmasından bağımsız arayüz. Firmanın API'si ekrandan tanımlanır (http.ts); buna sığmayan firma için bu arayüzü uygulayan bir sınıf + ayar.ts içinde SMS_FIRMALARI ve firmaAc.
  * gonder() başarıda döner; başarısızlıkta aşağıdaki hatalardan birini atar. Kuyruk davranışı hatanın türüne bağlıdır.
  */
 export type SmsGirdisi = { telefon: string; metin: string; turkce: boolean };
@@ -9,8 +9,6 @@ export interface SmsSaglayici {
   /** false ise hiçbir yere istek atmaz */
   readonly gercek: boolean;
   gonder(g: SmsGirdisi): Promise<SmsSonucu>;
-  /** Hesabı denetler ve ekranda gösterilecek metni döner (ör. kalan kredi); SMS göndermez */
-  hesap(): Promise<string>;
 }
 
 /** Mesaj kesinlikle gitmedi, sonra yeniden denenebilir (internet yok, kredi bitti, şifre yanlış). beklemeDk: hesap düzeltilene dek seyrek dene */
@@ -35,5 +33,4 @@ export function agHatasi(e: unknown): Error {
 export class SahteSaglayici implements SmsSaglayici {
   readonly gercek = false;
   async gonder(): Promise<SmsSonucu> { return { disNo: null }; }
-  async hesap() { return "Deneme: gerçek SMS gitmez."; }
 }

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { denemeVeritabaniMi } from "../src/lib/deneme";
-import { SMS_OLAY, SMS_OLAYLARI, adYaz, beklemeDk, cepNumarasi, durumOlayi, gonderimSaati, olayGecerli, sablonDoldur, sablonHatasi, smsBoyu, smsTemizle, tutarYaz } from "../src/lib/sms/metin";
+import { HttpSaglayici, httpHatasi, httpIstek, type HttpTanimi } from "../src/lib/sms/http";
+import { SMS_ALANLARI, SMS_OLAY, SMS_OLAYLARI, adYaz, beklemeDk, cepNumarasi, durumOlayi, gonderimSaati, olayGecerli, sablonDoldur, sablonHatasi, smsBoyu, smsTemizle, tutarYaz, yaziHatasi } from "../src/lib/sms/metin";
 import { BelirsizHata, GeciciHata, agHatasi } from "../src/lib/sms/saglayici";
 
-const alan = { "müşteri": "Ahmet Yılmaz", "araç": "Cfmoto 450", "servis no": "S-1", tutar: "2.400 TL", firma: "ABC Ltd. Şti.", telefon: "0262 111 22 33" };
+const alan = { ...SMS_ALANLARI, "müşteri": "Ahmet Yılmaz", "araç": "Cfmoto 450", "servis no": "S-1", tutar: "2.400 TL", firma: "ABC Ltd. Şti.", telefon: "0262 111 22 33" };
 
 describe("SMS metni", () => {
   it("alanları doldurur, tutar yoksa yalnız tutarlı cümle düşer", () => {
@@ -20,7 +21,7 @@ describe("SMS metni", () => {
     }
   });
   it("bilinmeyen alan, açık parantez ve reklam kabul edilmez", () => {
-    expect(sablonHatasi("Merhaba {isim}")).toContain("{isim}");
+    expect(sablonHatasi("Merhaba {renk}")).toContain("{renk}");
     expect(sablonHatasi("Merhaba {müşteri")).toContain("parantez");
     expect(sablonHatasi("Hazır. Bakımda %20 İNDİRİM")).toContain("reklam");
     expect(sablonHatasi("  ")).toContain("boş");
@@ -81,5 +82,47 @@ describe("deneme koruması", () => {
     for (const a of ["postgresql://u:s@h/kartepe_deneme?schema=public", "postgresql://u:s@h/kartepe_demo", "bozuk", ""]) expect(denemeVeritabaniMi(a)).toBe(true);
     vi.stubEnv("ERP_DENEME", "1");
     expect(denemeVeritabaniMi("postgresql://u:s@127.0.0.1:5433/kartepe")).toBe(true);
+  });
+});
+
+describe("alanlar", () => {
+  it("kayıtta olmayan bilginin cümlesi düşer, eş adlar tanınır", () => {
+    expect(sablonDoldur("Sayın {ad}. {Marka} {model}, {kabul tarihi}. Plaka {plaka}.", { ...alan, plaka: "" })).toBe("Sayın Ahmet Yılmaz. Cfmoto Cforce 450, 04.01.2027.");
+    expect(sablonHatasi("{şasi} {tarih} {söz verilen tarih}")).toBeNull();
+  });
+  it("kayıttan gelen ad reklam sayılmaz, yazılan reklam sayılır", () => {
+    const a = { ...alan, "müşteri": "Hediye Kaya" };
+    expect(yaziHatasi("Sayın Hediye Kaya, parçanız geldi.", a)).toBeNull();
+    expect(yaziHatasi("Sayın Hediye Kaya, indirim var.", a)).toContain("reklam");
+  });
+});
+
+describe("ekrandan tanımlanan firma", () => {
+  const h = { kullanici: "k&1", sifre: 'p"<1', baslik: "KARTEPE", musteriNo: "7" };
+  const g = { telefon: "5321234567", metin: 'Şarj & "hazır"', turkce: true };
+  const t: HttpTanimi = { adres: "https://api.ornek.com/gonder", tur: "FORM", govde: "u={kullanici}&p={sifre}\nto=90{numara}\nm={mesaj}", basari: "OK", basic: false };
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it("değerler istek türüne göre kaçırılır", () => {
+    expect(new URLSearchParams(httpIstek(t, h, g).istek.body as string).get("m")).toBe(g.metin);
+    expect(new URLSearchParams(httpIstek(t, h, g).istek.body as string).get("to")).toBe("905321234567");
+    expect(JSON.parse(httpIstek({ ...t, tur: "JSON", govde: '{"p":"{sifre}","m":"{mesaj}"}' }, h, g).istek.body as string)).toEqual({ p: h.sifre, m: g.metin });
+    expect(httpIstek({ ...t, tur: "XML", govde: "<m>{mesaj}</m><p>{sifre}</p>" }, h, g).istek.body).toBe("<m>Şarj &amp; &quot;hazır&quot;</m><p>p&quot;&lt;1</p>");
+    const get = httpIstek({ ...t, tur: "GET", adres: "https://a.com/?n={numara}&m={mesaj}" }, h, g);
+    expect(new URL(get.adres).searchParams.get("m")).toBe(g.metin);
+    expect(get.istek.body).toBeUndefined();
+  });
+  it("eksik ya da güvensiz tanım kaydedilmez", () => {
+    expect(httpHatasi(t)).toBeNull();
+    for (const b of [{ adres: "http://api.ornek.com" }, { adres: "https://localhost/x" }, { adres: "https://192.168.1.1/x" }, { adres: "x" }, { govde: "m={mesaj}" }, { basari: "" }, { tur: "JSON" as const, govde: "{numara} {mesaj}" }]) expect(httpHatasi({ ...t, ...b })).not.toBeNull();
+  });
+  it("yanıt sınıflanır, şifre hata metnine sızmaz", async () => {
+    const dene = (govde: string, status = 200) => { vi.stubGlobal("fetch", async () => new Response(govde, { status })); return new HttpSaglayici(t, h).gonder(g); };
+    await expect(dene("OK 123")).resolves.toEqual({ disNo: "OK 123" });
+    await expect(dene("", 401)).rejects.toBeInstanceOf(GeciciHata);
+    await expect(dene(`HATA ${h.sifre.replace("<", "")}`)).rejects.toBeInstanceOf(BelirsizHata);
+    await expect(new HttpSaglayici(t, { ...h, sifre: "gizli1" }).gonder(g).catch((e) => e.message)).resolves.not.toContain("gizli1");
+    vi.stubGlobal("fetch", async () => new Response("ERR gizli1"));
+    await expect(new HttpSaglayici(t, { ...h, sifre: "gizli1" }).gonder(g).catch((e) => e.message)).resolves.toContain("•••");
+    await expect(dene("OK", 500)).rejects.toBeInstanceOf(BelirsizHata);
   });
 });

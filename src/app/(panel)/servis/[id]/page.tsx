@@ -12,6 +12,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
 import { smsAyarlari } from "@/lib/sms/ayar";
+import { servisAlanlari } from "@/lib/sms/kuyruk";
 import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, durumMesaji, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
 import { SmsKarti } from "./SmsKarti";
@@ -54,6 +55,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
       orderBy: { kabulTarihi: "desc" }, take: 10, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, sikayet: true, durum: true },
     }),
   ]);
+  const [taslaklar, smsVeri] = await Promise.all([db.smsTaslagi.findMany({ orderBy: { ad: "asc" }, select: { id: true, ad: true, metin: true } }), servisAlanlari(db, s.id, "DIGER", sms)]);
   const acik = gecilebilir(s.durum).length > 0;
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
@@ -155,7 +157,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         )}
       </div>
 
-      <SmsKarti servisId={s.id} durum={s.durum} cari={s.cari} smsler={s.smsler} ayar={sms} ucret={ucret} />
+      <SmsKarti servisId={s.id} durum={s.durum} cari={s.cari} smsler={s.smsler} ayar={sms} ucret={ucret} taslaklar={taslaklar} veri={smsVeri} />
 
       <Kart baslik="Parça ve işçilik" className="mt-4">
         <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>
