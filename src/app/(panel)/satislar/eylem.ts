@@ -12,6 +12,7 @@ import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
 import { fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, GONDERIM_SURUYOR, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { servisTeslimiGeriAl } from "@/lib/servis";
 import { satisStoguGeriAl, stokHareketYaz } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
@@ -247,9 +248,11 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Satis", kayitId: String(id), detay: { neden } } });
     // kapanmış süreç yeniden açılır: müşteriyle iş bitmemiştir
     if (s.surecId) await surecNotu(tx, s.surecId, k.adSoyad, `Satış ${s.belgeNo ?? s.formNo} iptal edildi: ${neden}`, { durum: "ACIK", kapanisNedeni: null, kapanisZamani: null });
+    await servisTeslimiGeriAl(tx, id, k.adSoyad, neden);
     return null;
   });
   if (engel) return { genel: engel };
+  revalidatePath("/servis", "layout");
   revalidatePath(`/satislar/${id}`);
   revalidatePath("/stok");
   revalidatePath("/akis", "layout");

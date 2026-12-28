@@ -13,7 +13,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
 import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
-import { servisKalemStokGeriAl } from "@/lib/servis";
+import { servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, gecilebilir, servisToplam } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
@@ -29,8 +29,9 @@ const yenile = (id: number) => {
   revalidatePath(`/servis/${id}`);
 };
 
-async function acikKayit(id: number) {
-  const s = await db.servisKaydi.findUnique({ where: { id }, select: { id: true, servisNo: true, belgeNo: true, durum: true, cariId: true } });
+/** İşlem içinde kaydı kilitleyip açık olduğunu denetler; teslim edilmiş ya da iptal edilmiş kayıt değişmez. */
+async function acikKayit(tx: Prisma.TransactionClient, id: number) {
+  const s = await servisKilitle(tx, id);
   if (!s) return { hata: "Servis kaydı bulunamadı." } as const;
   if (!ACIK_DURUMLAR.includes(s.durum)) return { hata: `Kayıt ${SERVIS_DURUM_AD[s.durum].toLocaleLowerCase("tr-TR")}, değiştirilemez.` } as const;
   return { s } as const;
@@ -79,30 +80,36 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
 
 export async function servisDurumDegistir(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");
-  const r = await acikKayit(id);
-  if ("hata" in r) return { genel: r.hata };
   const yeni = String(f.get("durum") ?? "") as ServisDurum;
-  if (!gecilebilir(r.s.durum).includes(yeni)) return { genel: "Bu duruma geçilemez." };
   const aciklama = String(f.get("aciklama") ?? "").trim() || null;
-  await db.$transaction([
-    db.servisKaydi.update({ where: { id }, data: { durum: yeni, ...(yeni === "HAZIR" ? { hazirTarihi: new Date() } : {}) } }),
-    db.servisGecmisi.create({ data: { servisId: id, durum: yeni, aciklama, kullanici: k.adSoyad } }),
-  ]);
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
+    if (!gecilebilir(r.s.durum).includes(yeni)) return "Bu duruma geçilemez.";
+    await tx.servisKaydi.update({ where: { id }, data: { durum: yeni, ...(yeni === "HAZIR" ? { hazirTarihi: new Date() } : {}) } });
+    await tx.servisGecmisi.create({ data: { servisId: id, durum: yeni, aciklama, kullanici: k.adSoyad } });
+    return null;
+  });
+  if (hata) return { genel: hata };
   yenile(id);
   return { tamam: `Durum: ${SERVIS_DURUM_AD[yeni]}` };
 }
 
 export async function servisIslemKaydet(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");
-  const r = await acikKayit(id);
-  if ("hata" in r) return { genel: r.hata };
   const { veri: v, hatalar } = servisIslemDogrula(f);
   if (Object.keys(hatalar).length) return { hatalar };
-  await db.servisKaydi.update({
-    where: { id },
-    // ücreti göremeyen kullanıcının kaydı tahmini tutarı silmez
-    data: { ...v, tahminiTutar: !yetkiVar(k, "servis.ucret") ? undefined : v.tahminiTutar === null ? null : dec(v.tahminiTutar) },
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
+    await tx.servisKaydi.update({
+      where: { id },
+      // ücreti göremeyen kullanıcının kaydı tahmini tutarı silmez
+      data: { ...v, tahminiTutar: !yetkiVar(k, "servis.ucret") ? undefined : v.tahminiTutar === null ? null : dec(v.tahminiTutar) },
+    });
+    return null;
   });
+  if (hata) return { genel: hata };
   yenile(id);
   return { tamam: "Kaydedildi." };
 }
@@ -110,15 +117,17 @@ export async function servisIslemKaydet(id: number, _: ServisDurumu, f: FormData
 /** Müşteri onayı (telefon, yazılı, WhatsApp). Onay bekleyen kayıt onarıma geçer. */
 export async function servisOnayKaydet(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");
-  const r = await acikKayit(id);
-  if ("hata" in r) return { genel: r.hata };
   const not = String(f.get("onayNotu") ?? "").trim();
   if (!not) return { hatalar: { onayNotu: "Onayın nasıl alındığını yazın (ör. telefonla, 2.400 TL'ye onay verdi)." } };
-  const sonraki: ServisDurum | null = r.s.durum === "ONAY_BEKLIYOR" ? "ONARIMDA" : null;
-  await db.$transaction([
-    db.servisKaydi.update({ where: { id }, data: { onayZamani: new Date(), onayNotu: not, ...(sonraki ? { durum: sonraki } : {}) } }),
-    db.servisGecmisi.create({ data: { servisId: id, durum: sonraki ?? r.s.durum, aciklama: `Müşteri onayı: ${not}`, kullanici: k.adSoyad } }),
-  ]);
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
+    const durum: ServisDurum = r.s.durum === "ONAY_BEKLIYOR" ? "ONARIMDA" : r.s.durum;
+    await tx.servisKaydi.update({ where: { id }, data: { onayZamani: new Date(), onayNotu: not, durum } });
+    await tx.servisGecmisi.create({ data: { servisId: id, durum, aciklama: `Müşteri onayı: ${not}`, kullanici: k.adSoyad } });
+    return null;
+  });
+  if (hata) return { genel: hata };
   yenile(id);
   return { tamam: "Onay kaydedildi." };
 }
@@ -129,8 +138,6 @@ export async function servisOnayKaydet(id: number, _: ServisDurumu, f: FormData)
  */
 export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");
-  const r = await acikKayit(id);
-  if ("hata" in r) return { genel: r.hata };
   const ucret = yetkiVar(k, "servis.ucret");
   if (!ucret) for (const x of ["birimFiyat", "kdvOrani"]) f.delete(x);
   const { veri: v, hatalar } = servisKalemDogrula(f);
@@ -146,21 +153,25 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
     if (f.get("eksiOnay") !== "1") return { uyari: `Stok yetersiz. ${mesaj} Onaylarsanız eksi stoğa düşer; tekrar Ekle'ye basın.`, onayIste: true };
   }
   const tutar = Math.round(v.miktar * v.birimFiyat * 100) / 100;
-  await db.$transaction(async (tx) => {
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
     const kalem = await tx.servisKalemi.create({
       data: { servisId: id, urunId: urun?.id ?? null, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), garanti: v.garanti, tutar: dec(tutar), ekleyen: k.adSoyad },
     });
     if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad });
+    return null;
   });
+  if (hata) return { genel: hata };
   yenile(id);
   return { tamam: `${v.aciklama} eklendi.` };
 }
 
 export async function servisKalemSil(id: number, kalemId: number) {
   const k = await yetkiIste("servis.islem");
-  const r = await acikKayit(id);
-  if ("hata" in r) return;
   await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return;
     const kalem = await tx.servisKalemi.findFirst({ where: { id: kalemId, servisId: id } });
     if (!kalem) return;
     await servisKalemStokGeriAl(tx, id, kalemId, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} parça çıkarıldı`);
@@ -177,8 +188,6 @@ export async function servisKalemSil(id: number, kalemId: number) {
  */
 export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.teslim");
-  const r = await acikKayit(id);
-  if ("hata" in r) return { genel: r.hata };
   const teslimAlan = String(f.get("teslimAlan") ?? "").replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
   const h: Hatalar = {};
   if (!teslimAlan) h.teslimAlan = "Teslim alan kişinin adı yazılmalı.";
@@ -189,6 +198,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     where: { id },
     include: { kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { otvOrani: true, ...URUN_VERGILERI } } } } },
   });
+  if (!ACIK_DURUMLAR.includes(kayit.durum)) return { genel: `Kayıt ${SERVIS_DURUM_AD[kayit.durum].toLocaleLowerCase("tr-TR")}, değiştirilemez.` };
   const ucretli = kayit.kalemler.filter((x) => !x.garanti && Number(x.birimFiyat) > 0);
   const hesap = ucretli.length
     ? kalemHesapla(ucretli.map((x) => ({
@@ -211,7 +221,12 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     if (engel) return { genel: `Teslim kaydedilmedi: fatura şart. ${engel} Sayfayı yenileyip yeniden deneyin.` };
   }
 
-  await db.$transaction(async (tx) => {
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
+    // tutar bu listeden hesaplandı; pencere açıkken parça eklenmiş ya da silinmişse eksik satış kesilmesin
+    const guncel = await tx.servisKalemi.findMany({ where: { servisId: id }, orderBy: { id: "asc" }, select: { id: true } });
+    if (guncel.map((x) => x.id).join() !== kayit.kalemler.map((x) => x.id).join()) return "Parça listesi bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     let satisId: number | null = null;
     if (hesap) {
       const s = await tx.satis.create({
@@ -239,13 +254,13 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         if (engel) throw new Error(engel);
       }
     }
-    // aynı anda iki teslim denemesinde yalnızca biri geçer
-    const n = await tx.servisKaydi.updateMany({ where: { id, durum: { in: ACIK_DURUMLAR } }, data: { durum: "TESLIM", teslimTarihi: new Date(), teslimAlan, satisId, hazirTarihi: kayit.hazirTarihi ?? new Date() } });
-    if (n.count !== 1) throw new Error("Kayıt başka bir kullanıcı tarafından değiştirildi.");
+    await tx.servisKaydi.update({ where: { id }, data: { durum: "TESLIM", teslimTarihi: new Date(), teslimAlan, satisId, hazirTarihi: kayit.hazirTarihi ?? new Date() } });
     const t = servisToplam(kayit.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
     await tx.servisGecmisi.create({ data: { servisId: id, durum: "TESLIM", aciklama: `Teslim alan: ${teslimAlan}${t.garanti ? " · garanti kapsamında işlem var" : ""}`, kullanici: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_TESLIM", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: kayit.servisNo, satisId, tutar: hesap?.genelToplam ?? 0 } } });
+    return null;
   });
+  if (hata) return { genel: hata };
   yenile(id);
   revalidatePath("/satislar");
   redirect(`/servis/${id}?teslim=1`);
@@ -254,17 +269,19 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
 /** İptal: kayıt silinmez; kullanılan parçalar stoğa geri girer. */
 export async function servisIptal(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.iptal");
-  const r = await acikKayit(id);
-  if ("hata" in r) return { genel: r.hata };
   const neden = String(f.get("neden") ?? "").trim();
   if (!neden) return { hatalar: { neden: "İptal nedeni yazılmalı." } };
-  await db.$transaction(async (tx) => {
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
     const kalemler = await tx.servisKalemi.findMany({ where: { servisId: id }, select: { id: true } });
     for (const x of kalemler) await servisKalemStokGeriAl(tx, id, x.id, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} iptali`);
     await tx.servisKaydi.update({ where: { id }, data: { durum: "IPTAL", iptalNedeni: neden } });
     await tx.servisGecmisi.create({ data: { servisId: id, durum: "IPTAL", aciklama: neden, kullanici: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_IPTAL", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: r.s.servisNo, neden } } });
+    return null;
   });
+  if (hata) return { genel: hata };
   yenile(id);
   return { tamam: "Kayıt iptal edildi." };
 }

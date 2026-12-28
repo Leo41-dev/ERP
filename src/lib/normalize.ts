@@ -20,7 +20,7 @@ export function sayi(v: unknown): number | null {
   let s = String(v).replace(/[^\d,.\-]/g, "");
   if (!s || s === "-") return null;
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }

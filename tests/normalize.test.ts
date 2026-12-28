@@ -6,6 +6,8 @@ describe("sayi", () => {
     expect(sayi("62,5")).toBe(62.5);
     expect(sayi("1.234,56")).toBe(1234.56);
     expect(sayi("1.234")).toBe(1234);
+    expect(sayi("0.125")).toBe(0.125); // sıfırla başlayan binlik olmaz
+    expect(sayi("-12.345")).toBe(-12345);
     expect(sayi(935299)).toBe(935299);
     expect(sayi("1.500.000 ₺")).toBe(1500000);
   });
