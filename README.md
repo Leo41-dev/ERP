@@ -45,6 +45,10 @@ Aynı uygulama Electron kabuğuyla masaüstü programı olarak da çalışır (`
 - Yalnız 127.0.0.1'i dinler, 54330'dan başlayan ilk boş portu kullanır; port sonradan dolarsa yenisine geçer. Program kapanınca durdurulur.
 - Dosyaları derlemede `masaustu/pgsql-indir.cjs` indirir (conda-forge, sabit sürüm ve sha256) ve lisanslarını `pgsql/lisanslar` altına koyar. Linux'ta denemek için `ERP_PG_PAKETI=<bin/ ve surum.txt içeren klasör>`.
 
+**Destek dosyası** (Yardım → Destek dosyası oluştur; program açılamazsa hata kutusundan): sistem bilgisi ve süzülmüş günlükler, tek metin dosyası. Hiçbir yere gönderilmez. Günlükte müşteri verisi geçebildiği için serbest metin alınmaz: `masaustu/destek.cjs` yalnız tanıdığı iletileri (`BILINEN`), hata türü ve kodunu, dosya:satır bilgisini yazar. Günlüğe yeni ileti eklenirse listeye konur.
+
+**Windows denemesi** (`.github/workflows/windows.yml`): `masaustu/` değişince kurulum dosyası temiz bir Windows makinesinde derlenir, kurulur ve `tests/windows/deneme.cjs` ile sürülür: sıfırdan kurulum, yedek, geri yükleme, deneme programı, Türkçe harfli klasör, 1.0.5'in üstüne kurulum. Yalnız örnek veri kullanır, kurulum dosyası dışarı verilmez.
+
 **Ürün adı** tek yerdedir: `masaustu/package.json` → `productName` (`masaustu/urun.cjs`). `appId` değiştirilmez; önceki adla açılmış ayar, veri ve yedek klasörleri kullanılmaya devam eder.
 
 **Açılış (kendi PostgreSQL'i olan kurulum):** ana bilgisayarda PostgreSQL kapalıysa program onu kendisi başlatır (`masaustu/yerelpg.cjs`); veri klasörü ilk başarılı bağlantıda öğrenilir. Windows hizmeti olarak kurulu PostgreSQL'e dokunulmaz, açılması beklenir. Program kapanınca veritabanı durdurulmaz. Kurulu sürüm ilk açılışta kendini Windows oturumuyla başlayacak biçimde ayarlar (pencere küçültülmüş gelir); Dosya → "Bilgisayar açılınca başlat" ile kapatılır.

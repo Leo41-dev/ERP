@@ -168,6 +168,12 @@ export default async function Yardim() {
               <p className="text-sm">Ana bilgisayarda sol üstteki <b>Dosya → Deneme programını aç</b> örnek verilerle ayrı bir pencere açar. Orada yaptıklarınız gerçek kayıtlarınıza geçmez.</p>
             </Kart>
           )}
+          {process.env.ERP_MASAUSTU === "1" && (
+            <Kart baslik="Program bilgisi ve destek">
+              <p className="text-sm">Sürüm: <b>{process.env.ERP_SURUM ?? "bilinmiyor"}</b>. Bu, ana bilgisayardaki programın sürümüdür.</p>
+              <p className="mt-2 text-sm">Bir sorun olursa pencerenin üstündeki <b>Yardım → Destek dosyası oluştur</b>&apos;a basın, içeriğine bakıp kaydedin ve destek aldığınız kişiye gönderin. Dosyada müşteri kaydı, şifre ve bağlantı bilgisi olmaz.</p>
+            </Kart>
+          )}
           {KONULAR.filter((x) => !x.yetki.length || yetkiVar(k, ...x.yetki)).map((x) => (
             <Kart key={x.ad} baslik={x.ad}>
               <ol className="list-decimal space-y-1.5 pl-5 text-sm">{x.adimlar.map((a, i) => <li key={i}>{a}</li>)}</ol>

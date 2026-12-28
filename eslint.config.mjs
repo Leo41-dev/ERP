@@ -24,6 +24,7 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "masaustu/**",
+      "tests/windows/**",
       "dist-masaustu/**",
     ],
   },

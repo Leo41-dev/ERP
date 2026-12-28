@@ -16,6 +16,7 @@ const yerelpg = require("./yerelpg.cjs");
 const yedek = require("./yedek.cjs");
 const denemeVt = require("./deneme.cjs");
 const paketpg = require("./paketpg.cjs");
+const destekDosyasi = require("./destek.cjs");
 const { AD, klasor } = require("./urun.cjs");
 
 // ürün adı değişse de kurulu programın ayarları aynı klasörden okunsun
@@ -34,10 +35,12 @@ const veriKoku = () => paketpg.kokSec(klasor(app.getPath("home"), " Veri"));
 
 let pencere = null;
 let kurulum = null;
+let destek = null; // destek dosyası penceresi
 let sunucu = null;
 let adres = null;
 let deneme = null; // açık deneme programı: { pencere, menu, surecler, kapandi }
 let ilkGosterildi = false;
+let basliyor = false;
 let yenidenBasliyor = false; // bağlantı ayarı değişirken pencereler kapanır, uygulama kapanmasın
 
 function gunluk(...m) {
@@ -112,7 +115,7 @@ function betikCalistir(dosya, env, baslayinca = () => {}) {
   });
 }
 
-const sunucuOrtami = (db) => ({ ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_ENV: "production", DATABASE_URL: vt.baglantiAdresi(db), ERP_MASAUSTU: "1" });
+const sunucuOrtami = (db) => ({ ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_ENV: "production", DATABASE_URL: vt.baglantiAdresi(db), ERP_MASAUSTU: "1", ERP_SURUM: app.getVersion() });
 
 /** Sunucu modunda: veritabanını hazırlar, ilk kurulumda başlangıç tanımlarını ve yöneticiyi yazar, sunucuyu başlatır */
 async function sunucuyuBaslat(a) {
@@ -223,6 +226,7 @@ function menuKur() {
             dialog.showMessageBox({ type: "info", title: AD, message: `${AD} ${app.getVersion()}`, detail: `Çalışma şekli: ${a?.mod === "istemci" ? `istemci (${a.sunucuAdresi})` : "sunucu"}${ag}` });
           },
         },
+        { label: "Destek dosyası oluştur...", click: () => destekAc() },
         { label: "Ayar klasörünü aç", click: () => shell.openPath(app.getPath("userData")) },
         { label: "Veritabanı lisansları", visible: PG_PAKETI_VAR, click: () => shell.openPath(path.join(PG_PAKETI, "lisanslar")) },
       ],
@@ -488,10 +492,49 @@ function kurulumAc(ayarlardan = false) {
   kurulum.loadFile(path.join(__dirname, "kurulum.html"));
 }
 
+// --- destek dosyası ---
+/** Pencere kapanınca biter */
+function destekAc() {
+  if (destek) { destek.focus(); return Promise.resolve(); }
+  destek = new BrowserWindow({ width: 860, height: 700, title: "Destek dosyası", parent: pencere ?? undefined, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
+  destek.loadFile(path.join(__dirname, "destek.html"));
+  return new Promise((c) => destek.on("closed", () => { destek = null; destekMetni = ""; c(); }));
+}
+let destekMetni = "";
+
+async function destekHazirla() {
+  const a = ayarOku(), db = a?.veritabani, bakim = bakimOku();
+  const bilgi = [["Çalışma şekli", !a ? "kurulmamış" : a.mod === "istemci" ? "ana bilgisayara bağlı" : "ana bilgisayar"], ["Electron", process.versions.electron]];
+  if (a?.mod === "sunucu") {
+    const t = sonYedek();
+    let yedekler = 0;
+    try { yedekler = fs.readdirSync(yedekKlasoru()).filter((x) => yedek.adCoz(x, db.veritabani)).length; } catch { /* klasör yok */ }
+    bilgi.push(["Veritabanı", `${db.paket ? "programla gelen" : "ayrı kurulmuş"}, ${yerelpg.yerelMi(db.sunucu) ? "bu bilgisayarda" : "başka bilgisayarda"}`], ["Ağdaki bilgisayarlar bağlanabilir", a.agaAcik ? "evet" : "hayır"], ["Bilgisayarla başlar", bakim.otoBaslat ? "evet" : "hayır"], ["Son yedek", t ? t.toLocaleString("tr-TR") : "yok"], ["Yedek sayısı", yedekler], ["Uygulama sunucusu", sunucu ? "çalışıyor" : "kapalı"]);
+    bilgi.push(...await vt.durumBilgisi(db));
+  }
+  return destekDosyasi.olustur({
+    urun: AD, surum: app.getVersion(), bilgi, gunluk: GUNLUK(), veriKlasoru: app.getPath("userData"),
+    pgGunluk: db?.paket ? path.join(db.paket, "gunluk.txt") : path.join(app.getPath("userData"), "postgresql.txt"),
+    gizli: [db?.sifre, db?.kullanici, db?.veritabani, db?.sunucu, a?.sunucuAdresi, a?.yonetici?.kullanici, a?.yonetici?.sifre, a?.firma?.unvan],
+  });
+}
+ipcMain.handle("destek:oku", async () => (destekMetni = await destekHazirla()));
+ipcMain.handle("destek:kaydet", async () => {
+  const { canceled, filePath } = await dialog.showSaveDialog(destek, { title: "Destek dosyasını kaydet", defaultPath: path.join(app.getPath("desktop"), `destek-${yedek.damga(new Date())}.txt`), filters: [{ name: "Metin dosyası", extensions: ["txt"] }] });
+  if (canceled || !filePath) return "";
+  try { fs.writeFileSync(filePath, "\ufeff" + destekMetni); } catch (e) { return `Kaydedilemedi: ${e.message}`; }
+  shell.showItemInFolder(filePath);
+  return "Kaydedildi.";
+});
+
 /** Açılırsa true döner; hata kullanıcıya burada gösterilir */
 async function basla() {
   const a = ayarOku();
   if (!a) return kurulumAc();
+  basliyor = true; // hata kutusundan açılan destek penceresi kapanınca program kapanmasın
+  try { return await baslat(a); } finally { basliyor = false; }
+}
+async function baslat(a) {
   try {
     const url = a.mod === "istemci" ? `http://${a.sunucuAdresi}:${a.sunucuPortu || 3000}` : await sunucuyuBaslat(a);
     if (a.mod === "istemci") await bekle(`${url}/giris`, 15_000).catch(() => { throw new Error(`Sunucuya ulaşılamadı: ${url}. Sunucu bilgisayarda ${AD} açık mı?`); });
@@ -504,8 +547,12 @@ async function basla() {
     return true;
   } catch (e) {
     gunluk("Başlatma hatası:", e.stack || e.message);
-    const r = await dialog.showMessageBox({ type: "error", title: `${AD} başlatılamadı`, message: e.message, buttons: ["Bağlantı ayarları", "Çıkış"], defaultId: 0 });
-    if (r.response !== 0) return app.quit();
+    for (;;) {
+      const r = await dialog.showMessageBox({ type: "error", title: `${AD} başlatılamadı`, message: e.message, buttons: ["Bağlantı ayarları", "Destek dosyası", "Çıkış"], defaultId: 0, cancelId: 2, noLink: true });
+      if (r.response === 2) return app.quit();
+      if (r.response === 0) break;
+      await destekAc();
+    }
     kurulum?.destroy();
     kurulum = null;
     kurulumAc();
@@ -620,8 +667,13 @@ ipcMain.handle("kurulum:kur", async (_e, { tur, firma, yonetici, agaAcik }) => {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { const w = pencere ?? kurulum; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
-  app.whenReady().then(() => { menuKur(); basla(); });
-  app.on("window-all-closed", () => { if (!kurulum && !yenidenBasliyor) app.quit(); });
+  app.whenReady().then(() => {
+    try { if (fs.statSync(GUNLUK()).size > 5e6) fs.renameSync(GUNLUK(), GUNLUK().replace(/\.txt$/, "-eski.txt")); } catch { /* günlük henüz yok */ }
+    gunluk("Program başladı:", app.getVersion());
+    menuKur();
+    basla();
+  });
+  app.on("window-all-closed", () => { if (!kurulum && !yenidenBasliyor && !basliyor) app.quit(); });
   let durduruldu = false;
   app.on("before-quit", (e) => {
     denemeKapat();
