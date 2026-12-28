@@ -3,11 +3,12 @@ import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { surecSuzgeci } from "@/lib/akis";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
-import { SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarihSaat, tl } from "@/lib/bicim";
+import { SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarih, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { kdvOranlari, otvOranlariYazi } from "@/lib/vergi";
+import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
 import { fisSiniri } from "@/lib/satis/fatura";
 import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
@@ -79,7 +80,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
         <Kart className="mb-4 border-green-300 !bg-green-50">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-medium text-green-900">Satış {belgeNoGoster(kayit.belgeNo, kayit.formNo)} kaydedildi · {kayit.cari.unvan} · {tl(kayit.genelToplam)}</p>
+              <p className="font-medium text-green-900">Satış {belgeNoGoster(kayit.belgeNo, kayit.formNo)} {gunTr(kayit.tarih) !== bugunTr() && `${tarih(kayit.tarih)} tarihiyle `}kaydedildi · {kayit.cari.unvan} · {tl(kayit.genelToplam)}{kayit.vade && ` · vade ${tarih(kayit.vade)}`}</p>
               <p className="mt-1 text-sm text-green-800">
                 {kayit.fisTarihi ? "Fişli satış olarak kaydedildi, fatura kesilmeyecek." : kayit.durum === "FATURALANDI" ? kayit.faturaNo ? `Fatura ${kayit.faturaNo} işlendi.` : "Faturası kesildi." : kayit.durum !== "KAYITLI" ? SATIS_DURUM_AD[kayit.durum] : faturaKeser ? "Faturası kesilmedi. Sonra \"Fatura kesilecekler\" listesinden de işleyebilirsiniz." : "Muhasebeden fatura bekleniyor. Kesilince İş takibi listenizde haber verilir."}
               </p>
@@ -106,6 +107,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             key={[kayitId, teklifId, surecId, aracId].join("-")}
             araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
             otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
+            gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
             ilkKalemler={ilkKalemler} ilkMusteri={ilkMusteri} ilkAlanlar={ilkAlanlar}
             teklif={t ? { id: t.id, no: teklifNo! } : undefined}
             surec={s ? { id: s.id, ad: s.musteriAd } : undefined}

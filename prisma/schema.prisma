@@ -869,6 +869,7 @@ model Satis {
   kesintiToplam   Decimal        @default(0) @db.Decimal(14, 2) // tevkifat, stopaj: tahsil edilecekten düşer
   // Satıcının elle belirlediği tutar. Fatura bu tutarla kesilir; ayrı bir fiyat alanı yoktur.
   genelToplam     Decimal        @db.Decimal(14, 2)
+  vade            DateTime?      @db.Date // borca kalan tutarın vadesi; boşsa yaş satış gününden sayılır (lib/satis/vade.ts)
   teslimTarihi    DateTime?      @db.Date
   aksesuarlar     String? // satışla birlikte verilen aksesuarlar (serbest metin)
   hizmetler       String?
@@ -1362,13 +1363,14 @@ model ServisKalemi {
 }
 
 model ServisGecmisi {
-  id        Int         @id @default(autoincrement())
-  servisId  Int
-  servis    ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
-  zaman     DateTime    @default(now())
-  durum     ServisDurum
-  aciklama  String?
-  kullanici String
+  id         Int         @id @default(autoincrement())
+  servisId   Int
+  servis     ServisKaydi @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  zaman      DateTime    @default(now())
+  durum      ServisDurum
+  aciklama   String?
+  degisiklik Json? // düzeltilen kabul bilgileri: [{ alan, eski, yeni }] (servisHesap.ts Degisiklik)
+  kullanici  String
 
   @@index([servisId, zaman])
 }

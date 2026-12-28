@@ -29,7 +29,7 @@ export async function servisAyarlari() {
 /** Kaydı kilitler ve güncel durumunu verir: parça ekleme, teslim ve iptal aynı anda çalışamaz. */
 export async function servisKilitle(tx: Tx, id: number) {
   await tx.$queryRaw`SELECT 1 FROM "ServisKaydi" WHERE "id" = ${id} FOR UPDATE`;
-  return tx.servisKaydi.findUnique({ where: { id }, select: { id: true, servisNo: true, belgeNo: true, durum: true, cariId: true } });
+  return tx.servisKaydi.findUnique({ where: { id }, select: { id: true, servisNo: true, belgeNo: true, durum: true, cariId: true, firmaId: true } });
 }
 
 /**

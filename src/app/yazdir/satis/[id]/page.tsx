@@ -104,6 +104,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
   const kimlik = c.vkn ? `${c.vkn}${c.vergiDairesi ? " / " + c.vergiDairesi : ""}` : c.tckn;
   const adres = [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ");
   const kontrolEden = s.teslimKontrol?.kontrolEden || ayar["belge.kontrolEden"];
+  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar), 0) >= 0.01;
   const satisFormu = secim !== "pdi";
   const pdi = secim !== "satis";
   const ust = { baslik: ayar["belge.baslik"], firma, formNo: s.belgeNo ?? s.formNo, tarihMetni: tarih(s.tarih) };
@@ -200,6 +201,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
                 </tr>
               ))}
               {!s.tahsilatlar.length && <tr><td colSpan={5} className={`${kenar} px-2 py-1 text-zinc-500`}>Ödeme girilmemiş.</td></tr>}
+              {borcta && s.vade && <tr><td colSpan={5} className={`${kenar} px-2 py-1`}><b>KALAN BORCUN VADESİ:</b> {tarih(s.vade)}</td></tr>}
             </tbody>
           </table>
 

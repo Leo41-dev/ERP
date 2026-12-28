@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
+import { islemZamani, tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -20,6 +20,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
   const [ayar, varsayilan] = await Promise.all([belgeAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
   const firma = s.firma ?? varsayilan;
+  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar), 0) >= 0.01;
   const perakende = !s.cari.tckn && !s.cari.vkn && !s.cari.telefon;
 
   // KDV oranına göre özet
@@ -54,7 +55,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
         </div>
         <div className={cizgi} />
         <p className="text-center font-bold">{ayar["belge.fisBaslik"]}{s.durum === "IPTAL" ? " · İPTAL" : ""}</p>
-        <div className="flex justify-between"><span>No: {belgeNoGoster(s.belgeNo, s.formNo)}</span><span>{tarihSaat(s.tarih)}</span></div>
+        <div className="flex justify-between"><span>No: {belgeNoGoster(s.belgeNo, s.formNo)}</span><span>{islemZamani(s.tarih)}</span></div>
         {!perakende && (
           <>
             <p>Müşteri: {s.cari.unvan}</p>
@@ -96,6 +97,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
             <span>{tl(t.tutar)}</span>
           </div>
         ))}
+        {borcta && s.vade && <div className="flex justify-between"><span>Kalan borcun vadesi</span><span>{tarih(s.vade)}</span></div>}
         {s.not && <p className="mt-1 whitespace-pre-line">{s.not}</p>}
         <div className={cizgi} />
         <p>Satış: {s.satici?.adSoyad ?? "-"}</p>

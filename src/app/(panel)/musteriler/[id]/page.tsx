@@ -160,7 +160,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
         {kes(ekstreSatirlari, ekstreDilim).map((h) => (
           <tr key={h.id}>
             <Hucre>{tarih(h.tarih)}</Hucre>
-            <Hucre>{h.satis ? <Link href={`/satislar/${h.satis.id}`} className="hover:underline">{h.aciklama}</Link> : h.aciklama}</Hucre>
+            <Hucre>{h.satis ? <Link href={`/satislar/${h.satis.id}`} className="hover:underline">{h.aciklama}</Link> : h.aciklama}{h.vade && <span className="text-xs text-zinc-500"> · vade {tarih(h.vade)}</span>}</Hucre>
             <Hucre>{h.borc ? tl(h.borc) : ""}</Hucre>
             <Hucre>{h.alacak ? tl(h.alacak) : ""}</Hucre>
             <Hucre>{tl(h.bakiye)}</Hucre>

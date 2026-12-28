@@ -30,12 +30,13 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
         <SayfaBaslik baslik="Tahsilat al" aciklama="Müşteriyi arayın ya da ödemesi kalan bir satış seçin." />
         <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
           <Kart><CariDegistir odakla /></Kart>
-          <Tablo basliklar={["Müşteri", "Satış", "Tarih", "Tutar", "Kalan", ""]} bos={!acik.length}>
+          <Tablo basliklar={["Müşteri", "Satış", "Tarih", "Vade", "Tutar", "Kalan", ""]} bos={!acik.length}>
             {acik.slice(0, 50).map((s) => (
               <tr key={s.id} className="hover:bg-zinc-50">
                 <Hucre className="font-medium">{s.unvan}</Hucre>
                 <Hucre>{belgeNoGoster(s.belgeNo, s.formNo)}</Hucre>
                 <Hucre>{tarih(s.tarih)}</Hucre>
+                <Hucre>{tarih(s.vade)}</Hucre>
                 <Hucre>{tl(s.genelToplam)}</Hucre>
                 <Hucre className="font-medium">{tl(s.kalan)}</Hucre>
                 <Hucre><Link replace scroll={false} href={`/tahsilat/yeni?satis=${s.id}`} className="font-medium text-blue-700 hover:underline">Seç</Link></Hucre>

@@ -1,4 +1,4 @@
-import { aracKari } from "@/lib/aracKar";
+import { aracKari, otvMasrafiEksik } from "@/lib/aracKar";
 import { iadeEdildi, kalemIadeleri } from "@/lib/rapor/kaynak/ortak";
 import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { SilButonu } from "@/components/SilButonu";
@@ -100,6 +100,11 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
             {a.maliyetler.map((m) => <div key={m.id}><dt className="text-xs text-zinc-500">{MALIYET_AD[m.tur]}</dt><dd>{tl(m.tutar)}</dd></div>)}
           </dl>
           {!a.maliyetler.length && <p className="text-sm text-zinc-500">Maliyet girilmemiş.</p>}
+          {otvMasrafiEksik(a) && (
+            <p className="mt-3 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
+              ÖTV masrafı girilmemiş. Alış tutarı ÖTV hariçse satıştaki ÖTV kâr gibi görünür.{yetkiVar(k, "arac.yonet") && <Link href={`/araclar/${a.id}/duzenle`} className="ml-1 font-medium underline">ÖTV&apos;yi gir</Link>}
+            </p>
+          )}
         </Kart>
       )}
       {satislar && <>
