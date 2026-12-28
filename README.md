@@ -19,6 +19,8 @@ npm run db:seed               # konumlar, ÖTV oranları, PDI listesi ve ilk yö
 npm run dev
 ```
 
+Next.js 15'in içindeki React'te, sayfa açılırken ara sıra ekranı baştan çizdiren bir hata (#418) var. Düzeltmesi `betikler/reactYamasi.mjs` ile kurulumda ve derlemede kendiliğinden eklenir; Next yükseltilince `npm test` hâlâ geçerli olup olmadığını söyler.
+
 ### Örnek verili deneme kurulumu
 
 Boş bir veritabanında `npm run demo` şemayı uygular ve örnek veriyi yükler (46 araç, 96 satış, teklifler, tahsilatlar). Giriş: `leo` / `deneme1234` (yönetici), `ali` / `satis12345` (satış). Dolu veritabanına dokunmaz.
