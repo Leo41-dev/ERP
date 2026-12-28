@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarihSaat } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { belgeNoAra, dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { sayimBaslat } from "./eylem";
 import { SayimEtiketi } from "./SayimEtiketi";
@@ -9,13 +11,19 @@ import { SayimBaslatFormu } from "./SayimFormlari";
 
 export const metadata = { title: "Sayım" };
 
-export default async function Sayimlar() {
+export default async function Sayimlar({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   await yetkiIste("stok.sayim");
-  const sayimlar = await db.sayim.findMany({ orderBy: { id: "desc" }, take: 100, include: { _count: { select: { satirlar: true, hareketler: true } } } });
+  const p = await searchParams;
+  const q = (p.q ?? "").trim(), sayimNo = belgeNoAra(q);
+  const where = { baslangic: tarihKosulu(p), ...(q ? { OR: [...(sayimNo !== null ? [{ sayimNo }] : []), { aciklama: { contains: q, mode: "insensitive" as const } }] } : {}) };
+  const d = dilimle(await db.sayim.count({ where }), p.sayfa);
+  const sayimlar = await db.sayim.findMany({ where, orderBy: { id: "desc" }, skip: d.skip, take: d.take, include: { _count: { select: { satirlar: true, hareketler: true } } } });
   return (
     <>
       <SayfaBaslik baslik="Sayım" aciklama="Rafları sayıp sonucu girin; sayım kapatılınca farklar stoğa işlenir. Sayıma girmeyen ürünlerin miktarı değişmez, bölüm bölüm sayılabilir." />
       <Kart baslik="Yeni sayım" className="mb-6"><SayimBaslatFormu eylem={sayimBaslat} /></Kart>
+      <SuzgecFormu yol="/stok/sayim" p={p} suz={["q"]} tarih="Başlangıç"><Girdi name="q" defaultValue={q} placeholder="Sayım no ya da adı" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
+      <ListeOzeti d={d} birim="sayım" />
       <Tablo basliklar={["No", "Sayım", "Durum", "Sayılan ürün", "Fark çıkan", "Başlangıç", "Bitiş", "Başlatan"]} bos={!sayimlar.length}>
         {sayimlar.map((s) => (
           <tr key={s.id} className="hover:bg-zinc-50">
@@ -30,6 +38,7 @@ export default async function Sayimlar() {
           </tr>
         ))}
       </Tablo>
+      <Sayfalar yol="/stok/sayim" p={p} d={d} />
     </>
   );
 }
