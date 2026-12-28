@@ -2,7 +2,7 @@ import { bolumRaporu } from "./hesapBolum";
 import { yetkiVar, type Yetki, type Yetkili } from "./yetki";
 
 /**
- * Modül haritası: üst menü ve ana ekrandaki modül kartları buradan üretilir.
+ * Modül haritası: üst menü ve dar ekrandaki modül kutuları buradan üretilir.
  * Yeni modül eklenince yalnızca bu listeye eklenir. yetki boşsa herkes görür (birden çoksa biri yeterlidir);
  * sayfaların kendi yetki kontrolü ayrıca geçerlidir, buradaki yetki onunla aynı tutulur.
  */
