@@ -21,7 +21,7 @@ export function EtiketSecim() {
       }}
     >
       {uyari && <span className="text-amber-700">Önce ürünleri işaretleyin.</span>}
-      <button type="button" className="hover:underline" onClick={() => { const l = kutular(); const sec = l.some((x) => !x.checked); for (const x of l) x.checked = sec; }}>Hepsini seç / bırak</button>
+      <button type="button" className="hover:underline" onClick={() => { const l = kutular(); const sec = l.some((x) => !x.checked); for (const x of l) x.checked = sec; }}>Bu sayfadakileri seç / bırak</button>
       <button className="hover:underline">Seçilenlere etiket bas</button>
     </form>
   );

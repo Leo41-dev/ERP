@@ -193,6 +193,17 @@ model Firma {
   teklifler    Teklif[]
   hesaplar     FinansHesabi[]
   servisler    ServisKaydi[]
+  logo         FirmaLogo?
+}
+
+/// Belgelere basılan logo. Veritabanında durur ki yedeğe girsin; ayrı tablodadır ki firma okunurken resim taşınmasın.
+/// Logo değişince yeni kayıt açılır, böylece /logo/<id> adresi hep aynı resmi verir.
+model FirmaLogo {
+  id      Int    @id @default(autoincrement())
+  firmaId Int    @unique
+  firma   Firma  @relation(fields: [firmaId], references: [id], onDelete: Cascade)
+  tur     String // image/png, image/jpeg, image/webp
+  veri    Bytes
 }
 
 model Kullanici {
@@ -427,6 +438,7 @@ model CariHareket {
   alisIade        AlisIade?         @relation(fields: [alisIadeId], references: [id])
 
   @@index([cariId, tarih])
+  @@index([satisId])
 }
 
 // ---------------------------------------------------------------- stok
@@ -615,6 +627,8 @@ model StokGirisKalemi {
   tutar            Decimal          @db.Decimal(14, 2) // KDV hariç satır toplamı
   oncekiAlisFiyati Decimal?         @db.Decimal(14, 2) // ürün kartında faturadan önceki fiyat; fatura iptalinde geri yazılır
   iadeler          AlisIadeKalemi[]
+
+  @@index([girisId])
 }
 
 /// Tedarikçiye iade: alış faturasının satırlarından. Stoktan gönderilen miktar stoktan düşer; hiç teslim alınmamış
@@ -826,6 +840,8 @@ model AracMaliyet {
   tur      MaliyetTur
   tutar    Decimal    @db.Decimal(14, 2)
   aciklama String?
+
+  @@index([aracId])
 }
 
 model KonumTransferi {
@@ -895,6 +911,8 @@ model Satis {
   @@index([tarih])
   @@index([durum])
   @@index([tur, tarih])
+  @@index([cariId])
+  @@index([saticiId])
 }
 
 model SatisKalemi {
@@ -914,28 +932,35 @@ model SatisKalemi {
   tutar        Decimal            @db.Decimal(14, 2) // vergiler dahil satır toplamı
   iadeler      IadeKalemi[]
   vergiler     SatisKalemiVergi[]
+
+  @@index([satisId])
+  @@index([aracId])
+  @@index([urunId])
 }
 
 // Satıştan iade. Kayıtlar silinmez: cariye alacak, müşteriye yapılan geri ödeme için borç yazılır.
 model Iade {
-  id              Int            @id @default(autoincrement())
-  iadeNo          Int            @unique @default(autoincrement())
-  belgeNo         String?        @unique
-  satisId         Int
-  satis           Satis          @relation(fields: [satisId], references: [id])
-  tarih           DateTime       @default(now())
-  tutar           Decimal        @db.Decimal(14, 2) // vergiler dahil
-  otvToplam       Decimal        @db.Decimal(14, 2)
-  kdvToplam       Decimal        @db.Decimal(14, 2)
-  neden           String
-  faturaNo        String? // iade faturası
-  kaydeden        String
-  kalemler        IadeKalemi[]
-  geriOdemeler    GeriOdeme[]
-  cariHareketler  CariHareket[]
-  stokHareketleri StokHareketi[]
+  id                  Int            @id @default(autoincrement())
+  iadeNo              Int            @unique @default(autoincrement())
+  belgeNo             String?        @unique
+  satisId             Int
+  satis               Satis          @relation(fields: [satisId], references: [id])
+  tarih               DateTime       @default(now())
+  tutar               Decimal        @db.Decimal(14, 2) // vergiler dahil
+  otvToplam           Decimal        @db.Decimal(14, 2)
+  kdvToplam           Decimal        @db.Decimal(14, 2)
+  neden               String
+  faturaNo            String? // iade faturası
+  giderPusulasiNo     String?        @unique // tüketici iadesinde düzenlenen gider pusulasının seri ve sıra numarası
+  giderPusulasiTarihi DateTime?
+  kaydeden            String
+  kalemler            IadeKalemi[]
+  geriOdemeler        GeriOdeme[]
+  cariHareketler      CariHareket[]
+  stokHareketleri     StokHareketi[]
 
   @@index([tarih])
+  @@index([satisId])
 }
 
 model IadeKalemi {
@@ -946,6 +971,8 @@ model IadeKalemi {
   satisKalemi   SatisKalemi @relation(fields: [satisKalemiId], references: [id])
   miktar        Decimal     @db.Decimal(14, 3)
   tutar         Decimal     @db.Decimal(14, 2)
+
+  @@index([iadeId])
 }
 
 /// İade nedeniyle müşteriye ödenen para
@@ -996,6 +1023,8 @@ model GeriOdeme {
   hesapId       Int?
   hesap         FinansHesabi?  @relation(fields: [hesapId], references: [id])
   hesapHareketi HesapHareketi?
+
+  @@index([iadeId])
 }
 
 model Tahsilat {
@@ -1026,6 +1055,9 @@ model Tahsilat {
   hesapHareketi HesapHareketi?
 
   @@index([yontem, vade])
+  @@index([satisId])
+  @@index([cariId])
+  @@index([tarih])
 }
 
 // Teklif cari açmaz: müşteri bilgisi teklifin üzerinde durur; kimlik ya da telefon kayıtlıysa cariye bağlanır.
@@ -1063,6 +1095,8 @@ model Teklif {
   @@index([surecId])
   @@index([durum, tarih])
   @@index([telefon])
+  @@index([cariId])
+  @@index([saticiId])
 }
 
 model TeklifKalemi {
@@ -1080,6 +1114,8 @@ model TeklifKalemi {
   otvOrani   Decimal     @default(0) @db.Decimal(6, 4)
   kdvOrani   Decimal     @default(0.2) @db.Decimal(6, 4)
   tutar      Decimal     @db.Decimal(14, 2) // vergiler dahil
+
+  @@index([teklifId])
 }
 
 model Garanti {
@@ -1336,6 +1372,8 @@ model ServisKalemi {
   tutar      Decimal     @db.Decimal(14, 2) // vergiler dahil; garantili satırda müşteriye 0
   ekleyen    String
   olusturma  DateTime    @default(now())
+
+  @@index([servisId])
 }
 
 model ServisGecmisi {
@@ -1362,6 +1400,7 @@ enum BelgeTur {
   TEDIYE
   MAL_KABUL
   ALIS_IADE
+  GIDER_PUSULASI
 }
 
 /// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.

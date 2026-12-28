@@ -4,7 +4,7 @@ import { doluMetinler, izinKisisi } from "@/lib/akis";
 import { KANAL_AD, RET_YAZISI } from "@/lib/akisHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { telefonGoster } from "@/lib/bicim";
-import { IzinSayfasi, Kutucuk } from "../IzinBelgesi";
+import { IzinBasligi, IzinSayfasi, Kutucuk } from "../IzinBelgesi";
 
 export const metadata = { title: "İzin formu" };
 
@@ -22,7 +22,7 @@ export default async function BosIzin({ searchParams }: { searchParams: Promise<
         {m.hukukOnayi ? <span /> : <p className="rounded bg-amber-50 px-2 py-1 text-amber-900">Taslak metin: hukukçu kontrolü Ayarlar&apos;da işaretlenmemiş.</p>}
         <YazdirButon />
       </div>
-      <h1 className="mb-3 border-b border-zinc-800 pb-2 text-[16px] font-bold">{m.ad}</h1>
+      <IzinBasligi>{m.ad}</IzinBasligi>
       <p className="whitespace-pre-line">{m.icerik}</p>
       <div className="mt-5 space-y-2 font-medium">
         <Kutucuk secili={false}>{m.beyan}</Kutucuk>

@@ -10,6 +10,7 @@ import { aracKari } from "@/lib/aracKar";
 import { KALEM_VERGI, kalemMaliyetleri, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
+import { giderPusulasiOlur } from "@/lib/satis/giderPusulasi";
 import { iadeCariTutari, satisKalani } from "@/lib/satis/iade";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { faturaIsle, fisGeriAl, satisIptal, teslimKontrolKaydet } from "../eylem";
@@ -120,7 +121,10 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         <Kart className="mb-4 border-green-300 bg-green-50">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-medium text-green-800">İade {belgeNoGoster(sonIade.belgeNo, sonIade.iadeNo)} kaydedildi · {tl(sonIade.tutar)}</p>
-            <BaglantiButon href={`/yazdir/iade/${sonIade.id}`} target="_blank">İade belgesini yazdır</BaglantiButon>
+            <div className="flex flex-wrap gap-2">
+              <BaglantiButon href={`/yazdir/iade/${sonIade.id}`} target="_blank">İade belgesini yazdır</BaglantiButon>
+              {giderPusulasiOlur(s.cari, sonIade) && <BaglantiButon href={`/yazdir/gider-pusulasi/${sonIade.id}`} target="_blank">Gider pusulası</BaglantiButon>}
+            </div>
           </div>
         </Kart>
       )}
@@ -219,7 +223,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
                 <Hucre>{tl(x.tutar)}</Hucre>
                 <Hucre>{x.geriOdemeler.length ? x.geriOdemeler.map((g) => `${g.tanim.ad} ${tl(g.tutar)}`).join(", ") : "-"}</Hucre>
                 <Hucre>{x.kaydeden}</Hucre>
-                <Hucre><Link href={`/yazdir/iade/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Belge</Link></Hucre>
+                <Hucre><Link href={`/yazdir/iade/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Belge</Link>{giderPusulasiOlur(s.cari, x) && <Link href={`/yazdir/gider-pusulasi/${x.id}`} target="_blank" className="ml-3 text-xs text-zinc-600 hover:underline">Gider pusulası{x.giderPusulasiNo ? ` ${x.giderPusulasiNo}` : ""}</Link>}</Hucre>
               </tr>
             ))}
           </Tablo>

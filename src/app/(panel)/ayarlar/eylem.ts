@@ -1,10 +1,12 @@
 "use server";
 import { Prisma, type KategoriTur, type OdemeYontem, type Rol } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { BELGE_AYARLARI, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
+import { BELGE_AYARLARI, uygulamaAdi, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { ODEME_HESABI } from "@/lib/finans";
 import { kullaniciAdiDuzelt } from "@/lib/girisSiniri";
+import { kurulumAtlananYaz } from "@/lib/kurulum";
+import { LOGO_BOYUT, resimTuru } from "@/lib/urunDetay";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
@@ -100,6 +102,37 @@ export async function firmaKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum>
   }
   revalidatePath("/ayarlar", "layout");
   return { tamam: "Kaydedildi." };
+}
+
+/** Tarayıcı logoyu küçültüp PNG yapar (LogoFormu); burada türü içeriğinden denetlenir. Dosya yoksa logo kaldırılır. */
+export async function logoKaydet(firmaId: number, _: AyarDurum, f: FormData): Promise<AyarDurum> {
+  const k = await yetkiIste("ayarlar");
+  if (!(await db.firma.count({ where: { id: firmaId } }))) return { hata: "Firma bulunamadı, sayfayı yenileyin." };
+  const dosya = f.get("logo");
+  let yeni: { tur: string; veri: Uint8Array<ArrayBuffer> } | null = null;
+  if (dosya instanceof File) {
+    if (dosya.size > LOGO_BOYUT) return { hata: "Logo çok büyük; daha sade bir dosya seçin." };
+    const veri = new Uint8Array(await dosya.arrayBuffer());
+    const tur = resimTuru(veri);
+    if (!tur) return { hata: "Bu dosya resim olarak okunamadı." };
+    yeni = { tur, veri };
+  }
+  await db.$transaction(async (tx) => {
+    await tx.firmaLogo.deleteMany({ where: { firmaId } });
+    if (yeni) await tx.firmaLogo.create({ data: { firmaId, ...yeni } });
+  });
+  await denetim(k.kullaniciAdi, yeni ? "GUNCELLE" : "SIL", "FirmaLogo", firmaId);
+  revalidatePath("/", "layout");
+  return { tamam: yeni ? "Logo kaydedildi; bundan sonra yazdırılan belgelerde çıkar." : "Logo kaldırıldı." };
+}
+
+/** Ana ekrandaki ilk kurulum adımları: bir adım, hepsi (KURULUM_HEPSI) ya da geri getirme (null) */
+export async function kurulumAtla(adim: string | null) {
+  const k = await yetkiIste("ayarlar");
+  await kurulumAtlananYaz(adim);
+  await denetim(k.kullaniciAdi, "GUNCELLE", "Ayar", "kurulum");
+  revalidatePath("/");
+  revalidatePath("/ayarlar", "layout");
 }
 
 /* ---------- basit tanımlar ---------- */
@@ -323,7 +356,9 @@ export async function belgeAyarKaydet(_: AyarDurum, f: FormData): Promise<AyarDu
   for (const anahtar of Object.keys(BELGE_AYARLARI).filter((x) => f.has(x))) {
     const deger = String(f.get(anahtar) ?? "").trim();
     // varsayılanla aynı ya da boşsa kayıt tutulmaz; belge varsayılanı kullanır
-    if (!deger || deger === BELGE_AYARLARI[anahtar as BelgeAyarAnahtari].varsayilan) await db.ayar.deleteMany({ where: { anahtar } });
+    // başlık kutusu firmanın unvanıyla dolu gelir; olduğu gibi kaydedilirse sabitlenmez ki unvan değişince ya da ikinci firmada doğrusu basılsın
+    const unvan = anahtar === "belge.baslik" && deger === (await uygulamaAdi()).toLocaleUpperCase("tr-TR");
+    if (!deger || unvan || deger === BELGE_AYARLARI[anahtar as BelgeAyarAnahtari].varsayilan) await db.ayar.deleteMany({ where: { anahtar } });
     else await db.ayar.upsert({ where: { anahtar }, update: { deger }, create: { anahtar, deger } });
   }
   await denetim(k.kullaniciAdi, "GUNCELLE", "Ayar", "belge");
@@ -412,6 +447,7 @@ export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData):
     : tur === "IADE" ? await db.iade.count({ where: { belgeNo: sonraki } })
     : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
     : tur === "ALIS_IADE" ? await db.alisIade.count({ where: { belgeNo: sonraki } })
+    : tur === "GIDER_PUSULASI" ? await db.iade.count({ where: { giderPusulasiNo: sonraki } })
     : tur === "MAL_KABUL" ? await db.malKabul.count({ where: { belgeNo: sonraki } })
     : (await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } })) + (await db.verilenEvrak.count({ where: { belgeNo: sonraki } }));
   if (kullanilmis) return { hata: `${sonraki} numarası zaten kullanılmış. Son numarayı büyütün ya da öneki değiştirin.` };
