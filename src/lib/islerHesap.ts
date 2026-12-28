@@ -30,6 +30,11 @@ export function rozetler(v: Pick<IsVerisi, "gruplar">): { toplam: Rozet; modul: 
   }
   return { toplam, modul, liste };
 }
+/** Birkaç modülün tek rozeti (menüdeki "Diğer") */
+export function rozetToplami(modul: Record<string, Rozet>, adlar: string[]): Rozet | undefined {
+  const r = adlar.flatMap((a) => modul[a] ?? []);
+  return r.length ? { adet: r.reduce((t, x) => t + x.adet, 0), gec: r.some((x) => x.gec) } : undefined;
+}
 export const rozetYazisi = (n: number) => (n > 99 ? "99+" : String(n));
 
 export const SERVIS_GRUP = {

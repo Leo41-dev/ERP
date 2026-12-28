@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { rozetler, rozetYazisi, type IsGrubu, type IsVerisi, type Rozet } from "@/lib/islerHesap";
+import { rozetler, rozetToplami, rozetYazisi, type IsGrubu, type IsVerisi, type Rozet } from "@/lib/islerHesap";
 import { haberOkundu } from "./isler/eylem";
 
 /** Liste bu genişlikten itibaren sayfanın yanında sabit durur (Tailwind 2xl); dar ekranda üstte açılır */
@@ -75,11 +75,11 @@ function Sayi({ r, className = "" }: { r: Rozet; className?: string }) {
   return <span className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums ${renk(r)} ${className}`}>{rozetYazisi(r.adet)}<span className="sr-only"> bekleyen iş</span></span>;
 }
 
-/** Üst menüde modülün ya da açılan listedeki bağlantının yanındaki bekleyen iş sayısı */
-export function MenuRozeti({ modul, liste }: { modul?: string; liste?: string }) {
+/** Üst menüde modülün, birkaç modülün toplamının ("Diğer") ya da açılan listedeki bağlantının yanındaki bekleyen iş sayısı */
+export function MenuRozeti({ modul, moduller, liste }: { modul?: string; moduller?: string[]; liste?: string }) {
   const { veri } = useIsler();
   const r = useMemo(() => rozetler(veri), [veri]);
-  const x = modul ? r.modul[modul] : liste ? r.liste[liste] : undefined;
+  const x = moduller ? rozetToplami(r.modul, moduller) : modul ? r.modul[modul] : liste ? r.liste[liste] : undefined;
   return x ? <Sayi r={x} className="ml-1.5 shrink-0" /> : null;
 }
 

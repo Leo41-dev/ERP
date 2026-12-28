@@ -85,6 +85,14 @@ const KONULAR: Konu[] = [
       <>Gelenleri okutup sayın, <b>Kabulü tamamla</b>, sonra <b>Tamamla ve stoğa al</b>. Stok ancak o zaman artar.</>,
     ],
   },
+  {
+    ad: "Üst menüyü kendinize göre düzenleme", yetki: [],
+    adimlar: [
+      <>Sağ üstte adınızın altındaki <b>Menüyü düzenle</b>&apos;ye basın.</>,
+      <>Sırayı değiştirmek için satırı sürükleyin ya da oklara basın. Az kullandığınızın işaretini kaldırın, <b>Kaydet</b>&apos;e basın.</>,
+      <>Kaldırdıklarınız kaybolmaz, menünün sonundaki <b>Diğer</b>&apos;de durur. Eski haline getirmek için <b>Varsayılana dön</b>, sonra <b>Kaydet</b>.</>,
+    ],
+  },
 ];
 
 const Tuslar = ({ liste }: { liste: readonly { tus: string; ad: string }[] }) => (
@@ -114,7 +122,7 @@ export default async function Yardim() {
               <p className="text-sm">Ana bilgisayarda sol üstteki <b>Dosya → Deneme programını aç</b> örnek verilerle ayrı bir pencere açar. Orada yaptıklarınız gerçek kayıtlarınıza geçmez.</p>
             </Kart>
           )}
-          {KONULAR.filter((x) => yetkiVar(k, ...x.yetki)).map((x) => (
+          {KONULAR.filter((x) => !x.yetki.length || yetkiVar(k, ...x.yetki)).map((x) => (
             <Kart key={x.ad} baslik={x.ad}>
               <ol className="list-decimal space-y-1.5 pl-5 text-sm">{x.adimlar.map((a, i) => <li key={i}>{a}</li>)}</ol>
             </Kart>

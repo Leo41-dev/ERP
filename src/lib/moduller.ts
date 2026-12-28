@@ -153,19 +153,51 @@ export const MODULLER: Modul[] = [
 type Kisi = Pick<Yetkili, "rol" | "yetkiler">;
 export const gorur = (k: Kisi, b: Baglanti) => !b.yetki?.length || yetkiVar(k, ...b.yetki);
 
-/** Kullanıcının erişebildiği modüller ve işlemleri */
-export function modulleri(k: Kisi) {
+/** Kişinin üst menü tercihi: modül adları. Yetkiyi etkilemez, yalnız sıra ve yer değiştirir. */
+export type MenuTercihi = { sira: string[]; gizli: string[] };
+
+/** Modülleri kişinin sırasına dizer. Tercihte olmayan modül (yeni eklenen ya da yetkisi sonradan verilen) varsayılan sırada kendinden öncekinin ardına girer. */
+function sirala<T extends { ad: string }>(liste: T[], sira: readonly string[]): T[] {
+  const sonuc = [...new Set(sira)].flatMap((ad) => liste.find((m) => m.ad === ad) ?? []);
+  liste.forEach((m, i) => {
+    if (!sonuc.includes(m)) sonuc.splice(i ? sonuc.indexOf(liste[i - 1]) + 1 : 0, 0, m);
+  });
+  return sonuc;
+}
+
+/** Kullanıcının erişebildiği modüller ve işlemleri, kendi sırasıyla */
+export function modulleri(k: Kisi, tercih?: MenuTercihi) {
   // ana sayfasına yetkisi olmayan ama bir işlemine olan kullanıcıda modül o işlemle açılır (ör. yalnız Kullanıcılar ayarı)
-  return MODULLER.map((m) => {
+  const hepsi = MODULLER.map((m) => {
     const islemler = m.islemler.filter((i) => gorur(k, i));
     return { ...m, ana: gorur(k, m.ana) ? m.ana : islemler[0], islemler };
-  }).filter((m) => m.yakinda || m.ana);
+  });
+  return sirala(hepsi, tercih?.sira ?? []).filter((m) => m.yakinda || m.ana);
+}
+
+/**
+ * Menü düzenleme formundan kaydedilecek tercih. sira: formdaki modüller yeni sırasıyla, gosterilen: menüde kalacaklar.
+ * Kişinin şu an göremediği modüllerin eski tercihi korunur. Varsayılan sıra boş saklanır; varsayılan ileride değişirse kişi onu görür.
+ */
+export function menuTercihi(k: Kisi, eski: MenuTercihi, sira: string[], gosterilen: string[]): MenuTercihi {
+  const acik = menuOgeleri(k).flatMap((o) => o.modul ?? []);
+  const yeni = sirala(modulleri(k).filter((m) => acik.includes(m.ad)), sira).map((m) => m.ad);
+  const tam = sirala(MODULLER, eski.sira).map((m) => (acik.includes(m.ad) ? yeni.shift()! : m.ad));
+  return {
+    sira: tam.every((ad, i) => ad === MODULLER[i].ad) ? [] : tam,
+    gizli: MODULLER.map((m) => m.ad).filter((ad) => (acik.includes(ad) ? !gosterilen.includes(ad) : eski.gizli.includes(ad))),
+  };
 }
 
 /** Üst çubuktaki düğme: araç, parça ve hizmet aynı ekranda; fatura kesebilen kişi faturasını da oradan işler */
 export const YENI_SATIS: Baglanti = { href: "/satislar/yeni", ad: "Yeni satış", yetki: ["satis.arac", "satis.hizli"] };
 
-/** Üst menü: ana ekran + modüller; her modülün işlemleri açılan listede */
-export function menuOgeleri(k: Kisi) {
-  return [{ ad: "Ana ekran", modul: undefined as string | undefined, href: "/", islemler: [] as Baglanti[] }, ...modulleri(k).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, modul: m.ad as string | undefined, href: m.ana.href, islemler: m.islemler }))];
+export type MenuOgesi = { ad: string; modul?: string; href: string; islemler: Baglanti[]; gizli?: boolean };
+
+/** Üst menü: ana ekran + modüller; her modülün işlemleri açılan listede. gizli olanlar menünün sonundaki "Diğer" altında durur. */
+export function menuOgeleri(k: Kisi, tercih?: MenuTercihi): MenuOgesi[] {
+  return [
+    { ad: "Ana ekran", href: "/", islemler: [] },
+    ...modulleri(k, tercih).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, modul: m.ad, href: m.ana.href, islemler: m.islemler, gizli: tercih?.gizli.includes(m.ad) })),
+  ];
 }

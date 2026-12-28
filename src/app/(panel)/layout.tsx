@@ -29,13 +29,14 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
           {denemeMi() && <p className="bg-amber-400 px-4 py-0.5 text-center text-xs font-semibold text-amber-950">DENEME: örnek veriler. Burada yaptıklarınız gerçek kayıtlarınıza geçmez. Çıkmak için Dosya → Gerçek programa dön.</p>}
           <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 lg:flex-nowrap lg:px-6">
             <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-semibold">{await uygulamaAdi()}</Link>
-            <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k)} /></div>
+            <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k, k.menu)} /></div>
             <div className="ml-auto flex shrink-0 items-center gap-3">
               <IsTakibiDugmesi />
               {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}<Tus href={YENI_SATIS.href} /></Link>}
               <div className="text-right text-xs leading-tight">
                 <p className="whitespace-nowrap text-zinc-700" title={ROL_AD[k.rol]}>{k.adSoyad}</p>
                 <div className="flex justify-end gap-2 whitespace-nowrap text-zinc-500">
+                  <Link href="/menu" title="Üst menünün sırasını değiştir, kullanmadıklarını kaldır" aria-label="Menüyü düzenle" className="hover:text-zinc-900">Menü<span className="max-sm:hidden">yü düzenle</span></Link>
                   <Link href="/yardim" title="Kısayollar ve kullanım (F1)" className="hover:text-zinc-900">Yardım</Link>
                   <form action={cikisEylemi}><button className="hover:text-zinc-900">Çıkış yap</button></form>
                 </div>

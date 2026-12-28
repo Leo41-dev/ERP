@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Rol } from "@prisma/client";
 import { db } from "./db";
+import type { MenuTercihi } from "./moduller";
 import { sifreDogrula } from "./sifre";
 import { gecerliYetkiler, yetkiVar, type Yetki } from "./yetki";
 
@@ -14,7 +15,7 @@ const KILIT_DAKIKA = 10;
 
 const ozet = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export type OturumKullanici = { id: number; adSoyad: string; kullaniciAdi: string; rol: Rol; yetkiler: readonly Yetki[] };
+export type OturumKullanici = { id: number; adSoyad: string; kullaniciAdi: string; rol: Rol; yetkiler: readonly Yetki[]; menu: MenuTercihi };
 
 export async function girisYap(kullaniciAdi: string, sifre: string): Promise<{ hata: string } | { ok: true }> {
   const genelHata = { hata: "Kullanıcı adı veya şifre hatalı." };
@@ -62,8 +63,8 @@ export async function mevcutKullanici(): Promise<OturumKullanici | null> {
   if (!token) return null;
   const o = await db.oturum.findUnique({ where: { id: ozet(token) }, include: { kullanici: true } });
   if (!o || o.bitis < new Date() || !o.kullanici.aktif) return null;
-  const { id, adSoyad, kullaniciAdi, rol } = o.kullanici;
-  return { id, adSoyad, kullaniciAdi, rol, yetkiler: gecerliYetkiler(o.kullanici) };
+  const { id, adSoyad, kullaniciAdi, rol, menuSira, menuGizli } = o.kullanici;
+  return { id, adSoyad, kullaniciAdi, rol, yetkiler: gecerliYetkiler(o.kullanici), menu: { sira: menuSira, gizli: menuGizli } };
 }
 
 /** Giriş yoksa giriş sayfasına, verilen yetkilerden hiçbiri yoksa ana sayfaya yönlendirir. Yetki verilmezse yalnız giriş yeterlidir. */
