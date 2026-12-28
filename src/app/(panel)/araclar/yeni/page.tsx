@@ -9,7 +9,7 @@ export default async function YeniArac() {
   return (
     <>
       <SayfaBaslik baslik="Araç girişi" />
-      <AracFormu eylem={aracKaydet.bind(null, null)} listeler={await aracFormListeleri()} maliyetGoster={maliyetGorur(k)} />
+      <AracFormu yeni eylem={aracKaydet.bind(null, null)} listeler={await aracFormListeleri()} maliyetGoster={maliyetGorur(k)} />
     </>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
 import type { ModelSatiri } from "@/lib/fatura/esle";
+import { GirisTuru } from "../GirisTuru";
 import { faturaOnizle, hizliModelEkle, stogaAl, type Onizleme, type StogaAlSonucu } from "./eylem";
 
 const GUVEN = {
@@ -24,6 +25,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
   const [secim, setSecim] = useState<Record<string, number | null>>({});
   const [alinacak, setAlinacak] = useState<Record<string, boolean>>({});
   const [konumId, setKonumId] = useState(p.konumlar[0]?.id ? String(p.konumlar[0].id) : "");
+  const [girisTuru, setGirisTuru] = useState("YENI");
   const [sonuc, setSonuc] = useState<StogaAlSonucu | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [yeniModel, setYeniModel] = useState(false);
@@ -63,6 +65,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
   }, [p.efatura]);
 
   const secilenler = onizleme?.satirlar.filter((x) => alinacak[x.sase] && !x.stoktaVar) ?? [];
+  const borc = secilenler.reduce((t, x) => t + (x.borc ?? 0), 0);
   const modelsiz = secilenler.filter((x) => !secim[x.sase]);
 
   const kaydet = () => {
@@ -70,6 +73,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
     const f = formVerisi();
     f.set("secim", JSON.stringify(Object.fromEntries(secilenler.map((x) => [x.sase, secim[x.sase]]))));
     f.set("konumId", konumId);
+    f.set("girisTuru", girisTuru);
     basla(async () => {
       const s = await stogaAl(f);
       if (s.hata) return setHata(s.hata);
@@ -179,6 +183,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
           </div>
 
           <Kart>
+            <div className="mb-4"><GirisTuru deger={girisTuru} degistir={setGirisTuru} yeni={p.maliyetGorur ? `${tl(borc)} tedarikçi borcuna yazılır` : undefined} /></div>
             <div className="flex flex-wrap items-end gap-3">
               <Alan etiket="Konum">
                 <Secim value={konumId} onChange={(e) => setKonumId(e.target.value)} className="w-48">

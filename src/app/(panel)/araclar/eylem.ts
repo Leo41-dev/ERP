@@ -2,8 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { aracDogrula } from "@/lib/dogrulama/arac";
+import { aracAlisYaz } from "@/lib/aracAlis";
+import { alisBorcuOku, aracDogrula } from "@/lib/dogrulama/arac";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -13,10 +15,19 @@ const dec = (n: number | null) => (n === null ? null : new Prisma.Decimal(n));
 
 export async function aracKaydet(id: number | null, _: AracDurum, form: FormData): Promise<AracDurum> {
   const k = await yetkiIste("arac.yonet");
-  const { veri, maliyetler, hatalar } = aracDogrula(formNesne(form));
+  const g = formNesne(form);
+  const { veri, maliyetler, hatalar } = aracDogrula(g);
+  // borç yalnız ilk girişte yazılır; düzenleme eski araca geriye dönük borç yazmaz
+  const alis = id ? null : alisBorcuOku(g, veri);
+  Object.assign(hatalar, alis?.hatalar);
   if (Object.keys(hatalar).length) return { hatalar };
   const ayni = await db.arac.findFirst({ where: { sase: veri.sase, ...(id ? { NOT: { id } } : {}) }, select: { id: true } });
   if (ayni) return { hatalar: { sase: "Bu şase numarasıyla kayıtlı araç var." } };
+
+  const borclu = id ? await db.aracAlisKalemi.findFirst({ where: { aracId: id, fatura: { iptalZamani: null } }, include: { fatura: true } }) : null;
+  if (borclu && (borclu.fatura.tedarikciId !== veri.tedarikciId || (borclu.fatura.faturaNo ?? null) !== veri.alisFaturaNo)) {
+    return { genel: "Bu aracın alış faturası tedarikçi borcuna yazılmış. Tedarikçiyi ya da fatura numarasını değiştirmek için önce alış faturasını iptal edin." };
+  }
 
   const data = { ...veri, kdvOrani: dec(veri.kdvOrani), otvOrani: dec(veri.otvOrani) };
   const maliyetYaz = maliyetGorur(k);
@@ -25,12 +36,16 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
     if (id) {
       const eski = await tx.arac.findUniqueOrThrow({ where: { id } });
       a = await tx.arac.update({ where: { id }, data });
+      if (borclu && borclu.sase !== a.sase) await tx.aracAlisKalemi.update({ where: { id: borclu.id }, data: { sase: a.sase } });
       if (eski.konumId !== a.konumId && a.konumId) {
         await tx.konumTransferi.create({ data: { aracId: id, eskiKonumId: eski.konumId, yeniKonumId: a.konumId, yapan: k.adSoyad } });
       }
       if (maliyetYaz) await tx.aracMaliyet.deleteMany({ where: { aracId: id } });
     } else {
       a = await tx.arac.create({ data });
+      if (alis?.tutar && veri.tedarikciId) {
+        await aracAlisYaz(tx, { tedarikciId: veri.tedarikciId, faturaNo: veri.alisFaturaNo, tarih: veri.gelisTarihi ?? new Date(bugunTr()), kaynak: "ELLE", satirlar: [{ aracId: a.id, sase: a.sase, tutar: alis.tutar, kdvOrani: veri.kdvOrani ?? 0, otvOrani: veri.otvOrani ?? 0 }] }, k.adSoyad);
+      }
     }
     if (maliyetYaz && maliyetler.length) {
       await tx.aracMaliyet.createMany({ data: maliyetler.map((m) => ({ aracId: a.id, tur: m.tur, tutar: new Prisma.Decimal(m.tutar) })) });
@@ -38,7 +53,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Arac", kayitId: String(a.id) } });
     return a;
   });
-  revalidatePath("/araclar");
+  revalidatePath("/", "layout");
   return tamamla(form, `/araclar/${arac.id}`, { mesaj: `${arac.sase} kaydedildi.`, baglantilar: id ? undefined : [{ ad: "Aracı aç", href: `/araclar/${arac.id}` }] });
 }
 

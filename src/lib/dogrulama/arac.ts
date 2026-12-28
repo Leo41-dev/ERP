@@ -42,6 +42,16 @@ const gun = (v: string) => {
   return Number.isNaN(d.getTime()) ? undefined : d;
 };
 
+/** Yeni araç girişinde tedarikçiye yazılacak borç. Açılış stoğunda, konsinyede ve tedarikçisiz girişte borç yoktur (null). */
+export function alisBorcuOku(g: Record<string, string | undefined>, v: Pick<AracVeri, "tedarikciId" | "kondisyon">): { tutar: number | null; hatalar: Hatalar } {
+  const tur = g.girisTuru;
+  if (tur !== "YENI" && tur !== "ACILIS") return { tutar: null, hatalar: { girisTuru: "Yeni alış mı, açılış stoğu mu, seçin." } };
+  if (tur === "ACILIS" || !v.tedarikciId || v.kondisyon === "KONSINYE") return { tutar: null, hatalar: {} };
+  const n = sayi((g.alisTutari ?? "").trim());
+  if (n === null || n <= 0) return { tutar: null, hatalar: { alisTutari: "Faturanın vergiler dahil tutarını yazın." } };
+  return { tutar: Math.round(n * 100) / 100, hatalar: {} };
+}
+
 export function aracDogrula(g: Record<string, string | undefined>): { veri: AracVeri; maliyetler: { tur: MaliyetTurKod; tutar: number }[]; hatalar: Hatalar } {
   const h: Hatalar = {};
   const s = (k: string) => (g[k] ?? "").trim();
