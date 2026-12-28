@@ -1,4 +1,6 @@
 import { oran, sase as saseNormalize, sayi, telefon as telefonNormalize } from "../normalize";
+import { RESIM_BOYUT, resimTuru } from "../urunDetay";
+import { imzaOku } from "./akis";
 import type { Hatalar } from "./cari";
 
 const tarihAl = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null);
@@ -121,6 +123,30 @@ export function servisKalemDogrula(f: FormData): { veri: ServisKalemVeri; hatala
     veri: { urunId: Number(s("urunId")) || null, aciklama, miktar: miktar ?? 0, birimFiyat: fiyat ?? 0, kdvOrani: kdv ?? 0.2, garanti: f.get("garanti") === "on" || f.get("garanti") === "1" },
     hatalar: h,
   };
+}
+
+export const SERVIS_FOTO_SINIR = 12;
+
+/** Formdan gelen fotoğraflar (alan adı "foto"); tarayıcı küçültüp gönderir, tür içerikten anlaşılır */
+export async function fotolariOku(f: FormData): Promise<{ fotolar: { tur: string; veri: Uint8Array<ArrayBuffer> }[] } | { hata: string }> {
+  const dosyalar = f.getAll("foto").filter((x): x is File => x instanceof File && x.size > 0);
+  if (dosyalar.length > SERVIS_FOTO_SINIR) return { hata: `Bir servis kaydında en fazla ${SERVIS_FOTO_SINIR} fotoğraf olabilir.` };
+  const fotolar = [];
+  for (const d of dosyalar) {
+    if (d.size > RESIM_BOYUT) return { hata: "Fotoğraf çok büyük, daha küçük bir dosya seçin." };
+    const veri = new Uint8Array(await d.arrayBuffer());
+    const tur = resimTuru(veri);
+    if (!tur) return { hata: "Dosya fotoğraf olarak okunamadı; JPEG ya da PNG seçin." };
+    fotolar.push({ tur, veri });
+  }
+  return { fotolar };
+}
+
+/** İmza alanı boşsa null; dolu ama okunamıyorsa hata (imza atıldı sanılıp kaybolmasın) */
+export function servisImzaOku(f: FormData): { imza: Uint8Array<ArrayBuffer> | null } | { hata: string } {
+  const ham = String(f.get("imza") ?? "");
+  const imza = ham ? imzaOku(ham) : null;
+  return ham && !imza ? { hata: "İmza okunamadı; temizleyip yeniden imzalatın." } : { imza };
 }
 
 export type ServisIslemVeri = {

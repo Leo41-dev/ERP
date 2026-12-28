@@ -10,6 +10,7 @@ import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { PORTFOY, yontemleriBagla } from "@/lib/finans";
 import { hesapYolu } from "@/lib/hesapBolum";
+import { masrafKdvOku } from "@/lib/masrafKdv";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -104,6 +105,11 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   const cari = cariId ? await db.cari.findUnique({ where: { id: cariId }, select: { id: true, unvan: true } }) : null;
   if (cariId && !cari) h.cariId = "Cari bulunamadı.";
   else if (cari && hesap && hesap.paraBirimi !== "TRY") h.hesapId = "Cari hesap TL tutuluyor; cariye ödeme ve cariden giriş için TL hesap seçin.";
+  // masrafın KDV'si isteğe bağlı; alanlar yalnız çıkışta ve kategori seçiliyken görünür
+  const kdvOku = tur === "CIKIS" && kategoriId && tutar && tutar > 0 ? masrafKdvOku(tutar, metin(f, "kdvOrani"), metin(f, "kdvTutar")) : null;
+  const kdv = kdvOku && "hata" in kdvOku ? null : kdvOku;
+  if (kdvOku && "hata" in kdvOku) h.kdvTutar = kdvOku.hata;
+  else if (kdv && hesap && hesap.paraBirimi !== "TRY") h.kdvTutar = "KDV yalnız TL hesaptan yapılan masrafta yazılır.";
   if (Object.keys(h).length) return { hatalar: h };
 
   const t = tarih!.toISOString().slice(0, 10) === bugunTr() ? new Date() : new Date(tarih!.getTime() + 12 * 3_600_000);
@@ -112,10 +118,10 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
     if (tur === "VIRMAN") {
       const virmanNo = randomUUID();
       const ortak = { tarih: t, aciklama: aciklama ?? "Virman", belgeNo, virmanNo, kaynak: "VIRMAN" as const, kaydeden: k.adSoyad };
-      await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(tutar!) } });
+      hareketId = (await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(tutar!) } })).id;
       await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(tutar!) } });
     } else {
-      const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, tanimId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
+      const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, kdvOrani: kdv && dec(kdv.kdvOrani), kdvTutar: kdv && dec(kdv.kdvTutar), tanimId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
       hareketId = x.id;
       if (cari) {
         await tx.cariHareket.create({
@@ -123,7 +129,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
         });
       }
     }
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hesapId), detay: { tutar, hedefId, cariId, kategoriId } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hesapId), detay: { tutar, hedefId, cariId, kategoriId, ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
     return hareketId;
   });
   revalidatePath("/kasa", "layout");
@@ -131,7 +137,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   if (cari) revalidatePath(`/musteriler/${cari.id}`);
   return tamamla(f, `${hesapYolu(hesap!)}?kayit=1`, {
     mesaj: `${tur === "VIRMAN" ? "Virman" : cari ? cari.unvan : tur === "GIRIS" ? "Giriş" : "Çıkış"}: ${paraYaz(tutar, hesap!.paraBirimi)} kaydedildi.`,
-    baglantilar: cari && tur === "CIKIS" ? [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?id=${hareketId}`, yeniSekme: true }] : [{ ad: "Hesap dökümü", href: hesapYolu(hesap!) }],
+    baglantilar: tur === "VIRMAN" ? [{ ad: "Fişi yazdır", href: `/yazdir/virman?id=${hareketId}`, yeniSekme: true }] : cari && tur === "CIKIS" ? [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?id=${hareketId}`, yeniSekme: true }] : [{ ad: "Hesap dökümü", href: hesapYolu(hesap!) }],
   });
 }
 

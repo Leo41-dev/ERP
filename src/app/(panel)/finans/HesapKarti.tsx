@@ -75,6 +75,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
               <Hucre>
                 {satisId ? <Link href={`/satislar/${satisId}`} className="hover:underline">{x.aciklama}</Link> : x.aciklama}
                 {x.belgeNo && <span className="ml-1 text-xs text-zinc-500">({x.belgeNo})</span>}
+                {x.kdvTutar && <span className="ml-1 text-xs text-zinc-500">KDV {para(Number(x.kdvTutar))}</span>}
                 {x.iptalZamani && <span className="ml-1 text-xs no-underline">iptal: {x.iptalNedeni}</span>}
               </Hucre>
               <Hucre><HareketIlgisi x={x} /></Hucre>
@@ -85,6 +86,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
               <Hucre>
                 <div className="flex items-center gap-2">
                   {x.cari && x.cikis > 0 && <Link href={`/yazdir/tediye?${x.verilenEvrakId ? `evrak=${x.verilenEvrakId}` : `id=${x.id}`}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}
+                  {x.virmanNo && !x.iptalZamani && <Link href={`/yazdir/virman?id=${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Fiş</Link>}
                   {islem && !x.iptalZamani && (x.kaynak === "MANUEL" || x.kaynak === "VIRMAN") && <HareketIptalButonu id={x.id} />}
                 </div>
               </Hucre>

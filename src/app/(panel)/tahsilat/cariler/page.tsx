@@ -36,7 +36,12 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
   );
   return (
     <>
-      <SayfaBaslik baslik="Cari bakiyeler" aciklama="Hesabı kapanmamış cariler. Alacaklarımız müşterilerden tahsil edilecek; borçlarımız tedarikçilere ödenecek (alış faturaları buraya alacak olarak düşer)." />
+      <SayfaBaslik baslik="Cari bakiyeler" aciklama="Hesabı kapanmamış cariler. Alacaklarımız müşterilerden tahsil edilecek; borçlarımız tedarikçilere ödenecek (alış faturaları buraya alacak olarak düşer)." sag={
+        <div className="flex flex-wrap gap-3 text-sm text-zinc-600">
+          <Link href="/raporlar/cari-mutabakat?s_durum=Bize borçlu&s_durum=Biz borçluyuz" className="hover:underline">Mutabakat listesi</Link>
+          {yetkiVar(k, "rapor.aktar") && gosterilen.length > 0 && <Link href={`/yazdir/mutabakat?yon=${yon}`} target="_blank" className="hover:underline">Mutabakat mektupları ({gosterilen.length})</Link>}
+        </div>
+      } />
       <div className="mb-4 grid grid-cols-3 gap-3">
         <Kart><p className="text-xs text-zinc-500">Alacağımız (bize borçlu)</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{tl(alacak.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
         <Kart><p className="text-xs text-zinc-500">Borcumuz (tedarikçilere)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{tl(borc.reduce((t, s) => t - s.bakiye, 0))}</p></Kart>
