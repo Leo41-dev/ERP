@@ -55,6 +55,9 @@ export async function tedarikciBul(tx: Tx, v: { tedarikciId: number | null; teda
   return id;
 }
 
+/** Tedarikçiyi kilitler: aynı belge iki bilgisayardan aynı anda kaydedilirse ikincisi birincisini görür. NO KEY: cariye hareket yazan diğer işlemler beklemez. */
+export const tedarikciKilitle = (tx: Tx, id: number) => tx.$queryRaw`SELECT 1 FROM "Cari" WHERE "id" = ${id} FOR NO KEY UPDATE`;
+
 /**
  * Alış faturasını yazar: belge, satırlar, tedarikçi carisine alacak, ürünlerin son alış fiyatı ve tedarikçi eşlemeleri.
  * Stok hareketi yazmaz; doğrudan girişte çağıran, mal kabulde kabulün kendisi yazar.
