@@ -82,17 +82,12 @@ async function kapat(app) {
   await app.evaluate(({ app: a }) => { setTimeout(() => a.quit(), 100); }).catch(() => {});
   await Promise.race([bitti, uyu(60_000).then(() => { throw new Error("Program kapanmadı"); })]);
 }
+/** Kurulum programı kendisi kapattı; playwright kapanmış programda beklemede kalabilir */
+const birak = (app) => Promise.race([app.close().catch(() => {}), uyu(10_000)]);
 async function sorgu(db, sql, veritabani = db.veritabani) {
   const c = new Client({ host: db.sunucu, port: db.port, user: db.kullanici, password: db.sifre, database: veritabani });
   await c.connect();
   try { return (await c.query(sql)).rows; } finally { await c.end(); }
-}
-
-/** Önceki denemenin bu kullanıcıda bıraktıkları; makine yalnız bu deneme içindir */
-async function temizle() {
-  const exe = path.join(process.env.LOCALAPPDATA, "Programs", AD, `${AD}.exe`);
-  if (fs.existsSync(exe)) await kaldir(exe);
-  for (const k of [path.join(process.env.APPDATA, AD), ...[" Veri", " Yedekleri"].map((x) => path.join(os.homedir(), AD + x))]) fs.rmSync(k, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
 }
 
 /** Sıfırdan kurulum; hedef: kurulum klasörü (verilmezse kurulumun kendi seçtiği) */
@@ -100,7 +95,6 @@ async function temizKurulum(hedef) {
   assert.ok(!fs.existsSync(PF_PG), "PostgreSQL kurulu olmamalı");
   assert.equal(calisan("postgres.exe").length, 0);
   assert.throws(() => cp.execFileSync("where", ["pg_dump"], { stdio: "pipe" }), "PATH'te pg_dump olmamalı");
-  await temizle();
   const exe = kur(yeniKurulum, hedef);
   const ev = os.homedir(), ud = path.join(process.env.APPDATA, AD), turkce = tur === "turkce";
   yaz("kullanıcı klasörü:", ev);
@@ -188,7 +182,7 @@ async function temizKurulum(hedef) {
   // program açıkken aynı dosya üstüne kurulur (güncelleme gibi)
   const eskiAyar = ayar();
   kur(yeniKurulum, hedef);
-  await app.close().catch(() => {});
+  await birak(app);
   app = await ac(exe);
   await giris(await pencere(app, /^http/), "ornek", "ornek12345");
   assert.deepEqual({ ...ayar().veritabani, port: 0 }, { ...eskiAyar.veritabani, port: 0 });
@@ -201,7 +195,6 @@ async function temizKurulum(hedef) {
 
 /** 1.0.5 kendi PostgreSQL 16'sıyla (5433/kartepe) kullanılırken yeni sürüm üstüne kurulur */
 async function ustune() {
-  await temizle();
   const pgBin = path.join(PF_PG, "16", "bin");
   fs.cpSync(path.resolve("masaustu/pgsql"), path.join(PF_PG, "16"), { recursive: true });
   const veri = path.join(os.homedir(), "Kartepe ERP Veri", "data"), sifre = path.join(os.tmpdir(), "pw.txt");
@@ -225,9 +218,10 @@ async function ustune() {
 
   // 1.0.5 açıkken üstüne
   assert.equal(kur(yeniKurulum), exe, "aynı klasöre kurulmalı");
-  await app.close().catch(() => {});
+  await birak(app);
   app = await ac(exe);
   await giris(await pencere(app, /^http/, 240_000), "ornek", "ornek12345");
+  assert.equal(await app.evaluate(({ app: a }) => a.getVersion()), require("../../masaustu/package.json").version);
   yaz("yeni sürüm:", await ozet(), "göç", await goc());
   assert.equal(await ozet(), once, "kayıtlar ve silinen tanımlar aynı kalmalı");
   assert.ok((await goc()) > gocOnce);
@@ -266,7 +260,5 @@ async function ustune() {
   };
   if (acik) await Promise.race([goster().catch(() => {}), uyu(15_000)]);
   try { console.error(fs.readFileSync(path.join(process.env.APPDATA, AD, "gunluk.txt"), "utf8").split("\n").slice(-60).join("\n")); } catch { /* yok */ }
-  // yarıda kalan deneme sonrakini bozmasın: makinede yalnız bu denemenin açtığı program ve sunucu var
-  for (const ad of [`${AD}.exe`, "postgres.exe"]) cp.spawnSync("taskkill", ["/F", "/T", "/IM", ad], { stdio: "ignore" });
   process.exit(1);
 });

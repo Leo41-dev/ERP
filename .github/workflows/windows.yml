@@ -12,7 +12,11 @@ concurrency:
 jobs:
   kurulum:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        deneme: [temiz, turkce, ustune] # her biri kendi temiz makinesinde
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
@@ -22,23 +26,18 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/checkout@v4
         with: { ref: f959d19b98f10d329c8b2071b9552c2a51a58cf6, path: eski } # 1.0.5
-      - name: Yeni sürümü ve 1.0.5'i derle
+        if: matrix.deneme == 'ustune'
+      - name: 1.0.5'i derle
+        if: matrix.deneme == 'ustune'
         shell: bash
-        # eski klasörü dışarı alınır: Next.js iç içe iki proje görünce kökü yanlış seçer. İki derleme yan yana yürür.
+        # klasör dışarı alınır: Next.js iç içe iki proje görünce kökü yanlış seçer
         run: |
-          mv eski ../eski
-          (
-            set -e
-            cd ../eski
-            node -e "const f='masaustu/electron-builder.json',j=JSON.parse(fs.readFileSync(f));j.publish=null;fs.writeFileSync(f,JSON.stringify(j))"
-            npm ci --no-audit --no-fund
-            npm --prefix masaustu ci --omit=dev
-            npm run masaustu:paket
-          ) > ../eski.txt 2>&1 &
-          eski=$!
-          npm ci --no-audit --no-fund && npm run masaustu:paket && npm install --no-save --no-audit --no-fund playwright@1.66.1
-          wait $eski || { tail -60 ../eski.txt; exit 1; }
-          ls -la dist-masaustu/*.exe ../eski/dist-masaustu/*.exe
+          mv eski ../eski && cd ../eski
+          node -e "const f='masaustu/electron-builder.json',j=JSON.parse(fs.readFileSync(f));j.publish=null;fs.writeFileSync(f,JSON.stringify(j))"
+          npm ci --no-audit --no-fund && npm --prefix masaustu ci --omit=dev && npm run masaustu:paket && ls -la dist-masaustu/*.exe
+      - name: Yeni sürümü derle
+        shell: bash
+        run: npm ci --no-audit --no-fund && npm run masaustu:paket && npm install --no-save --no-audit --no-fund playwright@1.66.1 && ls -la dist-masaustu/*.exe
       - name: Makinedeki PostgreSQL'i kaldır
         shell: pwsh
         run: |
@@ -48,13 +47,17 @@ jobs:
           "PATH=$yol" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version; Get-WinSystemLocale
       - name: Temiz kurulum
+        if: matrix.deneme == 'temiz'
+        timeout-minutes: 15
         shell: bash
         run: node tests/windows/deneme.cjs "$(cygpath -w "$PWD"/dist-masaustu/*Setup*.exe)" "" temiz
       - name: Adı Türkçe harfli Windows kullanıcısı
-        if: always()
+        if: matrix.deneme == 'turkce'
+        timeout-minutes: 18
         shell: pwsh
         run: tests/windows/kullanici.ps1 -Kurulum (Get-Item dist-masaustu/*Setup*.exe).FullName
       - name: 1.0.5'in üstüne kurulum
-        if: always()
+        if: matrix.deneme == 'ustune'
+        timeout-minutes: 15
         shell: bash
         run: node tests/windows/deneme.cjs "$(cygpath -w "$PWD"/dist-masaustu/*Setup*.exe)" "$(cygpath -w "$PWD"/../eski/dist-masaustu/*Setup*.exe)" ustune

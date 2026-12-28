@@ -7,15 +7,15 @@ if (-not $IsWindows) { throw 'Yalnız Windows' }
 if ($Icerde) {
   $a = Get-Content (Join-Path $PSScriptRoot 'kullanici.json') -Raw -Encoding utf8 | ConvertFrom-Json
   # ortam değişkenleri açan kullanıcıdan gelebilir; hepsi bu kullanıcının kendi klasörlerine çevrilir
-  $ev = [Environment]::GetFolderPath('UserProfile')
+  $kimlik = [Security.Principal.WindowsIdentity]::GetCurrent()
+  $ev = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($kimlik.User.Value)").ProfileImagePath
   $env:USERPROFILE = $ev
   $env:HOMEDRIVE = 'C:'; $env:HOMEPATH = $ev.Substring(2)
-  $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
-  $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+  $env:APPDATA = Join-Path $ev 'AppData\Roaming'
+  $env:LOCALAPPDATA = Join-Path $ev 'AppData\Local'
   $env:TEMP = $env:TMP = Join-Path $env:LOCALAPPDATA 'Temp'
-  New-Item -ItemType Directory -Force $env:TEMP | Out-Null
-  $env:USERNAME = [Environment]::UserName
-  $env:USERDOMAIN = [Environment]::UserDomainName
+  New-Item -ItemType Directory -Force $env:TEMP, $env:APPDATA | Out-Null
+  $env:USERDOMAIN, $env:USERNAME = $kimlik.Name -split '\\', 2
   $env:PATH = $a.yol
   $env:GITHUB_ACTIONS = 'true'
   Set-Location $a.klasor
