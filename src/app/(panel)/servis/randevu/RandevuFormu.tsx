@@ -1,0 +1,69 @@
+"use client";
+import { useState, useTransition } from "react";
+import { CariSecici, type CariBulunan } from "@/components/CariSecici";
+import { sifirlamadan } from "@/components/form";
+import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
+import { RANDEVU_SURELERI } from "@/lib/randevuHesap";
+import { randevuGelmedi, randevuIptal, randevuKaydet } from "./eylem";
+
+export type RandevuFormVerisi = { gun: string; saat: string; sureDk: number; cari: CariBulunan | null; musteriAd: string; telefon: string; cihaz: string; marka: string; model: string; seriNo: string; plaka: string; konu: string; teknisyenId: string };
+
+const sureAdi = (dk: number) => (dk < 60 ? `${dk} dakika` : `${(dk / 60).toLocaleString("tr-TR")} saat`);
+
+export function RandevuFormu({ id, v, cihazlar, teknisyenler }: { id: number | null; v: RandevuFormVerisi; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[] }) {
+  const [d, gonder, bekliyor] = useFormEylemi(randevuKaydet.bind(null, id));
+  const h = d?.hatalar ?? {};
+  const [cari, setCari] = useState(v.cari);
+  const [yazi, setYazi] = useState(v.cari ? "" : v.musteriAd);
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
+      <HataKutusu mesaj={d?.genel} />
+      {d?.onayIste && <input type="hidden" name="cakismaOnay" value="1" />}
+      <Kart baslik="Gün ve iş">
+        <div className="grid gap-3 md:grid-cols-4">
+          <Alan etiket="Gün" hata={h.tarih}><Girdi name="gun" type="date" defaultValue={v.gun} required /></Alan>
+          <Alan etiket="Saat"><Girdi name="saat" type="time" defaultValue={v.saat} required /></Alan>
+          <Alan etiket="Ayrılan süre"><Secim name="sureDk" defaultValue={v.sureDk}>{RANDEVU_SURELERI.map((s) => <option key={s} value={s}>{sureAdi(s)}</option>)}</Secim></Alan>
+          <Alan etiket="Teknisyen"><Secim name="teknisyenId" defaultValue={v.teknisyenId}><option value="">Atanmadı</option>{teknisyenler.map((t) => <option key={t.id} value={t.id}>{t.adSoyad}</option>)}</Secim></Alan>
+          <Alan etiket="Yapılacak iş" hata={h.konu} className="md:col-span-4"><MetinAlani name="konu" rows={2} defaultValue={v.konu} placeholder="Ör. 2.000 km bakımı, frenden ses geliyor" /></Alan>
+        </div>
+      </Kart>
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <Kart baslik="Müşteri">
+          <div className="space-y-3">
+            <CariSecici etiket="Kayıtlı müşteri" ilk={cari} hata={h.musteri} onSec={setCari} onYazi={setYazi} />
+            {!cari && (
+              <div className="grid gap-3 md:grid-cols-2">
+                <Alan etiket="Kayıtlı değilse adı soyadı"><Girdi name="musteriAd" defaultValue={yazi} key={yazi ? "y" : "b"} /></Alan>
+                <Alan etiket="Telefon" hata={h.telefon}><Girdi name="telefon" inputMode="tel" defaultValue={v.telefon} placeholder="5xx xxx xx xx" /></Alan>
+                <p className="text-xs text-zinc-500 md:col-span-2">Müşteri kartı, araç gelip servis kaydı açılınca oluşur.</p>
+              </div>
+            )}
+          </div>
+        </Kart>
+        <Kart baslik="Araç / cihaz">
+          <div className="grid gap-3 md:grid-cols-2">
+            <Alan etiket="Cihaz türü" hata={h.cihaz}><Secim name="cihaz" defaultValue={v.cihaz}>{cihazlar.map((c) => <option key={c}>{c}</option>)}</Secim></Alan>
+            <Alan etiket="Plaka"><Girdi name="plaka" defaultValue={v.plaka} /></Alan>
+            <Alan etiket="Marka"><Girdi name="marka" defaultValue={v.marka} /></Alan>
+            <Alan etiket="Model"><Girdi name="model" defaultValue={v.model} /></Alan>
+            <Alan etiket="Şase / seri no" className="md:col-span-2"><Girdi name="seriNo" defaultValue={v.seriNo} className="font-mono" /></Alan>
+          </div>
+        </Kart>
+      </div>
+      {d?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{d.uyari}</p>}
+      <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : d?.onayIste ? "Yine de kaydet" : id ? "Değişikliği kaydet" : "Randevuyu kaydet"}</Buton></FormAlt>
+    </form>
+  );
+}
+
+export function GelmediButonu({ id }: { id: number }) {
+  const [bekliyor, baslat] = useTransition();
+  return <button type="button" disabled={bekliyor} onClick={() => baslat(() => randevuGelmedi(id))} className="text-xs text-zinc-600 hover:underline disabled:opacity-50">Gelmedi</button>;
+}
+
+export function RandevuIptal({ id, ad }: { id: number; ad: string }) {
+  return <NedenPenceresi baslik="Randevuyu iptal et" aciklama={`${ad} randevusu iptal edilecek. Müşteriye haber vermeyi unutmayın.`} eylem={randevuIptal.bind(null, id)} bitti="Randevu iptal edildi." />;
+}

@@ -102,11 +102,28 @@ export function hazirUygun(sorgu: string, kolonlar: readonly Kolon[]) {
 /* ---------- toplamlar ---------- */
 
 export type Toplamlar = Record<string, number | null>;
+const birikenSira = (k: Kolon) => `_sira_${k.a}`;
+
+/** Yürüyen toplam sütunlarını süzülmüş satırlara yazar; satırların sırası değişmez */
+function biriktir(satirlar: Satir[], kolonlar: readonly Kolon[]) {
+  for (const k of kolonlar) {
+    if (!k.biriken) continue;
+    const [tutar, tarih] = k.biriken;
+    let top = 0;
+    [...satirlar].sort((a, b) => karsilastir(a[tarih], b[tarih], 1)).forEach((s, i) => {
+      top += Number(s[tutar] ?? 0);
+      s[k.a] = para(top);
+      s[birikenSira(k)] = i;
+    });
+  }
+}
 export function topla(satirlar: readonly Satir[], kolonlar: readonly Kolon[], paraBirimi?: string): Toplamlar {
   const karisik = !!paraBirimi && new Set(satirlar.map((s) => s[paraBirimi])).size > 1;
   const t: Toplamlar = {};
   for (const k of kolonlar) {
-    if (!k.top || k.oran) continue;
+    // satırlar kendi sıralarında değildir: tarihçe en sondaki satırın yürüyen toplamı alınır
+    if (k.biriken) t[k.a] = karisik || !satirlar.length ? null : (satirlar.reduce((x, y) => (Number(y[birikenSira(k)]) > Number(x[birikenSira(k)]) ? y : x))[k.a] as number);
+    if (!k.top || k.oran || k.biriken) continue;
     if (karisik && (k.tur === "tutar" || k.tur === "tl")) { t[k.a] = null; continue; }
     let top = 0, n = 0;
     for (const s of satirlar) { const d = s[k.a]; if (typeof d === "number") { top += d; n++; } }
@@ -161,6 +178,7 @@ export function raporHesapla(r: Pick<Rapor, "olcu" | "paraBirimi">, ham: readonl
   const kelimeler = i.q.split(/\s+/).map(anahtar).filter(Boolean);
   const aranan = izinli.filter((k) => k.tur === "metin");
   const satirlar = hepsi.filter((s) => Object.entries(i.suz).every(([a, l]) => l.includes(metin(s[a]))) && (!kelimeler.length || (() => { const m = aranan.map((k) => anahtar(s[k.a])).join(" "); return kelimeler.every((w) => m.includes(w)); })()));
+  biriktir(satirlar, izinli);
   const siraKolon = i.sirala.replace(/^-/, ""), yon = i.sirala.startsWith("-") ? -1 : 1;
   if (siraKolon) satirlar.sort((a, b) => karsilastir(a[siraKolon], b[siraKolon], yon));
 
@@ -180,11 +198,14 @@ export function raporHesapla(r: Pick<Rapor, "olcu" | "paraBirimi">, ham: readonl
     }
     const gruplar = [...m.values()].map((v): Grup => {
       const t = topla(v.l, izinli, r.paraBirimi);
+      // yürüyen toplam yalnız zamana göre dizilen ilk düzey grupta anlamlıdır
+      if (kalan.length < i.gruplar.length || !(g || izinli.find((k) => k.a === a)?.adaGore)) for (const k of izinli) if (k.biriken) t[k.a] = null;
       const buyuk = olcu ? toplam[olcu.a] : satirlar.length, kucuk = olcu ? t[olcu.a] : v.l.length;
       return { sira: v.sira, ad: v.ad, adet: v.l.length, toplam: t, pay: buyuk && kucuk !== null && buyuk > 0 ? (kucuk / buyuk) * 100 : null, altlar: grupla(v.l, kalan.slice(1)), satirlar: v.l };
     });
     // toplamı olan sütuna göre sıralanmışsa gruplar da ona uyar; tarih grupları takvim, diğerleri ölçü sırasında
     const t0 = gruplar[0]?.toplam;
+    if (izinli.find((k) => k.a === a)?.adaGore) return gruplar.sort((x, y) => SIRA.compare(x.ad, y.ad));
     if (i.ozet && siraKolon && t0 && siraKolon in t0) gruplar.sort((x, y) => karsilastir(x.toplam[siraKolon], y.toplam[siraKolon], yon));
     else if (g) gruplar.sort((x, y) => (x.ad === BOS ? 1 : y.ad === BOS ? -1 : SIRA.compare(String(x.sira), String(y.sira)) * (siraKolon === a ? yon : 1)));
     else gruplar.sort((x, y) => (olcu ? karsilastir(x.toplam[olcu.a], y.toplam[olcu.a], -1) : y.adet - x.adet) || SIRA.compare(x.ad, y.ad));
@@ -221,7 +242,10 @@ export function tabloSatirlari(s: Pick<RaporSonucu, "gruplar" | "satirlar">, oze
 }
 
 /** Özet tablosunun sütunları: toplamı ya da ortalaması olanlar (seçilen görünümde açık olanlar) */
-export const ozetKolonlari = (s: Pick<RaporSonucu, "gorunen">) => s.gorunen.filter((k) => k.top || k.oran);
+export const ozetKolonlari = (s: Pick<RaporSonucu, "gorunen">) => s.gorunen.filter(toplamli);
+
+/** Alt ve genel toplamı olan sütun */
+export const toplamli = (k: Kolon) => !!(k.top || k.oran || k.biriken);
 
 const sayi = (n: number, enCok: number, enAz = 0) => n.toLocaleString("tr-TR", { maximumFractionDigits: enCok, minimumFractionDigits: enAz });
 export function degerYaz(d: Deger | undefined, tur: KolonTurAdi): string {

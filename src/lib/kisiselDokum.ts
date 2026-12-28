@@ -7,6 +7,7 @@ import { bagsizKayitlar, izinSuzgeci, ortakKart, saklamaYillari } from "./kisise
 import { KISISEL_ALANLAR } from "./kisiselVeriHesap";
 import { para } from "./normalize";
 import type { OturumKullanici } from "./oturum";
+import { RANDEVU_DURUM_AD } from "./randevuHesap";
 import type { Kolon, KolonTur, Satir } from "./rapor/tur";
 import { SERVIS_DURUM_AD } from "./servisHesap";
 import { smsAdi, SMS_DURUM_AD } from "./sms/metin";
@@ -26,7 +27,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
   const c = await db.cari.findUnique({ where: { id } });
   if (!c) return null;
   const [bagsiz, yil] = await Promise.all([bagsizKayitlar(db, c), saklamaYillari()]);
-  const [satislar, iadeler, tahsilatlar, evraklar, hareketler, teklifler, surecler, servisler, izinler, garantiler, araclar, girisler, aracAlislar, eBelge] = await Promise.all([
+  const [satislar, iadeler, tahsilatlar, evraklar, hareketler, teklifler, surecler, servisler, izinler, garantiler, araclar, girisler, aracAlislar, eBelge, randevular] = await Promise.all([
     db.satis.findMany({ where: { cariId: id }, orderBy: { tarih: "asc" }, include: { kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true, plaka: true } } } } } }),
     db.iade.findMany({ where: { satis: { cariId: id } }, orderBy: { tarih: "asc" }, include: { satis: { select: { belgeNo: true, formNo: true } } } }),
     db.tahsilat.findMany({ where: { cariId: id }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }),
@@ -34,13 +35,14 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     db.cariHareket.findMany({ where: { cariId: id }, orderBy: [{ tarih: "asc" }, { id: "asc" }] }),
     db.teklif.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.teklifler } }] }, orderBy: { tarih: "asc" }, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } } } }),
     db.surec.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.surecler } }] }, orderBy: { id: "asc" }, include: { gecmis: { orderBy: { id: "asc" } } } }),
-    db.servisKaydi.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { smsler: { orderBy: { id: "asc" } } } }),
+    db.servisKaydi.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { smsler: { orderBy: { id: "asc" } }, imzalar: { select: { teslim: true } }, _count: { select: { fotolar: true } } } }),
     db.izinKaydi.findMany({ where: izinSuzgeci(id, bagsiz.surecler), orderBy: { id: "asc" }, omit: { imza: true, belge: true, icerik: true } }),
     db.garanti.findMany({ where: { cariId: id }, include: { arac: { select: { sase: true } } } }),
     db.arac.findMany({ where: { tedarikciId: id }, orderBy: { id: "asc" }, select: { sase: true, durum: true, gelisTarihi: true, alisFaturaNo: true } }),
     db.stokGiris.findMany({ where: { tedarikciId: id }, orderBy: { tarih: "asc" } }),
     db.aracAlisFaturasi.findMany({ where: { tedarikciId: id }, orderBy: { tarih: "asc" }, include: { kalemler: { select: { tutar: true } } } }),
     db.eBelge.count({ where: { satis: { cariId: id }, durum: { not: "GONDERILMEDI" } } }),
+    db.servisRandevu.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.randevular } }] }, orderBy: { tarih: "asc" } }),
   ]);
   const smsler = servisler.flatMap((s) => s.smsler.map((m) => ({ ...m, servis: belgeNoGoster(s.belgeNo, s.servisNo) })));
   const giden = smsler.filter((m) => m.durum === "GONDERILDI" || m.durum === "BELIRSIZ").length;
@@ -119,11 +121,15 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
       satirlar: surecler.flatMap((s) => s.gecmis.map((g) => ({ zaman: g.zaman, aciklama: g.aciklama }))),
     },
     {
-      ad: "Servis kayıtları", kolonlar: kolon(["no", "Servis no"], ["kabul", "Kabul", "tarih"], ["teslim", "Teslim", "tarih"], ["cihaz", "Araç / cihaz"], ["sikayet", "Bildirdiğiniz arıza"], ["islem", "Yapılan işlem"], ["diger", "Diğer notlar"], ["durum", "Durum"]),
+      ad: "Servis kayıtları", aciklama: "Fotoğraf ve imzaların kopyası ayrıca istenebilir.", kolonlar: kolon(["no", "Servis no"], ["kabul", "Kabul", "tarih"], ["teslim", "Teslim", "tarih"], ["cihaz", "Araç / cihaz"], ["sikayet", "Bildirdiğiniz arıza"], ["islem", "Yapılan işlem"], ["diger", "Diğer notlar"], ["durum", "Durum"]),
       satirlar: servisler.map((s) => ({
         no: belgeNoGoster(s.belgeNo, s.servisNo), kabul: s.kabulTarihi, teslim: s.teslimTarihi, cihaz: [s.cihaz, s.marka, s.model, s.seriNo, s.plaka].filter(Boolean).join(" "), sikayet: s.sikayet, islem: [s.onTespit, s.yapilanIslem].filter(Boolean).join(" · ") || null,
-        diger: [s.teslimAlinanlar && `Bırakılanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Görünüm: ${s.gorselDurum}`, s.onayNotu && `Onay: ${s.onayNotu}`, s.teslimAlan && `Teslim alan: ${s.teslimAlan}`].filter(Boolean).join(" · ") || null, durum: SERVIS_DURUM_AD[s.durum],
+        diger: [s.teslimAlinanlar && `Bırakılanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Görünüm: ${s.gorselDurum}`, s.onayNotu && `Onay: ${s.onayNotu}`, s.teslimAlan && `Teslim alan: ${s.teslimAlan}`, s._count.fotolar > 0 && `${s._count.fotolar} fotoğraf`, s.imzalar.some((i) => !i.teslim) && "Kabul fişinde ekran imzası", s.imzalar.some((i) => i.teslim) && "Teslim fişinde ekran imzası"].filter(Boolean).join(" · ") || null, durum: SERVIS_DURUM_AD[s.durum],
       })),
+    },
+    {
+      ad: "Servis randevuları", kolonlar: kolon(["tarih", "Zaman", "zaman"], ["ad", "Kimin adına"], ["telefon", "Telefon"], ["cihaz", "Araç / cihaz"], ["konu", "Yapılacak iş"], ["neden", "İptal nedeni"], ["durum", "Durum"]),
+      satirlar: randevular.map((r) => ({ tarih: r.tarih, ad: r.musteriAd, telefon: r.telefon && telefonGoster(r.telefon), cihaz: [r.cihaz, r.marka, r.model, r.seriNo, r.plaka].filter(Boolean).join(" "), konu: r.konu, neden: r.iptalNedeni, durum: RANDEVU_DURUM_AD[r.durum] })),
     },
     {
       ad: "Size gönderilen SMS'ler", kolonlar: kolon(["zaman", "Zaman", "zaman"], ["servis", "Servis no"], ["konu", "Konu"], ["telefon", "Telefon"], ["metin", "Metin"], ["durum", "Durum"]),

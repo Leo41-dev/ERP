@@ -60,7 +60,7 @@ export async function evrakKaydet(_: EvrakDurum, f: FormData): Promise<EvrakDuru
   const toplam = await db.verilenEvrak.aggregate({ where: { id: { in: r.sonuc } }, _sum: { tutar: true } });
   return tamamla(f, "/cek-senet", {
     mesaj: `${cari.unvan}: ${tl(toplam._sum.tutar)} ${ciro ? "ciro edildi" : "çek / senet verildi"}.`,
-    baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?evrak=${r.sonuc.join(",")}`, yeniSekme: true }],
+    baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?evrak=${r.sonuc.join(",")}`, yeniSekme: true }, { ad: "Bordroyu yazdır", href: `/yazdir/bordro?evrak=${r.sonuc[0]}`, yeniSekme: true }],
   });
 }
 

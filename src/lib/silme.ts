@@ -51,6 +51,13 @@ export const SILINEBILIR = {
       return s && !yetkiVar(k, "akis.tumu") && s.saticiId !== k.id ? "Yalnızca kendi sürecinizi silebilirsiniz." : null;
     },
   },
+  randevu: {
+    model: "ServisRandevu",
+    ad: "randevu",
+    yetki: "kayit.sil",
+    liste: "/servis/randevu",
+    engel: async (id) => ((await db.servisRandevu.count({ where: { id, servisId: { not: null } } })) ? "Servise alınmış randevu silinemez." : null),
+  },
   akisAsama: { model: "AkisAsama", ad: "aşama", yetki: "ayarlar" },
   akisAdimi: { model: "AkisAdimi", ad: "adım", yetki: "ayarlar" },
   izinMetni: { model: "IzinMetni", ad: "izin metni", yetki: "ayarlar", liste: "/ayarlar/akis" },
@@ -124,6 +131,8 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   SurecAdimi: "işaretlenmiş adım",
   AkisAdimi: "akış adımı",
   IzinKaydi: "izin kaydı",
+  ServisKaydi: "servis kaydı",
+  ServisRandevu: "servis randevusu",
   Urun: "ürün",
   UrunVergi: "ürün kartı",
   UrunUyum: "uyumlu ürün",
@@ -141,6 +150,7 @@ const KISISEL: Partial<Record<Prisma.ModelName, readonly string[]>> = {
   Cari: Object.keys(KISISEL_ALANLAR),
   Teklif: KISISEL_KAYIT_ALANLARI,
   Surec: KISISEL_KAYIT_ALANLARI,
+  ServisRandevu: [...KISISEL_KAYIT_ALANLARI, "plaka", "seriNo", "konu", "iptalNedeni"],
 };
 
 type Delege = { count(a: object): Promise<number>; findMany(a: object): Promise<object[]>; deleteMany(a: object): Promise<unknown>; findUnique(a: object): Promise<object | null>; delete(a: object): Promise<unknown> };

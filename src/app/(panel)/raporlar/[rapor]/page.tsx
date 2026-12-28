@@ -5,7 +5,7 @@ import { SayfaBaslik } from "@/components/ui";
 import { yetkiIste } from "@/lib/oturum";
 import { raporCalistir, raporlari } from "@/lib/rapor";
 import { RAPOR_DONEM_AD } from "@/lib/rapor/donem";
-import { degerYaz, grupSecenekleri, istekYaz, tabloSatirlari } from "@/lib/rapor/hesap";
+import { degerYaz, grupSecenekleri, istekYaz, tabloSatirlari, toplamli } from "@/lib/rapor/hesap";
 import { aramaParametreleri } from "@/lib/rapor/istek";
 import { RAPOR_MODULLERI } from "@/lib/rapor/tur";
 import { yetkiVar } from "@/lib/yetki";
@@ -35,7 +35,7 @@ export default async function RaporSayfasi({ params, searchParams }: { params: P
   const toplamSatir = tabloSatirlari(s, istek.ozet).length;
   const sayfaSayisi = Math.max(1, Math.ceil(toplamSatir / SAYFA));
   const sayfa = Math.min(sayfaSayisi, Math.max(1, Math.trunc(Number(p.get("sayfa"))) || 1));
-  const kutular = s.gorunen.filter((x) => (x.top || x.oran) && s.toplam[x.a] !== null).slice(0, 7);
+  const kutular = s.gorunen.filter((x) => toplamli(x) && s.toplam[x.a] !== null).slice(0, 7);
 
   // grafik: ilk gruplamanın ölçüsü; tarih gruplarında takvim sırası, diğerlerinde en büyükler
   const tarihli = istek.gruplar[0]?.includes("@");
@@ -43,7 +43,7 @@ export default async function RaporSayfasi({ params, searchParams }: { params: P
   const degerler = g.map((x) => (s.olcu ? x.toplam[s.olcu.a] : x.adet));
   const grafik: GrafikVeri | null = g.length > 1 && !s.karisikPara && degerler.some((d) => (d ?? 0) > 0)
     ? { yon: tarihli ? "dikey" : "yatay", birim: s.olcu && ["tl", "tutar"].includes(s.olcu.tur) ? "tl" : "adet", kategoriler: g.map((x) => x.ad), seriler: [{ ad: s.olcu?.ad ?? "Kayıt", degerler, renk: "#2a78d6" }],
-        ipucu: g.map((x) => [`Kayıt: ${x.adet.toLocaleString("tr-TR")}`, ...s.gorunen.filter((c) => c.top || c.oran).map((c) => `${c.ad}: ${degerYaz(x.toplam[c.a], c.tur) || "-"}`)]) }
+        ipucu: g.map((x) => [`Kayıt: ${x.adet.toLocaleString("tr-TR")}`, ...s.gorunen.filter(toplamli).map((c) => `${c.ad}: ${degerYaz(x.toplam[c.a], c.tur) || "-"}`)]) }
     : null;
 
   return (

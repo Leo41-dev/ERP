@@ -24,6 +24,13 @@ export const BELGE_AYARLARI = {
     cokSatir: true,
   },
   "belge.teklifGun": { ad: "Teklif geçerlilik süresi (gün)", varsayilan: "7", cokSatir: false },
+  "belge.mutabakatBaslik": { ad: "Mutabakat mektubu başlığı", varsayilan: "CARİ HESAP MUTABAKAT MEKTUBU", cokSatir: false },
+  "belge.mutabakatMetni": {
+    ad: "Mutabakat mektubu metni ({TARIH}, {TUTAR}, {DURUM} ve {CARI} yerine bilgiler yazılır)",
+    varsayilan:
+      "Sayın {CARI},\n\nKayıtlarımıza göre {TARIH} tarihi itibarıyla cari hesabınız {TUTAR} {DURUM} göstermektedir.\n\nBakiyenin kayıtlarınızla uyuşup uyuşmadığını aşağıdaki bölümü doldurup kaşe ve imza ile bize iletmenizi rica ederiz. Uyuşmazlık varsa hesap ekstrenizi de eklemenizi rica ederiz.\n\nSaygılarımızla,",
+    cokSatir: true,
+  },
   "belge.kontrolEden": { ad: "Varsayılan kontrol eden", varsayilan: "", cokSatir: false },
   // satış iş akışı
   "belge.akisKaynaklar": { ad: "Müşteri bizi nereden buldu (virgülle)", varsayilan: "Mağaza ziyareti, Telefon, WhatsApp, Instagram, İnternet sitesi, Tavsiye, Eski müşteri", cokSatir: false },

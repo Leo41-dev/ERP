@@ -41,7 +41,12 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
   const bekleyenDilim = dilimle(bekleyen.length, p.bekleyen);
   const gecen = bekleyen.filter((e) => evrakDurumu(e, bugun) === "GECTI");
   const otuz = bekleyen.filter((e) => e.vade && e.vade >= bugun && e.vade.getTime() <= bugun.getTime() + 30 * 86_400_000);
-  const makbuz = (id: number) => <Link href={`/yazdir/tediye?evrak=${id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>;
+  const makbuz = (id: number) => (
+    <>
+      <Link href={`/yazdir/tediye?evrak=${id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>
+      <Link href={`/yazdir/bordro?evrak=${id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Bordro</Link>
+    </>
+  );
   const cariBag = (c: { id: number; unvan: string }) => <Link href={`/musteriler/${c.id}`} className="hover:underline">{c.unvan}</Link>;
   return (
     <>
