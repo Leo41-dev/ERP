@@ -15,7 +15,10 @@ import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
+import { cariRiski } from "@/lib/satis/risk";
+import { limitDurumu } from "@/lib/satis/riskHesap";
 import { AcilisBakiyesi } from "./AcilisBakiyesi";
+import { RiskLimiti } from "./RiskLimiti";
 
 export default async function MusteriDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("cari.gor");
@@ -34,6 +37,9 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   const ekstre = cariBakiyeGorur(k) ? await cariEkstre(c.id) : null;
   const acilis = ekstre?.satirlar.find((x) => x.acilisCariId);
   const bakiye = ekstre?.kapanis ?? 0;
+  const limit = ekstre && c.riskLimiti !== null ? Number(c.riskLimiti) : null;
+  const risk = limit === null ? 0 : await cariRiski(db, c.id);
+  const limitDegisir = yetkiVar(k, "cari.limit") && c.rol !== "TEDARIKCI";
   const aralik = tarihKosulu(p);
   const ekstreSatirlari = [...(ekstre?.satirlar ?? [])].reverse().filter((h) => (!aralik?.gte || h.tarih >= aralik.gte) && (!aralik?.lt || h.tarih < aralik.lt));
   const ekstreDilim = dilimle(ekstreSatirlari.length, p.sayfa);
@@ -78,6 +84,15 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
           <p className={`mt-1 text-lg font-semibold ${bakiye > 0.004 ? "text-red-600" : bakiye < -0.004 ? "text-green-700" : ""}`}>
             {tl(Math.abs(bakiye))} {bakiye > 0.004 ? "borçlu" : bakiye < -0.004 ? "alacaklı" : ""}
           </p>
+          {(limit !== null || limitDegisir) && (
+            <div className="mt-3 flex items-start justify-between gap-3 border-t border-zinc-100 pt-3 text-sm">
+              <div>
+                <p><span className="text-zinc-500">Risk limiti</span> {limit === null ? "yok" : tl(limit)}</p>
+                {limit !== null && <p className={`text-xs ${limitDurumu(limit, risk) === "Aşıldı" ? "font-medium text-red-600" : "text-zinc-500"}`}>{risk > limit ? `${tl(risk - limit)} aşıldı` : `${tl(limit - Math.max(0, risk))} daha açık hesap verilebilir`}{Math.abs(risk - bakiye) > 0.004 && ` · bekleyen senet ve çek ${tl(risk - bakiye)}`}</p>}
+              </div>
+              {limitDegisir && <RiskLimiti cariId={c.id} limit={limit} />}
+            </div>
+          )}
         </Kart>
       </div>}
       <Kart baslik="Bilgiler">

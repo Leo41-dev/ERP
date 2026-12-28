@@ -68,6 +68,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Müşteriye risk limiti koyma", yetki: ["cari.limit"],
+    adimlar: [
+      <>Müşteri kartında bakiyenin altındaki <b>Limit koy</b>&apos;a basıp en çok ne kadar açık hesap verileceğini yazın. Boş bırakılırsa sınır olmaz.</>,
+      <>Borcu, bekleyen senet ve çekiyle birlikte limiti aşan satış durur. Siz tutarları görüp ikinci kez <b>Kaydet</b>&apos;e basarak onaylarsınız; yetkisi olmayan kaydedemez.</>,
+      <>Limiti aşan müşteriler için <b>Raporlar → Müşteri ve cari listesi</b>&apos;de <b>Risk limitini aşanlar</b>&apos;ı seçin.</>,
+    ],
+  },
+  {
     ad: "Tahsilat alma", yetki: ["tahsilat.al"],
     adimlar: [
       <><b>Tahsilat al</b>&apos;a basın, müşteriyi arayın ya da listeden borcu olan satışın yanındaki <b>Seç</b>&apos;e basın.</>,

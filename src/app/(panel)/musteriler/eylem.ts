@@ -7,6 +7,7 @@ import { para, sayi } from "@/lib/normalize";
 import { cariDogrula, formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
+import { limitOku } from "@/lib/satis/riskHesap";
 
 export type CariDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
@@ -58,4 +59,19 @@ export async function acilisBakiyesiKaydet(cariId: number, _: CariDurum, form: F
   revalidatePath("/musteriler", "layout");
   revalidatePath("/tahsilat", "layout");
   return { bitti: { mesaj: `${cari.unvan}: açılış bakiyesi ${tutar ? "kaydedildi" : "kaldırıldı"}.` } };
+}
+
+/** Açık hesap limiti: boş bırakılırsa sınır kalkar, 0 yazılırsa müşteriye açık hesap verilmez */
+export async function limitKaydet(cariId: number, _: CariDurum, form: FormData): Promise<CariDurum> {
+  const k = await yetkiIste("cari.limit");
+  const l = limitOku(String(form.get("limit") ?? ""), sayi(form.get("limit")));
+  if ("hata" in l) return { hatalar: { limit: l.hata } };
+  const eski = await db.cari.findUnique({ where: { id: cariId }, select: { unvan: true, riskLimiti: true } });
+  if (!eski) return { genel: "Müşteri bulunamadı." };
+  await db.$transaction([
+    db.cari.update({ where: { id: cariId }, data: { riskLimiti: l.limit } }),
+    db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "CARI_LIMIT", tablo: "Cari", kayitId: String(cariId), detay: { onceki: eski.riskLimiti === null ? null : Number(eski.riskLimiti), yeni: l.limit } } }),
+  ]);
+  revalidatePath("/musteriler", "layout");
+  return { bitti: { mesaj: `${eski.unvan}: risk limiti ${l.limit === null ? "kaldırıldı" : "kaydedildi"}.` } };
 }

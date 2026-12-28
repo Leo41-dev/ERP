@@ -7,7 +7,7 @@ import type { CariDurum } from "./eylem";
 
 type Eylem = (d: CariDurum, f: FormData) => Promise<CariDurum>;
 
-export function CariFormu({ eylem, cari }: { eylem: Eylem; cari?: Cari }) {
+export function CariFormu({ eylem, cari }: { eylem: Eylem; cari?: Omit<Cari, "riskLimiti"> }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const tarih = cari?.dogumTarihi ? cari.dogumTarihi.toISOString().slice(0, 10) : "";

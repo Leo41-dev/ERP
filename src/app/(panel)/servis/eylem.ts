@@ -12,6 +12,8 @@ import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { tarih as tarihYaz } from "@/lib/bicim";
+import { LimitHatasi, limitDenetle } from "@/lib/satis/risk";
+import { satisRiski } from "@/lib/satis/riskHesap";
 import { vadeOku } from "@/lib/satis/vade";
 import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
@@ -27,7 +29,7 @@ import { smsElleSirala, smsKaydiDuzeltildi, smsSirala } from "@/lib/sms/kuyruk";
 import { SMS_OLAYLARI } from "@/lib/sms/metin";
 import { smsUyandir } from "@/lib/sms/zamanla";
 
-export type ServisDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean } | undefined;
+export type ServisDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean; limitOnay?: string } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 const degisiklikJson = (l: Degisiklik[]) => l as unknown as Prisma.InputJsonValue;
@@ -321,6 +323,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     if (guncel.map((x) => x.id).join() !== kayit.kalemler.map((x) => x.id).join()) return "Parça listesi bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     if (r.s.cariId !== kayit.cariId || r.s.firmaId !== kayit.firmaId) return "Servis kaydının müşterisi ya da firması bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     let satisId: number | null = null;
+    const asim = hesap ? await limitDenetle(tx, k, { cariId: kayit.cariId, eklenen: satisRiski(hesap.tahsilEdilecek, odemeler), onay: String(f.get("limitOnay") ?? "") }) : null;
     if (hesap) {
       const s = await tx.satis.create({
         data: { belgeNo: await belgeNoAl(tx, "SATIS"),
@@ -350,10 +353,14 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     await tx.servisKaydi.update({ where: { id }, data: { durum: "TESLIM", teslimTarihi: new Date(), teslimAlan, satisId, hazirTarihi: kayit.hazirTarihi ?? new Date() } });
     const t = servisToplam(kayit.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
     await tx.servisGecmisi.create({ data: { servisId: id, durum: "TESLIM", aciklama: `Teslim alan: ${teslimAlan}${t.garanti ? " · garanti kapsamında işlem var" : ""}`, kullanici: k.adSoyad } });
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_TESLIM", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: kayit.servisNo, satisId, tutar: hesap?.genelToplam ?? 0 } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_TESLIM", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: kayit.servisNo, satisId, tutar: hesap?.genelToplam ?? 0, ...(asim ? { limitAsimi: asim } : {}) } } });
     await smsSirala(tx, id, "TESLIM", k.adSoyad, smsAyar);
     return null;
+  }).catch((e: unknown) => {
+    if (e instanceof LimitHatasi) return e;
+    throw e;
   });
+  if (hata instanceof LimitHatasi) return hata.onay ? { uyari: hata.message, onayIste: true, limitOnay: hata.onay } : { genel: hata.message };
   if (hata) return { genel: hata };
   yenile(id);
   revalidatePath("/satislar");

@@ -290,6 +290,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
           {durum?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.uyari}</p>}
           {durum?.onayIste && <input type="hidden" name="farkOnay" value="1" />}
           {durum?.eksiUyari && <p className="whitespace-pre-line rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.eksiUyari}</p>}
+          {durum?.limitOnay && <input type="hidden" name="limitOnay" value={durum.limitOnay} />}
           {durum?.eksiOnay && <input type="hidden" name="eksiOnay" value="1" />}
           <Buton type="submit" disabled={bekliyor} className="w-full py-3 text-base">{bekliyor ? "Kaydediliyor..." : `Satışı kaydet · ${tl(hesap.genelToplam)}`}</Buton>
         </div>

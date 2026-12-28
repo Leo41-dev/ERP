@@ -6,6 +6,7 @@ import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { PORTFOYDE } from "@/lib/finans";
 import { cariBakiyeGorur, mevcutKullanici } from "@/lib/oturum";
+import { limitDurumu } from "@/lib/satis/riskHesap";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { Kart } from "./ui";
 
@@ -25,6 +26,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
     !bakiye ? null : db.tahsilat.aggregate({ where: { cariId, ...PORTFOYDE }, _sum: { tutar: true }, _count: true }),
   ]);
   if (!c) return null;
+  const limit = b && c.riskLimiti !== null ? Number(c.riskLimiti) : null, risk = (b?.bakiye ?? 0) + Number(portfoy?._sum.tutar ?? 0);
   const adres = [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ");
   return (
     <Kart>
@@ -43,6 +45,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
         </p>
         <p className="mt-0.5 text-xs text-zinc-500">Borç {tl(b.borc)} · alacak {tl(b.alacak)}</p>
         {portfoy && portfoy._count > 0 && <p className="mt-0.5 text-xs text-zinc-500">Vadesi beklenen senet/çek: {tl(portfoy._sum.tutar)} ({portfoy._count})</p>}
+        {limit !== null && <p className={`mt-0.5 text-xs ${limitDurumu(limit, risk) === "Aşıldı" ? "font-medium text-red-600" : "text-zinc-500"}`}>Risk limiti: {tl(limit)}{risk > limit && ` · ${tl(risk - limit)} aşıldı`}</p>}
       </div>}
       {acik.length > 0 && (
         <>

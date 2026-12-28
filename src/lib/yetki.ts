@@ -51,6 +51,7 @@ export const YETKI_GRUPLARI = [
       "cari.gor": { ad: "Müşteri kartlarını görme", aciklama: "Ad, telefon, adres; bakiye görünmez" },
       "cari.duzenle": { ad: "Müşteri ekleme ve düzenleme", gerek: ["cari.gor"] },
       "cari.bakiye": { ad: "Borç, alacak, bakiye ve ekstre görme", finansal: true, gerek: ["cari.gor"] },
+      "cari.limit": { ad: "Risk limiti koyma ve aşımını onaylama", aciklama: "Müşterinin açık hesap limitini belirler; limiti aşan satış ve servis teslimini onaylayarak kaydeder", finansal: true, gerek: ["cari.gor", "cari.bakiye"] },
       "tahsilat.al": { ad: "Tahsilat alma", aciklama: "Kendi satışlarının kalan tutarını görür", finansal: true },
       "tahsilat.yonet": { ad: "Tahsilat iptali, senet ve çek portföyü", finansal: true, gerek: ["tahsilat.al", "satis.gor", "satis.tumu"] },
       "finans.gor": { ad: "Banka ve kasa hesaplarını görme", finansal: true },
