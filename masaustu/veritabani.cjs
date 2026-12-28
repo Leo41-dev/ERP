@@ -57,6 +57,15 @@ async function veriKlasoru(a) {
   } catch { return null; } finally { await c.end().catch(() => {}); }
 }
 
+/** Sunucudaki veritabanlarının adları (deneme programınınki hariç) */
+async function veritabanlari(a) {
+  const c = new Client({ host: a.sunucu, port: Number(a.port), user: a.kullanici, password: a.sifre, database: "postgres", connectionTimeoutMillis: 5000 });
+  await c.connect();
+  try {
+    return (await c.query("SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres' AND datname NOT LIKE '%\\_deneme' ORDER BY datname DESC")).rows.map((x) => x.datname);
+  } finally { await c.end(); }
+}
+
 /** Uygulanmayı bekleyen şema güncellemesi var mı */
 async function bekleyenVar(a, klasor) {
   const c = new Client({ host: a.sunucu, port: Number(a.port), user: a.kullanici, password: a.sifre, database: a.veritabani });
@@ -99,4 +108,4 @@ async function guncellemeleriUygula(a, klasor, gunluk = () => {}) {
   return uygulanan;
 }
 
-module.exports = { baglantiAdresi, sina, veritabaniAc, veriKlasoru, bekleyenVar, guncellemeleriUygula, hataMetni };
+module.exports = { baglantiAdresi, sina, veritabaniAc, veriKlasoru, veritabanlari, bekleyenVar, guncellemeleriUygula, hataMetni };

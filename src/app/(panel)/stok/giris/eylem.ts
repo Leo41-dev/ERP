@@ -8,6 +8,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { norm } from "@/lib/fatura/esle";
 import { faturaUrunOku, urunEslemeAnahtari, type FaturaUrun } from "@/lib/fatura/urunOku";
 import { yetkiIste } from "@/lib/oturum";
+import { kabulBekleyenSiparisler } from "@/lib/siparis";
 import { alisFaturasiYaz, tedarikciBul, tedarikciKilitle } from "@/lib/alisFaturasi";
 import { KabulHatasi, faturaBekleyenUyarisi, faturalanacakKabuller, faturayiKabullereBagla, kabulFaturaFarki } from "@/lib/malKabul";
 import { stokHareketYaz } from "@/lib/stok";
@@ -101,6 +102,8 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
     } else if (tedarikciId) {
       const bekleyen = await faturaBekleyenUyarisi(tedarikciId);
       if (bekleyen) uyarilar.push(bekleyen);
+      const siparis = (await kabulBekleyenSiparisler(db)).filter((x) => x.tedarikciId === tedarikciId);
+      if (siparis.length) uyarilar.push(`Bu tedarikçiye verilmiş açık sipariş var (${siparis.map((x) => x.belgeNo).join(", ")}). Mal o siparişten geldiyse Mal kabul ekranından siparişi seçerek alın; buradan girilen mal siparişin kalanından düşmez.`);
     }
     if (uyarilar.length) return { uyari: `${uyarilar.join("\n")}\nYine de kaydetmek için tekrar Kaydet'e basın.`, onayIste: true };
   }

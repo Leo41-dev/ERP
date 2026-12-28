@@ -447,6 +447,7 @@ export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData):
     : tur === "IADE" ? await db.iade.count({ where: { belgeNo: sonraki } })
     : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
     : tur === "ALIS_IADE" ? await db.alisIade.count({ where: { belgeNo: sonraki } })
+    : tur === "SATINALMA_SIPARISI" ? await db.satinalmaSiparisi.count({ where: { belgeNo: sonraki } })
     : tur === "GIDER_PUSULASI" ? await db.iade.count({ where: { giderPusulasiNo: sonraki } })
     : tur === "MAL_KABUL" ? await db.malKabul.count({ where: { belgeNo: sonraki } })
     : (await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } })) + (await db.verilenEvrak.count({ where: { belgeNo: sonraki } }));

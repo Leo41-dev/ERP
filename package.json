@@ -17,7 +17,7 @@
     "demo:finans": "tsx prisma/demoFinans.ts",
     "demo:servis": "tsx prisma/demoServis.ts",
     "demo:akis": "tsx prisma/demoAkis.ts",
-    "masaustu:derle": "node masaustu/hazirla.cjs && npm --prefix masaustu install --omit=dev --no-audit --no-fund",
+    "masaustu:derle": "npm --prefix masaustu install --omit=dev --no-audit --no-fund && node masaustu/hazirla.cjs",
     "masaustu": "electron masaustu",
     "masaustu:paket": "npm run masaustu:derle && electron-builder --projectDir masaustu --config electron-builder.json --win"
   },

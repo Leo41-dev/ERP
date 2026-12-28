@@ -2,6 +2,7 @@
 //  1. Next.js'i bağımsız sunucu (standalone) olarak derler
 //  2. masaustu/sunucu klasörüne sunucuyu, statik dosyaları, şema güncellemelerini ve Prisma motorlarını kopyalar
 //  3. Başlangıç verisi betiğini (prisma/seed.ts) ve deneme programının örnek veri betiklerini tek dosyalık JS'e çevirir
+//  4. Yeni kurulumlar için PostgreSQL'i masaustu/pgsql'e koyar (pgsql-indir.cjs)
 const { execSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -14,6 +15,9 @@ const kopyala = (a, b) => fs.existsSync(a) && fs.cpSync(a, b, { recursive: true,
 if (!process.argv.includes("--derlemeden")) calistir("npx next build", { ERP_MASAUSTU_DERLE: "1" });
 const standalone = path.join(kok, ".next", "standalone");
 if (!fs.existsSync(path.join(standalone, "server.js"))) throw new Error("Bağımsız sunucu çıktısı yok (.next/standalone). Derleme ERP_MASAUSTU_DERLE=1 ile yapılmalı.");
+
+// yeni kurulumlarda kullanılacak PostgreSQL (Windows)
+calistir("node masaustu/pgsql-indir.cjs");
 
 fs.rmSync(hedef, { recursive: true, force: true });
 kopyala(standalone, hedef);

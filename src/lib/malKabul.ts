@@ -4,6 +4,7 @@ import { alisFaturasiYaz, kartAc, tedarikciKilitle } from "./alisFaturasi";
 import { db } from "./db";
 import type { GirisSatiri } from "./dogrulama/stokGiris";
 import { faturaFarklari, kabulSatirDurumu, maliyetDuzelt, ortalamadanCikar } from "./kabulHesap";
+import { kabuluSipariseBagla } from "./siparis";
 import { stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
 import { yetkiVar, type Yetkili } from "./yetki";
@@ -53,6 +54,7 @@ export async function faturaIslenmis(tx: Tx, tedarikciId: number, faturaNo: stri
  */
 export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not: string | null }, k: { kullaniciAdi: string; adSoyad: string }) {
   await kabulKilitle(tx, id);
+  await kabuluSipariseBagla(tx, id); // sayarken eklenen ürünler de siparişteki satırına sayılsın
   const kabul = await tx.malKabul.findUniqueOrThrow({
     where: { id },
     include: { satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { tur: true } } } }, onceki: { select: { stokGirisId: true } } },
@@ -106,6 +108,7 @@ export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not
       malKabulId: id, stokGirisId: stokGirisId ?? undefined, aciklama: `Mal kabul ${kabul.belgeNo}${kabul.irsaliyeNo ? ` · irsaliye ${kabul.irsaliyeNo}` : ""}`, kaydeden: k.adSoyad,
     });
   }
+  await kabuluSipariseBagla(tx, id); // yeni açılan kartlar siparişe işlenir
   await tx.malKabul.update({ where: { id }, data: { durum: "TAMAMLANDI", tamamlayan: k.adSoyad, tamamlanma: new Date(), stokGirisId, ...(v.not ? { not: [kabul.not, v.not].filter(Boolean).join("\n") } : {}) } });
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "MAL_KABUL_TAMAMLA", tablo: "MalKabul", kayitId: String(id), detay: { belgeNo: kabul.belgeNo, satir: satirlar.length, fatura: faturaTutari } } });
   return { belgeNo: kabul.belgeNo };
