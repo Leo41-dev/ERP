@@ -8,13 +8,16 @@ import { para } from "./normalize";
  * Banka ve kasa (iki ayrı bölüm, bkz. hesapBolum.ts). Para hareketi olan her işlem bir hesaba (kasa, banka, POS, kredi kartı) bağlanır:
  * tahsilat giriş, iade ödemesi çıkış yazar; masraf, diğer gelir ve virman elle girilir.
  * Ödeme yöntemine göre varsayılan hesap Ayarlar → Finans'ta seçilir (OdemeTanimi.hesapId).
- * Senet ve çek portföyde bekler, tahsil edildiğinde hesaba girer.
+ * Senet ve çek portföyde bekler, tahsil edildiğinde hesaba girer. Tedarikçiye verilen çek / senet: cekSenet.ts.
  */
 
 type Tx = Prisma.TransactionClient | typeof db;
 const dec = (n: number) => new Prisma.Decimal(n);
 
 export const PORTFOY: OdemeYontem[] = ["SENET", "CEK"];
+
+/** Elimizde bekleyen müşteri senet ve çekleri: tahsil, ciro ya da iptal edilmemiş */
+export const PORTFOYDE = { yontem: { in: PORTFOY }, tahsilTarihi: null, ciroTarihi: null, iptalZamani: null } satisfies Prisma.TahsilatWhereInput;
 
 /** Ödeme ekranlarında seçilebilen yöntemler, ayarlardaki sırayla */
 export const odemeYontemleri = () => db.odemeTanimi.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true, tur: true, hesapId: true } });

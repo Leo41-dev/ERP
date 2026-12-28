@@ -6,6 +6,7 @@ import { ODEME_HESABI, PORTFOY, odemeYontemleri } from "@/lib/finans";
 import { HESAP_BOLUMLERI, bolumOku, hesapBolumu } from "@/lib/hesapBolum";
 import { yetkiIste } from "@/lib/oturum";
 import { HareketFormu } from "../Formlar";
+import { OdemeSekmeleri } from "../OdemeSekmeleri";
 
 export const metadata = { title: "Hesap hareketi" };
 
@@ -27,6 +28,8 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
       <SayfaBaslik baslik={cari && p.tur === "CIKIS" ? "Ödeme yap" : bolum ? `${HESAP_BOLUMLERI[bolum].ad} hareketi` : "Hesap hareketi"} aciklama={cari ? cari.unvan : "Masraf, diğer gelir, tedarikçi ödemesi ya da hesaplar arası virman."} />
       <div className={cari ? "grid items-start gap-4 lg:grid-cols-[22rem_1fr]" : ""}>
       {cari && <CariOzet cariId={cari.id} />}
+      <div className="min-w-0">
+      {cari && p.tur === "CIKIS" && <OdemeSekmeleri secili="para" cariId={cari.id} tutar={tutar} />}
       <Kart>
         {hesaplar.some((x) => !bolum || hesapBolumu(x.tur) === bolum) ? (
           <HareketFormu bolum={bolum} hesaplar={hesaplar} yontemler={yontemler.filter((y) => !PORTFOY.includes(y.tur))} kategoriler={kategoriler} hesapId={Number(p.hesap) || undefined} tur={p.tur} cari={cari} tutar={tutar} bugun={bugunTr()} />
@@ -34,6 +37,7 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
           <p className="text-sm text-zinc-600">Önce {bolum ? HESAP_BOLUMLERI[bolum].ad : "Kasa ya da Banka"} sayfasından bir hesap açın.</p>
         )}
       </Kart>
+      </div>
       </div>
     </>
   );

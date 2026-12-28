@@ -234,6 +234,9 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     const son = await satisKilitle(tx, id);
     if (son.gonderimSuruyor) return GONDERIM_SURUYOR;
     if (son.durum !== "KAYITLI") return "Satışın durumu bu sırada değişti; sayfayı yenileyin.";
+    // ciro edilmiş çek / senet artık bizde değildir; kilit, bu sırada ciro edilmesini de önler
+    const evraklar = await tx.$queryRaw<{ ciro: boolean }[]>`SELECT "ciroTarihi" IS NOT NULL AS ciro FROM "Tahsilat" WHERE "satisId" = ${id} AND "iptalZamani" IS NULL FOR UPDATE`;
+    if (evraklar.some((x) => x.ciro)) return "Bu satışta alınan çek ya da senet ciro edilmiş; önce Çek ve senet ekranından ciroyu iptal edin.";
     await tx.satis.update({ where: { id }, data: { durum: "IPTAL", iptalNedeni: neden, iptalEden: k.adSoyad, iptalZamani: new Date() } });
     const aracIdler = s.kalemler.map((x) => x.aracId).filter((x): x is number => x !== null);
     await tx.arac.updateMany({ where: { id: { in: aracIdler }, durum: "REZERVE" }, data: { durum: "STOKTA" } });

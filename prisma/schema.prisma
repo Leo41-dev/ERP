@@ -159,6 +159,7 @@ enum HareketKaynak {
   GERI_ODEME
   VIRMAN
   ENTEGRASYON
+  CEK_SENET // verdiğimiz çek / senedin vadesinde ödenmesi
 }
 
 enum KategoriTur {
@@ -376,6 +377,7 @@ model Cari {
   satislar         Satis[]
   teklifler        Teklif[]
   tahsilatlar      Tahsilat[]
+  verilenEvraklar  VerilenEvrak[]
   hareketler       CariHareket[]
   garantiler       Garanti[]
   tedarikEdilen    Arac[]             @relation("Tedarikci")
@@ -417,6 +419,8 @@ model CariHareket {
   stokGiris       StokGiris?        @relation(fields: [stokGirisId], references: [id])
   aracAlisId      Int? // araç alış faturası (alacak); araç silinince ya da iptalde ters kayıt (borç)
   aracAlis        AracAlisFaturasi? @relation(fields: [aracAlisId], references: [id])
+  verilenEvrakId  Int? // verdiğimiz çek / senet (borç); iptalinde ters kayıt (alacak)
+  verilenEvrak    VerilenEvrak?     @relation(fields: [verilenEvrakId], references: [id])
   acilisCariId    Int?              @unique // açılış bakiyesi (programa geçmeden önceki borç / alacak): cari başına tek kayıt, cariId ile aynı
   alisIadeId      Int? // tedarikçiye iade (borç); iptalinde ters kayıt (alacak)
   alisIade        AlisIade?         @relation(fields: [alisIadeId], references: [id])
@@ -943,6 +947,40 @@ model IadeKalemi {
 }
 
 /// İade nedeniyle müşteriye ödenen para
+/// Tedarikçiye (ya da başka cariye) verilen çek / senet: kendi evrakımız ya da müşteriden alınanın cirosu.
+/// Verildiği gün cariyi borçlandırır (borcumuz kapanır); para, kendi evrakımızda ödendiğinde hesaptan çıkar, ciroda hiç çıkmaz.
+model VerilenEvrak {
+  id              Int             @id @default(autoincrement())
+  belgeNo         String // tediye serisinden; birlikte verilen evraklarda aynı
+  cariId          Int
+  cari            Cari            @relation(fields: [cariId], references: [id])
+  tarih           DateTime // verildiği gün
+  yontem          OdemeYontem // CEK ya da SENET (tanımın türü)
+  tanimId         Int
+  tanim           OdemeTanimi     @relation(fields: [tanimId], references: [id])
+  tutar           Decimal         @db.Decimal(14, 2)
+  vade            DateTime?       @db.Date // kendi evrakımızda zorunlu; ciroda alınan evrakınki
+  evrakNo         String?
+  tahsilatId      Int? // ciro edilen müşteri evrakı; boşsa kendi evrakımız
+  tahsilat        Tahsilat?       @relation(fields: [tahsilatId], references: [id])
+  hesapId         Int? // çekin ait olduğu / senedin ödeneceği hesap; ödenince paranın çıktığı hesap
+  hesap           FinansHesabi?   @relation(fields: [hesapId], references: [id])
+  odemeTarihi     DateTime?       @db.Date
+  aciklama        String?
+  kaydeden        String?
+  olusturma       DateTime        @default(now())
+  iptalZamani     DateTime?
+  iptalEden       String?
+  iptalNedeni     String?
+  cariHareketleri CariHareket[]
+  hareketler      HesapHareketi[]
+
+  @@index([vade])
+  @@index([cariId])
+  @@index([belgeNo])
+  @@index([tahsilatId])
+}
+
 model GeriOdeme {
   id            Int            @id @default(autoincrement())
   iadeId        Int
@@ -973,6 +1011,8 @@ model Tahsilat {
   taksit        Int?
   vade          DateTime?      @db.Date // senet / çek vadesi
   tahsilTarihi  DateTime?      @db.Date // senet / çek tahsil edildiğinde
+  ciroTarihi    DateTime? // senet / çek tedarikçiye ciro edildiğinde (portföyden çıkar); ciro geri alınınca boşalır
+  cirolar       VerilenEvrak[]
   aciklama      String?
   kaydeden      String?
   iptalNedeni   String?
@@ -1154,6 +1194,7 @@ model FinansHesabi {
   hareketler   HesapHareketi[]
   tahsilatlar  Tahsilat[]
   geriOdemeler GeriOdeme[]
+  verilenler   VerilenEvrak[]
   odemeler     OdemeTanimi[]
 }
 
@@ -1168,6 +1209,7 @@ model OdemeTanimi {
   aktif        Boolean         @default(true)
   tahsilatlar  Tahsilat[]
   geriOdemeler GeriOdeme[]
+  verilenler   VerilenEvrak[]
   hareketler   HesapHareketi[]
 }
 
@@ -1183,34 +1225,36 @@ model FinansKategori {
 
 // Hesap hareketi silinmez, iptal edilir. Entegrasyonla gelen satırlar disReferans ile tekilleşir.
 model HesapHareketi {
-  id          Int             @id @default(autoincrement())
-  belgeSeriNo String?         @unique // cariye ödemede tediye makbuzu numarası (belgeNo dekont no içindir)
-  hesapId     Int
-  hesap       FinansHesabi    @relation(fields: [hesapId], references: [id])
-  tarih       DateTime
-  giris       Decimal         @default(0) @db.Decimal(14, 2)
-  cikis       Decimal         @default(0) @db.Decimal(14, 2)
-  aciklama    String?
-  belgeNo     String?
-  kategoriId  Int?
-  kategori    FinansKategori? @relation(fields: [kategoriId], references: [id])
-  tanimId     Int? // elle girilen giriş/çıkışta ödeme yöntemi
-  tanim       OdemeTanimi?    @relation(fields: [tanimId], references: [id])
-  cariId      Int?
-  cari        Cari?           @relation(fields: [cariId], references: [id])
-  tahsilatId  Int?            @unique
-  tahsilat    Tahsilat?       @relation(fields: [tahsilatId], references: [id])
-  geriOdemeId Int?            @unique
-  geriOdeme   GeriOdeme?      @relation(fields: [geriOdemeId], references: [id])
-  virmanNo    String? // aynı virmanın iki bacağı
-  kaynak      HareketKaynak   @default(MANUEL)
-  disReferans String?
-  kaydeden    String?
-  olusturma   DateTime        @default(now())
-  iptalZamani DateTime?
-  iptalEden   String?
-  iptalNedeni String?
-  cariHareket CariHareket?
+  id             Int             @id @default(autoincrement())
+  belgeSeriNo    String?         @unique // cariye ödemede tediye makbuzu numarası (belgeNo dekont no içindir)
+  hesapId        Int
+  hesap          FinansHesabi    @relation(fields: [hesapId], references: [id])
+  tarih          DateTime
+  giris          Decimal         @default(0) @db.Decimal(14, 2)
+  cikis          Decimal         @default(0) @db.Decimal(14, 2)
+  aciklama       String?
+  belgeNo        String?
+  kategoriId     Int?
+  kategori       FinansKategori? @relation(fields: [kategoriId], references: [id])
+  tanimId        Int? // elle girilen giriş/çıkışta ödeme yöntemi
+  tanim          OdemeTanimi?    @relation(fields: [tanimId], references: [id])
+  cariId         Int?
+  cari           Cari?           @relation(fields: [cariId], references: [id])
+  tahsilatId     Int?            @unique
+  tahsilat       Tahsilat?       @relation(fields: [tahsilatId], references: [id])
+  geriOdemeId    Int?            @unique
+  geriOdeme      GeriOdeme?      @relation(fields: [geriOdemeId], references: [id])
+  verilenEvrakId Int? // ödeme geri alınıp yeniden yapılabilir: evrak başına iptal edilmemiş tek hareket
+  verilenEvrak   VerilenEvrak?   @relation(fields: [verilenEvrakId], references: [id])
+  virmanNo       String? // aynı virmanın iki bacağı
+  kaynak         HareketKaynak   @default(MANUEL)
+  disReferans    String?
+  kaydeden       String?
+  olusturma      DateTime        @default(now())
+  iptalZamani    DateTime?
+  iptalEden      String?
+  iptalNedeni    String?
+  cariHareket    CariHareket?
 
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])

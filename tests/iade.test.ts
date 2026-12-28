@@ -37,10 +37,13 @@ describe("satisKalani", () => {
 });
 
 describe("geri ödeme önerisi", () => {
-  const odeme = (yontem: string, tutar: number, ek: { tahsilTarihi?: Date; iptalZamani?: Date } = {}) => ({ yontem, tutar, tahsilTarihi: null, iptalZamani: null, ...ek });
+  const odeme = (yontem: string, tutar: number, ek: { tahsilTarihi?: Date; ciroTarihi?: Date; iptalZamani?: Date } = {}) => ({ yontem, tutar, tahsilTarihi: null, ciroTarihi: null, iptalZamani: null, ...ek });
   it("tahsil edilmemiş senet ve çeki eldeki paradan ayırır, iptalleri saymaz", () => {
     const r = alinanOdemeler([odeme("NAKIT", 200), odeme("SENET", 100), odeme("CEK", 50, { tahsilTarihi: new Date() }), odeme("CEK", 70, { iptalZamani: new Date() })]);
     expect(r).toEqual({ eldeki: 250, bekleyen: 100, toplam: 350 });
+  });
+  it("ciro edilen çek borcumuza sayıldığı için eldeki paradır", () => {
+    expect(alinanOdemeler([odeme("CEK", 100, { ciroTarihi: new Date() }), odeme("CEK", 40)])).toEqual({ eldeki: 100, bekleyen: 40, toplam: 140 });
   });
   it("tamamı ödenmiş satışta iade tutarı kadar önerir", () => {
     expect(geriOdemeOnerisi({ cariIade: 3500, acik: 0, eldeki: 8500, bekleyen: 0 })).toBe(3500);

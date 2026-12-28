@@ -351,9 +351,9 @@ const ODEME_TURLERI: OdemeYontem[] = ["NAKIT", "KART", "HAVALE", "CEK", "SENET",
 /** Ödeme yöntemi tanımı. Kullanılmış yöntemin türü değişmez: eski kayıtların taksit, vade ve portföy davranışı ona bağlıdır. */
 export async function odemeTanimiKaydet(id: number | null, _: AyarDurum, f: FormData): Promise<AyarDurum> {
   const k = await yetkiIste("ayarlar");
-  const once = id ? await db.odemeTanimi.findUnique({ where: { id }, include: { _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true } } } }) : null;
+  const once = id ? await db.odemeTanimi.findUnique({ where: { id }, include: { _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true, verilenler: true } } } }) : null;
   if (id && !once) return { hata: "Ödeme yöntemi bulunamadı, sayfayı yenileyin." };
-  const kullanilmis = !!once && once._count.tahsilatlar + once._count.geriOdemeler + once._count.hareketler > 0;
+  const kullanilmis = !!once && once._count.tahsilatlar + once._count.geriOdemeler + once._count.hareketler + once._count.verilenler > 0;
   const ad = yazi(f, "ad");
   const tur = kullanilmis ? once.tur : ODEME_TURLERI.find((x) => x === f.get("tur"));
   const hesapId = Number(f.get("hesapId")) || null;
@@ -410,7 +410,7 @@ export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData):
     : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
     : tur === "ALIS_IADE" ? await db.alisIade.count({ where: { belgeNo: sonraki } })
     : tur === "MAL_KABUL" ? await db.malKabul.count({ where: { belgeNo: sonraki } })
-    : await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } });
+    : (await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } })) + (await db.verilenEvrak.count({ where: { belgeNo: sonraki } }));
   if (kullanilmis) return { hata: `${sonraki} numarası zaten kullanılmış. Son numarayı büyütün ya da öneki değiştirin.` };
   await db.belgeSerisi.upsert({ where: { tur }, create: { tur, ...v, yil }, update: { ...v, yil } });
   await denetim(k.kullaniciAdi, "GUNCELLE", "BelgeSerisi", tur);

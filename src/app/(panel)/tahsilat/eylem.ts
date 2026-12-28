@@ -8,12 +8,13 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { yetkiIste } from "@/lib/oturum";
 import { yalnizKendi } from "@/lib/yetki";
-import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { PORTFOYDE, odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type TahsilatDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
+const CIRO_ENGELI = "Bu evrak ciro edilmiş; önce Çek ve senet ekranından ciroyu iptal edin.";
 const dec = (n: number) => new Prisma.Decimal(n);
 
 export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<TahsilatDurum> {
@@ -69,9 +70,10 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
   if (t.iptalZamani) return { hata: "Bu tahsilat zaten iptal edilmiş." };
   // iptal edilen satışın cari kayıtları satış iptalinde zaten ters çevrildi
   if (t.satis?.durum === "IPTAL") return { hata: "Satış iptal edildiği için tahsilatı da kapatıldı." };
+  if (t.ciroTarihi) return { hata: CIRO_ENGELI };
   await db.$transaction(async (tx) => {
-    const g = await tx.tahsilat.updateMany({ where: { id, iptalZamani: null }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
-    if (g.count !== 1) throw new Error("Bu tahsilat zaten iptal edilmiş.");
+    const g = await tx.tahsilat.updateMany({ where: { id, iptalZamani: null, ciroTarihi: null }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
+    if (g.count !== 1) throw new Error("Bu tahsilat bu sırada iptal ya da ciro edildi.");
     await tahsilatHareketleriniIptalEt(tx, [id], k.adSoyad, neden);
     await tx.cariHareket.create({ data: { cariId: t.cariId, tarih: new Date(), borc: t.tutar, aciklama: `Tahsilat iptali (${t.tanim.ad}): ${neden}`, satisId: t.satisId } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Tahsilat", kayitId: String(id), detay: { neden } } });
@@ -87,7 +89,7 @@ export async function senetTahsilEdildi(id: number, hesapId?: number | null): Pr
   const k = await yetkiIste("tahsilat.yonet");
   // tahsil edilen senet / çek varsayılan hesabına (Ayarlar → Finans) giriş yazar
   const hata = await db.$transaction(async (tx) => {
-    const g = await tx.tahsilat.updateMany({ where: { id, yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null }, data: { tahsilTarihi: new Date() } });
+    const g = await tx.tahsilat.updateMany({ where: { AND: [PORTFOYDE, { id }] }, data: { tahsilTarihi: new Date() } });
     if (g.count !== 1) return "Senet / çek bulunamadı ya da zaten işlenmiş.";
     const t = await tx.tahsilat.findUniqueOrThrow({ where: { id }, include: { cari: { select: { unvan: true } }, tanim: { select: { ad: true } } } });
     await tahsilatHesabaYaz(tx, { ...t, tarih: new Date() }, hesapId, k.adSoyad, `${t.tanim.ad} tahsili · ${t.cari.unvan}`, true);

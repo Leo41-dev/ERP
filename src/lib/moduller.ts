@@ -73,11 +73,12 @@ export const MODULLER: Modul[] = [
   },
   {
     ad: "Banka",
-    aciklama: "Banka, POS ve kredi kartı hesapları",
+    aciklama: "Banka, POS ve kredi kartı hesapları, verilen çek ve senetler",
     ana: { href: "/banka", ad: "Banka", yetki: ["finans.gor"] },
     islemler: [
       { href: "/finans/hareket?bolum=banka&tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
       { href: "/finans/hareket?bolum=banka&tur=VIRMAN", ad: "Bankadan çek / virman", yetki: ["finans.islem"] },
+      { href: "/cek-senet", ad: "Çek ve senet (verilen)", yetki: ["finans.gor"] },
       { href: bolumRaporu("banka"), ad: "Banka raporu", yetki: ["finans.gor"] },
     ],
   },

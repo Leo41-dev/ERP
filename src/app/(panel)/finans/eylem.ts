@@ -145,6 +145,7 @@ export async function hareketIptal(id: number, neden: string): Promise<{ hata?: 
   if (!neden) return { hata: "İptal nedeni yazılmalı." };
   const x = await db.hesapHareketi.findUnique({ where: { id }, include: { cariHareket: true, hesap: { select: { ad: true } } } });
   if (!x || x.iptalZamani) return { hata: "Hareket bulunamadı ya da zaten iptal edilmiş." };
+  if (x.kaynak === "CEK_SENET") return { hata: "Bu hareket verilen çek ya da senedin ödemesi; Çek ve senet ekranından geri alın." };
   if (x.kaynak === "TAHSILAT" || x.kaynak === "GERI_ODEME") return { hata: "Bu hareket tahsilattan ya da iade ödemesinden geliyor; o kayıttan iptal edin." };
   const veri = { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden };
   const iptal = await db.$transaction(async (tx) => {

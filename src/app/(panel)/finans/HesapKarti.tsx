@@ -14,7 +14,7 @@ import { HareketIlgisi } from "./BolumSayfasi";
 import { hesapKaydet } from "./eylem";
 import { HareketIptalButonu, HesapFormu } from "./Formlar";
 
-const KAYNAK_AD = { MANUEL: "Elle", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu" } as const;
+const KAYNAK_AD = { MANUEL: "Elle", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi" } as const;
 const gunAl = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
 
 export type HesapKartiProps = { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string; kayit?: string }> };
@@ -85,7 +85,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
               <Hucre className="text-right tabular-nums">{x.iptalZamani ? "" : para(x.bakiye)}</Hucre>
               <Hucre>
                 <div className="flex items-center gap-2">
-                  {x.cari && x.cikis > 0 && <Link href={`/yazdir/tediye?id=${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}
+                  {x.cari && x.cikis > 0 && <Link href={`/yazdir/tediye?${x.verilenEvrakId ? `evrak=${x.verilenEvrakId}` : `id=${x.id}`}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}
                   {islem && !x.iptalZamani && (x.kaynak === "MANUEL" || x.kaynak === "VIRMAN") && <HareketIptalButonu id={x.id} />}
                 </div>
               </Hucre>

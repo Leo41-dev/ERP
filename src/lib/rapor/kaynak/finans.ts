@@ -4,11 +4,13 @@ import { yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { para } from "../../normalize";
+import { EVRAK_DURUM, evrakDurumu } from "../../cekSenetHesap";
+import { gunFarki, trKunye } from "../../panoHesap";
 import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
 import { GECERLI, KALEM_VERGI, evet, kalemVergisi, s0, satisBelgeNo, satisBelgesi, topla } from "./ortak";
 
-const KAYNAK_AD = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu" } as const;
+const KAYNAK_AD = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi" } as const;
 
 const hareketler: Rapor = {
   a: "hesap-hareketleri", modul: "finans", ad: "Kasa ve banka hareketleri", yetki: ["finans.gor"], donem: { ad: "Tarih", varsayilan: "ay" }, sirala: "-tarih", olcu: "giris", paraBirimi: "para",
@@ -35,7 +37,7 @@ const hareketler: Rapor = {
     { ad: "Yalnız kasa", sorgu: "s_hesapTuru=Kasa" },
     { ad: "Yalnız banka", sorgu: "s_hesapTuru=Banka hesabı&s_hesapTuru=POS&s_hesapTuru=Kredi kartı" },
     { ad: "Masraflar, türüne göre", sorgu: "s_kaynak=Elle girilen&s_yon=Çıkış&g1=kategori&gor=ozet&sirala=-cikis" },
-    { ad: "Aylık nakit akışı (12 ay)", sorgu: "donem=365&s_kaynak=Elle girilen&s_kaynak=Tahsilat&s_kaynak=İade ödemesi&s_kaynak=Banka entegrasyonu&g1=tarih@ay&gor=ozet" },
+    { ad: "Aylık nakit akışı (12 ay)", sorgu: "donem=365&s_kaynak=Elle girilen&s_kaynak=Tahsilat&s_kaynak=İade ödemesi&s_kaynak=Banka entegrasyonu&s_kaynak=Çek / senet ödemesi&g1=tarih@ay&gor=ozet" },
     { ad: "Hesap ve güne göre", sorgu: "g1=hesap&g2=tarih@gun&gor=ozet" },
     { ad: "Aya ve gider türüne göre", sorgu: "donem=365&s_kaynak=Elle girilen&g1=tarih@ay&g2=kategori&gor=ozet" },
   ],
@@ -69,6 +71,44 @@ const bakiyeler: Rapor = {
       const o = once.find((x) => x.hesapId === h.id)?._sum, d = donem.find((x) => x.hesapId === h.id)?._sum;
       const devreden = para(s0(h.acilisBakiye) + s0(o?.giris) - s0(o?.cikis)), giris = s0(d?.giris), cikis = s0(d?.cikis);
       return { _yol: hesapYolu(h), hesap: h.ad, tur: HESAP_TUR_AD[h.tur], banka: h.banka, iban: h.iban ?? h.hesapNo, aktif: evet(h.aktif), para: h.paraBirimi, devreden, giris, cikis, kapanis: para(devreden + giris - cikis) };
+    });
+  },
+};
+
+const verilenEvrak: Rapor = {
+  a: "verilen-cek-senet", modul: "finans", ad: "Verilen çek ve senetler", yetki: ["finans.gor"], donem: { ad: "Vade", varsayilan: "tumu" }, sirala: "vade", olcu: "tutar",
+  aciklama: "Tedarikçilere verilen çek ve senetler vadesine göre: ödenecek, vadesi geçen, ödenen ve müşteriden alınıp ciro edilen. İptal edilenler girmez.",
+  kolonlar: [
+    { a: "vade", ad: "Vade", tur: "tarih" },
+    { a: "yontem", ad: "Tür", tur: "metin", suz: true, grup: true },
+    { a: "no", ad: "Çek / senet no", tur: "metin" },
+    { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
+    { a: "cari", ad: "Verilen cari", tur: "metin", grup: true },
+    { a: "musteri", ad: "Alındığı müşteri (ciro)", tur: "metin", grup: true },
+    { a: "verildi", ad: "Verildiği tarih", tur: "tarih" },
+    { a: "odendi", ad: "Ödeme tarihi", tur: "tarih" },
+    { a: "gecikme", ad: "Gecikme", tur: "gun", top: "ort" },
+    { a: "hesap", ad: "Banka / kasa hesabı", tur: "metin", suz: true, grup: true },
+    { a: "belge", ad: "Makbuz no", tur: "metin", gizli: true },
+    { a: "kaydeden", ad: "Kaydeden", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "aciklama", ad: "Açıklama", tur: "metin", gizli: true },
+    { a: "tutar", ad: "Tutar", tur: "tl", top: "toplam" },
+  ],
+  hazir: [
+    { ad: "Ödenecekler", sorgu: "s_durum=Ödenecek&s_durum=Vadesi geçti" },
+    { ad: "Aylık ödeme takvimi", sorgu: "s_durum=Ödenecek&s_durum=Vadesi geçti&g1=vade@ay&g2=hesap&gor=ozet" },
+    { ad: "Cariye göre", sorgu: "g1=cari&g2=durum&gor=ozet" },
+    { ad: "Ciro edilenler", sorgu: "s_durum=Ciro edildi" },
+    { ad: "Bütün verilenler", sorgu: "" },
+  ],
+  veri: async (b) => {
+    const bugun = trKunye(new Date());
+    return (await db.verilenEvrak.findMany({
+      where: { iptalZamani: null, ...(b.bas.getUTCFullYear() === 1900 ? {} : { vade: gunAraligi(b) }) },
+      include: { cari: { select: { unvan: true } }, tanim: { select: { ad: true } }, hesap: { select: { ad: true } }, tahsilat: { select: { cari: { select: { unvan: true } } } } },
+    })).map((e): Satir => {
+      const durum = evrakDurumu(e, bugun);
+      return { _yol: `/musteriler/${e.cariId}`, vade: e.vade, yontem: e.tanim.ad, no: e.evrakNo, durum: EVRAK_DURUM[durum].ad, cari: e.cari.unvan, musteri: e.tahsilat?.cari.unvan ?? null, verildi: e.tarih, odendi: e.odemeTarihi, gecikme: durum === "GECTI" ? gunFarki(e.vade!, new Date()) : null, hesap: e.hesap?.ad ?? null, belge: e.belgeNo, kaydeden: e.kaydeden, aciklama: e.aciklama, tutar: s0(e.tutar) };
     });
   },
 };
@@ -137,4 +177,4 @@ const kdv: Rapor = {
   },
 };
 
-export const FINANS_RAPORLARI = [hareketler, bakiyeler, kdv];
+export const FINANS_RAPORLARI = [hareketler, bakiyeler, verilenEvrak, kdv];

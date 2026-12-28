@@ -24,12 +24,12 @@ export function iadeCariTutari(iade: number, genelToplam: number, kesinti = 0) {
   return genelToplam > 0 ? para(iade * (1 - kesinti / genelToplam)) : iade;
 }
 
-/** Satıştan alınan para: eldeki (hesaba giren) ve henüz tahsil edilmemiş senet / çek ayrı. İptal edilenler sayılmaz. */
-export function alinanOdemeler(tahsilatlar: { tutar: unknown; yontem: string; tahsilTarihi: Date | null; iptalZamani: Date | null }[]) {
+/** Satıştan alınan para: eldeki (hesaba giren ya da ciro edilip borcumuza sayılan) ve henüz tahsil edilmemiş senet / çek ayrı. İptal edilenler sayılmaz. */
+export function alinanOdemeler(tahsilatlar: { tutar: unknown; yontem: string; tahsilTarihi: Date | null; ciroTarihi: Date | null; iptalZamani: Date | null }[]) {
   let eldeki = 0, bekleyen = 0;
   for (const t of tahsilatlar) {
     if (t.iptalZamani) continue;
-    if ((t.yontem === "SENET" || t.yontem === "CEK") && !t.tahsilTarihi) bekleyen += Number(t.tutar);
+    if ((t.yontem === "SENET" || t.yontem === "CEK") && !t.tahsilTarihi && !t.ciroTarihi) bekleyen += Number(t.tutar);
     else eldeki += Number(t.tutar);
   }
   return { eldeki: para(eldeki), bekleyen: para(bekleyen), toplam: para(eldeki + bekleyen) };
