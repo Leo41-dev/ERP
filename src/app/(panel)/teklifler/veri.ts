@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { ModelSecenek, TeklifBaslangic } from "./TeklifFormu";
 import { kdvOranlari } from "@/lib/vergi";
+import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
 
 export const modelEtiket = (m: { marka: { ad: string }; model: string; altModel: string }) => [m.marka.ad, m.model, m.altModel].filter(Boolean).join(" ");
 
@@ -14,7 +15,7 @@ export async function formVerisi() {
     db.aracModeli.findMany({ include: { marka: true, tip: true }, orderBy: [{ marka: { ad: "asc" } }, { model: "asc" }, { altModel: "asc" }] }),
     db.arac.groupBy({ by: ["modelId"], where: { durum: "STOKTA" }, _count: true }),
     db.otvOrani.findMany({ where: { aktif: true }, orderBy: { oran: "asc" } }),
-    db.teklifKalemi.findMany({ where: { modelId: null }, distinct: ["aciklama"], orderBy: { id: "desc" }, take: 200, select: { aciklama: true } }),
+    db.teklifKalemi.findMany({ where: { modelId: null, urunId: null }, distinct: ["aciklama"], orderBy: { id: "desc" }, take: 200, select: { aciklama: true } }),
     db.firma.findMany({ where: { aktif: true }, orderBy: { id: "asc" }, select: { id: true, unvan: true, varsayilan: true } }),
     belgeAyarlari(),
   ]);
@@ -35,7 +36,10 @@ export async function formVerisi() {
   };
 }
 
-type TeklifTam = Prisma.TeklifGetPayload<{ include: { kalemler: true } }>;
+/** Form başlangıcı için kalemler, bağlı stok kartlarıyla */
+export const TEKLIF_KALEMLERI = { kalemler: { include: { urun: { include: URUN_VERGILERI } } } } satisfies Prisma.TeklifInclude;
+
+type TeklifTam = Prisma.TeklifGetPayload<{ include: typeof TEKLIF_KALEMLERI }>;
 
 const virgul = (v: Prisma.Decimal) => Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 3, useGrouping: false });
 
@@ -52,6 +56,6 @@ export function baslangicYap(t: TeklifTam | null, gecerlilik: string): TeklifBas
     firmaId: t?.firmaId ?? null,
     kalemler: (t?.kalemler ?? [])
       .sort((a, b) => a.sira - b.sira)
-      .map((x) => ({ aciklama: x.aciklama, modelId: x.modelId, miktar: virgul(x.miktar), fiyat: virgul(x.birimFiyat), kdv: String(Number(x.kdvOrani)), otv: String(Number(x.otvOrani)) })),
+      .map((x) => ({ aciklama: x.aciklama, modelId: x.modelId, urun: x.urun && urunBulunan(x.urun), miktar: virgul(x.miktar), fiyat: virgul(x.birimFiyat), kdv: String(Number(x.kdvOrani)), otv: String(Number(x.otvOrani)) })),
   };
 }

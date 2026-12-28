@@ -17,7 +17,7 @@ import { musteriBul, satisKaydet, type FormMusterisi } from "./eylem";
 
 export type SatisAraci = { id: number; modelId: number | null; sase: string; ad: string; kdv: string; otv: string };
 /** Tek satır tipi: araç satırında arac ve modelId (tekliften gelen model), diğerlerinde urun ya da serbest ad */
-export type IlkKalem = { tur: "ARAC" | "URUN"; aracId?: string; modelId?: number | null; modelAd?: string; aciklama?: string; miktar?: string; fiyat?: string; kdv?: string; otv?: string; tekliften?: boolean };
+export type IlkKalem = { tur: "ARAC" | "URUN"; aracId?: string; modelId?: number | null; modelAd?: string; urun?: UrunBulunan | null; aciklama?: string; miktar?: string; fiyat?: string; kdv?: string; otv?: string; tekliften?: boolean };
 type Kalem = { anahtar: number; tur: "ARAC" | "URUN"; aracId: string; modelId: number | null; modelAd: string; aciklama: string; miktar: string; fiyat: string; kdv: string; otv: string; tekliften: boolean; urun: UrunBulunan | null };
 
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });

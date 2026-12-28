@@ -467,6 +467,7 @@ model Urun {
   resimler        UrunResim[]
   hareketler      StokHareketi[]
   kalemler        SatisKalemi[]
+  teklifKalemleri TeklifKalemi[]
   esleme          UrunEsleme[]
   girisler        StokGirisKalemi[]
   sayimlar        SayimSatiri[]
@@ -1027,6 +1028,8 @@ model TeklifKalemi {
   sira       Int
   modelId    Int? // araç satırıysa model; satışa dönüşürken bu modelin stoktaki araçları önerilir
   model      AracModeli? @relation(fields: [modelId], references: [id])
+  urunId     Int? // stok kartından seçildiyse; satışa dönüşünce stoktan düşer
+  urun       Urun?       @relation(fields: [urunId], references: [id])
   aciklama   String
   miktar     Decimal     @db.Decimal(14, 3)
   birimFiyat Decimal     @db.Decimal(14, 2) // vergiler dahil
