@@ -19,7 +19,7 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
     <>
       <SayfaBaslik
         baslik={`Araç alış faturası ${f.faturaNo ?? ""}`}
-        aciklama={`${tarih(f.tarih)} · ${f.kaynak === "XML" ? "e-fatura" : "elle"} · ${f.kaydeden}, ${tarihSaat(f.olusturma)}`}
+        aciklama={`${tarih(f.tarih)} · ${{ XML: "e-fatura", EXCEL: "Excel'den yükleme" }[f.kaynak] ?? "elle"} · ${f.kaydeden}, ${tarihSaat(f.olusturma)}`}
         sag={!f.iptalZamani && yetkiVar(k, "alis.iptal") && (
           <div className="flex items-center gap-4">
             <NedenPenceresi baslik="Yalnız borcu geri al" dugme="Yalnız borcu geri al" aciklama="Tedarikçi borcu silinir, araçlar stokta kalır. Açılış stoğu yanlışlıkla yeni alış girildiyse bunu kullanın." eylem={aracAlisIptal.bind(null, f.id, true)} bitti="Tedarikçi borcu geri alındı." />
