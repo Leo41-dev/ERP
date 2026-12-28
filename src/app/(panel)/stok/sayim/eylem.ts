@@ -43,7 +43,7 @@ export async function sayimSatirYaz(sayimId: number, _: SayimDurum, form: FormDa
       update: { sayilan: ekle ? { increment: new Prisma.Decimal(miktar) } : new Prisma.Decimal(miktar), sistem },
     });
   });
-  if (!s) return { genel: "Sayım kapanmış." };
+  if (!s) return { genel: "Bu sayım artık açık değil; sayfayı yenileyin." };
   revalidatePath(`/stok/sayim/${sayimId}`);
   return { tamam: `${u.ad}: ${Number(s.sayilan).toLocaleString("tr-TR")} ${u.birim}`, anahtar: Date.now() };
 }
@@ -64,7 +64,7 @@ export async function sayimKapat(sayimId: number, _: SayimDurum): Promise<SayimD
   const k = await yetkiIste("stok.sayim");
   const hata = await db.$transaction(async (tx) => {
     const sayim = await acikSayim(tx, sayimId);
-    if (!sayim) return "Sayım bulunamadı ya da kapanmış.";
+    if (!sayim) return "Bu sayım artık açık değil; sayfayı yenileyin.";
     const satirlar = await tx.sayimSatiri.findMany({ where: { sayimId }, orderBy: { urunId: "asc" }, include: { urun: { select: { miktar: true } } } });
     if (!satirlar.length) return "Sayılmış ürün yok.";
     for (const x of satirlar) {
@@ -73,11 +73,28 @@ export async function sayimKapat(sayimId: number, _: SayimDurum): Promise<SayimD
       await tx.sayimSatiri.update({ where: { id: x.id }, data: { sistem: new Prisma.Decimal(miktarYuvarla(sistem)) } });
       if (fark !== 0) await stokHareketYaz(tx, { urunId: x.urunId, tur: "SAYIM", miktar: fark, sayimId, aciklama: `Sayım ${sayim.sayimNo}: ${sayim.aciklama}`, kaydeden: k.adSoyad });
     }
-    await tx.sayim.update({ where: { id: sayimId }, data: { durum: "KAPALI", kapanis: new Date() } });
+    await tx.sayim.update({ where: { id: sayimId }, data: { durum: "KAPALI", kapanis: new Date(), kapatan: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SAYIM_KAPAT", tablo: "Sayim", kayitId: String(sayimId), detay: { satir: satirlar.length } } });
     return null;
   }, { timeout: 60_000 });
   if (hata) return { genel: hata };
   revalidatePath("/stok");
   redirect(`/stok/sayim/${sayimId}`);
+}
+
+/** Açık sayımdan vazgeçer. Stok hiç değişmediği için ters kayıt gerekmez; sayılanlar kayıtta kalır. */
+export async function sayimIptal(sayimId: number, neden: string): Promise<{ hata?: string }> {
+  const k = await yetkiIste("stok.sayim");
+  const iptalNedeni = String(neden ?? "").trim();
+  if (!iptalNedeni) return { hata: "Neden yazılmalı." };
+  const hata = await db.$transaction(async (tx) => {
+    if (!(await acikSayim(tx, sayimId))) return "Bu sayım artık açık değil; sayfayı yenileyin.";
+    await tx.sayim.update({ where: { id: sayimId }, data: { durum: "IPTAL", iptalNedeni, iptalEden: k.adSoyad, iptalZamani: new Date() } });
+    const satir = await tx.sayimSatiri.count({ where: { sayimId } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SAYIM_IPTAL", tablo: "Sayim", kayitId: String(sayimId), detay: { neden: iptalNedeni, satir } } });
+    return null;
+  });
+  if (hata) return { hata };
+  revalidatePath("/", "layout");
+  return {};
 }
