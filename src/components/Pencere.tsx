@@ -71,7 +71,7 @@ function Kabuk({ genislik, baslik, onKapat, onBitir, children }: { genislik: Pen
       ref={ref}
       tabIndex={-1}
       aria-label={baslik}
-      className={`pencere m-auto max-h-[95vh] max-w-none overflow-hidden rounded-xl bg-zinc-50 p-0 text-zinc-900 shadow-2xl outline-none backdrop:bg-zinc-900/50 ${GENISLIK[genislik]}`}
+      className={`pencere m-auto whitespace-normal text-left max-h-[95vh] max-w-none overflow-hidden rounded-xl bg-zinc-50 p-0 text-zinc-900 shadow-2xl outline-none backdrop:bg-zinc-900/50 ${GENISLIK[genislik]}`}
       onInput={() => { degisti.current = true; }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); deger.kapat(); } }}
       onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); deger.kapat(); } }}

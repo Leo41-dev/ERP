@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type HesapTur, type ParaBirimi } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { paraYaz } from "@/lib/bicim";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { degisenler } from "@/lib/denetim";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { sayi } from "@/lib/normalize";
@@ -47,6 +49,7 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
     acilisBakiye: dec(acilis ?? 0), acilisTarihi, aciklama: metin(f, "aciklama") || null,
     ...(id ? { aktif: f.get("aktif") === "on" } : {}),
   };
+  const eski = id ? await db.finansHesabi.findUnique({ where: { id } }) : null;
   let yeniId = id;
   let baglanan: string[] = [];
   try {
@@ -63,7 +66,7 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { hatalar: { ad: "Bu adla bir hesap var." } };
     throw e;
   }
-  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "FinansHesabi", kayitId: String(yeniId) } });
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "FinansHesabi", kayitId: String(yeniId), detay: degisenler(eski, data, { ad: "Ad", tur: "Tür", paraBirimi: "Para birimi", firmaId: "Firma", banka: "Banka", sube: "Şube", hesapNo: "Hesap no", iban: "IBAN", acilisBakiye: "Açılış bakiyesi", acilisTarihi: "Açılış tarihi", aciklama: "Açıklama", aktif: "Aktiflik" }) } });
   revalidatePath("/kasa", "layout");
   revalidatePath("/banka", "layout");
   const yol = hesapYolu({ id: yeniId!, tur: tur! });
@@ -102,7 +105,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   } else if (!kategoriId && !cariId) h.kategoriId = "Kategori ya da cari seçilmeli.";
   if (kategoriId && !(await db.finansKategori.findFirst({ where: { id: kategoriId, tur: tur === "GIRIS" ? "GELIR" : "GIDER" } }))) h.kategoriId = "Kategori bu işleme uymuyor.";
   if (tanimId && !(await db.odemeTanimi.findFirst({ where: { id: tanimId, aktif: true, tur: { notIn: PORTFOY } } }))) h.tanimId = "Bu ödeme yöntemi kullanılamıyor, yeniden seçin.";
-  const cari = cariId ? await db.cari.findUnique({ where: { id: cariId }, select: { id: true, unvan: true } }) : null;
+  const cari = cariId ? await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { id: true, unvan: true } }) : null;
   if (cariId && !cari) h.cariId = "Cari bulunamadı.";
   else if (cari && hesap && hesap.paraBirimi !== "TRY") h.hesapId = "Cari hesap TL tutuluyor; cariye ödeme ve cariden giriş için TL hesap seçin.";
   // masrafın KDV'si isteğe bağlı; alanlar yalnız çıkışta ve kategori seçiliyken görünür

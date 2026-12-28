@@ -3,6 +3,7 @@ import { Prisma, type FinansHesabi } from "@prisma/client";
 import { aracBorcunuGeriAl } from "./aracAlis";
 import { db } from "./db";
 import { hesapBolumu } from "./hesapBolum";
+import { KISISEL_ALANLAR, KISISEL_KAYIT_ALANLARI } from "./kisiselVeriHesap";
 import { duzenlemeEngeli, kendiDisi, yetkiVar, type Yetki, type Yetkili } from "./yetki";
 
 /**
@@ -50,6 +51,14 @@ export const SILINEBILIR = {
       return s && !yetkiVar(k, "akis.tumu") && s.saticiId !== k.id ? "Yalnızca kendi sürecinizi silebilirsiniz." : null;
     },
   },
+  randevu: {
+    model: "ServisRandevu",
+    ad: "randevu",
+    yetki: "kayit.sil",
+    liste: "/servis/randevu",
+    engel: async (id) => ((await db.servisRandevu.count({ where: { id, servisId: { not: null } } })) ? "Servise alınmış randevu silinemez." : null),
+  },
+  siparis: { model: "SatinalmaSiparisi", ad: "satın alma siparişi", yetki: "stok.siparis", liste: "/stok/siparis" },
   akisAsama: { model: "AkisAsama", ad: "aşama", yetki: "ayarlar" },
   akisAdimi: { model: "AkisAdimi", ad: "adım", yetki: "ayarlar" },
   izinMetni: { model: "IzinMetni", ad: "izin metni", yetki: "ayarlar", liste: "/ayarlar/akis" },
@@ -109,6 +118,8 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   SayimSatiri: "sayım satırı",
   MalKabul: "mal kabul",
   AlisIade: "alış iadesi",
+  SatinalmaSiparisi: "satın alma siparişi",
+  SiparisSatiri: "sipariş satırı",
   MalKabulSatiri: "mal kabul satırı",
   Satis: "satış",
   SatisKalemi: "satış kalemi",
@@ -124,6 +135,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   SurecAdimi: "işaretlenmiş adım",
   AkisAdimi: "akış adımı",
   IzinKaydi: "izin kaydı",
+  ServisRandevu: "servis randevusu",
   Urun: "ürün",
   UrunVergi: "ürün kartı",
   UrunUyum: "uyumlu ürün",
@@ -134,6 +146,14 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   GeriOdeme: "iade ödemesi",
   VerilenEvrak: "verilen çek / senet",
   OdemeTanimi: "ödeme yönteminin varsayılan hesabı",
+};
+
+/** Denetim kaydına yazılmayan kişisel alanlar */
+const KISISEL: Partial<Record<Prisma.ModelName, readonly string[]>> = {
+  Cari: Object.keys(KISISEL_ALANLAR),
+  Teklif: KISISEL_KAYIT_ALANLARI,
+  Surec: KISISEL_KAYIT_ALANLARI,
+  ServisRandevu: [...KISISEL_KAYIT_ALANLARI, "plaka", "seriNo", "konu", "iptalNedeni"],
 };
 
 type Delege = { count(a: object): Promise<number>; findMany(a: object): Promise<object[]>; deleteMany(a: object): Promise<unknown>; findUnique(a: object): Promise<object | null>; delete(a: object): Promise<unknown> };
@@ -185,8 +205,9 @@ export async function topluKullanimlar(tx: Prisma.TransactionClient, model: Pris
 async function sil(tx: Prisma.TransactionClient, t: Tanim, id: number, kayit: object, kullanici: string) {
   for (const b of baglantilar(t.model, t.sahipli).filter((x) => x.sahipli)) await delege(tx, b.model).deleteMany({ where: { [b.alan]: id } });
   await delege(tx, t.model).delete({ where: { id } });
-  // silinen kaydın son hali denetim kaydında saklanır
-  await tx.denetimKaydi.create({ data: { kullanici, islem: "SIL", tablo: t.model, kayitId: String(id), detay: JSON.parse(JSON.stringify(kayit)) } });
+  // silinen kaydın son hali denetim kaydında saklanır; müşterinin kişisel bilgileri silindikten sonra orada da kalmaz
+  const saklanan = Object.fromEntries(Object.entries(kayit).filter(([a]) => !KISISEL[t.model]?.includes(a)));
+  await tx.denetimKaydi.create({ data: { kullanici, islem: "SIL", tablo: t.model, kayitId: String(id), detay: JSON.parse(JSON.stringify(saklanan)) } });
 }
 
 /** Alış faturası iptalinde araçlar stoktan çıkar; birinin satışı, servisi ya da başka kaydı varsa hiçbiri silinmez. */

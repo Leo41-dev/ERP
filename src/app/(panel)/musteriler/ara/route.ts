@@ -1,3 +1,4 @@
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { mevcutKullanici } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
@@ -11,7 +12,7 @@ export async function GET(istek: Request) {
   if (q.length < 2) return Response.json([]);
   const rakam = q.replace(/\D/g, "");
   const sonuc = await db.cari.findMany({
-    where: { OR: [{ unvan: { contains: q.toLocaleUpperCase("tr-TR") } }, ...(rakam.length >= 4 ? [{ telefon: { contains: rakam.replace(/^0/, "") } }, { tckn: rakam }, { vkn: rakam }] : [])] },
+    where: { AND: [KULLANILABILIR], OR: [{ unvan: { contains: q.toLocaleUpperCase("tr-TR") } }, ...(rakam.length >= 4 ? [{ telefon: { contains: rakam.replace(/^0/, "") } }, { tckn: rakam }, { vkn: rakam }] : [])] },
     select: { id: true, unvan: true, telefon: true },
     orderBy: { unvan: "asc" },
     take: 10,

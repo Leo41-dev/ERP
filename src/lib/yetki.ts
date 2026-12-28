@@ -17,6 +17,8 @@ export const YETKI_GRUPLARI = [
       "akis.tumu": { ad: "Bütün satıcıların süreçlerini görme ve yönetme", aciklama: "Devretme, zorunlu adım eksikken ilerletme ve kapatma", gerek: ["akis"] },
       "izin.al": { ad: "Müşteriden izin alma (KVKK, ticari ileti, beyan)", aciklama: "İmzalatma, kaydı görme ve yazdırma, geri çekme isteğini işleme" },
       "izin.yonet": { ad: "Bütün izin kayıtları ve İYS takibi", aciklama: "Toplu liste, dışa aktarma, İYS'ye işlendi işareti", gerek: ["izin.al"] },
+      "kvkk.dokum": { ad: "Müşterinin kişisel veri dökümünü alma", aciklama: "Kişi kendi verisini isteyince: kimlik, satış, ödeme, servis, izin ve görüşme kayıtlarının tamamı", finansal: true, gerek: ["cari.gor", "cari.bakiye", "satis.gor", "satis.tumu", "izin.al"] },
+      "kvkk.sil": { ad: "Müşterinin kişisel verilerini silme", aciklama: "Geri alınamaz. Süresi dolmamış mali belgeler korunur", finansal: true, gerek: ["cari.gor", "cari.bakiye", "satis.gor", "satis.tumu", "izin.al", "kvkk.dokum"] },
     },
   },
   {
@@ -52,6 +54,7 @@ export const YETKI_GRUPLARI = [
       "cari.gor": { ad: "Müşteri kartlarını görme", aciklama: "Ad, telefon, adres; bakiye görünmez" },
       "cari.duzenle": { ad: "Müşteri ekleme ve düzenleme", gerek: ["cari.gor"] },
       "cari.bakiye": { ad: "Borç, alacak, bakiye ve ekstre görme", finansal: true, gerek: ["cari.gor"] },
+      "cari.limit": { ad: "Risk limiti koyma ve aşımını onaylama", aciklama: "Müşterinin açık hesap limitini belirler; limiti aşan satış ve servis teslimini onaylayarak kaydeder", finansal: true, gerek: ["cari.gor", "cari.bakiye"] },
       "tahsilat.al": { ad: "Tahsilat alma", aciklama: "Kendi satışlarının kalan tutarını görür", finansal: true },
       "tahsilat.yonet": { ad: "Tahsilat iptali, senet ve çek portföyü", finansal: true, gerek: ["tahsilat.al", "satis.gor", "satis.tumu"] },
       "finans.gor": { ad: "Banka ve kasa hesaplarını görme", finansal: true },
@@ -66,6 +69,7 @@ export const YETKI_GRUPLARI = [
       "arac.konum": { ad: "Araç konumunu değiştirme", gerek: ["arac.gor"] },
       "stok.gor": { ad: "Stok ve satış fiyat listesini görme" },
       "stok.kart": { ad: "Ürün kartı ekleme, düzenleme, stok düzeltme", gerek: ["stok.gor"] },
+      "stok.siparis": { ad: "Tedarikçiye sipariş verme", aciklama: "Satın alma siparişi hazırlama, düzenleme, yazdırma, kapatma; fiyatları yalnız alış fiyatını görebilen görür", gerek: ["stok.gor"] },
       "stok.kabul": { ad: "Mal kabul açma ve sayma", aciklama: "Gelen malı sayar; stok değişmez, tutar görünmez", gerek: ["stok.gor"] },
       "stok.kabulTamamla": { ad: "Mal kabulü stoğa işleme", gerek: ["stok.gor", "stok.kabul"] },
       "stok.kabulIptal": { ad: "Stoğa işlenmiş mal kabulü iptal etme", gerek: ["stok.gor", "stok.kabul"] },
@@ -88,6 +92,7 @@ export const YETKI_GRUPLARI = [
   {
     ad: "Yönetim",
     yetkiler: {
+      "kayit.gecmis": { ad: "Kayıt ekranında kim, ne zaman değiştirdi bölümünü görme", aciklama: "Müşteri, satış, teklif, araç, ürün, alış ve hesap kartlarında; tutar yazılmaz" },
       "kayit.sil": { ad: "Müşteri ve araç kartı silme", aciklama: "Yalnız hiçbir işlemde kullanılmamış kayıt silinebilir" },
       ayarlar: { ad: "Ayarları değiştirme", aciklama: "Firma, oranlar, tanımlar, belge metinleri" },
       "kullanici.yonet": { ad: "Kullanıcıları ve yetkilerini düzenleme", aciklama: "Yalnızca yönetici verebilir; kişi kendinde olmayan yetkiyi veremez" },
@@ -128,7 +133,7 @@ export function gerekliler(y: Yetki): Yetki[] {
 export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
   SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
-  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet"].includes(y)),
+  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil"].includes(y)),
   DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim"]),
   SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "servis.islem", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };

@@ -5,6 +5,7 @@ import { SUREC_KAYITLARI, gecerliSatis, surecAc, surecGorunumleri, surecNotu, su
 import { SUREC_DURUM_AD } from "@/lib/akisHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { tarih, telefonGoster } from "@/lib/bicim";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { gunOku, surecDogrula } from "@/lib/dogrulama/akis";
 import type { Hatalar } from "@/lib/dogrulama/cari";
@@ -40,7 +41,7 @@ export async function surecKaydet(id: number | null, cariId: number | null, _: A
     const acik = await db.surec.findFirst({ where: { telefon: veri.telefon, durum: "ACIK" }, include: { satici: { select: { id: true, adSoyad: true } } } });
     if (acik) return { uyari: `${telefonGoster(veri.telefon)} ile ${acik.satici?.id === k.id ? "sizde" : `${acik.satici?.adSoyad ?? "satıcı atanmamış"} üzerinde`} açık bir görüşme var. Yine de yeni görüşme açmak için tekrar Kaydet'e basın.` };
   }
-  const cari = cariId && yetkiVar(k, "cari.gor") ? await db.cari.findUnique({ where: { id: cariId }, select: { id: true } }) : null;
+  const cari = cariId && yetkiVar(k, "cari.gor") ? await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { id: true } }) : null;
   const s = await db.$transaction((tx) => surecAc(tx, { ...veri, cariId: cari?.id ?? null, saticiId: k.id }, k.adSoyad, "Görüşme açıldı"));
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "EKLE", tablo: "Surec", kayitId: String(s.id) } });
   tazele();

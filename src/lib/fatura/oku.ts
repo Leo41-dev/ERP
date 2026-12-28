@@ -96,7 +96,7 @@ function baslikKayitlari(notlar: string[]): BaslikKaydi[] {
   const kayitlar = (bloklar.length ? bloklar : [metin]).map(alanlariOku);
   return kayitlar.filter((k) => k.sase);
 }
-/** Satır notu: "ACK:RENK:SIYAH-GRI - M.N: 172MM2CRE055022 - S.N: LCEPDNLM4T7003264 - M.Y: 2026" */
+/** Satır notu: "ACK:RENK:SIYAH-GRI - M.N: 172MM2CRE000001 - S.N: LCEDEMAM4T7000001 - M.Y: 2026" */
 function satirNotuOku(t: string) {
   const s = /S\.?\s*N\s*[:：]\s*([A-Z0-9]{8,20})/i.exec(t);
   if (!s) return null;

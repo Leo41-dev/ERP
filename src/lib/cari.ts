@@ -4,9 +4,12 @@ import { db } from "./db";
 import { para } from "./normalize";
 import { satisKalani } from "./satis/iade";
 
+/** Kişisel verileri tümüyle silinen kart kapalıdır: aramada çıkmaz, yeni işlem bağlanmaz (lib/kisiselVeri.ts) */
+export const KULLANILABILIR = { OR: [{ kisiselKapsam: null }, { kisiselKapsam: "KISMI" }] } satisfies Prisma.CariWhereInput;
+
 /** Cari bakiye: borç − alacak. Artı ise müşteri bize borçlu. */
-export async function cariBakiye(cariId: number) {
-  const t = await db.cariHareket.aggregate({ where: { cariId }, _sum: { borc: true, alacak: true } });
+export async function cariBakiye(cariId: number, tx: Prisma.TransactionClient = db) {
+  const t = await tx.cariHareket.aggregate({ where: { cariId }, _sum: { borc: true, alacak: true } });
   const borc = Number(t._sum.borc ?? 0);
   const alacak = Number(t._sum.alacak ?? 0);
   return { borc, alacak, bakiye: para(borc - alacak) };

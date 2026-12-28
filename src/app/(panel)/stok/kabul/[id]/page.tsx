@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { KABUL_SATIR_AD, kabulSatirDurumu, teslimAlinmayan } from "@/lib/kabulHesap";
 import { korSayimMi } from "@/lib/malKabul";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { siparisGelenleri } from "@/lib/siparis";
+import { siparisKarsilastir } from "@/lib/siparisHesap";
 import { yetkiVar } from "@/lib/yetki";
 import { KabulEtiketi } from "../KabulEtiketi";
 import { barkodTanit, eksikKabulAc, kabulBitir, kabulIptal, kabulOkut, kalaniTamSay, satirBagla, satirSil, satirYaz } from "../eylem";
+import { SiparisKarsilastirma } from "./SiparisKarsilastirma";
 import { EksikKabulButonu, KabulBitirPenceresi, KabulSayim, type SayimSatiri } from "./KabulSayim";
 
 const KAYNAK: Record<string, string> = { ELLE: "elle", E_FATURA: "e-fatura", E_IRSALIYE: "e-irsaliye", EKSIK: "eksik teslimat" };
@@ -22,6 +26,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
         where: { id },
         include: {
           tedarikci: { select: { id: true, unvan: true } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, iadeler: { where: { iptalZamani: null }, select: { id: true, belgeNo: true, kalemler: { select: { alinmayan: true } } } } } }, onceki: { select: { id: true, belgeNo: true, durum: true, stokGirisId: true, bedelsiz: true } },
+          siparis: { select: { id: true, belgeNo: true, satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { ad: true } } } } } },
           sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { id: true, belgeNo: true, durum: true, stokGirisId: true } },
           satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { id: true, kod: true, ad: true, birim: true, tur: true, raf: true, barkod: true } } } },
         },
@@ -48,6 +53,16 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
   const faturaTutari = satirlar.reduce((t, y) => t + (y.beklenen ?? 0) * Number(y.s.birimFiyat ?? 0) * (1 + Number(y.s.kdvOrani ?? 0.2)), 0);
   const etiketler = satirlar.filter((y) => y.kabul > 0 && y.s.urunId).map((y) => `u=${y.s.urunId}:${Math.ceil(y.kabul)}`).join("&");
 
+  const siparisGelen = x.siparis && x.durum !== "IPTAL" && !kor ? await siparisGelenleri(db, [x.siparis.id]) : null;
+  const karsilastirma = siparisGelen && x.siparis
+    ? siparisKarsilastir(
+        x.siparis.satirlar.map((s) => ({ id: s.id, urunId: s.urunId, ad: s.urun?.ad ?? s.ad, birim: s.birim, miktar: Number(s.miktar), gelenToplam: siparisGelen.get(s.id) ?? 0, birimFiyat: s.birimFiyat === null ? null : Number(s.birimFiyat) })),
+        // sayarken eklenen ürün kabul tamamlanana kadar siparişe ürün numarasıyla eşlenir
+        satirlar.filter((y) => y.durum !== "HIZMET").map((y) => ({ siparisSatiriId: y.s.siparisSatiriId ?? (acik && y.s.urunId ? x.siparis!.satirlar.find((s) => s.urunId === y.s.urunId)?.id ?? null : null), urunId: y.s.urunId, ad: y.s.urun?.ad ?? y.s.belgeAdi ?? "", birim: y.s.birim, kabul: y.kabul, faturaFiyati: x.kaynak === "E_FATURA" && y.s.birimFiyat !== null ? Number(y.s.birimFiyat) : null })),
+        !acik,
+      )
+    : null;
+
   const ozet = kor
     ? [`${satirlar.filter((y) => y.gelen > 0).length} kalem sayıldı`]
     : [`${satirlar.filter((y) => y.gelen > 0).length}${belgeli ? `/${satirlar.filter((y) => y.durum !== "HIZMET").length}` : ""} kalem sayıldı`, say("SAYILMADI") && acik ? `${say("SAYILMADI")} kalem sayılmadı` : "", say("EKSIK") ? `${say("EKSIK")} eksik` : "", say("FAZLA") ? `${say("FAZLA")} fazla` : "", belgeli && say("BELGEDE_YOK") ? `${say("BELGEDE_YOK")} belgede yok` : "", hasarli ? `${hasarli} hasarlı` : ""].filter(Boolean);
@@ -56,7 +71,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
     <>
       <SayfaBaslik
         baslik={`Mal kabul ${x.belgeNo}`}
-        aciklama={<><KabulEtiketi durum={x.durum} faturaBekliyor={faturaBekliyor} bedelsiz={x.bedelsiz} /> · {KAYNAK[x.kaynak]} · {x.acan}, {tarihSaat(x.olusturma)}</>}
+        aciklama={<><KabulEtiketi durum={x.durum} faturaBekliyor={faturaBekliyor} bedelsiz={x.bedelsiz} /> · {x.siparis && x.kaynak === "ELLE" ? "siparişten" : KAYNAK[x.kaynak]} · {x.acan}, {tarihSaat(x.olusturma)}</>}
         sag={
           <div className="flex flex-wrap items-center gap-3">
             {x.durum !== "IPTAL" && !x.stokGirisId && (acik || yetkiVar(k, "stok.kabulIptal")) && (
@@ -86,8 +101,9 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
           <Bilgi ad="Fatura">{x.stokGiris && yetkiVar(k, "stok.giris") ? <Link href={`/stok/giris/${x.stokGiris.id}`} className="underline">{x.stokGiris.faturaNo ?? `Giriş ${x.stokGiris.girisNo}`}</Link> : x.stokGiris ? x.stokGiris.faturaNo ?? "İşlendi" : x.bedelsiz ? "Bedelsiz" : x.faturaNo ? `${x.faturaNo} (işlenmedi)` : "Bekleniyor"}</Bilgi>
           <Bilgi ad="Teslim eden">{x.teslimEden ?? "-"}</Bilgi>
         </dl>
-        {(x.not || x.onceki || x.tamamlayan) && (
+        {(x.not || x.onceki || x.tamamlayan || x.siparis) && (
           <div className="mt-3 space-y-1 text-sm text-zinc-600">
+            {x.siparis && <p>Satın alma siparişi: {yetkiVar(k, "stok.siparis") ? <Link href={`/stok/siparis/${x.siparis.id}`} className="underline">{x.siparis.belgeNo}</Link> : x.siparis.belgeNo}</p>}
             {x.onceki && <p><Link href={`/stok/kabul/${x.onceki.id}`} className="underline">{x.onceki.belgeNo}</Link> kabulünün eksikleri</p>}
             {x.tamamlayan && <p>Tamamlayan: {x.tamamlayan}, {tarihSaat(x.tamamlanma)}</p>}
             {x.not && <p className="whitespace-pre-line">{x.not}</p>}
@@ -149,6 +165,8 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
           </Tablo>
         </>
       )}
+      {karsilastirma && <SiparisKarsilastirma satirlar={karsilastirma} siparisNo={x.siparis!.belgeNo} sayildi={!acik} fiyat={maliyet} />}
+      <KayitGecmisi tablo="MalKabul" id={x.id} className="mt-6" />
     </>
   );
 }

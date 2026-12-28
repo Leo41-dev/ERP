@@ -77,6 +77,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Müşteriye risk limiti koyma", yetki: ["cari.limit"],
+    adimlar: [
+      <>Müşteri kartında bakiyenin altındaki <b>Limit koy</b>&apos;a basıp en çok ne kadar açık hesap verileceğini yazın. Boş bırakılırsa sınır olmaz.</>,
+      <>Borcu, bekleyen senet ve çekiyle birlikte limiti aşan satış durur. Siz tutarları görüp ikinci kez <b>Kaydet</b>&apos;e basarak onaylarsınız; yetkisi olmayan kaydedemez.</>,
+      <>Limiti aşan müşteriler için <b>Raporlar → Müşteri ve cari listesi</b>&apos;de <b>Risk limitini aşanlar</b>&apos;ı seçin.</>,
+    ],
+  },
+  {
     ad: "Tahsilat alma", yetki: ["tahsilat.al"],
     adimlar: [
       <><b>Tahsilat al</b>&apos;a basın, müşteriyi arayın ya da listeden borcu olan satışın yanındaki <b>Seç</b>&apos;e basın.</>,
@@ -109,10 +117,26 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Tedarikçiye sipariş verme", yetki: ["stok.siparis"],
+    adimlar: [
+      <><b>Stok → Satın alma siparişi → Yeni sipariş</b>; tedarikçiyi ve ürünleri yazıp <b>Siparişi kaydet</b>&apos;e basın. Azalan ürünler için <b>Sipariş önerisi</b>&apos;nden başlayabilirsiniz.</>,
+      <>Siparişi <b>Yazdır / PDF</b>, <b>Excel</b> ya da <b>WhatsApp ile gönder</b> ile tedarikçiye iletin.</>,
+      <>Mal gelince siparişi açıp <b>Mal geldi, kabule başla</b>&apos;ya basın. Eksik gelen, siparişte bekler; hiç gelmeyecekse <b>Kalanı kapat</b>.</>,
+    ],
+  },
+  {
     ad: "Gelen malı stoğa alma", yetki: ["stok.kabul"],
     adimlar: [
       <><b>Stok → Mal kabul → Yeni mal kabul</b>; tedarikçiyi seçip <b>Kabulü aç ve saymaya başla</b>&apos;ya basın.</>,
       <>Gelenleri okutup sayın, <b>Kabulü tamamla</b>, sonra <b>Tamamla ve stoğa al</b>. Stok ancak o zaman artar.</>,
+    ],
+  },
+  {
+    ad: "Müşteri kişisel verisini isterse ya da sildirmek isterse", yetki: ["kvkk.dokum"],
+    adimlar: [
+      <>Müşterinin kartında <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
+      <>Silmek için aynı ekranda nelerin silinip nelerin kalacağını okuyun, müşterinin adını yazıp <b>Kalıcı olarak sil</b>&apos;e basın. Geri alınamaz.</>,
+      <>Sonra <b>Müşteriye yanıt yazısı</b>&apos;nı yazdırıp verin. Yanıt en geç 30 gün içinde yazılı ya da elektronik verilmelidir.</>,
     ],
   },
   {

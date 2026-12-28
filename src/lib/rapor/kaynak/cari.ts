@@ -2,9 +2,14 @@ import "server-only";
 import { YAS_KOVALARI } from "../../analizHesap";
 import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
-import { acikSatislar, cariBakiyeleri } from "../../cari";
+import { KULLANILABILIR, acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
+import { PORTFOYDE } from "../../finans";
+import { para } from "../../normalize";
+import { ortakKart, saklamaYillari, sonTarihler } from "../../kisiselVeri";
+import { SILINDI, gunBitis, saklamaDurumu } from "../../kisiselVeriHesap";
 import { gunFarki, trKunye } from "../../panoHesap";
+import { limitDurumu } from "../../satis/riskHesap";
 import { vadeDurumu } from "../../satis/vade";
 import { yalnizKendi, yetkiVar } from "../../yetki";
 import { gunAraligi } from "../donem";
@@ -139,18 +144,23 @@ const cariler: Rapor = {
     { a: "alacak", ad: "Alacak", tur: "tl", top: "toplam", yetki: "cari.bakiye", gizli: true },
     { a: "bakiye", ad: "Bakiye", tur: "tl", top: "toplam", yetki: "cari.bakiye" },
     { a: "bakiyeDurumu", ad: "Bakiye durumu", tur: "metin", suz: true, grup: true, yetki: "cari.bakiye" },
+    { a: "limit", ad: "Risk limiti", tur: "tl", yetki: "cari.bakiye", gizli: true },
+    { a: "risk", ad: "Risk (bakiye + bekleyen senet, çek)", tur: "tl", yetki: "cari.bakiye", gizli: true },
+    { a: "limitDurumu", ad: "Limit durumu", tur: "metin", suz: true, grup: true, yetki: "cari.bakiye", gizli: true },
   ],
   hazir: [
     { ad: "Bütün cariler", sorgu: "" },
     { ad: "Borçlular", sorgu: "s_bakiyeDurumu=Bize borçlu&sirala=-bakiye" },
     { ad: "Borçlu olduklarımız", sorgu: "s_bakiyeDurumu=Biz borçluyuz&sirala=bakiye" },
+    { ad: "Risk limitini aşanlar", sorgu: "s_limitDurumu=Aşıldı&kol=unvan,telefon,limit,bakiye,risk,limitDurumu&sirala=-risk" },
     { ad: "En çok alışveriş yapanlar", sorgu: "sirala=-net" },
     { ad: "İl ve ilçeye göre", sorgu: "g1=il&g2=ilce&gor=ozet" },
   ],
   veri: async (b) => {
-    const [l, bakiye, satis] = await Promise.all([
+    const [l, bakiye, bekleyen, satis] = await Promise.all([
       db.cari.findMany(),
       yetkiVar(b.k, "cari.bakiye") ? cariBakiyeleri() : null,
+      yetkiVar(b.k, "cari.bakiye") ? db.tahsilat.groupBy({ by: ["cariId"], where: PORTFOYDE, _sum: { tutar: true } }) : [],
       yetkiVar(b.k, "satis.tumu")
         ? db.$queryRaw<{ cariId: number; adet: number; net: number; son: Date }[]>`
             SELECT s."cariId", count(*)::int AS adet, max(s.tarih) AS son,
@@ -158,13 +168,14 @@ const cariler: Rapor = {
             FROM "Satis" s WHERE s.durum IN ('KAYITLI', 'FATURALANDI', 'IADE') GROUP BY s."cariId"`
         : [],
     ]);
-    const satislar = new Map(satis.map((s) => [s.cariId, s]));
+    const satislar = new Map(satis.map((s) => [s.cariId, s])), portfoy = new Map(bekleyen.map((p) => [p.cariId, Number(p._sum.tutar ?? 0)]));
     return l.map((c): Satir => {
       const x = bakiye?.get(c.id), s = satislar.get(c.id), t = x?.bakiye ?? 0;
+      const limit = bakiye && c.riskLimiti !== null ? Number(c.riskLimiti) : null, risk = para(t + (portfoy.get(c.id) ?? 0));
       return {
         _yol: `/musteriler/${c.id}`, unvan: c.unvan, rol: { MUSTERI: "Müşteri", TEDARIKCI: "Tedarikçi", MUSTERI_TEDARIKCI: "Müşteri ve tedarikçi" }[c.rol], tip: c.tip === "KURUMSAL" ? "Kurum" : "Kişi", kimlik: c.tckn ?? c.vkn, vergiDairesi: c.vergiDairesi, telefon: tel(c.telefon), eposta: c.eposta,
         il: c.il, ilce: c.ilce, adres: c.acikAdres, kvkk: evet(c.kvkkOnay), kayit: c.olusturma, adet: s?.adet ?? 0, net: s?.net ?? 0, sonSatis: s?.son ?? null, borc: x?.borc ?? 0, alacak: x?.alacak ?? 0, bakiye: t,
-        bakiyeDurumu: t > 0.004 ? "Bize borçlu" : t < -0.004 ? "Biz borçluyuz" : "Kapalı",
+        bakiyeDurumu: t > 0.004 ? "Bize borçlu" : t < -0.004 ? "Biz borçluyuz" : "Kapalı", limit, risk, limitDurumu: limitDurumu(limit, risk) ?? "Limit yok",
       };
     });
   },
@@ -192,4 +203,42 @@ const cariHareketleri: Rapor = {
     }),
 };
 
-export const CARI_RAPORLARI = [tahsilatlar, senetCek, acikAlacaklar, cariler, cariHareketleri];
+const saklama: Rapor = {
+  a: "saklama-suresi", modul: "cari", ad: "Saklama süresi dolan müşteriler", yetki: ["kvkk.dokum"], sirala: "bitis",
+  aciklama: "Kişisel verisi artık saklanmaması gereken kayıtlar. Yasal süresi dolmuş, uzun süredir işlem yapılmamış müşteriler ve müşteri kartı açılmadan kalmış eski teklif, görüşme ve servis randevuları. Müşteride “Kişisel veriler” ekranından, diğerlerinde kaydın kendi ekranından silinir. Süreler Ayarlar → İş akışı ve izinler bölümündedir.",
+  kolonlar: [
+    { a: "unvan", ad: "Ad soyad / ünvan", tur: "metin" },
+    { a: "tur", ad: "Kayıt", tur: "metin", suz: true, grup: true },
+    { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
+    { a: "bitis", ad: "Silinebileceği gün", tur: "tarih" },
+    { a: "mali", ad: "Son satış / ödeme", tur: "tarih" },
+    { a: "servis", ad: "Son servis", tur: "tarih" },
+    { a: "hareket", ad: "Son görüşme / kayıt", tur: "tarih" },
+    { a: "once", ad: "Daha önce kısmen silindi", tur: "tarih", gizli: true },
+  ],
+  hazir: [{ ad: "Süresi dolanlar", sorgu: "s_durum=Süresi doldu" }, { ad: "Bütün kayıtlar", sorgu: "" }],
+  veri: async () => {
+    const y = await saklamaYillari(), bugun = trKunye(new Date());
+    const [l, son, teklifler, surecler, randevular] = await Promise.all([
+      db.cari.findMany({ where: KULLANILABILIR, select: { id: true, unvan: true, tckn: true, vkn: true, kisiselSilme: true } }),
+      sonTarihler(db),
+      db.teklif.findMany({ where: { cariId: null, satisId: null, musteriAd: { not: SILINDI } }, select: { id: true, musteriAd: true, tarih: true } }),
+      db.surec.findMany({ where: { cariId: null, musteriAd: { not: SILINDI } }, select: { id: true, musteriAd: true, guncelleme: true } }),
+      db.servisRandevu.findMany({ where: { cariId: null, musteriAd: { not: SILINDI } }, select: { id: true, musteriAd: true, tarih: true } }),
+    ]);
+    const satir = (unvan: string, tur: string, yol: string, bitis: Date, x: Partial<Satir>): Satir => ({ _yol: yol, unvan, tur, durum: bitis <= bugun ? "Süresi doldu" : "Saklanıyor", bitis, mali: null, servis: null, hareket: null, once: null, ...x });
+    return [
+      ...l.filter((c) => !ortakKart(c)).map((c) => {
+        const s = son.get(c.id)!, d = saklamaDurumu(s, y);
+        // kısmen silinmiş müşteride hareketsizlik beklenmez: silinmesi zaten istenmiştir
+        const bitis = [d.mali, d.servis, c.kisiselSilme ? null : gunBitis(s.hareket, y.hareketsiz)].reduce<Date>((a, b) => (b && b > a ? b : a), c.kisiselSilme ? trKunye(c.kisiselSilme) : new Date(0));
+        return satir(c.unvan, "Müşteri", `/musteriler/${c.id}/kisisel-veri`, bitis, { mali: s.mali, servis: s.servis, hareket: s.hareket, once: c.kisiselSilme });
+      }),
+      ...teklifler.map((t) => satir(t.musteriAd, "Kartsız teklif", `/teklifler/${t.id}`, gunBitis(t.tarih, y.hareketsiz), { hareket: t.tarih })),
+      ...surecler.map((s) => satir(s.musteriAd, "Kartsız görüşme", `/akis/${s.id}`, gunBitis(s.guncelleme, y.hareketsiz), { hareket: s.guncelleme })),
+      ...randevular.map((r) => satir(r.musteriAd, "Kartsız randevu", `/servis/randevu/${r.id}`, gunBitis(r.tarih, y.hareketsiz), { hareket: r.tarih })),
+    ];
+  },
+};
+
+export const CARI_RAPORLARI = [tahsilatlar, senetCek, acikAlacaklar, cariler, cariHareketleri, saklama];

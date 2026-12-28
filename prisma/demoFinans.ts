@@ -76,6 +76,10 @@ async function main() {
     UPDATE "Satis" s SET vade = (s.tarih + make_interval(days => 15 + (s.id % 5) * 15))::date
     WHERE s.durum IN ('KAYITLI', 'FATURALANDI') AND s.vade IS NULL AND s.id % 3 <> 0
       AND s."genelToplam" - s."kesintiToplam" - (SELECT coalesce(sum(t.tutar), 0) FROM "Tahsilat" t WHERE t."satisId" = s.id AND t."iptalZamani" IS NULL) >= 0.01`;
+  // en borçlu müşteride limit aşılmış, sonrakinde yer var
+  const borclular = await db.cariHareket.groupBy({ by: ["cariId"], where: { cari: { rol: "MUSTERI" } }, _sum: { borc: true, alacak: true } });
+  const bakiyeler = borclular.map((x) => ({ id: x.cariId, bakiye: Number(x._sum.borc ?? 0) - Number(x._sum.alacak ?? 0) })).sort((a, b) => b.bakiye - a.bakiye).slice(0, 2);
+  for (const [i, x] of bakiyeler.entries()) if (x.bakiye > 0) await db.cari.updateMany({ where: { id: x.id, riskLimiti: null }, data: { riskLimiti: Math.max(1000, Math.round((x.bakiye * (i ? 1.5 : 0.8)) / 1000) * 1000) } });
   console.log(`Örnek finans verisi: 3 hesap, ${tahsilatlar.length} tahsilat ve ${geriOdemeler.length} iade ödemesi işlendi.`);
 }
 

@@ -13,6 +13,7 @@ import { KOR_SAYIM, KabulHatasi, faturaIslenmis, kabulIptalEt, kabulKilitle, kab
 import { metin, sayi } from "@/lib/normalize";
 import { okutulanKod } from "@/lib/okutma";
 import { yetkiIste } from "@/lib/oturum";
+import { SiparisHatasi, kabulBekleyenSiparisler, kabuluSipariseBagla, siparisKilitle } from "@/lib/siparis";
 import { yetkiVar } from "@/lib/yetki";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { miktarYuvarla } from "@/lib/stokHesap";
@@ -26,7 +27,7 @@ async function kuralli<T>(is: () => Promise<T>): Promise<T | { hata: string }> {
   try {
     return await is();
   } catch (e) {
-    if (e instanceof KabulHatasi) return { hata: e.message };
+    if (e instanceof KabulHatasi || e instanceof SiparisHatasi) return { hata: e.message };
     throw e;
   }
 }
@@ -41,8 +42,10 @@ export async function kabulAc(_: KabulDurumu, form: FormData): Promise<KabulDuru
   const ids = [...new Set(v.satirlar.flatMap((x) => x.urunId ?? []))];
   if ((await db.urun.count({ where: { id: { in: ids }, tur: { not: "ARAC" } } })) !== ids.length) return { genel: "Seçilen ürünlerden biri bulunamadı, sayfayı yenileyin." };
 
+  const kor = await korSayimMi(k);
   const r = await kuralli(() => db.$transaction(async (tx) => {
     const tedarikciId = (await tedarikciBul(tx, v))!;
+    if (v.siparisId) await siparisHazirla(tx, v, tedarikciId, kor);
     await tedarikciKilitle(tx, tedarikciId);
     if (v.faturaNo) {
       const once = await faturaIslenmis(tx, tedarikciId, v.faturaNo);
@@ -61,11 +64,27 @@ export async function kabulAc(_: KabulDurumu, form: FormData): Promise<KabulDuru
       },
     });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "MAL_KABUL_AC", tablo: "MalKabul", kayitId: String(x.id), detay: { belgeNo: x.belgeNo, satir: satirlar.length } } });
+    await kabuluSipariseBagla(tx, x.id);
     return { id: x.id };
   }));
   if ("hata" in r) return { genel: r.hata };
   revalidatePath("/stok/kabul");
   redirect(`/stok/kabul/${r.id}`); // sıradaki adım sayım: pencereden de açılsa sayım ekranına geçilir
+}
+
+/** Siparişten başlatılan kabul: sipariş açık ve aynı tedarikçinin olmalı, aynı anda tek sayım sürer. Kör sayımda beklenen liste forma gelmez, burada yazılır. */
+async function siparisHazirla(tx: Tx, v: ReturnType<typeof kabulDogrula>["veri"], tedarikciId: number, kor: boolean) {
+  const s = await siparisKilitle(tx, v.siparisId!);
+  if (s.durum !== "ACIK") throw new KabulHatasi(`${s.belgeNo} numaralı sipariş ${s.durum === "IPTAL" ? "iptal edilmiş" : "kapatılmış"}; malı siparişsiz kabul edebilirsiniz.`);
+  if (s.tedarikciId !== tedarikciId) throw new KabulHatasi(`${s.belgeNo} numaralı sipariş başka bir tedarikçinin.`);
+  const suren = s.kabuller.find((x) => x.durum === "SAYILIYOR");
+  if (suren) throw new KabulHatasi(`Bu siparişin ${suren.belgeNo} numaralı kabulü sayılıyor; önce onu tamamlayın.`);
+  if (v.satirlar.some((x) => x.siparisSatiriId && !s.satirlar.some((y) => y.id === x.siparisSatiriId))) throw new KabulHatasi("Sipariş bu arada değişmiş, sayfayı yenileyin.");
+  if (kor && v.kaynak === "ELLE") {
+    const kalan = (await kabulBekleyenSiparisler(tx)).find((x) => x.id === s.id);
+    if (!kalan) throw new KabulHatasi("Bu siparişin kalanı yok.");
+    v.satirlar = kalan.satirlar.map((x) => ({ urunId: x.urun?.id ?? null, belgeAdi: x.urun ? null : x.ad, birim: x.birim, barkod: null, anahtar: null, beklenen: x.kalan, birimFiyat: null, kdvOrani: null, siparisSatiriId: x.id }));
+  }
 }
 
 /* ---------- sayım ---------- */
@@ -114,7 +133,7 @@ export async function kabulOkut(kabulId: number, f: FormData): Promise<NonNullab
 
 /** Tanınmayan barkodu bir satıra, var olan bir ürüne ya da yeni ürüne bağlar ve okutulan miktarı sayar */
 export async function barkodTanit(kabulId: number, _: OkutDurum, f: FormData): Promise<OkutDurum> {
-  await yetkiIste("stok.kabul");
+  const k = await yetkiIste("stok.kabul");
   const kod = String(f.get("kod") ?? "").replace(/\s+/g, ""), satirId = Number(f.get("satirId")) || null, urunSec = Number(f.get("urunId")) || null, yeniAd = metin(String(f.get("yeniAd") ?? ""));
   const miktar = sayi(f.get("miktar") || "1");
   const anahtar = Date.now();
@@ -128,7 +147,10 @@ export async function barkodTanit(kabulId: number, _: OkutDurum, f: FormData): P
     if (urunId) {
       const u = await sayilanUrun(tx, urunId);
       const baska = kod && !u.barkod ? await tx.urun.findFirst({ where: { barkod: kod }, select: { ad: true } }) : null;
-      if (kod && !u.barkod && !baska) await tx.urun.update({ where: { id: urunId }, data: { barkod: kod } });
+      if (kod && !u.barkod && !baska) {
+        await tx.urun.update({ where: { id: urunId }, data: { barkod: kod } });
+        await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "Urun", kayitId: String(urunId), detay: { degisen: ["Barkod"], malKabulId: kabulId } } });
+      }
       // kartta başka barkod varsa kart değişmez, bu kabulde satır barkoduyla tanınır
       const tamam = await satiraEkle(tx, kabulId, urunId, miktar);
       const s = await tx.malKabulSatiri.findFirst({ where: { kabulId, urunId, barkod: null } });
@@ -232,6 +254,15 @@ export async function eksikKabulAc(kabulId: number): Promise<{ hata?: string }> 
     await tx.$executeRaw`SELECT 1 FROM "StokGiris" WHERE "id" = (SELECT "stokGirisId" FROM "MalKabul" WHERE "id" = ${kabulId}) FOR UPDATE`;
     const x = await tx.malKabul.findUniqueOrThrow({ where: { id: kabulId }, include: { satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { tur: true } } } }, sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { belgeNo: true } } } });
     if (x.sonrakiler.length) throw new KabulHatasi(`Eksikler için ${x.sonrakiler[0].belgeNo} zaten açılmış.`);
+    if (x.siparisId) {
+      const suren = (await siparisKilitle(tx, x.siparisId)).kabuller.find((y) => y.durum === "SAYILIYOR");
+      if (suren) throw new KabulHatasi(`Aynı siparişin ${suren.belgeNo} numaralı kabulü sayılıyor; gelen malı orada sayın.`);
+    }
+    // eksiği, siparişten sonradan açılan başka bir kabulle geldiyse artık beklenmez
+    const sonradan = new Map<number, number>();
+    for (const y of await tx.malKabulSatiri.findMany({ where: { siparisSatiriId: { in: x.satirlar.flatMap((s) => s.siparisSatiriId ?? []) }, kabul: { id: { gt: x.id }, durum: "TAMAMLANDI" } } })) {
+      sonradan.set(y.siparisSatiriId!, miktarYuvarla((sonradan.get(y.siparisSatiriId!) ?? 0) + Number(y.gelen) - Number(y.hasarli)));
+    }
     // eksikler için tedarikçiye iade yapıldıysa o miktar artık beklenmez
     const iade = new Map<number, number>();
     if (x.stokGirisId) {
@@ -247,12 +278,13 @@ export async function eksikKabulAc(kabulId: number): Promise<{ hata?: string }> 
     const eksik = x.satirlar
       .map((s) => ({ s, m: teslimAlinmayan({ beklenen: s.beklenen === null ? null : Number(s.beklenen), gelen: Number(s.gelen), hasarli: Number(s.hasarli), hizmet: s.urun?.tur === "HIZMET" }) }))
       .map((y) => ({ ...y, m: dusulen(y.s.urunId, y.m) }))
+      .map((y) => ({ ...y, m: Math.max(0, miktarYuvarla(y.m - ((y.s.siparisSatiriId && sonradan.get(y.s.siparisSatiriId)) || 0))) }))
       .filter((y) => y.m > 0);
-    if (!eksik.length) throw new KabulHatasi("Bu kabulde beklenen eksik ürün kalmadı; eksikler tedarikçiye iade edilmiş olabilir.");
+    if (!eksik.length) throw new KabulHatasi("Bu kabulde beklenen eksik ürün kalmadı; eksikler tedarikçiye iade edilmiş ya da başka bir kabulle gelmiş olabilir.");
     const y = await tx.malKabul.create({
       data: {
-        belgeNo: await belgeNoAl(tx, "MAL_KABUL"), tedarikciId: x.tedarikciId, kaynak: "EKSIK", tarih: new Date(`${bugunTr()}T00:00:00.000Z`), bedelsiz: x.bedelsiz, acan: k.adSoyad, oncekiId: x.id,
-        satirlar: { create: eksik.map(({ s, m }, i) => ({ sira: i + 1, urunId: s.urunId, belgeAdi: s.belgeAdi, yeniTur: s.yeniTur, birim: s.birim, barkod: s.barkod, anahtar: s.anahtar, beklenen: dec(m), birimFiyat: s.birimFiyat, kdvOrani: s.kdvOrani })) },
+        belgeNo: await belgeNoAl(tx, "MAL_KABUL"), tedarikciId: x.tedarikciId, kaynak: "EKSIK", tarih: new Date(`${bugunTr()}T00:00:00.000Z`), bedelsiz: x.bedelsiz, acan: k.adSoyad, oncekiId: x.id, siparisId: x.siparisId,
+        satirlar: { create: eksik.map(({ s, m }, i) => ({ sira: i + 1, urunId: s.urunId, belgeAdi: s.belgeAdi, yeniTur: s.yeniTur, birim: s.birim, barkod: s.barkod, anahtar: s.anahtar, beklenen: dec(m), birimFiyat: s.birimFiyat, kdvOrani: s.kdvOrani, siparisSatiriId: s.siparisSatiriId })) },
       },
     });
     return { id: y.id };

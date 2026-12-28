@@ -3,6 +3,7 @@ import { trKunye } from "../panoHesap";
 import { ozetKolonlari, sagaYasli, tabloSatirlari } from "./hesap";
 import type { Deger, Kolon } from "./tur";
 import type { CalisanRapor } from "./index";
+import type { DokumBolumu } from "../kisiselDokum";
 
 const BICIM: Record<Kolon["tur"], string> = { metin: "@", adet: "#,##0", miktar: "#,##0.###", tl: '#,##0.00 "₺"', tutar: "#,##0.00", yuzde: "0.0%", gun: "#,##0", tarih: "dd.mm.yyyy", zaman: "dd.mm.yyyy hh:mm" };
 const SAAT3 = 3 * 3_600_000;
@@ -84,5 +85,29 @@ export async function raporExcel(v: CalisanRapor, kim: string, simdi = new Date(
   });
   ws.views = [{ state: "frozen", ySplit: 6, xSplit: 1 }];
   if (kolonlar.length) ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: Math.max(6, son), column: kolonlar.length } };
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** Kişisel veri dökümü: her bölüm ayrı sayfada */
+export async function dokumExcel(d: { unvan: string; bolumler: DokumBolumu[] }, firma: string, simdi = new Date()): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.created = simdi;
+  for (const b of d.bolumler) {
+    const ws = wb.addWorksheet(b.ad.slice(0, 31), { pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    ws.addRow([b.ad]).font = { bold: true, size: 14 };
+    ws.addRow([`${d.unvan} · ${firma} · ${simdi.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}`]);
+    ws.addRow([b.aciklama ?? null]);
+    const h = ws.addRow(b.kolonlar.map((k) => k.ad));
+    h.font = { bold: true };
+    for (const x of b.satirlar) ws.addRow(b.kolonlar.map((k) => hucre(x[k.a], k)));
+    if (!b.satirlar.length) ws.addRow(["Kayıt yok"]);
+    b.kolonlar.forEach((k, i) => {
+      const c = ws.getColumn(i + 1);
+      c.numFmt = BICIM[k.tur];
+      c.width = Math.min(60, Math.max(12, k.ad.length + 3, ...b.satirlar.slice(0, 200).map((x) => (k.tur === "metin" ? String(x[k.a] ?? "").length + 3 : 0))));
+      c.alignment = { vertical: "top", wrapText: true };
+    });
+    ws.views = [{ state: "frozen", ySplit: 4 }];
+  }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

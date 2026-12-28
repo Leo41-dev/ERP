@@ -2,6 +2,7 @@ import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { SATIS_DURUM_RENK, islemZamani, satisDurumAd, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
@@ -227,7 +228,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
                 <Hucre>{x.kaydeden}</Hucre>
                 <Hucre>
                   {x.iptalZamani ? <span className="text-xs">İptal: {x.iptalNedeni}</span> : (
-                    <span className="flex gap-3">
+                    <span className="grid justify-items-start gap-1">
                       <Link href={`/yazdir/iade/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Belge</Link>
                       {giderPusulasiOlur(s.cari, x) && <Link href={`/yazdir/gider-pusulasi/${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Gider pusulası{x.giderPusulasiNo ? ` ${x.giderPusulasiNo}` : ""}</Link>}
                       {yetkiVar(k, "satis.iadeIptal") && !x.faturaNo && <NedenPenceresi baslik="İadeyi iptal et" aciklama={`Yanlış girilen iade için. Geri alınan mal stoktan çıkar, araç yeniden satılmış olur; müşterinin hesabı ve geri ödeme iadeden önceki haline döner. Kayıt silinmez.${x.giderPusulasiNo ? ` ${x.giderPusulasiNo} numaralı gider pusulasının iki nüshasına da "iptal" yazıp saklayın.` : ""}`} eylem={iadeIptal.bind(null, x.id)} bitti="İade iptal edildi." />}
@@ -256,6 +257,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       {s.durum === "IPTAL" && (
         <Kart baslik="İptal" className="mt-6"><p className="text-sm">{s.iptalNedeni} · {s.iptalEden} · {tarihSaat(s.iptalZamani)}</p></Kart>
       )}
+      <KayitGecmisi tablo="Satis" id={s.id} className="mt-6" />
       </div>
       </div>
     </>

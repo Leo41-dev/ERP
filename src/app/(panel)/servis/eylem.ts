@@ -3,7 +3,9 @@ import { Prisma, type ServisDurum } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { tarih, tarihSaat, tl } from "@/lib/bicim";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { degisenler } from "@/lib/denetim";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { SERVIS_FOTO_SINIR, fotolariOku, kabulDuzeltDogrula, servisImzaOku, servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/lib/dogrulama/servis";
@@ -12,6 +14,8 @@ import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { tarih as tarihYaz } from "@/lib/bicim";
+import { LimitHatasi, limitDenetle } from "@/lib/satis/risk";
+import { satisRiski } from "@/lib/satis/riskHesap";
 import { vadeOku } from "@/lib/satis/vade";
 import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
@@ -28,7 +32,7 @@ import { smsElleSirala, smsKaydiDuzeltildi, smsSirala } from "@/lib/sms/kuyruk";
 import { SMS_OLAYLARI } from "@/lib/sms/metin";
 import { smsUyandir } from "@/lib/sms/zamanla";
 
-export type ServisDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean } | undefined;
+export type ServisDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean; limitOnay?: string } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 const imzalayan = (f: FormData) => String(f.get("imzalayan") ?? "").replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
@@ -58,7 +62,7 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
   if ("hata" in imza) hatalar.imza = imza.hata;
   if ("hata" in foto || "hata" in imza) return { hatalar };
   if (Object.keys(hatalar).length) return { hatalar };
-  if (v.cariId && !(await db.cari.findUnique({ where: { id: v.cariId }, select: { id: true } }))) return { genel: "Seçilen müşteri bulunamadı." };
+  if (v.cariId && !(await db.cari.findUnique({ where: { id: v.cariId, ...KULLANILABILIR }, select: { id: true } }))) return { genel: "Seçilen müşteri bulunamadı." };
 
   const [smsAyar, ayar] = await Promise.all([smsAyarlari(), servisAyarlari()]);
   const randevuId = Number(f.get("randevuId")) || null;
@@ -128,7 +132,7 @@ export async function servisKabulDuzelt(id: number, _: ServisDurumu, f: FormData
     const cihaz = { cihaz: v.cihaz, marka: v.marka, model: v.model, seriNo: v.seriNo, plaka: v.plaka, sayac: v.sayac, sayacBirim: v.sayacBirim };
     // tek firma varken formda firma seçimi yoktur; boş gelen seçim firmayı silmez
     const data = teslimli ? cihaz : { ...cihaz, sikayet: v.sikayet, teslimAlinanlar: v.teslimAlinanlar, gorselDurum: v.gorselDurum, cariId: v.cariId!, firmaId: v.firmaId ?? s.firmaId };
-    const cari = data === cihaz || !("cariId" in data) || data.cariId === s.cariId ? s.cari : await tx.cari.findUnique({ where: { id: data.cariId }, select: { unvan: true } });
+    const cari = data === cihaz || !("cariId" in data) || data.cariId === s.cariId ? s.cari : await tx.cari.findUnique({ where: { id: data.cariId, ...KULLANILABILIR }, select: { unvan: true } });
     if (!cari) return { hata: "Seçilen müşteri bulunamadı." };
     const firma = !("firmaId" in data) || data.firmaId === s.firmaId ? s.firma : await tx.firma.findUnique({ where: { id: data.firmaId! }, select: { unvan: true } });
     if ("firmaId" in data && data.firmaId && !firma) return { hata: "Seçilen firma bulunamadı." };
@@ -191,9 +195,13 @@ export async function servisSmsGonder(id: number, _: ServisDurumu, f: FormData):
 /** Henüz gitmemiş mesajdan vazgeçer */
 export async function servisSmsVazgec(id: number, mesajId: number) {
   const k = await yetkiIste("servis.islem");
-  await db.smsMesaji.updateMany({ where: { id: mesajId, servisId: id, durum: "BEKLIYOR" }, data: { durum: "IPTAL", aciklama: `${k.adSoyad} vazgeçti.` } });
+  const r = await db.smsMesaji.updateMany({ where: { id: mesajId, servisId: id, durum: "BEKLIYOR" }, data: { durum: "IPTAL", aciklama: `${k.adSoyad} vazgeçti.` } });
+  if (r.count) await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_SMS_VAZGEC", tablo: "ServisKaydi", kayitId: String(id), detay: { mesajId } } });
   yenile(id);
 }
+
+/** İşlem geçmişinde adı geçen alanlar */
+const ISLEM_ALANLARI = { onTespit: "Ön tespit", yapilanIslem: "Yapılan işlem", teknisyenId: "Teknisyen", tahminiTutar: "Tahmini tutar", sozTarihi: "Söz verilen gün", garanti: "Garanti", sonrakiBakimTarihi: "Sonraki bakım tarihi", sonrakiBakimSayac: "Sonraki bakım sayacı" };
 
 export async function servisIslemKaydet(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");
@@ -202,7 +210,7 @@ export async function servisIslemKaydet(id: number, _: ServisDurumu, f: FormData
   const hata = await db.$transaction(async (tx) => {
     const r = await acikKayit(tx, id);
     if ("hata" in r) return r.hata;
-    const once = await tx.servisKaydi.findUniqueOrThrow({ where: { id }, select: { sozTarihi: true, garanti: true, tahminiTutar: true } });
+    const once = await tx.servisKaydi.findUniqueOrThrow({ where: { id } });
     const gun = (d: Date | null) => (d ? tarih(d) : null);
     const para = (n: Prisma.Decimal | number | null) => (n === null ? null : tl(n));
     // müşteriye söylenen gün, garanti ve tahmini ücret kabul fişinde yazılıdır: değişince geçmişte görünür
@@ -217,6 +225,9 @@ export async function servisIslemKaydet(id: number, _: ServisDurumu, f: FormData
       // ücreti göremeyen kullanıcının kaydı tahmini tutarı silmez
       data: { ...v, tahminiTutar: !yetkiVar(k, "servis.ucret") ? undefined : v.tahminiTutar === null ? null : dec(v.tahminiTutar) },
     });
+    const { tahminiTutar, ...teknik } = v;
+    const degisen = degisenler(once, { ...teknik, ...(yetkiVar(k, "servis.ucret") ? { tahminiTutar } : {}) }, ISLEM_ALANLARI);
+    if (degisen.degisen) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "ServisKaydi", kayitId: String(id), detay: degisen } });
     return null;
   });
   if (hata) return { genel: hata };
@@ -345,6 +356,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     if (guncel.map((x) => x.id).join() !== kayit.kalemler.map((x) => x.id).join()) return "Parça listesi bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     if (r.s.cariId !== kayit.cariId || r.s.firmaId !== kayit.firmaId) return "Servis kaydının müşterisi ya da firması bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     let satisId: number | null = null;
+    const asim = hesap ? await limitDenetle(tx, k, { cariId: kayit.cariId, eklenen: satisRiski(hesap.tahsilEdilecek, odemeler), onay: String(f.get("limitOnay") ?? "") }) : null;
     if (hesap) {
       const s = await tx.satis.create({
         data: { belgeNo: await belgeNoAl(tx, "SATIS"),
@@ -375,10 +387,14 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     if (imza.imza) await tx.servisImza.create({ data: { servisId: id, teslim: true, adSoyad: teslimAlan, imza: imza.imza, metin: ayar.sorumluluk, alan: k.adSoyad, zaman: teslimTarihi } });
     const t = servisToplam(kayit.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
     await tx.servisGecmisi.create({ data: { servisId: id, durum: "TESLIM", aciklama: `Teslim alan: ${teslimAlan}${t.garanti ? " · garanti kapsamında işlem var" : ""}`, kullanici: k.adSoyad } });
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_TESLIM", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: kayit.servisNo, satisId, tutar: hesap?.genelToplam ?? 0 } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_TESLIM", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: kayit.servisNo, satisId, tutar: hesap?.genelToplam ?? 0, ...(asim ? { limitAsimi: asim } : {}) } } });
     await smsSirala(tx, id, "TESLIM", k.adSoyad, smsAyar);
     return null;
+  }).catch((e: unknown) => {
+    if (e instanceof LimitHatasi) return e;
+    throw e;
   });
+  if (hata instanceof LimitHatasi) return hata.onay ? { uyari: hata.message, onayIste: true, limitOnay: hata.onay } : { genel: hata.message };
   if (hata) return { genel: hata };
   yenile(id);
   revalidatePath("/satislar");

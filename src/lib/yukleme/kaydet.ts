@@ -201,7 +201,8 @@ export async function geriAl(id: number, k: OturumKullanici): Promise<{ tur: Yuk
         await tx.cari.deleteMany({ where: await bos("Cari", y.yeniTedarikciler) });
       } else await tx.cari.deleteMany({ where: { yuklemeId: id } });
       await tx.topluYukleme.update({ where: { id }, data: { geriAlma: new Date(), geriAlan: k.adSoyad } });
-      await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "TOPLU_GERI_AL", tablo: "TopluYukleme", kayitId: String(id), detay: { tur: y.tur, dosya: y.dosyaAdi, silinen: kayitlar } } });
+      // silinen müşterinin adı geçmişte kalmasın diye yalnız numarası yazılır
+      await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "TOPLU_GERI_AL", tablo: "TopluYukleme", kayitId: String(id), detay: { tur: y.tur, dosya: y.dosyaAdi, silinen: y.tur === "URUN" ? kayitlar : idler } } });
       return { tur: y.tur, adet: idler.length };
     }, { timeout: 120_000, maxWait: 15_000 });
   } catch (e) {

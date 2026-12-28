@@ -4,6 +4,7 @@ import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Buton, Etiket, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { ARAC_DURUM_AD, KONDISYON_AD, satisDurumAd, TESCIL_AD, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
@@ -130,6 +131,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
       </Tablo>
       </>}
       <ServisGecmisi aracId={a.id} seriNo={a.sase} yol={`/araclar/${a.id}`} p={await searchParams} />
+      <KayitGecmisi tablo="Arac" id={a.id} className="mt-6" />
       </div>
       </div>
     </>

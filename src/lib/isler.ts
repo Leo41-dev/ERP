@@ -15,6 +15,7 @@ import { gunBasi } from "./randevuHesap";
 import { servisAyarlari } from "./servis";
 import { ACIK_DURUMLAR, isGunuEkle, sureDurumu } from "./servisHesap";
 import { olayGecerli, smsAdi } from "./sms/metin";
+import { bekleyenSiparisler, siparisOnerileri } from "./siparis";
 import { kritikStoklar } from "./stok";
 import { yalnizKendi, yetkiVar, type Yetkili } from "./yetki";
 
@@ -142,20 +143,28 @@ async function servis(k: Kisi, simdi: Date): Promise<{ gruplar: (IsGrubu | null)
 }
 
 async function stok(k: Kisi, simdi: Date): Gruplar {
-  const say = yetkiVar(k, "stok.kabul"), giris = yetkiVar(k, "stok.giris"), sayim = yetkiVar(k, "stok.sayim");
+  const say = yetkiVar(k, "stok.kabul"), giris = yetkiVar(k, "stok.giris"), sayim = yetkiVar(k, "stok.sayim"), siparis = yetkiVar(k, "stok.siparis");
   const kabul = (where: Prisma.MalKabulWhereInput) => db.malKabul.findMany({ where, orderBy: { tarih: "asc" }, select: { id: true, belgeNo: true, tarih: true, tedarikci: { select: { unvan: true } } } });
-  const [sayilan, faturasiz, sayimlar, kritik] = await Promise.all([
+  const bugun = trKunye(simdi).toISOString().slice(0, 10);
+  const [sayilan, faturasiz, sayimlar, kritik, oneriler, yolda] = await Promise.all([
     say ? kabul({ durum: "SAYILIYOR" }) : [],
     say && giris ? kabul(FATURA_BEKLEYEN) : [],
     sayim ? db.sayim.findMany({ where: { durum: "ACIK" }, orderBy: { id: "asc" }, select: { id: true, aciklama: true, baslangic: true } }) : [],
-    giris ? kritikStoklar(db, 1000) : null,
+    giris || siparis ? kritikStoklar(db, 1000) : null,
+    giris || siparis ? siparisOnerileri(db) : [],
+    siparis ? bekleyenSiparisler(db) : [],
   ]);
+  // siparişi verilmiş ve yolda olan ürün için yeniden sipariş istenmez
+  const verilmis = new Set(oneriler.filter((x) => x.oneri === 0).map((x) => x.urunId));
+  const geciken = yolda.filter((x) => x.beklenen && x.beklenen < bugun).map((x) => x.id);
+  const gecikenler = geciken.length ? await db.satinalmaSiparisi.findMany({ where: { id: { in: geciken } }, orderBy: { beklenenTarih: "asc" }, select: { id: true, belgeNo: true, beklenenTarih: true, tedarikci: { select: { unvan: true } } } }) : [];
   const kabulIsi = (x: (typeof sayilan)[number]): Is => ({ id: x.id, ad: x.tedarikci.unvan, href: `/stok/kabul/${x.id}`, not: yaz(x.belgeNo, sure(x.tarih, simdi)) });
   return [
     isGrubu({ kod: "kabul", modul: "Stok", ad: "Gelen mal sayılacak", href: "/stok/kabul?durum=sayim", isler: sayilan.map(kabulIsi) }),
     isGrubu({ kod: "alisFatura", modul: "Stok", ad: "Alış faturası işlenecek", href: "/stok/kabul?durum=fatura", isler: faturasiz.map(kabulIsi) }),
+    isGrubu({ kod: "siparisGeciken", modul: "Stok", ad: "Geciken sipariş sorulacak", href: "/stok/siparis?durum=geciken", isler: gecikenler.map((x) => ({ id: x.id, ad: x.tedarikci.unvan, href: `/stok/siparis/${x.id}`, gec: true, not: yaz(x.belgeNo, `beklenen ${tarih(x.beklenenTarih)}`) })) }),
     isGrubu({ kod: "sayim", modul: "Stok", ad: "Sayım kapatılacak", isler: sayimlar.map((x) => ({ id: x.id, ad: x.aciklama, href: `/stok/sayim/${x.id}`, not: sure(x.baslangic, simdi) })) }),
-    isGrubu({ kod: "siparis", modul: "Stok", ad: "Sipariş verilecek ürün", isler: (kritik?.liste ?? []).map((u) => ({ id: u.id, ad: u.ad, href: `/stok/${u.id}`, gec: u.miktar < 0, not: `stokta ${u.miktar.toLocaleString("tr-TR")} ${u.birim}` })) }),
+    isGrubu({ kod: "siparis", modul: "Stok", ad: "Sipariş verilecek ürün", ...(siparis ? { href: "/stok/siparis/oneri" } : {}), isler: (kritik?.liste ?? []).filter((u) => !verilmis.has(u.id)).map((u) => ({ id: u.id, ad: u.ad, href: `/stok/${u.id}`, gec: u.miktar < 0, not: `stokta ${u.miktar.toLocaleString("tr-TR")} ${u.birim}` })) }),
   ];
 }
 
