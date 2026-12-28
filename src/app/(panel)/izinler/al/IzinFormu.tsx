@@ -8,7 +8,7 @@ import { kucult } from "@/components/resim";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart } from "@/components/ui";
 import { IZIN_TUR_AD, KANAL_AD, RET_YAZISI, istegeBagli } from "@/lib/akisHesap";
 import { izinKaydet } from "../eylem";
-import { ImzaAlani } from "./ImzaAlani";
+import { ImzaAlani } from "@/components/ImzaAlani";
 
 export type IzinMetniGorunum = { id: number; ad: string; tur: IzinTur; icerik: string; beyan: string; imzaGerekli: boolean; hukukOnayi: boolean; ozet: string; onceki: string | null; secili: boolean };
 

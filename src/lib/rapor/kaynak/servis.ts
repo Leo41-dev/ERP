@@ -4,6 +4,7 @@ import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { para } from "../../normalize";
 import { gunFarki, trKunye } from "../../panoHesap";
+import { RANDEVU_DURUM_AD } from "../../randevuHesap";
 import { servisAyarlari } from "../../servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, servisToplam, sureDurumu } from "../../servisHesap";
 import { gunAraligi } from "../donem";
@@ -136,4 +137,28 @@ const bakimlar: Rapor = {
     })),
 };
 
-export const SERVIS_RAPORLARI = [kayitlar, kalemler, bakimlar];
+const randevular: Rapor = {
+  a: "servis-randevulari", modul: "servis", ad: "Servis randevuları", yetki: ["servis.islem"], donem: { ad: "Randevu tarihi", varsayilan: "ay" }, sirala: "tarih",
+  aciklama: "Verilen randevular ve sonuçları: gelen, gelmeyen, iptal edilen.",
+  kolonlar: [
+    { a: "tarih", ad: "Randevu", tur: "zaman" },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "telefon", ad: "Telefon", tur: "metin" },
+    { a: "cihaz", ad: "Marka / model", tur: "metin", grup: true },
+    { a: "plaka", ad: "Plaka", tur: "metin" },
+    { a: "konu", ad: "Yapılacak iş", tur: "metin" },
+    { a: "teknisyen", ad: "Teknisyen", tur: "metin", suz: true, grup: true },
+    { a: "durum", ad: "Sonuç", tur: "metin", suz: true, grup: true },
+    { a: "servis", ad: "Servis no", tur: "metin" },
+    { a: "neden", ad: "İptal nedeni", tur: "metin", gizli: true },
+    { a: "olusturan", ad: "Randevuyu veren", tur: "metin", suz: true, grup: true, gizli: true },
+  ],
+  hazir: [{ ad: "Önümüzdeki 30 gün", sorgu: "donem=ileri30" }, { ad: "Sonuca göre (12 ay)", sorgu: "donem=365&g1=durum&gor=ozet" }, { ad: "Gelmeyenler", sorgu: "donem=365&s_durum=Gelmedi" }],
+  veri: async (b) =>
+    (await db.servisRandevu.findMany({ where: { tarih: { gte: b.bas, lt: b.bit } }, include: { teknisyen: { select: { adSoyad: true } }, servis: { select: { id: true, belgeNo: true, servisNo: true } } } })).map((r): Satir => ({
+      _yol: r.servis ? `/servis/${r.servis.id}` : `/servis/randevu/${r.id}`, tarih: r.tarih, musteri: r.musteriAd, telefon: r.telefon ? telefonGoster(r.telefon) : null, cihaz: cihaz(r), plaka: r.plaka, konu: r.konu,
+      teknisyen: r.teknisyen?.adSoyad ?? null, durum: RANDEVU_DURUM_AD[r.durum], servis: r.servis ? belgeNoGoster(r.servis.belgeNo, r.servis.servisNo) : null, neden: r.iptalNedeni, olusturan: r.olusturan,
+    })),
+};
+
+export const SERVIS_RAPORLARI = [kayitlar, kalemler, randevular, bakimlar];

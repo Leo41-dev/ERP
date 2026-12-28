@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { kabulDuzeltDogrula, servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
-import { TAHMINI_UCRET, degisiklikOku, durumMesaji, gecilebilir, kabulFarki, kabulOzeti, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
+import { fotolariOku, kabulDuzeltDogrula, servisImzaOku, servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
+import { TAHMINI_UCRET, degisiklikOku, durumMesaji, gecerliImza, imzadanSonra, gecilebilir, kabulFarki, kabulOzeti, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -164,5 +164,31 @@ describe("kabul bilgisini düzeltme", () => {
     expect(JSON.stringify(degisiklikOku(l, false))).not.toContain("₺");
     expect(degisiklikOku(l, true)).toEqual(l);
     expect(degisiklikOku(null, true)).toEqual([]);
+  });
+});
+
+describe("fotoğraf ve imza", () => {
+  const z = (n: number) => new Date(Date.UTC(2026, 11, 28, n));
+  const imza = (id: number, teslim: boolean, saat: number) => ({ id, teslim, zaman: z(saat) });
+  it("son imza geçerlidir; geri alınan teslimin imzası yeni teslimde sayılmaz", () => {
+    const l = [imza(1, false, 1), imza(2, false, 2), imza(3, true, 3)];
+    expect(gecerliImza(l, false, null)?.id).toBe(2);
+    expect(gecerliImza(l, true, z(3))?.id).toBe(3);
+    expect(gecerliImza(l, true, z(4))).toBeNull();
+    expect(gecerliImza(l, true, null)).toBeNull();
+  });
+  it("yalnız imzadan sonraki düzeltmeler bildirilir", () => {
+    const g = (saat: number, alan: string) => ({ zaman: z(saat), degisiklik: [{ alan, eski: "a", yeni: "b" }] });
+    expect(imzadanSonra([g(1, "Marka"), g(3, "Plaka"), g(4, "Plaka"), { zaman: z(5), degisiklik: null }], z(2))).toEqual(["Plaka"]);
+  });
+  it("bozuk imza hata verir, boş imza vermez", () => {
+    expect(servisImzaOku(form({}))).toEqual({ imza: null });
+    expect(servisImzaOku(form({ imza: "data:image/png;base64,AAAA" }))).toHaveProperty("hata");
+  });
+  it("fotoğraf olmayan dosyayı almaz", async () => {
+    const f = new FormData();
+    f.append("foto", new File(["<html>"], "a.jpg", { type: "image/jpeg" }));
+    expect(await fotolariOku(f)).toHaveProperty("hata");
+    expect(await fotolariOku(new FormData())).toEqual({ fotolar: [] });
   });
 });
