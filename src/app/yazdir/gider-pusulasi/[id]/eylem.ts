@@ -13,7 +13,7 @@ export type PusulaDurumu = { hata: string } | undefined;
 export async function pusulaNoVer(iadeId: number, _: PusulaDurumu, f: FormData): Promise<PusulaDurumu> {
   const k = await yetkiIste("satis.iade", "satis.fatura");
   const x = await db.iade.findUnique({ where: { id: iadeId }, include: { satis: { select: { saticiId: true, cari: { select: { vkn: true } } } } } });
-  if (!x || kendiDisi(k, x.satis.saticiId) || !giderPusulasiOlur(x.satis.cari, x)) return { hata: "Bu iadeye gider pusulası düzenlenemez." };
+  if (!x || kendiDisi(k, x.satis.saticiId) || x.iptalZamani || !giderPusulasiOlur(x.satis.cari, x)) return { hata: "Bu iadeye gider pusulası düzenlenemez." };
   const y = pusulaNoOku(f.get("no"));
   if ("hata" in y) return y;
   if (x.giderPusulasiNo && !y.no) return { hata: "Düzeltilecek numarayı yazın." };
