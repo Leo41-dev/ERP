@@ -352,6 +352,12 @@ model KontrolMaddesi {
 
 // ---------------------------------------------------------------- cari
 
+/// KISMI: saklama süresi dolmamış belgelerdeki kimlik korunur. TAM: kart kimseyle ilişkilendirilemez, yeni işlemde kullanılmaz.
+enum KisiselKapsam {
+  KISMI
+  TAM
+}
+
 model Cari {
   id               Int                @id @default(autoincrement())
   tip              CariTip            @default(BIREYSEL)
@@ -374,6 +380,8 @@ model Cari {
   olusturma        DateTime           @default(now())
   yuklemeId        Int? // Excel'den toplu yüklendiyse
   yukleme          TopluYukleme?      @relation(fields: [yuklemeId], references: [id])
+  kisiselSilme     DateTime? // kişisel verileri silindiyse son silme zamanı (src/lib/kisiselVeri.ts); ayrıntısı DenetimKaydi'nda
+  kisiselKapsam    KisiselKapsam?
   satislar         Satis[]
   teklifler        Teklif[]
   tahsilatlar      Tahsilat[]

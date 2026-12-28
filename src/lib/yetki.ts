@@ -17,6 +17,8 @@ export const YETKI_GRUPLARI = [
       "akis.tumu": { ad: "Bütün satıcıların süreçlerini görme ve yönetme", aciklama: "Devretme, zorunlu adım eksikken ilerletme ve kapatma", gerek: ["akis"] },
       "izin.al": { ad: "Müşteriden izin alma (KVKK, ticari ileti, beyan)", aciklama: "İmzalatma, kaydı görme ve yazdırma, geri çekme isteğini işleme" },
       "izin.yonet": { ad: "Bütün izin kayıtları ve İYS takibi", aciklama: "Toplu liste, dışa aktarma, İYS'ye işlendi işareti", gerek: ["izin.al"] },
+      "kvkk.dokum": { ad: "Müşterinin kişisel veri dökümünü alma", aciklama: "Kişi kendi verisini isteyince: kimlik, satış, ödeme, servis, izin ve görüşme kayıtlarının tamamı", finansal: true, gerek: ["cari.gor", "cari.bakiye", "satis.gor", "satis.tumu", "izin.al"] },
+      "kvkk.sil": { ad: "Müşterinin kişisel verilerini silme", aciklama: "Geri alınamaz. Süresi dolmamış mali belgeler korunur", finansal: true, gerek: ["cari.gor", "cari.bakiye", "satis.gor", "satis.tumu", "izin.al", "kvkk.dokum"] },
     },
   },
   {
@@ -84,6 +86,7 @@ export const YETKI_GRUPLARI = [
   {
     ad: "Yönetim",
     yetkiler: {
+      "kayit.gecmis": { ad: "Kayıt ekranında kim, ne zaman değiştirdi bölümünü görme", aciklama: "Müşteri, satış, teklif, araç, ürün, alış ve hesap kartlarında; tutar yazılmaz" },
       "kayit.sil": { ad: "Müşteri ve araç kartı silme", aciklama: "Yalnız hiçbir işlemde kullanılmamış kayıt silinebilir" },
       ayarlar: { ad: "Ayarları değiştirme", aciklama: "Firma, oranlar, tanımlar, belge metinleri" },
       "kullanici.yonet": { ad: "Kullanıcıları ve yetkilerini düzenleme", aciklama: "Yalnızca yönetici verebilir; kişi kendinde olmayan yetkiyi veremez" },
@@ -124,7 +127,7 @@ export function gerekliler(y: Yetki): Yetki[] {
 export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
   SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
-  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet"].includes(y)),
+  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil"].includes(y)),
   DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim"]),
   SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "servis.islem", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };
