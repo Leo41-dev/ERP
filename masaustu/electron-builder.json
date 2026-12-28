@@ -44,6 +44,7 @@
     }
   ],
   "asar": true,
+  "publish": null,
   "win": {
     "target": [
       {
