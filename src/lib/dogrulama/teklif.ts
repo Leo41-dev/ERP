@@ -14,8 +14,9 @@ export type TeklifVeri = {
   not: string | null;
 };
 
-/** Türkiye saatiyle bugünün tarihi (yyyy-MM-dd) */
-export const bugunTr = () => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
+/** Türkiye saatiyle takvim günü (yyyy-MM-dd) */
+export const gunTr = (t: Date) => new Date(t.getTime() + 3 * 3_600_000).toISOString().slice(0, 10);
+export const bugunTr = () => gunTr(new Date());
 
 /** Kalem satırları: kalem_aciklama, kalem_model, kalem_miktar, kalem_fiyat (vergiler dahil birim), kalem_kdv, kalem_otv */
 export function teklifDogrula(f: FormData): { veri: TeklifVeri; hatalar: Hatalar } {

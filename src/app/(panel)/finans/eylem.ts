@@ -8,7 +8,7 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
-import { PORTFOY } from "@/lib/finans";
+import { PORTFOY, yontemleriBagla } from "@/lib/finans";
 import { hesapYolu } from "@/lib/hesapBolum";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -47,9 +47,17 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
     ...(id ? { aktif: f.get("aktif") === "on" } : {}),
   };
   let yeniId = id;
+  let baglanan: string[] = [];
   try {
     if (id) await db.finansHesabi.update({ where: { id }, data });
-    else yeniId = (await db.finansHesabi.create({ data })).id;
+    else {
+      const y = await db.$transaction(async (tx) => {
+        const x = await tx.finansHesabi.create({ data });
+        return { id: x.id, baglanan: await yontemleriBagla(tx, x) };
+      });
+      yeniId = y.id;
+      baglanan = y.baglanan;
+    }
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { hatalar: { ad: "Bu adla bir hesap var." } };
     throw e;
@@ -58,7 +66,7 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
   revalidatePath("/kasa", "layout");
   revalidatePath("/banka", "layout");
   const yol = hesapYolu({ id: yeniId!, tur: tur! });
-  if (!id) return tamamla(f, yol, { mesaj: `${ad} ${tur === "KASA" ? "kasası" : "hesabı"} açıldı.`, baglantilar: [{ ad: "Hesabı aç", href: yol }] });
+  if (!id) return tamamla(f, yol, { mesaj: `${ad} açıldı.${baglanan.length ? ` ${baglanan.join(", ")} ödemeleri buraya işlenecek; Ayarlar → Finans'tan değiştirilebilir.` : ""}`, baglantilar: [{ ad: "Hesabı aç", href: yol }] });
   return f.get("pencere") === "1" ? { bitti: { mesaj: `${ad} kaydedildi.` } } : { tamam: "Kaydedildi." };
 }
 

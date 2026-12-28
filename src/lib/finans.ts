@@ -1,5 +1,5 @@
 import "server-only";
-import { Prisma, type OdemeYontem } from "@prisma/client";
+import { Prisma, type HesapTur, type OdemeYontem } from "@prisma/client";
 import { db } from "./db";
 import { bolumTurleri, type HesapBolumu } from "./hesapBolum";
 import { para } from "./normalize";
@@ -32,6 +32,21 @@ export async function odemeHesapSecenekleri() {
   return { hesaplar, yontemler: yontemler.map((y) => ({ ...y, hesapId: hesaplar.some((x) => x.id === y.hesapId) ? y.hesapId : null })) };
 }
 export type OdemeHesaplari = Awaited<ReturnType<typeof odemeHesapSecenekleri>>;
+
+/** Yeni açılan hesaba kendiliğinden bağlanan ödeme türleri (hesapBolum.ts'teki türlere göre) */
+const HESABIN_YONTEMLERI: Record<HesapTur, OdemeYontem[]> = { KASA: ["NAKIT"], BANKA: ["HAVALE", "SENET", "CEK"], POS: ["KART"], KREDI_KARTI: [] };
+
+/**
+ * Yeni TL hesap açılınca aynı türdeki, henüz hesabı olmayan ödeme yöntemleri ona bağlanır; yoksa yeni kurulan
+ * programda alınan para hiçbir hesaba işlenmez. Hesabı seçilmiş yönteme dokunulmaz. Bağlananların adlarını döner.
+ */
+export async function yontemleriBagla(tx: Prisma.TransactionClient, h: { id: number; tur: HesapTur; paraBirimi: string }) {
+  const where = { hesapId: null, aktif: true, tur: { in: HESABIN_YONTEMLERI[h.tur] } };
+  if (h.paraBirimi !== ODEME_HESABI.paraBirimi) return [];
+  const l = await tx.odemeTanimi.findMany({ where, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { ad: true } });
+  if (l.length) await tx.odemeTanimi.updateMany({ where, data: { hesapId: h.id } });
+  return l.map((x) => x.ad);
+}
 
 /** Seçilen hesap aktif bir TL hesabıysa o, değilse yöntemin varsayılanı; senet/çek portföyde bekler (null) */
 export async function odemeHesabi(tx: Tx, o: { yontem: OdemeYontem; tanimId: number }, secilen: number | null | undefined, portfoyDahil = false) {

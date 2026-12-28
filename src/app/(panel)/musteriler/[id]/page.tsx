@@ -12,6 +12,8 @@ import { db } from "@/lib/db";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
+import { AcilisBakiyesi } from "./AcilisBakiyesi";
 
 export default async function MusteriDetay({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("cari.gor");
@@ -29,6 +31,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
   if (!c) notFound();
   // yetkisi olmayana bakiye hiç hesaplanmaz; satış ve teklifler yetkisinin kapsadığı kadar listelenir
   const ekstre = cariBakiyeGorur(k) ? await cariEkstre(c.id) : null;
+  const acilis = ekstre?.satirlar.find((x) => x.acilisCariId);
   const bakiye = ekstre?.kapanis ?? 0;
   const satislar = yetkiVar(k, "satis.gor") ? c.satislar.filter((s) => !kendiDisi(k, s.saticiId)) : null;
   const teklifler = yetkiVar(k, "teklif") ? c.teklifler.filter((t) => !kendiDisi(k, t.saticiId)) : [];
@@ -129,7 +132,13 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
       {ekstre && <>
       <div className="mb-2 mt-6 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Cari ekstre</h2>
-        <Link href={`/yazdir/ekstre/${c.id}`} target="_blank" className="text-sm text-zinc-600 hover:underline">Ekstreyi yazdır</Link>
+        <div className="flex gap-4">
+          {yetkiVar(k, "finans.islem") && (
+            <AcilisBakiyesi cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
+              kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih) } : null} />
+          )}
+          <Link href={`/yazdir/ekstre/${c.id}`} target="_blank" className="text-sm text-zinc-600 hover:underline">Ekstreyi yazdır</Link>
+        </div>
       </div>
       <Tablo basliklar={["Tarih", "Açıklama", "Borç", "Alacak", "Bakiye"]} bos={!ekstre.satirlar.length}>
         {[...ekstre.satirlar].reverse().map((h) => (

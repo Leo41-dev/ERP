@@ -409,6 +409,7 @@ model CariHareket {
   hesapHareketi   HesapHareketi? @relation(fields: [hesapHareketiId], references: [id])
   stokGirisId     Int? // alış faturası: tedarikçiye borcumuz (alacak); iptalinde ters kayıt (borç)
   stokGiris       StokGiris?     @relation(fields: [stokGirisId], references: [id])
+  acilisCariId    Int?           @unique // açılış bakiyesi (programa geçmeden önceki borç / alacak): cari başına tek kayıt, cariId ile aynı
   alisIadeId      Int? // tedarikçiye iade (borç); iptalinde ters kayıt (alacak)
   alisIade        AlisIade?      @relation(fields: [alisIadeId], references: [id])
 
