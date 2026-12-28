@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { miktar, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { dilimle, type Suzgecler } from "@/lib/liste";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { kritikDurum } from "@/lib/stokHesap";
@@ -13,28 +15,35 @@ export const metadata = { title: "Stok" };
 
 const DURUM = { eksi: ["kirmizi", "Eksi"], yok: ["gri", "Yok"], kritik: ["sari", "Kritik"], normal: null } as const;
 
-export default async function Stok({ searchParams }: { searchParams: Promise<{ q?: string; grup?: string; marka?: string; model?: string; durum?: string; pasif?: string }> }) {
+export default async function Stok({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("stok.gor");
   const p = await searchParams;
   const where: Prisma.UrunWhereInput = {
     ...urunFiltresi(p),
     ...(p.pasif ? {} : { aktif: true }),
-    ...(p.durum === "eksi" ? { miktar: { lt: 0 } } : p.durum === "stokta" ? { miktar: { gt: 0 } } : p.durum === "hizmet" ? { tur: "HIZMET" as const } : {}),
+    ...(p.durum === "eksi" ? { miktar: { lt: 0 } } : p.durum === "stokta" ? { miktar: { gt: 0 } } : p.durum === "hizmet" ? { tur: "HIZMET" as const } : p.durum === "kritik" ? { tur: { notIn: ["ARAC" as const, "HIZMET" as const] }, kritikStok: { not: null }, miktar: { gte: 0, lte: db.urun.fields.kritikStok } } : {}),
   };
   const maliyet = maliyetGorur(k);
-  const [hepsi, gruplar, markalar, modeller, ozet] = await Promise.all([
-    db.urun.findMany({ where, include: { grup: true, marka: true }, orderBy: [{ grup: { ad: "asc" } }, { ad: "asc" }], take: p.durum === "kritik" ? undefined : 300 }),
+  const suzuldu = !!(p.q || p.grup || p.marka || p.model || p.durum || p.pasif);
+  const [adet, degerler] = await Promise.all([
+    db.urun.count({ where }),
+    maliyet && suzuldu ? db.urun.findMany({ where: { AND: [where, { miktar: { gt: 0 }, ortMaliyet: { not: null } }] }, select: { miktar: true, ortMaliyet: true } }) : [],
+  ]);
+  const d = dilimle(adet, p.sayfa);
+  const suzulenDeger = degerler.reduce((t, u) => t + Number(u.miktar) * Number(u.ortMaliyet), 0);
+  const [urunler, gruplar, markalar, modeller, ozet] = await Promise.all([
+    db.urun.findMany({ where, include: { grup: true, marka: true }, orderBy: [{ grup: { ad: "asc" } }, { ad: "asc" }, { id: "asc" }], skip: d.skip, take: d.take }),
     db.urunGrubu.findMany({ orderBy: { ad: "asc" } }),
     db.urunMarkasi.findMany({ orderBy: { ad: "asc" } }),
     aracModelleri(db),
-    db.$queryRaw<{ kart: bigint; deger: number | null; kritik: bigint; eksi: bigint }[]>`
+    db.$queryRaw<{ kart: bigint; deger: number | null; kritik: bigint; eksi: bigint; stokta: bigint }[]>`
       SELECT count(*) AS kart,
              sum(CASE WHEN "miktar" > 0 THEN "miktar" * coalesce("ortMaliyet", 0) END)::float AS deger,
              count(*) FILTER (WHERE "kritikStok" IS NOT NULL AND "miktar" <= "kritikStok" AND "miktar" >= 0) AS kritik,
-             count(*) FILTER (WHERE "miktar" < 0) AS eksi
+             count(*) FILTER (WHERE "miktar" < 0) AS eksi,
+             count(*) FILTER (WHERE "miktar" > 0) AS stokta
       FROM "Urun" WHERE "aktif" AND "tur" NOT IN ('ARAC', 'HIZMET')`,
   ]);
-  const urunler = p.durum === "kritik" ? hepsi.filter((u) => u.tur !== "HIZMET" && ["kritik", "yok"].includes(kritikDurum(Number(u.miktar), u.kritikStok === null ? null : Number(u.kritikStok))) && u.kritikStok !== null).slice(0, 300) : hepsi;
   const o = ozet[0];
   const sorgu = (ek: Record<string, string>) => `?${new URLSearchParams({ ...(p.q ? { q: p.q } : {}), ...ek })}`;
 
@@ -56,41 +65,39 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
       />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kutu ad="Aktif ürün kartı" deger={Number(o.kart).toLocaleString("tr-TR")} />
-        {maliyet ? <Kutu ad="Stok değeri (maliyet)" deger={tl(o.deger ?? 0)} /> : <Kutu ad="Stokta olan ürün" deger={hepsi.filter((u) => Number(u.miktar) > 0).length.toLocaleString("tr-TR")} />}
+        {maliyet ? <Kutu ad="Stok değeri (maliyet)" deger={tl(o.deger ?? 0)} /> : <Kutu ad="Stokta olan ürün" deger={Number(o.stokta).toLocaleString("tr-TR")} />}
         <Kutu ad="Kritik seviyede" deger={Number(o.kritik).toLocaleString("tr-TR")} href={sorgu({ durum: "kritik" })} uyari={Number(o.kritik) > 0} />
         <Kutu ad="Eksi stokta" deger={Number(o.eksi).toLocaleString("tr-TR")} href={sorgu({ durum: "eksi" })} uyari={Number(o.eksi) > 0} />
       </div>
-      <form role="search" className="mb-4 grid gap-2 md:grid-cols-6">
-        <Girdi name="q" defaultValue={p.q} placeholder="Ad, kod, parça no, barkod, marka, raf" className="md:col-span-2" autoFocus />
-        <Secim name="grup" defaultValue={p.grup ?? ""}>
+      <SuzgecFormu yol="/stok" p={p} suz={["q", "grup", "marka", "model", "durum", "pasif"]}>
+        <Girdi name="q" defaultValue={p.q} placeholder="Ad, kod, parça no, barkod, marka, raf" className="!w-auto min-w-64 flex-1" autoFocus />
+        <Secim name="grup" defaultValue={p.grup ?? ""} className="!w-40" aria-label="Grup">
           <option value="">Tüm gruplar</option>
           {gruplar.map((g) => <option key={g.id} value={g.id}>{g.ad}</option>)}
         </Secim>
-        <Secim name="marka" defaultValue={p.marka ?? ""}>
+        <Secim name="marka" defaultValue={p.marka ?? ""} className="!w-40" aria-label="Marka">
           <option value="">Tüm markalar</option>
           {markalar.map((g) => <option key={g.id} value={g.id}>{g.ad}</option>)}
         </Secim>
-        <Secim name="model" defaultValue={p.model ?? ""} aria-label="Uyumlu araç">
+        <Secim name="model" defaultValue={p.model ?? ""} className="!w-48" aria-label="Uyumlu araç">
           <option value="">Tüm araçlar</option>
           {modeller.map((m) => <option key={m.id} value={m.id}>{m.ad}</option>)}
         </Secim>
-        <Secim name="durum" defaultValue={p.durum ?? ""}>
+        <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-48" aria-label="Stok durumu">
           <option value="">Tüm stok durumları</option>
           <option value="stokta">Stokta olanlar</option>
           <option value="kritik">Kritik seviyede</option>
           <option value="eksi">Eksi stokta</option>
           <option value="hizmet">Stok tutulmayan (hizmet)</option>
         </Secim>
-        <button className="hidden" />
-      </form>
-      <div className="mb-2 flex justify-between text-xs text-zinc-500">
-        <span>{urunler.length} ürün{urunler.length === 300 ? " (ilk 300, aramayı daraltın)" : ""}</span>
-        <div className="flex gap-4"><EtiketSecim />{maliyet && <a href={`/stok/csv${sorgu({ ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}</div>
-      </div>
+      </SuzgecFormu>
+      <ListeOzeti d={d} birim="ürün" toplamlar={[suzulenDeger > 0 && `Stok değeri ${tl(suzulenDeger)}`]}>
+        <div className="flex gap-4"><EtiketSecim />{maliyet && yetkiVar(k, "rapor.aktar") && <a href={`/stok/csv${sorgu({ ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}), ...(p.model ? { model: p.model } : {}) })}`} className="hover:underline">{"Excel'e aktar (CSV)"}</a>}</div>
+      </ListeOzeti>
       <Tablo basliklar={[" ", "Kod", "Ürün", "Grup", "Marka", "Raf", "Miktar", "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : [])]} bos={!urunler.length}>
         {urunler.map((u) => {
           const m = Number(u.miktar);
-          const d = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
+          const durum = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
           return (
             <tr key={u.id} className={`hover:bg-zinc-50 ${u.aktif ? "" : "text-zinc-400"}`}>
               <Hucre className="w-6"><input type="checkbox" name="u" value={u.id} form="etiket" aria-label={`${u.ad} seç`} /></Hucre>
@@ -100,7 +107,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
               <Hucre>{u.marka?.ad ?? "-"}</Hucre>
               <Hucre>{u.raf ?? "-"}</Hucre>
               <Hucre className={`text-right tabular-nums ${m < 0 ? "text-red-700" : ""}`}>{u.tur === "HIZMET" ? "-" : `${miktar(m)} ${u.birim}`}</Hucre>
-              <Hucre>{d && <Etiket renk={d[0]}>{d[1]}</Etiket>}</Hucre>
+              <Hucre>{durum && <Etiket renk={durum[0]}>{durum[1]}</Etiket>}</Hucre>
               <Hucre className="text-right tabular-nums">{tl(u.satisFiyati)}</Hucre>
               {maliyet && <Hucre className="text-right tabular-nums">{tl(u.ortMaliyet)}</Hucre>}
               {maliyet && <Hucre className="text-right tabular-nums">{m > 0 && u.ortMaliyet ? tl(m * Number(u.ortMaliyet)) : "-"}</Hucre>}
@@ -108,6 +115,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ q
           );
         })}
       </Tablo>
+      <Sayfalar yol="/stok" p={p} d={d} />
     </>
   );
 }

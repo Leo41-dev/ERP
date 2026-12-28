@@ -19,6 +19,7 @@ const KONULAR: Konu[] = [
       <>Müşterinin söylediği arızayı, teslim alınanları ve çizik, hasar gibi görünen durumu yazın.</>,
       <><b>Garanti kapsamında</b> kutusunu yalnız iş ücretsiz yapılacaksa işaretleyin.</>,
       <><b>Servis kaydını aç</b>, sonra <b>Kabul fişini yazdır</b>; fişi müşteriye imzalatın.</>,
+      <>Yanlış yazılan plaka, şase, müşteri ya da arıza için kaydı açıp <b>Bilgileri düzelt</b>&apos;e basın. Eski ve yeni bilgi kaydın geçmişinde kalır.</>,
     ],
   },
   {
@@ -62,6 +63,8 @@ const KONULAR: Konu[] = [
       <>Üstteki mavi satış düğmesine basın.</>,
       <>Barkodu okutun ya da ürünün adını, aracın şasesini yazıp seçin. Araç satışında müşteri bilgileri zorunludur.</>,
       <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
+      <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
+      <>Dünkü satışı giriyorsanız <b>Satış tarihi</b>&apos;ni seçin. Kutu yoksa bu yetki sizde değildir.</>,
     ],
   },
   {
@@ -84,6 +87,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Satışlar</b>&apos;dan satışı açın, <b>İade al</b>&apos;a basın.</>,
       <>Geri gelen adedi, nedeni ve müşteriye ödenen parayı yazıp <b>İadeyi kaydet</b>&apos;e basın. Ürün stoğa geri girer.</>,
+      <>Müşteri şirket değilse satış kartındaki <b>İadeler</b> bölümünden <b>Gider pusulası</b>&apos;na basın: numara verin, iki nüsha yazdırın, müşteriye imzalatın.</>,
     ],
   },
   {
@@ -99,6 +103,22 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Stok → Mal kabul → Yeni mal kabul</b>; tedarikçiyi seçip <b>Kabulü aç ve saymaya başla</b>&apos;ya basın.</>,
       <>Gelenleri okutup sayın, <b>Kabulü tamamla</b>, sonra <b>Tamamla ve stoğa al</b>. Stok ancak o zaman artar.</>,
+    ],
+  },
+  {
+    ad: "Şifrenizi değiştirme", yetki: [],
+    adimlar: [
+      <>Sağ üstte <b>adınıza</b> basın.</>,
+      <>Şu anki şifrenizi, sonra yeni şifrenizi iki kez yazıp <b>Şifreyi değiştir</b>&apos;e basın. En az 8 karakter olmalı, harf ve rakam içermeli.</>,
+      <>Bu bilgisayarda açık kalırsınız; başka bilgisayarda açık bıraktıysanız orası kapanır.</>,
+      <>Şifrenizi unuttuysanız yöneticiniz <b>Ayarlar → Kullanıcılar</b>&apos;dan yeni şifre verir; ilk girişte kendi şifrenizi belirlersiniz.</>,
+    ],
+  },
+  {
+    ad: "Belgelere firma logosu ekleme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Genel</b>&apos;de firmanın altındaki <b>Logo seç</b>&apos;e basıp dosyayı seçin. Boş kenarlar kendiliğinden kırpılır.</>,
+      <>Logo satış formu, teklif, servis fişi, makbuz, ekstre ve raporlarda çıkar. E-fatura görselinde ve barkod etiketinde çıkmaz.</>,
     ],
   },
   {

@@ -42,7 +42,7 @@ export const CARI_ALANLARI: Alan[] = [
   { a: "telefon2", ad: "İkinci telefon", adlar: ["telefon 2", "tel 2", "iş telefonu", "ev telefonu", "sabit telefon", "gsm 2", "diğer telefon"], metin: true, ornek: "", aciklama: "" },
   { a: "eposta", ad: "E-posta", adlar: ["eposta", "email", "mail", "e mail", "mail adresi", "eposta adresi"], ornek: "ornek@example.com", aciklama: "" },
   { a: "il", ad: "İl", adlar: ["şehir", "il adı", "sehir"], ornek: "KOCAELİ", aciklama: "" },
-  { a: "ilce", ad: "İlçe", adlar: ["ilçe adı", "semt"], ornek: "KARTEPE", aciklama: "" },
+  { a: "ilce", ad: "İlçe", adlar: ["ilçe adı", "semt"], ornek: "MERKEZ", aciklama: "" },
   { a: "adres", ad: "Adres", adlar: ["açık adres", "adres 1", "fatura adresi", "adresi"], ornek: "", aciklama: "" },
   { a: "rol", ad: "Rol", adlar: ["cari tipi", "cari türü", "tip", "müşteri tedarikçi", "cari tip"], ornek: "Müşteri", aciklama: "Müşteri, Tedarikçi ya da ikisi; boşsa Müşteri" },
   { a: "not", ad: "Not", adlar: ["notlar", "açıklama", "özel not"], ornek: "", aciklama: "" },

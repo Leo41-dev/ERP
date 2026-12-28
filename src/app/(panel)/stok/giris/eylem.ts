@@ -9,7 +9,7 @@ import { norm } from "@/lib/fatura/esle";
 import { faturaUrunOku, urunEslemeAnahtari, type FaturaUrun } from "@/lib/fatura/urunOku";
 import { yetkiIste } from "@/lib/oturum";
 import { kabulBekleyenSiparisler } from "@/lib/siparis";
-import { alisFaturasiYaz, tedarikciBul } from "@/lib/alisFaturasi";
+import { alisFaturasiYaz, tedarikciBul, tedarikciKilitle } from "@/lib/alisFaturasi";
 import { KabulHatasi, faturaBekleyenUyarisi, faturalanacakKabuller, faturayiKabullereBagla, kabulFaturaFarki } from "@/lib/malKabul";
 import { stokHareketYaz } from "@/lib/stok";
 import type { UrunBulunan } from "../ara/route";
@@ -112,6 +112,11 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
   try {
     id = await db.$transaction(async (tx) => {
       tedarikciId = await tedarikciBul(tx, { ...v, tedarikciId });
+      if (tedarikciId) await tedarikciKilitle(tx, tedarikciId);
+      if (tedarikciId && v.faturaNo && form.get("tekrarOnay") !== "1") {
+        const once = await tx.stokGiris.findFirst({ where: { tedarikciId, faturaNo: v.faturaNo, iptalZamani: null }, select: { girisNo: true } });
+        if (once) throw new KabulHatasi(`${v.faturaNo} numaralı fatura bu sırada ${once.girisNo} numaralı girişle kaydedildi; yeniden kaydetmeyin.`);
+      }
       const g = await alisFaturasiYaz(tx, { ...v, tedarikciId }, k.adSoyad);
       if (kabuller) await faturayiKabullereBagla(tx, kabulIdler, g);
       else for (const x of g.kalemler) await stokHareketYaz(tx, { urunId: x.urunId, tur: "ALIS", miktar: x.miktar, birimMaliyet: x.birimFiyat, stokGirisId: g.id, kaydeden: k.adSoyad });

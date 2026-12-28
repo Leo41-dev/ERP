@@ -26,6 +26,7 @@ export const YETKI_GRUPLARI = [
       "satis.tumu": { ad: "Bütün satıcıların kayıtlarını görme", aciklama: "Herkesin satış, teklif ve tahsilatları, toplam ciro", finansal: true, gerek: ["satis.gor"] },
       "satis.arac": { ad: "Satış yapma: araç", aciklama: "Satış ekranında satışa araç ekler", gerek: ["satis.gor"] },
       "satis.hizli": { ad: "Satış yapma: parça, aksesuar, hizmet", aciklama: "Aynı satış ekranında araç dışı satır ekler", gerek: ["satis.gor"] },
+      "satis.gecmis": { ad: "Geçmiş tarihli satış girme", aciklama: "Satış, ödemesi ve stok çıkışı yazılan güne işlenir; ileri tarih girilemez", gerek: ["satis.gor"] },
       "satis.iptal": { ad: "Satış iptal etme", gerek: ["satis.gor"] },
       "satis.iade": { ad: "İade alma", gerek: ["satis.gor"] },
       "satis.fatura": { ad: "Fatura kesme", aciklama: "Bu yetki yoksa satış kaydedilir, faturasını yetkili kişi keser", finansal: true, gerek: ["satis.gor", "satis.tumu"] },
@@ -39,6 +40,7 @@ export const YETKI_GRUPLARI = [
       "servis.islem": { ad: "Servis kabul ve iş emri", aciklama: "Kayıt açma, durum, tespit, parça ve işçilik ekleme; tutarlar görünmez" },
       "servis.ucret": { ad: "Servis ücretlerini görme ve yazma", aciklama: "Tahmini tutar, parça ve işçilik fiyatı, toplam", finansal: true, gerek: ["servis.islem"] },
       "servis.teslim": { ad: "Teslim etme ve ödeme alma", finansal: true, gerek: ["servis.islem", "servis.ucret"] },
+      "servis.duzelt": { ad: "Servis kabul bilgisini düzeltme", aciklama: "Cihaz, şase, müşteri, bildirilen arıza; eski ve yeni değer geçmişe yazılır", gerek: ["servis.islem"] },
       "servis.iptal": { ad: "Servis kaydını iptal etme", gerek: ["servis.islem"] },
     },
   },
@@ -78,7 +80,7 @@ export const YETKI_GRUPLARI = [
     ad: "Maliyet, rapor ve analiz",
     yetkiler: {
       maliyet: { ad: "Alış fiyatı, maliyet ve kâr görme", finansal: true },
-      "rapor.aktar": { ad: "Raporları Excel'e aktarma ve yazdırma", aciklama: "Raporlar ekranında herkes yalnız görebildiği bilgiyi görür; bu yetki toplu olarak dışarı almayı açar" },
+      "rapor.aktar": { ad: "Raporları Excel'e aktarma ve yazdırma", aciklama: "Raporlar ekranında herkes yalnız görebildiği bilgiyi görür; bu yetki toplu olarak dışarı almayı açar (stok listesi ve analiz tabloları dahil)" },
       analiz: { ad: "Analiz merkezi", finansal: true, gerek: ["satis.gor", "satis.tumu", "maliyet"] },
     },
   },
@@ -124,10 +126,10 @@ export function gerekliler(y: Yetki): Yetki[] {
  */
 export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
-  SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
+  SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
   MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet"].includes(y)),
   DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim"]),
-  SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "servis.islem", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
+  SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "servis.islem", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };
 
 /** Veritabanındaki kullanıcının geçerli yetkileri */

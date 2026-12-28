@@ -18,9 +18,10 @@ export async function sifreDogrula(sifre: string, kayit: string | null): Promise
   return timingSafeEqual(ozet, beklenen);
 }
 
-/** En az 8 karakter, harf ve rakam. Hata mesajı döner, uygunsa null. */
+/** 8-128 karakter, harf ve rakam. Hata mesajı döner, uygunsa null. */
 export function sifreKurali(sifre: string): string | null {
   if (sifre.length < 8) return "Şifre en az 8 karakter olmalı.";
+  if (sifre.length > 128) return "Şifre en çok 128 karakter olabilir.";
   if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(sifre) || !/\d/.test(sifre)) return "Şifre harf ve rakam içermeli.";
   return null;
 }

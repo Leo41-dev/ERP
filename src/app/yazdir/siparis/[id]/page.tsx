@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { miktar, tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
-import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { siparisOku, tedarikciyeKod } from "@/lib/siparis";
 import { siparisToplami } from "@/lib/siparisHesap";
@@ -18,7 +17,6 @@ export default async function SiparisYazdir({ params, searchParams }: { params: 
   const s = await siparisOku(Number((await params).id));
   if (!s) notFound();
   const secilen = (await searchParams).fiyat !== "0", fiyatli = maliyetGorur(k) && secilen && s.satirlar.some((x) => x.birimFiyat !== null);
-  const [ayar, firma] = await Promise.all([belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true } })]);
   const t = siparisToplami(s.satirlar), c = s.tedarikci;
   const notlu = s.satirlar.some((x) => x.not);
   return (
@@ -32,8 +30,7 @@ export default async function SiparisYazdir({ params, searchParams }: { params: 
         <tbody>
           <tr>
             <td className={kenar} colSpan={2}>
-              <p className="text-[13px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={null} />
             </td>
             <td className={`${kenar} w-[34%]`} colSpan={2}><p><b>Sipariş no:</b> {s.belgeNo}</p><p><b>Tarih:</b> {tarih(s.tarih)}</p>{s.beklenenTarih && <p><b>İstenen teslim:</b> {tarih(s.beklenenTarih)}</p>}</td>
           </tr>

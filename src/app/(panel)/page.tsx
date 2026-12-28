@@ -9,6 +9,7 @@ import { satisOzeti, servisOzetiBul } from "@/lib/ozet";
 import { panoVerisi } from "@/lib/pano";
 import { kritikStoklar } from "@/lib/stok";
 import { DONEM_AD, donemAraligi, trKunye, type Donem } from "@/lib/panoHesap";
+import { KurulumAdimlari } from "./KurulumAdimlari";
 import { ModulKartlari } from "./ModulKartlari";
 import { SatisOzeti, ServisOzeti } from "./Ozet";
 import { Trend } from "./Trend";
@@ -68,6 +69,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
   return (
     <>
       <SayfaBaslik baslik={`Merhaba, ${k.adSoyad}`} aciklama="Yapılacaklar ve işletmenin özeti" />
+      <KurulumAdimlari k={k} />
       {(satisGorur || satis || servis) && (
         <div className={`mb-6 grid grid-cols-1 items-start gap-4 ${(satisGorur || satis) && servis ? "xl:grid-cols-2" : ""}`}>
           {(satisGorur || satis) && <SatisOzeti v={satis} hedefler={satisGorur ? v.hedefler : null} hedefDuzenler={yetkiVar(k, "ayarlar") && !satisRolu} gorusmeAcar={!!satis} />}

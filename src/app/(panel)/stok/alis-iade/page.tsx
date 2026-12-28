@@ -1,17 +1,31 @@
 import Link from "next/link";
-import { Etiket, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
+import type { Prisma } from "@prisma/client";
+import { Etiket, Girdi, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
+import { buyukHarfler } from "@/lib/stokTanim";
 
 export const metadata = { title: "Alış iadeleri" };
 
-export default async function AlisIadeleri() {
+export default async function AlisIadeleri({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   await yetkiIste("alis.iade");
-  const liste = await db.alisIade.findMany({ orderBy: { id: "desc" }, take: 200, include: { stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } } } });
+  const p = await searchParams;
+  const q = (p.q ?? "").trim();
+  const where: Prisma.AlisIadeWhereInput = {
+    tarih: tarihKosulu(p, true),
+    ...(q ? { OR: buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { faturaNo: { contains: b } }, { stokGiris: { faturaNo: { contains: b } } }, { stokGiris: { tedarikci: { unvan: { contains: b } } } }]) } : {}),
+  };
+  const [adet, toplam] = await Promise.all([db.alisIade.count({ where }), db.alisIade.aggregate({ where: { ...where, iptalZamani: null }, _sum: { genelToplam: true } })]);
+  const d = dilimle(adet, p.sayfa);
+  const liste = await db.alisIade.findMany({ where, orderBy: { id: "desc" }, skip: d.skip, take: d.take, include: { stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } } } });
   return (
     <>
       <SayfaBaslik baslik="Alış iadeleri" aciklama="Tedarikçiye yapılan iadeler. Yeni iade, ilgili stok girişinin ekranından yapılır." sag={<Link href="/stok/giris" className="text-sm text-zinc-600 hover:underline">Stok girişleri</Link>} />
+      <SuzgecFormu yol="/stok/alis-iade" p={p} suz={["q"]} tarih="İade tarihi"><Girdi name="q" defaultValue={q} placeholder="İade no, tedarikçi ya da fatura no" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
+      <ListeOzeti d={d} birim="iade" toplamlar={[`Toplam ${tl(toplam._sum.genelToplam ?? 0)} (iptaller hariç)`]} />
       <Tablo basliklar={["No", "Tarih", "Tedarikçi", "Alış faturası", "İade faturası", "Neden", "Tutar (KDV dahil)", "Durum"]} bos={!liste.length}>
         {liste.map((x) => (
           <tr key={x.id} className="hover:bg-zinc-50">
@@ -26,6 +40,7 @@ export default async function AlisIadeleri() {
           </tr>
         ))}
       </Tablo>
+      <Sayfalar yol="/stok/alis-iade" p={p} d={d} />
     </>
   );
 }
