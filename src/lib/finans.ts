@@ -1,8 +1,10 @@
 import "server-only";
-import { Prisma, type HesapTur, type OdemeYontem } from "@prisma/client";
+import { Prisma, type HesapTur, type OdemeYontem, type ParaBirimi } from "@prisma/client";
 import { db } from "./db";
 import { bolumTurleri, type HesapBolumu } from "./hesapBolum";
+import { dilimle, kes, tarihKosulu, type Suzgecler } from "./liste";
 import { para } from "./normalize";
+import { buyukHarfler } from "./stokTanim";
 
 /**
  * Banka ve kasa (iki ayrı bölüm, bkz. hesapBolum.ts). Para hareketi olan her işlem bir hesaba (kasa, banka, POS, kredi kartı) bağlanır:
@@ -101,34 +103,60 @@ async function karsiHesaplar(hareketler: { virmanNo: string | null }[]) {
   return (x: { virmanNo: string | null; hesapId: number }) => (x.virmanNo ? (uclar.find((u) => u.virmanNo === x.virmanNo && u.hesap.id !== x.hesapId)?.hesap ?? null) : null);
 }
 
-/** Bölümün son hareketleri (iptaller hariç) */
-export async function sonHareketler(bolum: HesapBolumu, adet: number) {
+/** Bölümün hareketleri (iptaller hariç), en yeni üstte; toplamlar süzülen bütün hareketlerin, para birimine göre */
+export async function bolumHareketleri(bolum: HesapBolumu, p: Suzgecler) {
+  const q = (p.q ?? "").trim();
+  const where: Prisma.HesapHareketiWhereInput = {
+    iptalZamani: null, hesap: { tur: { in: bolumTurleri(bolum) } }, tarih: tarihKosulu(p),
+    ...(q ? { OR: [{ aciklama: { contains: q, mode: "insensitive" }}, ...buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { cari: { unvan: { contains: b } } }]), { kategori: { ad: { contains: q, mode: "insensitive" } } }] } : {}),
+  };
+  const [adet, gruplar, hesaplar] = await Promise.all([
+    db.hesapHareketi.count({ where }),
+    db.hesapHareketi.groupBy({ by: ["hesapId"], where, _sum: { giris: true, cikis: true } }),
+    db.finansHesabi.findMany({ select: { id: true, paraBirimi: true } }),
+  ]);
+  const toplamlar = new Map<ParaBirimi, { giris: number; cikis: number }>();
+  for (const g of gruplar) {
+    const birim = hesaplar.find((h) => h.id === g.hesapId)!.paraBirimi;
+    const t = toplamlar.get(birim) ?? { giris: 0, cikis: 0 };
+    toplamlar.set(birim, { giris: t.giris + Number(g._sum.giris ?? 0), cikis: t.cikis + Number(g._sum.cikis ?? 0) });
+  }
+  const d = dilimle(adet, p.sayfa);
   const l = await db.hesapHareketi.findMany({
-    where: { iptalZamani: null, hesap: { tur: { in: bolumTurleri(bolum) } } },
+    where,
     orderBy: [{ tarih: "desc" }, { id: "desc" }],
-    take: adet,
+    skip: d.skip,
+    take: d.take,
     include: { hesap: { select: { id: true, ad: true, tur: true, paraBirimi: true } }, kategori: { select: { ad: true } }, cari: { select: { id: true, unvan: true } } },
   });
   const karsi = await karsiHesaplar(l);
-  return l.map((x) => ({ ...x, karsi: karsi(x), giris: Number(x.giris), cikis: Number(x.cikis) }));
+  return { d, toplamlar: [...toplamlar], liste: l.map((x) => ({ ...x, karsi: karsi(x), giris: Number(x.giris), cikis: Number(x.cikis) })) };
 }
 
-/** Tarih aralığında yürüyen bakiyeli döküm; aralıktan önceki hareketler devreden bakiyeye girer */
-export async function hesapDokumu(hesapId: number, bas: Date | null, bit: Date | null) {
+/**
+ * Tarih aralığında yürüyen bakiyeli döküm, en yeni üstte; aralıktan önceki hareketler devreden bakiyeye girer.
+ * Bakiye ve toplamlar aralığın bütün hareketlerinden hesaplanır, ayrıntı yalnız istenen sayfa için okunur.
+ */
+export async function hesapDokumu(hesapId: number, bas: Date, bit: Date, sayfa?: string) {
   const h = await db.finansHesabi.findUnique({ where: { id: hesapId } });
   if (!h) return null;
-  const once = bas ? await db.hesapHareketi.aggregate({ where: { hesapId, iptalZamani: null, tarih: { lt: bas } }, _sum: { giris: true, cikis: true } }) : null;
-  let bakiye = Number(h.acilisBakiye) + Number(once?._sum.giris ?? 0) - Number(once?._sum.cikis ?? 0);
+  const once = await db.hesapHareketi.aggregate({ where: { hesapId, iptalZamani: null, tarih: { lt: bas } }, _sum: { giris: true, cikis: true } });
+  let bakiye = Number(h.acilisBakiye) + Number(once._sum.giris ?? 0) - Number(once._sum.cikis ?? 0);
   const devreden = para(bakiye);
+  const hepsi = await db.hesapHareketi.findMany({ where: { hesapId, tarih: { gte: bas, lt: bit } }, orderBy: [{ tarih: "asc" }, { id: "asc" }], select: { id: true, giris: true, cikis: true, iptalZamani: true } });
+  let giris = 0, cikis = 0;
+  const bakiyeler = new Map<number, number>();
+  for (const x of hepsi) {
+    if (!x.iptalZamani) { giris += Number(x.giris); cikis += Number(x.cikis); bakiye += Number(x.giris) - Number(x.cikis); }
+    bakiyeler.set(x.id, para(bakiye));
+  }
+  const d = dilimle(hepsi.length, sayfa);
   const hareketler = await db.hesapHareketi.findMany({
-    where: { hesapId, tarih: { ...(bas ? { gte: bas } : {}), ...(bit ? { lt: bit } : {}) } },
-    orderBy: [{ tarih: "asc" }, { id: "asc" }],
+    where: { id: { in: kes(hepsi.reverse(), d).map((x) => x.id) } },
+    orderBy: [{ tarih: "desc" }, { id: "desc" }],
     include: { kategori: true, tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true } }, tahsilat: { select: { satisId: true, tanim: { select: { ad: true } } } }, geriOdeme: { select: { tanim: { select: { ad: true } }, iade: { select: { satisId: true, iadeNo: true, belgeNo: true } } } } },
   });
   const karsi = await karsiHesaplar(hareketler);
-  const satirlar = hareketler.map((x) => {
-    if (!x.iptalZamani) bakiye += Number(x.giris) - Number(x.cikis);
-    return { ...x, karsi: karsi(x), giris: Number(x.giris), cikis: Number(x.cikis), bakiye: para(bakiye) };
-  });
-  return { hesap: h, devreden, satirlar, kapanis: para(bakiye) };
+  const satirlar = hareketler.map((x) => ({ ...x, karsi: karsi(x), giris: Number(x.giris), cikis: Number(x.cikis), bakiye: bakiyeler.get(x.id)! }));
+  return { hesap: h, devreden, giris: para(giris), cikis: para(cikis), satirlar, dilim: d, kapanis: para(bakiye) };
 }

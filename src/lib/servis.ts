@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { belgeAyarlari } from "./belgeAyarlari";
 import { db } from "./db";
+import { dilimle } from "./liste";
 import { stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
 import { tatilKumesi } from "./servisHesap";
@@ -66,12 +67,15 @@ export async function servisOzeti() {
   return sayi;
 }
 
-/** Bir aracın ya da seri numarasının servis geçmişi */
-export async function servisGecmisiBul(p: { aracId?: number; seriNo?: string | null; cariId?: number }) {
+/** Bir aracın, seri numarasının ya da müşterinin servis geçmişi; sayfa: adresteki sayfa numarası */
+export async function servisGecmisiBul(p: { aracId?: number; seriNo?: string | null; cariId?: number }, sayfa?: string) {
   const or: Prisma.ServisKaydiWhereInput[] = [];
   if (p.aracId) or.push({ aracId: p.aracId });
   if (p.seriNo) or.push({ seriNo: p.seriNo });
   if (p.cariId) or.push({ cariId: p.cariId });
-  if (!or.length) return [];
-  return db.servisKaydi.findMany({ where: { OR: or }, orderBy: { kabulTarihi: "desc" }, take: 50, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, durum: true, sikayet: true, cihaz: true, marka: true, model: true, seriNo: true, garanti: true, satis: { select: { genelToplam: true } } } });
+  const where = { OR: or };
+  const d = dilimle(or.length ? await db.servisKaydi.count({ where }) : 0, sayfa, 20);
+  if (!d.toplam) return { d, liste: [] };
+  const liste = await db.servisKaydi.findMany({ where, orderBy: [{ kabulTarihi: "desc" }, { id: "desc" }], skip: d.skip, take: d.take, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, durum: true, sikayet: true, cihaz: true, marka: true, model: true, seriNo: true, garanti: true, satis: { select: { genelToplam: true } } } });
+  return { d, liste };
 }

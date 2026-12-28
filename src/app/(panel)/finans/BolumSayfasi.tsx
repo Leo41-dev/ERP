@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { HesapTur } from "@prisma/client";
 import { AcilirPencere } from "@/components/Pencere";
-import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { paraYaz, tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
-import { hesapBakiyeleri, sonHareketler } from "@/lib/finans";
+import { bolumHareketleri, hesapBakiyeleri } from "@/lib/finans";
 import { HESAP_TUR_AD, bolumRaporu, bolumTurleri, hesapYolu, type HesapBolumu } from "@/lib/hesapBolum";
+import type { Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { hesapKaydet } from "./eylem";
@@ -17,10 +19,13 @@ const METIN = {
   banka: { aciklama: "Banka, POS ve kredi kartı hesapları. Havale ve kart tahsilatları kendiliğinden işlenir.", yeni: "Yeni hesap", virman: "Bankadan çek" },
 } as const;
 
-/** Kasa ve Banka ana sayfaları: yalnız kendi hesapları, toplamları ve son hareketleri */
-export async function BolumSayfasi({ bolum }: { bolum: HesapBolumu }) {
+/** Kasa ve Banka ana sayfaları: yalnız kendi hesapları, toplamları ve hareketleri */
+export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgecler }) {
   const islem = yetkiVar(await yetkiIste("finans.gor"), "finans.islem");
-  const [hesaplar, hareketler, firmalar] = await Promise.all([hesapBakiyeleri(bolum), sonHareketler(bolum, 15), db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } })]);
+  const [hesaplar, hareketler, firmalar] = await Promise.all([hesapBakiyeleri(bolum), bolumHareketleri(bolum, p), db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } })]);
+  const { d, toplamlar, liste } = hareketler;
+  const suzgecli = !!(p.q || p.bas || p.bit);
+  const yol = `/${bolum}`;
   const m = METIN[bolum];
   const banka = bolum === "banka";
   const aktif = hesaplar.filter((h) => h.aktif);
@@ -67,14 +72,16 @@ export async function BolumSayfasi({ bolum }: { bolum: HesapBolumu }) {
           </tr>
         ))}
       </Tablo>
-      {hareketler.length > 0 && (
+      {(d.toplam > 0 || suzgecli) && (
         <>
-          <div className="mb-2 mt-6 flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Son hareketler</h2>
-            <Link href={bolumRaporu(bolum)} className="text-sm text-zinc-600 hover:underline">Tüm hareketler</Link>
+          <div id="hareketler" className="mb-2 mt-6 flex scroll-mt-24 items-center justify-between">
+            <h2 className="text-sm font-semibold">Hareketler</h2>
+            <Link href={bolumRaporu(bolum)} className="text-sm text-zinc-600 hover:underline">Rapor</Link>
           </div>
-          <Tablo basliklar={["Tarih", "Hesap", "Açıklama", "Kategori / cari", "Giriş", "Çıkış"]} sagaYasli={["Giriş", "Çıkış"]}>
-            {hareketler.map((x) => (
+          <SuzgecFormu yol={yol} p={p} suz={["q"]} tarih="Tarih" capa="hareketler" className="mb-2"><Girdi name="q" defaultValue={p.q} placeholder="Açıklama, cari, kategori ya da belge no" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
+          <ListeOzeti d={d} birim="hareket" toplamlar={toplamlar.map(([birim, t]) => `Giriş ${paraYaz(t.giris, birim)}, çıkış ${paraYaz(t.cikis, birim)}`)} />
+          <Tablo basliklar={["Tarih", "Hesap", "Açıklama", "Kategori / cari", "Giriş", "Çıkış"]} sagaYasli={["Giriş", "Çıkış"]} bos={!liste.length}>
+            {liste.map((x) => (
               <tr key={x.id}>
                 <Hucre>{tarih(x.tarih)}</Hucre>
                 <Hucre><Link href={hesapYolu(x.hesap)} className="hover:underline">{x.hesap.ad}</Link></Hucre>
@@ -85,6 +92,7 @@ export async function BolumSayfasi({ bolum }: { bolum: HesapBolumu }) {
               </tr>
             ))}
           </Tablo>
+          <Sayfalar yol={yol} p={p} d={d} capa="hareketler" />
         </>
       )}
     </>
