@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { menuOgeleri, modulleri } from "../src/lib/moduller";
+import { MODULLER, menuOgeleri, menuTercihi, modulleri, type MenuTercihi } from "../src/lib/moduller";
 import { gecmisMetni } from "../src/lib/servisHesap";
 import { ROL_YETKILERI, TUM_YETKILER, YETKILER, duzenlemeEngeli, gecerliYetkiler, gerekliler, rolVarsayilani, satisSuzgeci, vermeEngeli, yalnizKendi, yetkiTemizle, yetkiVar, type Yetki, type Yetkili } from "../src/lib/yetki";
 
@@ -55,6 +55,38 @@ describe("yetki düzenleme", () => {
     expect(vermeEngeli(vekil, "SERVIS", ["servis.islem", "servis.ucret"])).toBeNull();
   });
   it("yetkisi olmayan kimseyi düzenleyemez", () => expect(duzenlemeEngeli(kisi("MUHASEBE"), hedef("SERVIS"))).toMatch(/yetkiniz yok/));
+});
+
+describe("kişiye özel üst menü", () => {
+  const bos: MenuTercihi = { sira: [], gizli: [] };
+  const adlar = (k: Yetkili, t = bos) => menuOgeleri(k, t).flatMap((o) => o.modul ?? []);
+  const hepsi = MODULLER.map((m) => m.ad);
+  it("sıra ve gizleme uygulanır, ana ekran hep başta kalır", () => {
+    const y = kisi("YONETICI");
+    const t = menuTercihi(y, bos, ["Stok", ...hepsi.filter((a) => a !== "Stok")], hepsi.filter((a) => a !== "Analiz"));
+    const m = menuOgeleri(y, t);
+    expect(m.slice(0, 2).map((o) => o.ad)).toEqual(["Ana ekran", "Stok"]);
+    expect(m.filter((o) => o.gizli).map((o) => o.modul)).toEqual(["Analiz"]);
+    expect(m).toHaveLength(hepsi.length + 1);
+  });
+  it("tercih yetkiyi genişletmez, bilinmeyen ve yinelenen ad düşer", () => {
+    const s = kisi("SERVIS");
+    const t = menuTercihi(s, bos, ["Kasa", "Yok", "Teknik servis", "Teknik servis"], ["Kasa", "Teknik servis"]);
+    expect(adlar(s, t)).not.toContain("Kasa");
+    expect([...adlar(s, t)].sort()).toEqual([...adlar(s)].sort());
+    expect(adlar(s, { sira: ["Kasa", "Yok", "Ayarlar"], gizli: [] })).toEqual(adlar(s));
+  });
+  it("tercihte olmayan modül varsayılan sırada kendinden öncekinin ardına girer", () => {
+    const sira = hepsi.filter((a) => a !== "Teklif").reverse();
+    const s = adlar(kisi("YONETICI"), { sira, gizli: [] });
+    expect(s[s.indexOf("Teknik servis") + 1]).toBe("Teklif");
+  });
+  it("görülemeyen modülün tercihi korunur, varsayılana dönünce kayıt boşalır", () => {
+    const s = kisi("SERVIS");
+    expect(menuTercihi(s, { sira: [], gizli: ["Kasa"] }, adlar(s), adlar(s))).toEqual({ sira: [], gizli: ["Kasa"] });
+    const y = kisi("YONETICI");
+    expect(menuTercihi(y, { sira: [...hepsi].reverse(), gizli: ["Stok"] }, adlar(y), adlar(y))).toEqual(bos);
+  });
 });
 
 describe("menü ve servis metinleri", () => {

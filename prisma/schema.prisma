@@ -204,6 +204,8 @@ model Kullanici {
   rol          Rol           @default(SATIS)
   ozelYetki    Boolean       @default(false) // true ise rolün varsayılanı yerine yetkiler geçerli (src/lib/yetki.ts)
   yetkiler     String[]      @default([])
+  menuSira     String[]      @default([]) // üst menüde modüllerin kişiye özel sırası (modül adları); boşsa varsayılan (src/lib/moduller.ts)
+  menuGizli    String[]      @default([]) // üst menüde "Diğer" altına alınan modüller
   aktif        Boolean       @default(true)
   sonGiris     DateTime?
   hataliDeneme Int           @default(0)
