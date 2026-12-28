@@ -30,6 +30,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Servis: müşteriye SMS", yetki: ["servis.islem"],
+    adimlar: [
+      <>SMS açıksa servis kabulünde, müşteri onayı beklenirken, teslime hazır olunca ve teslimde müşteriye mesaj kendiliğinden gider. Açmak ve metinleri değiştirmek için <b>Ayarlar → SMS</b>.</>,
+      <>Mesaj bir dakika bekler. Durumu yanlış seçtiyseniz <b>Müşteriye SMS</b> bölümünden <b>Gönderme</b>&apos;ye basın.</>,
+      <>Gitmeyen mesaj İş takibi&apos;nde görünür; numarayı düzeltip <b>SMS gönder</b>&apos;e basın ya da müşteriyi arayın.</>,
+    ],
+  },
+  {
     ad: "Servis: parça ve işçilik ekleme", yetki: ["servis.islem"],
     adimlar: [
       <><b>Parça ve işçilik</b> bölümünde adını yazın ya da barkodu okutun, listeden seçin, <b>Ekle</b>&apos;ye basın.</>,

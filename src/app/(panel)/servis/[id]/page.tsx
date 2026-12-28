@@ -11,8 +11,10 @@ import { odemeHesapSecenekleri } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
+import { smsAyarlari } from "@/lib/sms/ayar";
 import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, durumMesaji, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
+import { SmsKarti } from "./SmsKarti";
 import { DurumFormu, IptalFormu, IslemFormu, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -34,13 +36,15 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           teknisyen: { select: { adSoyad: true } },
           kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } } } },
           gecmis: { orderBy: { zaman: "desc" } },
+          smsler: { orderBy: { id: "desc" } },
           satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
         },
       })
     : null;
   if (!s) notFound();
-  const [ayar, teknisyenler, kdv, hesaplar, firmaAdi, oncekiler] = await Promise.all([
+  const [ayar, sms, teknisyenler, kdv, hesaplar, firmaAdi, oncekiler] = await Promise.all([
     servisAyarlari(),
+    smsAyarlari(),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
     kdvOranlari(db),
     odemeHesapSecenekleri(),
@@ -150,6 +154,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           </Kart>
         )}
       </div>
+
+      <SmsKarti servisId={s.id} durum={s.durum} cari={s.cari} smsler={s.smsler} ayar={sms} ucret={ucret} />
 
       <Kart baslik="Parça ve işçilik" className="mt-4">
         <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>

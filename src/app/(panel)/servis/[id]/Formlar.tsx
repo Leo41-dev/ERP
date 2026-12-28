@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { FormAlt } from "@/components/Pencere";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
@@ -11,7 +12,7 @@ import { fisEngeli } from "@/lib/satis/belge";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { sayi } from "@/lib/normalize";
 import { secenekli } from "@/lib/vergi";
-import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemEkle, servisKalemSil, servisOnayKaydet, servisTeslimEt, type ServisDurumu } from "../eylem";
+import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemEkle, servisKalemSil, servisOnayKaydet, servisSmsGonder, servisSmsVazgec, servisTeslimEt, type ServisDurumu } from "../eylem";
 
 type Eylem = (d: ServisDurumu, f: FormData) => Promise<ServisDurumu>;
 const Sonuc = ({ d }: { d: ServisDurumu }) => (
@@ -166,4 +167,25 @@ export function IptalFormu({ id }: { id: number }) {
       <Sonuc d={d} />
     </form>
   );
+}
+
+/** Müşteri bildirimini elle gönderir; daha önce gittiyse sorar */
+export function SmsGonderButonu({ id, olay, gitti }: { id: number; olay: string; gitti: boolean }) {
+  const [d, gonder, bekliyor] = useActionState(servisSmsGonder.bind(null, id) as Eylem, undefined);
+  return (
+    <form onSubmit={(e) => { if (gitti && !confirm("Bu mesaj müşteriye gitmiş görünüyor. Bir kez daha gönderilsin mi?")) return e.preventDefault(); sifirlamadan(gonder)(e); }} className="flex flex-wrap items-center gap-3">
+      <input type="hidden" name="olay" value={olay} />
+      <Buton tur="ikincil" disabled={bekliyor}>{gitti ? "Yeniden gönder" : "SMS gönder"}</Buton>
+      <Sonuc d={d} />
+    </form>
+  );
+}
+
+/** Sıradaki mesaj: vazgeçilebilir; sonucu görünsün diye sayfa ara sıra tazelenir */
+export function SmsBekliyor({ id, mesajId, vazgec }: { id: number; mesajId: number; vazgec: boolean }) {
+  const router = useRouter();
+  const [bekliyor, baslat] = useTransition();
+  useEffect(() => { const t = setInterval(() => router.refresh(), 20_000); return () => clearInterval(t); }, [router]);
+  if (!vazgec) return null;
+  return <button type="button" disabled={bekliyor} onClick={() => baslat(() => servisSmsVazgec(id, mesajId))} className="text-xs text-red-600 hover:underline disabled:opacity-50">Gönderme</button>;
 }
