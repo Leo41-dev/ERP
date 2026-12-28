@@ -71,6 +71,11 @@ async function main() {
       await db.cariHareket.create({ data: { cariId: tedarikci.id, tarih: e.tarih, borc: e.tutar, aciklama: `${cek.ad} ${e.evrakNo} verildi`, verilenEvrakId: e.id } });
     }
   }
+  // ödemesi kalan satışlara vade: üçte biri vadesiz kalır, kalanların bir bölümünün vadesi geçmiştir
+  await db.$executeRaw`
+    UPDATE "Satis" s SET vade = (s.tarih + make_interval(days => 15 + (s.id % 5) * 15))::date
+    WHERE s.durum IN ('KAYITLI', 'FATURALANDI') AND s.vade IS NULL AND s.id % 3 <> 0
+      AND s."genelToplam" - s."kesintiToplam" - (SELECT coalesce(sum(t.tutar), 0) FROM "Tahsilat" t WHERE t."satisId" = s.id AND t."iptalZamani" IS NULL) >= 0.01`;
   console.log(`Örnek finans verisi: 3 hesap, ${tahsilatlar.length} tahsilat ve ${geriOdemeler.length} iade ödemesi işlendi.`);
 }
 

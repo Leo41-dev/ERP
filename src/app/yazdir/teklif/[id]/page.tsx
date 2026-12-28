@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
@@ -17,9 +18,9 @@ const etiket = `${kenar} w-[18%] bg-zinc-50 font-semibold`;
 export default async function TeklifYazdir({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("teklif");
   const id = Number((await params).id);
-  const t = Number.isInteger(id) ? await db.teklif.findUnique({ where: { id }, include: { firma: true, satici: true, kalemler: { orderBy: { sira: "asc" } } } }) : null;
+  const t = Number.isInteger(id) ? await db.teklif.findUnique({ where: { id }, include: { satici: true, kalemler: { orderBy: { sira: "asc" } } } }) : null;
   if (!t || (kendiDisi(k, t.saticiId))) notFound();
-  const [ayar, firma] = await Promise.all([belgeAyarlari(), t.firma ? Promise.resolve(t.firma) : db.firma.findFirst({ where: { varsayilan: true } })]);
+  const ayar = await belgeAyarlari();
   const ekVergi = teklifEkVergi(t);
   const otvVar = t.kalemler.some((x) => Number(x.otvOrani) > 0);
 
@@ -32,8 +33,7 @@ export default async function TeklifYazdir({ params }: { params: Promise<{ id: s
         <tbody>
           <tr>
             <td className={`${kenar} py-2`} colSpan={3}>
-              <p className="text-[15px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={t.firmaId} />
             </td>
             <td className={kenar}>
               <p><b>Teklif No:</b> {belgeNoGoster(t.belgeNo, t.teklifNo)}</p>

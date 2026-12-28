@@ -63,6 +63,8 @@ const KONULAR: Konu[] = [
       <>Üstteki mavi satış düğmesine basın.</>,
       <>Barkodu okutun ya da ürünün adını, aracın şasesini yazıp seçin. Araç satışında müşteri bilgileri zorunludur.</>,
       <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
+      <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
+      <>Dünkü satışı giriyorsanız <b>Satış tarihi</b>&apos;ni seçin. Kutu yoksa bu yetki sizde değildir.</>,
     ],
   },
   {
@@ -85,6 +87,8 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Satışlar</b>&apos;dan satışı açın, <b>İade al</b>&apos;a basın.</>,
       <>Geri gelen adedi, nedeni ve müşteriye ödenen parayı yazıp <b>İadeyi kaydet</b>&apos;e basın. Ürün stoğa geri girer.</>,
+      <>Müşteri şirket değilse satış kartındaki <b>İadeler</b> bölümünden <b>Gider pusulası</b>&apos;na basın: numara verin, iki nüsha yazdırın, müşteriye imzalatın.</>,
+      <>Yanlış girdiyseniz satışın altındaki iade satırında <b>İptal</b>&apos;e basıp nedenini yazın; stok, müşteri hesabı ve kasa eski haline döner. İade faturası kesildiyse iptal edilemez.</>,
     ],
   },
   {
@@ -100,6 +104,22 @@ const KONULAR: Konu[] = [
       <>Müşterinin kartında <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
       <>Silmek için aynı ekranda nelerin silinip nelerin kalacağını okuyun, müşterinin adını yazıp <b>Kalıcı olarak sil</b>&apos;e basın. Geri alınamaz.</>,
       <>Sonra <b>Müşteriye yanıt yazısı</b>&apos;nı yazdırıp verin. Yanıt en geç 30 gün içinde yazılı ya da elektronik verilmelidir.</>,
+    ],
+  },
+  {
+    ad: "Şifrenizi değiştirme", yetki: [],
+    adimlar: [
+      <>Sağ üstte <b>adınıza</b> basın.</>,
+      <>Şu anki şifrenizi, sonra yeni şifrenizi iki kez yazıp <b>Şifreyi değiştir</b>&apos;e basın. En az 8 karakter olmalı, harf ve rakam içermeli.</>,
+      <>Bu bilgisayarda açık kalırsınız; başka bilgisayarda açık bıraktıysanız orası kapanır.</>,
+      <>Şifrenizi unuttuysanız yöneticiniz <b>Ayarlar → Kullanıcılar</b>&apos;dan yeni şifre verir; ilk girişte kendi şifrenizi belirlersiniz.</>,
+    ],
+  },
+  {
+    ad: "Belgelere firma logosu ekleme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Genel</b>&apos;de firmanın altındaki <b>Logo seç</b>&apos;e basıp dosyayı seçin. Boş kenarlar kendiliğinden kırpılır.</>,
+      <>Logo satış formu, teklif, servis fişi, makbuz, ekstre ve raporlarda çıkar. E-fatura görselinde ve barkod etiketinde çıkmaz.</>,
     ],
   },
   {

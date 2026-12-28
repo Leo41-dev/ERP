@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { miktar, tarih, tarihSaat } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { KABUL_SATIR_AD, kabulSatirDurumu } from "@/lib/kabulHesap";
@@ -16,7 +16,6 @@ export default async function Tutanak({ params }: { params: Promise<{ id: string
   const id = Number((await params).id);
   const x = Number.isInteger(id) ? await db.malKabul.findUnique({ where: { id }, include: { tedarikci: true, stokGiris: { select: { faturaNo: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: true } } } }) : null;
   if (!x || x.durum === "SAYILIYOR") notFound();
-  const [ayar, firma] = await Promise.all([belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true } })]);
   const belgeli = x.satirlar.some((s) => s.beklenen !== null);
   const satirlar = x.satirlar
     .map((s) => ({ s, ...kabulSatirDurumu({ beklenen: s.beklenen === null ? null : Number(s.beklenen), gelen: Number(s.gelen), hasarli: Number(s.hasarli), hizmet: s.urun?.tur === "HIZMET" }, belgeli) }))
@@ -29,8 +28,7 @@ export default async function Tutanak({ params }: { params: Promise<{ id: string
         <tbody>
           <tr>
             <td className={kenar} colSpan={2}>
-              <p className="text-[13px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={null} />
             </td>
             <td className={`${kenar} w-[34%]`} colSpan={2}><p><b>No:</b> {x.belgeNo}</p><p><b>Geliş tarihi:</b> {tarih(x.tarih)}</p></td>
           </tr>

@@ -24,6 +24,7 @@ export default async function KullaniciDuzenle({ params }: { params: Promise<{ i
           k={{ kullaniciAdi: k.kullaniciAdi, adSoyad: k.adSoyad, eposta: k.eposta, rol: k.rol, aktif: k.aktif, yetkiler: gecerliYetkiler(k) }}
           verebilir={verilebilir(ben)}
           yonetici={ben.rol === "YONETICI"}
+          kendisi={ben.id === k.id}
         />
       )}
     </>

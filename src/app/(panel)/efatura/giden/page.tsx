@@ -2,10 +2,12 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { DurumDugmesi, DurumTazele } from "@/components/FaturaKes";
 import { Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { tarihSaat } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { EBELGE_DURUM_AD, EBELGE_DURUM_RENK, SONUCSUZ, SORUNLU } from "@/lib/efatura/durum";
+import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 
@@ -17,17 +19,21 @@ const SUZGEC: Record<string, { ad: string; kosul: Prisma.EBelgeWhereInput }> = {
   DUSEN: { ad: "İptal ve gönderilmeyenler", kosul: { kilit: null } },
 };
 
-export default async function KesilenFaturalar({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string }> }) {
+export default async function KesilenFaturalar({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("satis.fatura");
   const p = await searchParams;
   const q = (p.q ?? "").trim();
+  const where: Prisma.EBelgeWhereInput = {
+    gonderim: tarihKosulu(p),
+    ...(p.durum && Object.hasOwn(SUZGEC, p.durum) ? SUZGEC[p.durum].kosul : {}),
+    ...(q ? { OR: [{ belgeNo: { contains: q.toUpperCase() } }, { aliciUnvan: { contains: q, mode: "insensitive" } }, { aliciUnvan: { contains: q.toLocaleUpperCase("tr-TR") } }, { aliciNo: q }] } : {}),
+  };
+  const d = dilimle(await db.eBelge.count({ where }), p.sayfa);
   const liste = await db.eBelge.findMany({
-    where: {
-      ...(p.durum && Object.hasOwn(SUZGEC, p.durum) ? SUZGEC[p.durum].kosul : {}),
-      ...(q ? { OR: [{ belgeNo: { contains: q.toUpperCase() } }, { aliciUnvan: { contains: q, mode: "insensitive" } }, { aliciUnvan: { contains: q.toLocaleUpperCase("tr-TR") } }, { aliciNo: q }] } : {}),
-    },
+    where,
     orderBy: { id: "desc" },
-    take: 200,
+    skip: d.skip,
+    take: d.take,
     omit: { xml: true },
     include: { satis: { select: { id: true, belgeNo: true, formNo: true } }, alisIade: { select: { id: true, belgeNo: true } } },
   });
@@ -35,11 +41,11 @@ export default async function KesilenFaturalar({ searchParams }: { searchParams:
     <>
       <DurumTazele />
       <SayfaBaslik baslik="Kesilen e-faturalar" aciklama="Programdan gönderilen gerçek e-Fatura ve e-Arşiv faturaları. Durumlar ekran açılınca entegratörden tazelenir." />
-      <form role="search" className="mb-4 grid gap-2 md:grid-cols-4">
-        <Girdi name="q" defaultValue={q} placeholder="Fatura no, alıcı veya VKN/TCKN" className="md:col-span-2" />
-        <Secim name="durum" defaultValue={p.durum ?? ""}><option value="">Hepsi</option>{Object.entries(SUZGEC).map(([kod, x]) => <option key={kod} value={kod}>{x.ad}</option>)}</Secim>
-        <button className="justify-self-start rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-zinc-50">Listele</button>
-      </form>
+      <SuzgecFormu yol="/efatura/giden" p={p} suz={["q", "durum"]} tarih="Gönderim">
+        <Girdi name="q" defaultValue={q} placeholder="Fatura no, alıcı veya VKN/TCKN" className="!w-auto min-w-64 flex-1" />
+        <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-56" aria-label="Durum"><option value="">Hepsi</option>{Object.entries(SUZGEC).map(([kod, x]) => <option key={kod} value={kod}>{x.ad}</option>)}</Secim>
+      </SuzgecFormu>
+      <ListeOzeti d={d} birim="fatura" />
       <Tablo basliklar={["Tarih", "Fatura no", "Tür", "Alıcı", "Tutar", "Kaynak", "Durum", "Kesen", ""]} bos={!liste.length}>
         {liste.map((b) => (
           <tr key={b.id} className={b.kilit ? "hover:bg-zinc-50" : "text-zinc-400"}>
@@ -55,6 +61,7 @@ export default async function KesilenFaturalar({ searchParams }: { searchParams:
           </tr>
         ))}
       </Tablo>
+      <Sayfalar yol="/efatura/giden" p={p} d={d} />
     </>
   );
 }

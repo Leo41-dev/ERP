@@ -50,7 +50,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
           <ul className="divide-y divide-zinc-100 text-sm">
             {acik.slice(0, 6).map((s) => (
               <li key={s.id} className={`flex justify-between gap-2 py-1.5 ${s.id === satisId ? "font-medium" : ""}`}>
-                <span>{belgeNoGoster(s.belgeNo, s.formNo)} <span className="text-xs text-zinc-500">{tarih(s.tarih)}</span></span>
+                <span>{belgeNoGoster(s.belgeNo, s.formNo)} <span className="text-xs text-zinc-500">{tarih(s.tarih)}{s.vade && ` · vade ${tarih(s.vade)}`}</span></span>
                 <span className="tabular-nums">{tl(s.kalan)}</span>
               </li>
             ))}

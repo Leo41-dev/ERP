@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
@@ -19,13 +19,12 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
   const x = Number.isInteger(id)
     ? await db.iade.findUnique({
         where: { id },
-        include: { satis: { include: { cari: true, firma: true } }, kalemler: { include: { satisKalemi: { include: { arac: true } } } }, geriOdemeler: { include: { tanim: { select: { ad: true } } } } },
+        include: { satis: { include: { cari: true } }, kalemler: { include: { satisKalemi: { include: { arac: true } } } }, geriOdemeler: { include: { tanim: { select: { ad: true } } } } },
       })
     : null;
   if (!x || (kendiDisi(k, x.satis.saticiId))) notFound();
   const s = x.satis;
   const c = s.cari;
-  const [ayar, firma] = await Promise.all([belgeAyarlari(), s.firma ? Promise.resolve(s.firma) : db.firma.findFirst({ where: { varsayilan: true } })]);
   const geri = x.geriOdemeler.reduce((t, g) => t + Number(g.tutar), 0);
 
   return (
@@ -36,20 +35,20 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
         <tbody>
           <tr>
             <td className={kenar} colSpan={2}>
-              <p className="text-[13px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={s.firmaId} boy="kucuk" />
             </td>
             <td className={`${kenar} w-[34%]`}>
               <p><b>İade No:</b> {belgeNoGoster(x.belgeNo, x.iadeNo)}</p>
               <p><b>Tarih:</b> {tarihSaat(x.tarih)}</p>
             </td>
           </tr>
-          <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>İADE BELGESİ</th></tr>
+          <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>İADE BELGESİ{x.iptalZamani ? " (İPTAL)" : ""}</th></tr>
           <tr><td className={etiket}>MÜŞTERİ</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
           <tr><td className={etiket}>TCKN / VKN</td><td className={kenar} colSpan={2}>{c.tckn ?? c.vkn ?? "-"}{c.telefon ? ` · ${telefonGoster(c.telefon)}` : ""}</td></tr>
           <tr><td className={etiket}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {belgeNoGoster(s.belgeNo, s.formNo)} · {tarih(s.tarih)}{s.faturaNo ? ` · fatura ${s.faturaNo}` : s.fisTarihi ? ` · KDV'li fiş, ${tarih(s.fisTarihi)}` : ""}</td></tr>
           {x.faturaNo && <tr><td className={etiket}>İADE FATURASI</td><td className={kenar} colSpan={2}>{x.faturaNo}</td></tr>}
           <tr><td className={etiket}>İADE NEDENİ</td><td className={kenar} colSpan={2}>{x.neden}</td></tr>
+          {x.iptalZamani && <tr><td className={etiket}>İPTAL</td><td className={kenar} colSpan={2}>{tarihSaat(x.iptalZamani)} · {x.iptalEden}: {x.iptalNedeni}</td></tr>}
         </tbody>
       </table>
 

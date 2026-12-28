@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { miktar, tarih, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -15,7 +15,6 @@ export default async function AlisIadeBelgesi({ params }: { params: Promise<{ id
   const id = Number((await params).id);
   const x = Number.isInteger(id) ? await db.alisIade.findUnique({ where: { id }, include: { stokGiris: { include: { tedarikci: true } }, kalemler: { orderBy: { id: "asc" }, include: { girisKalemi: { include: { urun: true } } } } } }) : null;
   if (!x) notFound();
-  const [ayar, firma] = await Promise.all([belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true } })]);
   const t = x.stokGiris.tedarikci;
   return (
     <main className="mx-auto max-w-[200mm] bg-white p-6 text-[11px] text-zinc-900 print:p-0">
@@ -25,8 +24,7 @@ export default async function AlisIadeBelgesi({ params }: { params: Promise<{ id
         <tbody>
           <tr>
             <td className={kenar} colSpan={2}>
-              <p className="text-[13px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={null} />
             </td>
             <td className={kenar} colSpan={2}><p><b>No:</b> {x.belgeNo}</p><p><b>Tarih:</b> {tarih(x.tarih)}</p></td>
           </tr>

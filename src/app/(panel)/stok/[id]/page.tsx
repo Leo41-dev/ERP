@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { STOK_HAREKET_AD, miktar, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { kritikDurum, fiyattanKarOrani } from "@/lib/stokHesap";
@@ -19,7 +21,7 @@ import { BarkodDugmesi } from "./BarkodDugmesi";
 
 const DURUM = { eksi: ["kirmizi", "Eksi stok"], yok: ["gri", "Stokta yok"], kritik: ["sari", "Kritik seviyede"], normal: ["yesil", "Stokta"] } as const;
 
-export default async function UrunKarti({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kayit?: string; tum?: string }> }) {
+export default async function UrunKarti({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("stok.gor");
   const id = Number((await params).id);
   const p = await searchParams;
@@ -27,15 +29,16 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   if (!u || u.tur === "ARAC") notFound();
   const maliyet = maliyetGorur(k);
   const yonetebilir = yetkiVar(k, "stok.kart");
-  const sinir = p.tum ? undefined : 50;
-  const [hareketler, adet, satis90] = await Promise.all([
+  const kosul = { urunId: id, tarih: tarihKosulu(p) };
+  const sayfa = dilimle(await db.stokHareketi.count({ where: kosul }), p.sayfa);
+  const [hareketler, satis90] = await Promise.all([
     db.stokHareketi.findMany({
-      where: { urunId: id },
+      where: kosul,
       orderBy: { id: "desc" },
-      take: sinir,
+      skip: sayfa.skip,
+      take: sayfa.take,
       include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true, belgeNo: true } } },
     }),
-    db.stokHareketi.count({ where: { urunId: id } }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
   ]);
   const m = Number(u.miktar);
@@ -113,7 +116,11 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       )}
       </div>
       <div className="min-w-0">
-      <h2 className="mb-2 text-sm font-semibold">Stok hareketleri</h2>
+      <div id="hareketler" className="mb-2 flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold">Stok hareketleri</h2>
+        <SuzgecFormu yol={`/stok/${u.id}`} p={p} suz={[]} tarih="Tarih" capa="hareketler" className="" />
+      </div>
+      <ListeOzeti d={sayfa} birim="hareket" />
       <Tablo basliklar={["Tarih", "İşlem", "Belge / açıklama", "Giriş", "Çıkış", "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
         {hareketler.map((h) => {
           const x = Number(h.miktar);
@@ -131,7 +138,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
           );
         })}
       </Tablo>
-      {sinir && adet > sinir && <Link href={`/stok/${u.id}?tum=1`} className="mt-2 inline-block text-sm text-zinc-600 hover:underline">Tüm {adet} hareketi göster</Link>}
+      <Sayfalar yol={`/stok/${u.id}`} p={p} d={sayfa} capa="hareketler" />
       <KayitGecmisi tablo="Urun" id={u.id} className="mt-6" />
       </div>
       </div>

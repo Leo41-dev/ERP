@@ -34,7 +34,7 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
               <IsTakibiDugmesi />
               {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}<Tus href={YENI_SATIS.href} /></Link>}
               <div className="text-right text-xs leading-tight">
-                <p className="whitespace-nowrap text-zinc-700" title={ROL_AD[k.rol]}>{k.adSoyad}</p>
+                <Link href="/hesabim" className="block whitespace-nowrap text-zinc-700 hover:text-zinc-900 hover:underline" title={`${ROL_AD[k.rol]} · Hesabım, şifre değiştirme`}>{k.adSoyad}</Link>
                 <div className="flex flex-wrap justify-end gap-x-2 whitespace-nowrap text-zinc-500 sm:flex-nowrap">
                   <Link href="/menu" title="Üst menünün sırasını değiştir, kullanmadıklarını kaldır" aria-label="Menüyü düzenle" className="hover:text-zinc-900">Menü<span className="max-sm:hidden">yü düzenle</span></Link>
                   <Link href="/yardim" title="Kısayollar ve kullanım (F1)" className="hover:text-zinc-900">Yardım</Link>

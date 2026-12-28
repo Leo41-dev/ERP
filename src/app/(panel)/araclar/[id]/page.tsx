@@ -9,6 +9,7 @@ import { BaglantiButon, Buton, Etiket, Hucre, Kart, SayfaBaslik, Secim, Tablo } 
 import { ARAC_DURUM_AD, KONDISYON_AD, satisDurumAd, TESCIL_AD, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
 import { db } from "@/lib/db";
+import type { Suzgecler } from "@/lib/liste";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { konumDegistir } from "../eylem";
@@ -16,7 +17,7 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 const MALIYET_AD = Object.fromEntries(MALIYET_TURLERI);
 
-export default async function AracDetay({ params }: { params: Promise<{ id: string }> }) {
+export default async function AracDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("arac.gor");
   const id = Number((await params).id);
   const a = Number.isInteger(id)
@@ -28,7 +29,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
           tedarikci: true,
           maliyetler: true,
           transferler: { orderBy: { tarih: "desc" }, include: { eskiKonum: true, yeniKonum: true } },
-          kalemler: { include: { satis: { include: { cari: true, iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } } },
+          kalemler: { include: { satis: { include: { cari: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } } },
           garanti: true,
           alisKalemi: { include: { fatura: { select: { id: true, iptalZamani: true } } } },
         },
@@ -129,7 +130,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
         })}
       </Tablo>
       </>}
-      <ServisGecmisi aracId={a.id} seriNo={a.sase} />
+      <ServisGecmisi aracId={a.id} seriNo={a.sase} yol={`/araclar/${a.id}`} p={await searchParams} />
       <KayitGecmisi tablo="Arac" id={a.id} className="mt-6" />
       </div>
       </div>

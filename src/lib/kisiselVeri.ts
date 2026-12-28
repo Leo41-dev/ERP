@@ -222,6 +222,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.satis.updateMany({ where: { cariId: id }, data: { not: null } });
       await tx.satis.updateMany({ where: { cariId: id, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
       await tx.iade.updateMany({ where: { satis: { cariId: id } }, data: { neden: SILINDI } });
+      await tx.iade.updateMany({ where: { satis: { cariId: id }, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
       await tx.geriOdeme.updateMany({ where: { iade: { satis: { cariId: id } } }, data: { aciklama: null } });
       await tx.tahsilat.updateMany({ where: { cariId: id }, data: { aciklama: null } });
       await tx.tahsilat.updateMany({ where: { cariId: id, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
@@ -239,6 +240,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       (tablo = 'Teklif' AND "kayitId" = ANY(${is.teklifTam.map(String)}))
       OR (tablo = 'ServisKaydi' AND "kayitId" = ANY(${is.servisler.map(String)}))
       OR (${tam} AND tablo = 'Satis' AND "kayitId" IN (SELECT id::text FROM "Satis" WHERE "cariId" = ${id}))
+      OR (${tam} AND tablo = 'Iade' AND "kayitId" IN (SELECT i.id::text FROM "Iade" i JOIN "Satis" s ON s.id = i."satisId" WHERE s."cariId" = ${id}))
       OR (${tam} AND tablo = 'Tahsilat' AND "kayitId" IN (SELECT id::text FROM "Tahsilat" WHERE "cariId" = ${id})))`;
     // işlemin kendi kaydı en az üç yıl saklanır; silinen bilginin kendisi yazılmaz
     const d = await tx.denetimKaydi.create({

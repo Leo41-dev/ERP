@@ -76,12 +76,12 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
       ],
     },
     {
-      ad: "Satışlar", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["urun", "Araç / ürün"], ["fatura", "Fatura no"], ["durum", "Durum"], ["not", "Not"], ["tutar", "Tutar", "tl"]),
-      satirlar: satislar.map((s) => ({ no: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, urun: s.kalemler.map((k) => [k.aciklama, k.arac && `şase ${k.arac.sase}`, k.arac?.plaka].filter(Boolean).join(", ")).join(" · "), fatura: s.faturaNo, durum: satisDurumAd(s), not: s.not, tutar: n(s.genelToplam) })),
+      ad: "Satışlar", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["urun", "Araç / ürün"], ["fatura", "Fatura no"], ["vade", "Vade", "tarih"], ["durum", "Durum"], ["not", "Not"], ["tutar", "Tutar", "tl"]),
+      satirlar: satislar.map((s) => ({ no: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, urun: s.kalemler.map((k) => [k.aciklama, k.arac && `şase ${k.arac.sase}`, k.arac?.plaka].filter(Boolean).join(", ")).join(" · "), fatura: s.faturaNo, vade: s.vade, durum: satisDurumAd(s), not: s.not, tutar: n(s.genelToplam) })),
     },
     {
-      ad: "İadeler", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["satis", "Satış"], ["neden", "Neden"], ["tutar", "Tutar", "tl"]),
-      satirlar: iadeler.map((i) => ({ no: belgeNoGoster(i.belgeNo, i.iadeNo), tarih: i.tarih, satis: belgeNoGoster(i.satis.belgeNo, i.satis.formNo), neden: i.neden, tutar: n(i.tutar) })),
+      ad: "İadeler", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["satis", "Satış"], ["neden", "Neden"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),
+      satirlar: iadeler.map((i) => ({ no: belgeNoGoster(i.belgeNo, i.iadeNo), tarih: i.tarih, satis: belgeNoGoster(i.satis.belgeNo, i.satis.formNo), neden: i.neden, durum: i.iptalZamani ? "İptal" : "Geçerli", tutar: n(i.tutar) })),
     },
     {
       ad: "Ödemeleriniz", kolonlar: kolon(["no", "Makbuz no"], ["tarih", "Tarih", "tarih"], ["yontem", "Yöntem"], ["vade", "Vade", "tarih"], ["aciklama", "Açıklama"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),

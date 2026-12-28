@@ -1,12 +1,15 @@
 import Link from "next/link";
 import type { Prisma, SatisDurum, SatisTur } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
 import { SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarih, tl } from "@/lib/bicim";
 import { DurumTazele } from "@/components/FaturaKes";
 import { SORUNLU } from "@/lib/efatura/durum";
 import { db } from "@/lib/db";
+import { belgeNoAra, dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
+import { buyukHarfler } from "@/lib/stokTanim";
 import { satisSuzgeci, yetkiVar } from "@/lib/yetki";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { FATURA_BEKLEYEN_SATIS, fisEngeli } from "@/lib/satis/belge";
@@ -15,22 +18,22 @@ import { TOPLU_FIS_FORMU } from "./topluFisFormu";
 import { TopluFis } from "./TopluFis";
 
 
-export default async function Satislar({ searchParams }: { searchParams: Promise<{ q?: string; durum?: string; tur?: string }> }) {
+export default async function Satislar({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("satis.gor", "satis.teslim");
   const p = await searchParams;
   const q = (p.q ?? "").trim();
+  const formNo = belgeNoAra(q);
   const where: Prisma.SatisWhereInput = {
+    tarih: tarihKosulu(p),
     ...(p.durum === "FIS" ? { durum: "FATURALANDI", fisTarihi: { not: null } } : p.durum === "KAYITLI" ? FATURA_BEKLEYEN_SATIS : p.durum === "FATURALANDI" ? { durum: "FATURALANDI", fisTarihi: null } : p.durum ? { durum: p.durum as SatisDurum } : {}),
     ...(p.tur === "ARAC" || p.tur === "HIZLI" || p.tur === "SERVIS" ? { tur: p.tur as SatisTur } : {}),
     ...(q
       ? {
           OR: [
-            ...(/^\d+$/.test(q) ? [{ formNo: Number(q) }] : []),
-            { belgeNo: { contains: q.toLocaleUpperCase("tr-TR") } },
-            { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } },
+            ...(formNo !== null ? [{ formNo }] : []),
+            ...buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { cari: { unvan: { contains: b } } }, { kalemler: { some: { aciklama: { contains: b } } } }]),
             { kalemler: { some: { arac: { sase: { contains: q.toUpperCase() } } } } },
             { faturaNo: { contains: q.toUpperCase() } },
-            { kalemler: { some: { aciklama: { contains: q.toLocaleUpperCase("tr-TR") } } } },
           ],
         }
       : {}),
@@ -38,10 +41,20 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
   };
   const tutar = yetkiVar(k, "satis.gor");
   const sorunlu = yetkiVar(k, "satis.fatura") ? await db.eBelge.count({ where: { kilit: { not: null }, durum: { in: SORUNLU } } }) : 0;
+  // toplam: süzülen satışların tutarı, iptal edilenler ve iadeler düşülmüş
+  const gecerli: Prisma.SatisWhereInput = { AND: [where, { durum: { in: ["KAYITLI", "FATURALANDI"] } }] };
+  const [adet, satilan, iade] = await Promise.all([
+    db.satis.count({ where }),
+    tutar ? db.satis.aggregate({ where: gecerli, _sum: { genelToplam: true } }) : null,
+    tutar ? db.iade.aggregate({ where: { iptalZamani: null, satis: gecerli }, _sum: { tutar: true } }) : null,
+  ]);
+  const toplam = Number(satilan?._sum.genelToplam ?? 0) - Number(iade?._sum.tutar ?? 0);
+  const d = dilimle(adet, p.sayfa);
   const satislar = await db.satis.findMany({
     where,
     orderBy: { formNo: "desc" },
-    take: 100,
+    skip: d.skip,
+    take: d.take,
     include: { cari: true, satici: true, kalemler: { include: { arac: true } } },
   });
   // fatura kesilecekler: fişi zaten verilmiş satışlar topluca listeden çıkarılabilir
@@ -61,22 +74,22 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
       />
       {yetkiVar(k, "satis.fatura") && <DurumTazele />}
       {sorunlu > 0 && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{sorunlu} e-faturanın sonucuyla ilgilenmeniz gerekiyor. <Link href="/efatura/giden?durum=SORUNLU" className="underline">Göster</Link></p>}
-      <form role="search" className="mb-4 grid gap-2 md:grid-cols-4">
-        <Girdi name="q" defaultValue={q} placeholder="Form no, müşteri, şase, ürün, veya fatura no" className="md:col-span-2" />
-        {tutar && <Secim name="tur" defaultValue={p.tur ?? ""}>
+      <SuzgecFormu yol="/satislar" p={p} suz={["q", "tur", "durum"]} tarih="Satış tarihi">
+        <Girdi name="q" defaultValue={q} placeholder="Form no, müşteri, şase, ürün, veya fatura no" className="!w-auto min-w-64 flex-1" />
+        {tutar && <Secim name="tur" defaultValue={p.tur ?? ""} className="!w-40" aria-label="Tür">
           <option value="">Tüm satışlar</option>
           <option value="ARAC">Araçlı satışlar</option>
           <option value="HIZLI">Parça ve hizmet</option>
           <option value="SERVIS">Servis</option>
         </Secim>}
-        <Secim name="durum" defaultValue={p.durum ?? ""}>
+        <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-44" aria-label="Durum">
           <option value="">Tüm durumlar</option>
           {Object.entries(SATIS_DURUM_AD).map(([kod, ad]) => <option key={kod} value={kod}>{kod === "KAYITLI" ? "Kayıtlı, faturası kesilmedi" : ad}</option>)}
           <option value="FIS">KDV&apos;li fiş verildi</option>
         </Secim>
-        <button className="hidden" />
-      </form>
+      </SuzgecFormu>
       {toplu && <TopluFis uygun={uygun.size} />}
+      <ListeOzeti d={d} birim={tutar ? "satış" : "araç satışı"} toplamlar={[tutar && toplam > 0 && `Toplam ${tl(toplam)} (iptal ve iadeler hariç)`]} />
       <Tablo basliklar={[...(toplu ? [""] : []), "Form no", "Tarih", "Tür", "Müşteri", "Araç / kalemler", ...(tutar ? ["Tutar"] : []), "Durum", "Satıcı"]} bos={!satislar.length}>
         {satislar.map((s) => (
           <tr key={s.id} className="hover:bg-zinc-50">
@@ -92,6 +105,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
           </tr>
         ))}
       </Tablo>
+      <Sayfalar yol="/satislar" p={p} d={d} />
     </>
   );
 }

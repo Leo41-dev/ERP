@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import type { Rol } from "@prisma/client";
@@ -12,7 +13,7 @@ import { YetkiSecimi } from "./YetkiSecimi";
 type Kullanici = { kullaniciAdi: string; adSoyad: string; eposta: string | null; rol: Rol; aktif: boolean; yetkiler: Yetki[] };
 
 /** verebilir: düzenleyenin verebileceği yetkiler; yonetici değilse yönetici rolü seçilemez */
-export function KullaniciFormu({ eylem, k, verebilir, yonetici }: { eylem: (d: AyarDurum, f: FormData) => Promise<AyarDurum>; k?: Kullanici; verebilir: Yetki[]; yonetici: boolean }) {
+export function KullaniciFormu({ eylem, k, verebilir, yonetici, kendisi }: { eylem: (d: AyarDurum, f: FormData) => Promise<AyarDurum>; k?: Kullanici; verebilir: Yetki[]; yonetici: boolean; kendisi?: boolean }) {
   const [d, gonder, bekliyor] = useFormEylemi(eylem);
   const varsayilan = (r: Rol) => (r === "YONETICI" ? [] : yetkiTemizle(ROL_YETKILERI[r].filter((y) => verebilir.includes(y))));
   const [rol, setRol] = useState<Rol>(k?.rol ?? "SATIS");
@@ -30,9 +31,18 @@ export function KullaniciFormu({ eylem, k, verebilir, yonetici }: { eylem: (d: A
             {Object.entries(ROL_AD).filter(([v]) => yonetici || v !== "YONETICI").map(([v, ad]) => <option key={v} value={v}>{ad}</option>)}
           </Secim>
         </Alan>
-        <Alan etiket={k ? "Yeni şifre (değişmeyecekse boş bırakın)" : "Şifre"}>
-          <Girdi name="sifre" type="password" autoComplete="new-password" required={!k} placeholder="En az 8 karakter, harf ve rakam" />
-        </Alan>
+        {kendisi ? (
+          <p className="self-end pb-2 text-sm"><Link href="/hesabim" className="font-medium underline">Şifremi değiştir</Link></p>
+        ) : (
+          <div>
+            <Alan etiket={k ? "Yeni şifre (değişmeyecekse boş bırakın)" : "Şifre"}>
+              <Girdi name="sifre" type="password" autoComplete="new-password" required={!k} placeholder="En az 8 karakter, harf ve rakam" />
+            </Alan>
+            <label className="mt-1.5 flex items-center gap-2 text-xs text-zinc-600">
+              <input type="checkbox" name="sifreDegismeli" defaultChecked /> Bu şifreyle ilk girişte kendi şifresini belirlesin
+            </label>
+          </div>
+        )}
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" name="aktif" defaultChecked={k?.aktif ?? true} /> Aktif (pasif kullanıcı giriş yapamaz)
         </label>
