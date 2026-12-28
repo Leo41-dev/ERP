@@ -147,6 +147,7 @@ export function TeslimFormu({ sorumluluk, id, tutar, vkn, fisSiniri, hesaplar, m
           <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} guncelle={(a, alan, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, [alan]: v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
           <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme(hesaplar, "KART")])}>Ödeme satırı ekle</Buton>
           {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}
+          {tutar - toplam >= 0.01 && <Alan etiket={`Borca kalan ${tl(tutar - toplam)} için vade`} hata={h.vade} className="max-w-60"><Girdi name="vade" type="date" /></Alan>}
           <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} />
         </>
       ) : (

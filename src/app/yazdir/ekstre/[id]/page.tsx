@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { cariEkstre } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -19,7 +19,7 @@ export default async function Ekstre({ params, searchParams }: { params: Promise
   if (!c) notFound();
   const basla = gun(p.basla) ? new Date(`${p.basla}T00:00:00+03:00`) : undefined;
   const bitis = gun(p.bitis) ? new Date(`${p.bitis}T23:59:59+03:00`) : undefined;
-  const [e, ayar, firma] = await Promise.all([cariEkstre(id, basla, bitis), belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true } })]);
+  const e = await cariEkstre(id, basla, bitis);
   const tb = e.satirlar.reduce((t, s) => t + s.borc, 0);
   const ta = e.satirlar.reduce((t, s) => t + s.alacak, 0);
   const bakiyeYaz = (b: number) => `${tl(Math.abs(b))} ${b > 0.004 ? "B" : b < -0.004 ? "A" : ""}`;
@@ -40,8 +40,7 @@ export default async function Ekstre({ params, searchParams }: { params: Promise
         <tbody>
           <tr>
             <td className={kenar} colSpan={3}>
-              <p className="text-[14px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={null} />
             </td>
             <td className={`${kenar} w-[30%]`}>
               <p><b>Tarih:</b> {tarih(new Date())}</p>
@@ -73,7 +72,7 @@ export default async function Ekstre({ params, searchParams }: { params: Promise
           {e.satirlar.map((s) => (
             <tr key={s.id}>
               <td className={kenar}>{tarih(s.tarih)}</td>
-              <td className={kenar}>{s.aciklama}</td>
+              <td className={kenar}>{s.aciklama}{s.vade && ` · vade ${tarih(s.vade)}`}</td>
               <td className={`${kenar} text-right`}>{s.borc ? tl(s.borc) : ""}</td>
               <td className={`${kenar} text-right`}>{s.alacak ? tl(s.alacak) : ""}</td>
               <td className={`${kenar} text-right`}>{bakiyeYaz(s.bakiye)}</td>

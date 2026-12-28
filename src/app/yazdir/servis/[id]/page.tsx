@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -25,11 +26,10 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   const id = Number((await params).id);
   const teslim = (await searchParams).tip === "teslim";
   const s = Number.isInteger(id)
-    ? await db.servisKaydi.findUnique({ where: { id }, include: { firma: true, cari: true, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
+    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
     : null;
   if (!s || (teslim && (s.durum !== "TESLIM" || !ucret))) notFound();
-  const [ayar, varsayilan] = await Promise.all([servisAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
-  const firma = s.firma ?? varsayilan;
+  const ayar = await servisAyarlari();
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
   const sonGun = isGunuEkle(s.kabulTarihi, ayar.azamiGun, ayar.tatiller);
   const imza = gecerliImza(s.imzalar, teslim, s.teslimTarihi);
@@ -45,8 +45,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
         <tbody>
           <tr>
             <td className={`${kenar} py-2`} colSpan={3}>
-              <p className="text-[15px] font-bold">{ayar.belgeBaslik}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, firma.telefon && `Tel: ${firma.telefon}`, firma.eposta, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={s.firmaId} />
             </td>
             <td className={kenar}>
               <p><b>Servis No:</b> {belgeNoGoster(s.belgeNo, s.servisNo)}</p>

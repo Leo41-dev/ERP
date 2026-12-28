@@ -101,7 +101,9 @@ async function tahsilat(k: Kisi, simdi: Date): Gruplar {
   ]);
   return [
     isGrubu({ kod: "senet", modul: "Tahsilat ve cari", ad: "Senet / çek vadesi geldi", isler: senet.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/tahsilat", gec: !!t.vade && t.vade < bugun, not: `${t.yontem === "SENET" ? "senet" : "çek"} · vade ${tarih(t.vade)}` })) }),
-    isGrubu({ kod: "kalan", modul: "Tahsilat ve cari", ad: "Kalan ödeme alınacak", isler: acik.map((s) => ({ id: s.id, ad: s.unvan, href: `/tahsilat/yeni?satis=${s.id}`, not: yaz(belgeNoGoster(s.belgeNo, s.formNo), sure(s.tarih, simdi)) })) }),
+    isGrubu({ kod: "kalan", modul: "Tahsilat ve cari", ad: "Kalan ödeme alınacak",
+      // vadesi gelmemiş satış henüz iş değildir
+      isler: acik.filter((s) => !s.vade || s.vade <= bugun).map((s) => ({ id: s.id, ad: s.unvan, href: `/tahsilat/yeni?satis=${s.id}`, gec: !!s.vade && s.vade < bugun, not: yaz(belgeNoGoster(s.belgeNo, s.formNo), s.vade ? `vade ${tarih(s.vade)}` : sure(s.tarih, simdi)) })) }),
   ];
 }
 
