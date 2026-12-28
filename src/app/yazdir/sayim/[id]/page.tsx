@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { miktar, tarihSaat } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -17,7 +17,6 @@ export default async function SayimTutanagi({ params }: { params: Promise<{ id: 
   const id = Number((await params).id);
   const s = Number.isInteger(id) ? await db.sayim.findUnique({ where: { id }, include: { satirlar: { include: { urun: true } } } }) : null;
   if (!s?.satirlar.length) notFound();
-  const [ayar, firma] = await Promise.all([belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true } })]);
   const satirlar = s.satirlar
     .map((x) => { const sistem = Number(x.sistem ?? x.urun.miktar); return { id: x.id, urun: x.urun, sistem, sayilan: Number(x.sayilan), fark: sayimFarki(Number(x.sayilan), sistem) }; })
     // rafa göre dolaşılarak kontrol edilir
@@ -32,8 +31,7 @@ export default async function SayimTutanagi({ params }: { params: Promise<{ id: 
         <tbody>
           <tr>
             <td className={kenar} colSpan={2}>
-              <p className="text-[13px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={null} />
             </td>
             <td className={`${kenar} w-[34%]`} colSpan={2}><p><b>Sayım no:</b> {s.sayimNo}</p><p><b>{bitis ? "Bitiş" : "Basım"}:</b> {tarihSaat(bitis ?? new Date())}</p></td>
           </tr>
