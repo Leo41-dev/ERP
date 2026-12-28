@@ -137,6 +137,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
             <AcilisBakiyesi cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
               kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih) } : null} />
           )}
+          <Link href={`/yazdir/mutabakat?id=${c.id}`} target="_blank" className="text-sm text-zinc-600 hover:underline">Mutabakat mektubu</Link>
           <Link href={`/yazdir/ekstre/${c.id}`} target="_blank" className="text-sm text-zinc-600 hover:underline">Ekstreyi yazdır</Link>
         </div>
       </div>

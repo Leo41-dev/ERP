@@ -2,6 +2,9 @@ import { para } from "./normalize";
 
 type Sayisal = { toString(): string } | number;
 
+/** Araç satırının KDV hariç net tutarı (ÖTV içinde kalır) */
+export const aracTabani = (net: number, kdvOrani: Sayisal) => para(net / (1 + Number(kdvOrani)));
+
 /**
  * Araç kârının tek hesabı: KDV hariç net satış − aracın maliyetleri (alış KDV hariç girilir). Pano, satış ve araç kartı, raporlar ve analiz buradan okur.
  * "KDV farkı" kalemi KDV'nin kendisidir: satışın KDV'si zaten düşüldüğünden ayrıca maliyet sayılmaz, yoksa iki kez düşerdi.
@@ -13,7 +16,7 @@ export function aracKari(o: { net: number; kdvOrani: Sayisal; maliyetler: { tur:
   const kdv = Number(o.kdvOrani);
   const maliyet = para(o.maliyetler.reduce((t, m) => t + (m.tur === "KDV_FARKI" && kdv > 0 ? 0 : Number(m.tutar)), 0));
   if (maliyet <= 0) return null;
-  const taban = para(o.net / (1 + kdv));
+  const taban = aracTabani(o.net, kdv);
   const dusulen = o.geldi ? 0 : maliyet;
   return { taban, maliyet: dusulen, kar: para(taban - dusulen) };
 }
