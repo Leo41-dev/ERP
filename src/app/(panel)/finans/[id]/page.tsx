@@ -70,7 +70,7 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
                 {x.iptalZamani && <span className="ml-1 text-xs no-underline">iptal: {x.iptalNedeni}</span>}
               </Hucre>
               <Hucre>{[x.kategori?.ad, x.cari && <Link key="c" href={`/musteriler/${x.cari.id}`} className="hover:underline">{x.cari.unvan}</Link>].filter(Boolean).reduce<React.ReactNode[]>((a, y, i) => (i ? [...a, " · ", y] : [y]), [])}</Hucre>
-              <Hucre className="text-xs text-zinc-500">{KAYNAK_AD[x.kaynak]}</Hucre>
+              <Hucre className="text-xs text-zinc-500">{[KAYNAK_AD[x.kaynak], (x.tanim ?? x.tahsilat?.tanim ?? x.geriOdeme?.tanim)?.ad].filter(Boolean).join(" · ")}</Hucre>
               <Hucre className="text-right tabular-nums">{x.giris ? tl(x.giris) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x.cikis ? tl(x.cikis) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x.iptalZamani ? "" : tl(x.bakiye)}</Hucre>

@@ -15,7 +15,7 @@ async function main() {
   const pos = await db.finansHesabi.create({ data: { ad: "ZİRAAT POS", tur: "POS", banka: "Ziraat Bankası", acilisTarihi } });
   const varsayilan: Partial<Record<OdemeYontem, number>> = { NAKIT: kasa.id, KART: pos.id, HAVALE: banka.id, CEK: banka.id, SENET: kasa.id };
   for (const [y, id] of Object.entries(varsayilan)) {
-    await db.ayar.upsert({ where: { anahtar: `finans.hesap.${y}` }, create: { anahtar: `finans.hesap.${y}`, deger: String(id), guncelleme: new Date() }, update: { deger: String(id), guncelleme: new Date() } });
+    await db.odemeTanimi.updateMany({ where: { tur: y as OdemeYontem }, data: { hesapId: id } });
   }
   // mevcut tahsilatlar: senet/çek yalnızca tahsil edildiyse
   const tahsilatlar = await db.tahsilat.findMany({ where: { hesapId: null }, include: { cari: { select: { unvan: true } }, satis: { select: { formNo: true, durum: true } } } });

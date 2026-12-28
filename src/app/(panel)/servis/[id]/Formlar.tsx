@@ -130,7 +130,7 @@ export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number })
 export function TeslimFormu({ id, tutar, vkn, fisSiniri, hesaplar, musteri }: { id: number; vkn: string | null; fisSiniri: number | null; tutar: number; hesaplar: OdemeHesaplari; musteri: string }) {
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
-  const [odemeler, setOdemeler] = useState<Odeme[]>(tutar > 0 ? [yeniOdeme("NAKIT", virgul(tutar))] : []);
+  const [odemeler, setOdemeler] = useState<Odeme[]>(tutar > 0 ? [yeniOdeme(hesaplar, "NAKIT", virgul(tutar))] : []);
   const toplam = odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
@@ -141,7 +141,7 @@ export function TeslimFormu({ id, tutar, vkn, fisSiniri, hesaplar, musteri }: { 
         <>
           <p className="text-sm">Müşteriden alınacak: <b>{tl(tutar)}</b>{Math.abs(toplam - tutar) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
           <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} guncelle={(a, alan, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, [alan]: v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
-          <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme("KART")])}>Ödeme satırı ekle</Buton>
+          <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme(hesaplar, "KART")])}>Ödeme satırı ekle</Buton>
           {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}
           <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} />
         </>

@@ -15,7 +15,7 @@ const kenar = "border border-zinc-800 px-2 py-1";
 export default async function Tediye({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   await yetkiIste("finans.gor");
   const id = Number((await searchParams).id);
-  const x = Number.isInteger(id) ? await db.hesapHareketi.findUnique({ where: { id }, include: { cari: true, hesap: true, kategori: true } }) : null;
+  const x = Number.isInteger(id) ? await db.hesapHareketi.findUnique({ where: { id }, include: { tanim: { select: { ad: true } }, cari: true, hesap: true, kategori: true } }) : null;
   if (!x || !x.cari || Number(x.cikis) <= 0) notFound();
   const c = x.cari;
   const [ayar, firma, bakiye] = await Promise.all([belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true } }), cariBakiye(c.id)]);
@@ -40,7 +40,7 @@ export default async function Tediye({ searchParams }: { searchParams: Promise<{
           <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>TEDİYE MAKBUZU{x.iptalZamani ? " (İPTAL)" : ""}</th></tr>
           <tr><td className={`${kenar} w-[28%] bg-zinc-50 font-semibold`}>ÖDENEN</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar} colSpan={2}>{c.tckn ?? c.vkn ?? "-"}{c.telefon ? ` · ${telefonGoster(c.telefon)}` : ""}</td></tr>
-          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>ÖDEME HESABI</td><td className={kenar} colSpan={2}>{x.hesap.ad}{x.belgeNo ? ` · belge ${x.belgeNo}` : ""}</td></tr>
+          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>ÖDEME</td><td className={kenar} colSpan={2}>{[x.tanim?.ad, x.hesap.ad].filter(Boolean).join(" · ")}{x.belgeNo ? ` · belge ${x.belgeNo}` : ""}</td></tr>
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>AÇIKLAMA</td><td className={kenar} colSpan={2}>{[x.kategori?.ad, x.aciklama].filter(Boolean).join(" · ") || "-"}</td></tr>
           <tr className="font-bold"><td className={kenar}>TUTAR</td><td className={`${kenar} text-right text-[13px]`} colSpan={2}>{tl(tutar)}</td></tr>
           <tr><td className={`${kenar} italic`} colSpan={3}>{tutarYazi(tutar)}</td></tr>

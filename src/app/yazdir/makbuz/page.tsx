@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { YazdirButon } from "@/components/YazdirButon";
-import { ODEME_AD, tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
+import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
@@ -16,7 +16,7 @@ const kenar = "border border-zinc-800 px-2 py-1";
 export default async function Makbuz({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const k = await yetkiIste("tahsilat.al", "satis.gor", "servis.teslim");
   const idler = String((await searchParams).id ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 20);
-  const liste = await db.tahsilat.findMany({ where: { id: { in: idler }, ...(yetkiVar(k, "satis.tumu") ? {} : { OR: [{ kaydeden: k.adSoyad }, { satis: { saticiId: k.id } }] }) }, orderBy: { id: "asc" }, include: { cari: true, satis: { include: { firma: true } } } });
+  const liste = await db.tahsilat.findMany({ where: { id: { in: idler }, ...(yetkiVar(k, "satis.tumu") ? {} : { OR: [{ kaydeden: k.adSoyad }, { satis: { saticiId: k.id } }] }) }, orderBy: { id: "asc" }, include: { cari: true, tanim: { select: { ad: true } }, satis: { include: { firma: true } } } });
   if (!liste.length || new Set(liste.map((t) => t.cariId)).size > 1) notFound();
   const c = liste[0].cari;
   const satis = liste.find((t) => t.satis)?.satis ?? null;
@@ -62,7 +62,7 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
         <tbody>
           {liste.map((t) => (
             <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
-              <td className={kenar}>{ODEME_AD[t.yontem]}{t.taksit ? ` · ${t.taksit} taksit` : ""}{t.vade ? ` · vade ${tarih(t.vade)}` : ""}</td>
+              <td className={kenar}>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}{t.vade ? ` · vade ${tarih(t.vade)}` : ""}</td>
               <td className={kenar}>{t.aciklama ?? ""}</td>
               <td className={`${kenar} text-right`}>{tl(t.tutar)}</td>
             </tr>

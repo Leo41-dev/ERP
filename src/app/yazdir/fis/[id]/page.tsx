@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ODEME_AD, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
+import { tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -15,7 +15,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
   const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
-    ? await db.satis.findUnique({ where: { id }, include: { firma: true, cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { orderBy: { tarih: "asc" } } } })
+    ? await db.satis.findUnique({ where: { id }, include: { firma: true, cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } } } })
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
   const [ayar, varsayilan] = await Promise.all([belgeAyarlari(), s.firma ? null : db.firma.findFirst({ where: { varsayilan: true } })]);
@@ -92,7 +92,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
         <div className={cizgi} />
         {s.tahsilatlar.map((t) => (
           <div key={t.id} className="flex justify-between">
-            <span>{ODEME_AD[t.yontem]}{t.taksit ? ` · ${t.taksit} taksit` : ""}{t.aciklama ? ` · ${t.aciklama}` : ""}</span>
+            <span>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}{t.aciklama ? ` · ${t.aciklama}` : ""}</span>
             <span>{tl(t.tutar)}</span>
           </div>
         ))}
