@@ -62,6 +62,20 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
   });
 }
 
+/**
+ * Aynı işlemde yeni açılmış (hareketsiz) kartların açılış stoğu, toplu. Tek tek stokHareketYaz ile aynı sonucu verir;
+ * kart yeni olduğu için eski miktar ve ortalama yoktur.
+ */
+export async function acilisStoklariYaz(tx: Tx, kartlar: { urunId: number; miktar: number; maliyet: number | null }[], ortak: { yuklemeId: number; aciklama: string; kaydeden: string }) {
+  for (let i = 0; i < kartlar.length; i += 1000) {
+    const l = kartlar.slice(i, i + 1000);
+    await tx.stokHareketi.createMany({ data: l.map((x) => ({ urunId: x.urunId, tur: "ACILIS" as const, miktar: dec(x.miktar), birimMaliyet: x.maliyet === null ? null : dec(x.maliyet), bakiye: dec(x.miktar), ...ortak })) });
+    await tx.$executeRaw`
+      UPDATE "Urun" u SET "miktar" = h."miktar", "ortMaliyet" = h."birimMaliyet"
+      FROM "StokHareketi" h WHERE h."urunId" = u."id" AND h."yuklemeId" = ${ortak.yuklemeId} AND u."id" = ANY(${l.map((x) => x.urunId)})`;
+  }
+}
+
 /** İptal edilen satışın stok çıkışlarını geri alır (yalnızca iade edilmemiş kısmı). */
 export async function satisStoguGeriAl(tx: Tx, satisId: number, kaydeden: string) {
   const hareketler = await tx.stokHareketi.findMany({ where: { satisId, tur: { in: ["SATIS", "IADE", "IPTAL"] } } });

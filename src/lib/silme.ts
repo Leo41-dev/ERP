@@ -134,7 +134,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   OdemeTanimi: "ödeme yönteminin varsayılan hesabı",
 };
 
-type Delege = { count(a: object): Promise<number>; deleteMany(a: object): Promise<unknown>; findUnique(a: object): Promise<object | null>; delete(a: object): Promise<unknown> };
+type Delege = { count(a: object): Promise<number>; findMany(a: object): Promise<object[]>; deleteMany(a: object): Promise<unknown>; findUnique(a: object): Promise<object | null>; delete(a: object): Promise<unknown> };
 const delege = (tx: Prisma.TransactionClient | typeof db, model: Prisma.ModelName) => (tx as unknown as Record<string, Delege>)[model[0].toLowerCase() + model.slice(1)];
 
 /** Bu modele yabancı anahtarla bağlanan ilişkiler (birlikte silinen ya da silinince bağı boşalan kayıtlar hariç) */
@@ -159,6 +159,24 @@ export async function kullanimlar(model: Prisma.ModelName, id: number, sahipli: 
   const toplam = new Map<string, number>();
   for (const s of say) if (s.adet) toplam.set(s.ad, (toplam.get(s.ad) ?? 0) + s.adet);
   return [...toplam.entries()].map(([ad, adet]) => `${adet.toLocaleString("tr-TR")} ${ad}`);
+}
+
+/**
+ * Birden çok kaydın kullanıldığı yerler: kayıt no → "2 satış kalemi, 1 teklif kalemi". `haric`, o modelde kullanım
+ * sayılmayacak kayıtların dışında kalanları seçen koşuldur (ör. toplu yüklemenin kendi açılış hareketi).
+ */
+export async function topluKullanimlar(tx: Prisma.TransactionClient, model: Prisma.ModelName, idler: number[], haric: Partial<Record<Prisma.ModelName, object>> = {}) {
+  const say = new Map<number, Map<string, number>>();
+  for (const b of baglantilar(model)) {
+    const l = (await delege(tx, b.model).findMany({ where: { [b.alan]: { in: idler }, ...haric[b.model] }, select: { [b.alan]: true } })) as Record<string, number>[];
+    for (const x of l) {
+      const m = say.get(x[b.alan]) ?? new Map<string, number>();
+      const ad = MODEL_AD[b.model] ?? b.model;
+      m.set(ad, (m.get(ad) ?? 0) + 1);
+      say.set(x[b.alan], m);
+    }
+  }
+  return new Map([...say].map(([id, m]) => [id, [...m].map(([ad, n]) => `${n.toLocaleString("tr-TR")} ${ad}`).join(", ")]));
 }
 
 async function sil(tx: Prisma.TransactionClient, t: Tanim, id: number, kayit: object, kullanici: string) {
