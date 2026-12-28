@@ -3,6 +3,7 @@
 // Başlatılan veritabanı program kapanınca durdurulmaz: başka programlar da kullanıyor olabilir.
 const { spawn, execFile } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const WIN = process.platform === "win32";
@@ -39,8 +40,22 @@ function ayarPortu(veri) {
 
 const veriMi = (k) => { try { return !!k && fs.existsSync(path.join(k, "PG_VERSION")); } catch { return false; } };
 
+/**
+ * Veri klasörünün bilinen yerleri. Asıl yer kullanıcı klasöründeki "Kartepe ERP Veri" klasörüdür.
+ * Mağaza (MSIX) paketiyle kurulan bir programın AppData\Local'da açtığı klasörü Windows o paketin LocalCache
+ * klasörüne koyar ve başka programlara göstermez; öyle açılmış veritabanı burada gerçek yeriyle bulunur.
+ */
+function veriAdaylari(yerel = process.env.LOCALAPPDATA, ev = os.homedir()) {
+  const asil = path.join(ev, "Kartepe ERP Veri", "data");
+  if (!yerel) return [asil];
+  const alt = ["kartepe-pg", "data"];
+  let paketler = [];
+  try { paketler = fs.readdirSync(path.join(yerel, "Packages")); } catch { /* paket yok */ }
+  return [asil, path.join(yerel, ...alt), ...paketler.map((p) => path.join(yerel, "Packages", p, "LocalCache", "Local", ...alt))];
+}
+
 /** Veri klasörü: daha önce bağlanınca öğrenilen, yoksa bilinen yerlerden portu tutan */
-function veriKlasoruBul(port, hatirlanan, adaylar = [process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "kartepe-pg", "data")]) {
+function veriKlasoruBul(port, hatirlanan, adaylar = veriAdaylari()) {
   if (veriMi(hatirlanan)) return hatirlanan;
   return adaylar.find((k) => veriMi(k) && ayarPortu(k) === Number(port)) ?? null;
 }
@@ -99,7 +114,10 @@ async function acikOlsun(db, { sina, hatirlanan, gunlukDosyasi, gunluk = () => {
         if (!hazirDegil()) return r;
         if (r.kod === "ECONNREFUSED") return { ok: false, kod: r.kod, hata: e.message };
       }
-    } else if (!hizmet.length) return r; // açabileceğimiz ya da bekleyeceğimiz bir sunucu yok
+    } else if (!hizmet.length) { // açabileceğimiz ya da bekleyeceğimiz bir sunucu yok
+      gunluk("Veritabanı sunucusu kapalı, veri klasörü bulunamadı. Port:", db.port);
+      return r;
+    }
   }
   const son = Date.now() + beklemeMs;
   for (;;) {
@@ -109,4 +127,4 @@ async function acikOlsun(db, { sina, hatirlanan, gunlukDosyasi, gunluk = () => {
   }
 }
 
-module.exports = { yerelMi, kurulumlar, aracBul, ayarPortu, veriKlasoruBul, hizmetCoz, baslat, acikOlsun };
+module.exports = { yerelMi, kurulumlar, aracBul, ayarPortu, veriAdaylari, veriKlasoruBul, hizmetCoz, baslat, acikOlsun };

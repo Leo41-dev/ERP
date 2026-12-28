@@ -63,6 +63,18 @@ describe("bu bilgisayardaki PostgreSQL", () => {
     expect(yerelpg.veriKlasoruBul(5432, v, [])).toBe(v);
   });
 
+  it("başka programın paketine düşmüş veri klasörünü bulur, kullanıcı klasöründekini öne alır", () => {
+    const yerel = mkdtempSync(join(tmpdir(), "yerel-")), ev = mkdtempSync(join(tmpdir(), "ev-"));
+    const ac = (k: string) => { mkdirSync(k, { recursive: true }); writeFileSync(join(k, "PG_VERSION"), "16\n"); writeFileSync(join(k, "postgresql.conf"), ""); return k; };
+    const bul = () => yerelpg.veriKlasoruBul(5432, join(yerel, "kartepe-pg", "data"), yerelpg.veriAdaylari(yerel, ev));
+    expect(bul()).toBeNull();
+    mkdirSync(join(yerel, "Packages", "Baska_1"), { recursive: true });
+    const paket = ac(join(yerel, "Packages", "Paket_2", "LocalCache", "Local", "kartepe-pg", "data"));
+    expect(bul()).toBe(paket);
+    const asil = ac(join(ev, "Kartepe ERP Veri", "data"));
+    expect(bul()).toBe(asil);
+  });
+
   it("Windows hizmetinin veri klasörünü okur", () => {
     const cikti = '    ImagePath    REG_EXPAND_SZ    "C:\\Program Files\\PostgreSQL\\16\\bin\\pg_ctl.exe" runservice -N "postgresql-x64-16" -D "C:\\Program Files\\PostgreSQL\\16\\data" -w\r\n';
     expect(yerelpg.hizmetCoz(cikti)[0]).toMatch(/16\\data$/);
