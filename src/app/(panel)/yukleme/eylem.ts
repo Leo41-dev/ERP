@@ -26,6 +26,7 @@ export type Onizleme = {
   kolonlar: { ad: string; sag?: true }[];
   yeniGruplar: string[];
   yeniMarkalar: string[];
+  uyarili: number; // yeni satırlardan uyarısı olanlar
   imza: string;
 };
 
@@ -66,14 +67,16 @@ async function onizlemeKur(h: Hazir): Promise<Onizleme> {
   const s = await denetle(db, h.tur, h.eksik.length ? [] : h.liste.satirlar, h.esleme, h.secenek, h.k);
   const { kolonlar, hucreler } = onizlemeHucreleri(s, h.esleme);
   const sayac: Partial<Record<Durum, number>> = {};
-  const satirlar = (s.satirlar as SatirSonucu<unknown>[]).flatMap((x, i) => {
+  // uyarılı satırlar üstte: uzun listede ilk 200'ün dışında kalıp gözden kaçmasın
+  const sirali = (s.satirlar as SatirSonucu<unknown>[]).map((x, i) => ({ x, i })).sort((a, b) => Number(b.x.uyarilar.length > 0) - Number(a.x.uyarilar.length > 0) || a.i - b.i);
+  const satirlar = sirali.flatMap(({ x, i }) => {
     sayac[x.durum] = (sayac[x.durum] ?? 0) + 1;
     return sayac[x.durum]! > GOSTER ? [] : [{ no: x.no, durum: x.durum, hucreler: hucreler(i), notlar: [...x.hatalar, ...x.uyarilar], eslesen: x.eslesen }];
   });
   return {
     sayfalar: h.sayfalar.map((x) => x.ad), sayfa: h.liste.sayfa, basliklar: h.basliklar,
     ornekler: h.basliklar.map((_, i) => h.liste.satirlar.find((x) => x.h[i])?.h[i]?.y.slice(0, 40) ?? ""),
-    esleme: h.esleme, eksik: h.eksik, secenek: h.secenek, adet: say(s.satirlar), satirlar, kolonlar, yeniGruplar: s.yeniGruplar, yeniMarkalar: s.yeniMarkalar, imza: imza(s),
+    esleme: h.esleme, eksik: h.eksik, secenek: h.secenek, adet: say(s.satirlar), uyarili: sirali.filter(({ x }) => x.durum === "yeni" && x.uyarilar.length).length, satirlar, kolonlar, yeniGruplar: s.yeniGruplar, yeniMarkalar: s.yeniMarkalar, imza: imza(s),
   };
 }
 

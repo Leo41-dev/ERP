@@ -153,7 +153,7 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
                 ))}
               </div>
               <p className="mb-2 text-sm text-zinc-600">
-                {sekme === "yeni" && (o.adet.yeni ? `Bu satırlar yeni ${kayitAdi} olarak açılacak.` : `Dosyada yüklenecek yeni ${kayitAdi} yok.`)}
+                {sekme === "yeni" && (o.adet.yeni ? `Bu satırlar yeni ${kayitAdi} olarak açılacak.${o.uyarili ? ` ${sayi(o.uyarili)} satırda uyarı var, en üstte duruyor.` : ""}` : `Dosyada yüklenecek yeni ${kayitAdi} yok.`)}
                 {sekme === "kayitli" && "Programda zaten var, atlanacak. Kayıtlı bilgiler değişmez."}
                 {sekme === "hata" && "Bu satırlar yüklenmeyecek. Dosyada düzeltip yeniden seçebilirsiniz; o zamana kadar yüklenenler atlanır, yalnız eksikler eklenir."}
                 {sekme === "benzer" && `Aynı ${tur === "URUN" ? "adla ya da üretici koduyla" : "adla ya da telefonla"} kayıt var ama aynısı olduğu kesin değil. İşaretlemezseniz atlanır.`}

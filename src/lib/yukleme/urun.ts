@@ -110,7 +110,7 @@ export function urunleriDenetle(satirlar: Satir[], e: Esleme, s: UrunSecenek, m:
     let miktar = miktarYuvarla(sayi("miktar", "Eldeki miktar", 1e9) ?? 0);
     if (hizmet && miktar) { uyarilar.push("Hizmet stok tutmaz, miktar yazılmayacak."); miktar = 0; }
     if (miktar < 0) { uyarilar.push(`Eksi miktar (${miktar.toLocaleString("tr-TR")}) yazılmaz, stok 0 açılacak.`); miktar = 0; }
-    if (miktar > 0 && maliyet === null && izin.maliyet) uyarilar.push("Alış fiyatı yok, stok maliyeti boş kalacak.");
+    if (miktar > 0 && maliyet === null && izin.maliyet && !hatalar.length) uyarilar.push("Alış fiyatı yok, stok maliyeti boş kalacak.");
     const kritikStok = sayi("kritik", "Kritik stok", 1e9);
     if (kritikStok !== null && kritikStok < 0) hatalar.push("Kritik stok eksi olamaz.");
 
