@@ -12,7 +12,7 @@ const hedef = path.join(__dirname, "sunucu");
 const calistir = (k, env = {}) => execSync(k, { cwd: kok, stdio: "inherit", env: { ...process.env, ...env } });
 const kopyala = (a, b) => fs.existsSync(a) && fs.cpSync(a, b, { recursive: true, dereference: true });
 
-if (!process.argv.includes("--derlemeden")) calistir("npx next build", { ERP_MASAUSTU_DERLE: "1" });
+if (!process.argv.includes("--derlemeden")) calistir("node betikler/reactYamasi.mjs && npx next build", { ERP_MASAUSTU_DERLE: "1" });
 const standalone = path.join(kok, ".next", "standalone");
 if (!fs.existsSync(path.join(standalone, "server.js"))) throw new Error("Bağımsız sunucu çıktısı yok (.next/standalone). Derleme ERP_MASAUSTU_DERLE=1 ile yapılmalı.");
 
