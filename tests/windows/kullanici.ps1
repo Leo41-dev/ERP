@@ -17,6 +17,7 @@ if ($Icerde) {
   New-Item -ItemType Directory -Force $env:TEMP, $env:APPDATA | Out-Null
   $env:USERDOMAIN, $env:USERNAME = $kimlik.Name -split '\\', 2
   $env:PATH = $a.yol
+  $env:PSModulePath = $null # pwsh'ın yolu kalırsa denemenin açtığı Windows PowerShell kendi modüllerini bulamıyor
   $env:GITHUB_ACTIONS = 'true'
   Set-Location $a.klasor
   node tests/windows/deneme.cjs $a.kurulum '' turkce
