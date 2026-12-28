@@ -23,6 +23,7 @@ export default async function UrunDuzenle({ params }: { params: Promise<{ id: st
     <>
       <SayfaBaslik baslik={`${u.kod} · düzenle`} />
       <UrunFormu
+        id={u.id}
         eylem={urunKaydet.bind(null, u.id)}
         {...tanim}
         yonetici={yetkiVar(k, "ayarlar")}

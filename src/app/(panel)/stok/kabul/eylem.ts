@@ -6,7 +6,7 @@ import { tedarikciBul } from "@/lib/alisFaturasi";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
-import { kabulDogrula, yeniTur } from "@/lib/dogrulama/malKabul";
+import { kabulDogrula } from "@/lib/dogrulama/malKabul";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { okutmaSatiri, teslimAlinmayan } from "@/lib/kabulHesap";
 import { KOR_SAYIM, KabulHatasi, faturaIslenmis, kabulIptalEt, kabulKilitle, kabulTamamla, korSayimMi } from "@/lib/malKabul";
@@ -56,7 +56,7 @@ export async function kabulAc(_: KabulDurumu, form: FormData): Promise<KabulDuru
     const x = await tx.malKabul.create({
       data: {
         ...alanlar, tedarikciId, belgeNo: await belgeNoAl(tx, "MAL_KABUL"), acan: k.adSoyad,
-        satirlar: { create: satirlar.map((s, i) => ({ ...s, sira: i + 1, beklenen: dec(s.beklenen), birimFiyat: s.birimFiyat === null ? null : dec(s.birimFiyat), kdvOrani: s.kdvOrani === null ? null : dec(s.kdvOrani) })) },
+        satirlar: { create: satirlar.map((s, i) => ({ ...s, yeniTur: "DIGER" as const, sira: i + 1, beklenen: dec(s.beklenen), birimFiyat: s.birimFiyat === null ? null : dec(s.birimFiyat), kdvOrani: s.kdvOrani === null ? null : dec(s.kdvOrani) })) },
       },
     });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "MAL_KABUL_AC", tablo: "MalKabul", kayitId: String(x.id), detay: { belgeNo: x.belgeNo, satir: satirlar.length } } });
@@ -138,7 +138,7 @@ export async function barkodTanit(kabulId: number, _: OkutDurum, f: FormData): P
       const y = await tx.malKabulSatiri.update({ where: { id: satir.id }, data: { barkod: kod || satir.barkod, gelen: { increment: dec(miktar) } } });
       return { tamam: `${y.belgeAdi}: ${Number(y.gelen).toLocaleString("tr-TR")} ${y.birim}` };
     }
-    await tx.malKabulSatiri.create({ data: { kabulId, sira: await sonrakiSira(tx, kabulId), belgeAdi: yeniAd, yeniTur: yeniTur(f.get("tur")), birim: String(f.get("birim") || "Adet"), barkod: kod || null, gelen: dec(miktar) } });
+    await tx.malKabulSatiri.create({ data: { kabulId, sira: await sonrakiSira(tx, kabulId), belgeAdi: yeniAd, yeniTur: "DIGER", birim: String(f.get("birim") || "Adet"), barkod: kod || null, gelen: dec(miktar) } });
     return { tamam: `${yeniAd}: yeni ürün olarak eklendi` };
   }));
   yenile(kabulId);

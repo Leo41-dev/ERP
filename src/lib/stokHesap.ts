@@ -43,7 +43,7 @@ export function sayimFarki(sayilan: number, sistem: number) {
   return miktarYuvarla(sayilan - sistem);
 }
 
-/** Ürün kodu önerisi: grup baş harfleri + sıra ("YP-00012") */
+/** Ürün kodu önerisi: ön ek + sıra ("UR-00012") */
 export function kodOner(onEk: string, sonNo: number) {
   return `${onEk}-${String(sonNo + 1).padStart(5, "0")}`;
 }

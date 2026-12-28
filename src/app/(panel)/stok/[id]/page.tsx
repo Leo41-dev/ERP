@@ -2,7 +2,7 @@ import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { STOK_HAREKET_AD, URUN_TUR_AD, miktar, tarihSaat, tl, yuzde } from "@/lib/bicim";
+import { STOK_HAREKET_AD, miktar, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
@@ -14,6 +14,7 @@ import { modelAdi } from "@/lib/stokTanim";
 import { ResimGalerisi } from "./ResimGalerisi";
 import { StokDuzeltFormu } from "./StokDuzeltFormu";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+import { BarkodDugmesi } from "./BarkodDugmesi";
 
 const DURUM = { eksi: ["kirmizi", "Eksi stok"], yok: ["gri", "Stokta yok"], kritik: ["sari", "Kritik seviyede"], normal: ["yesil", "Stokta"] } as const;
 
@@ -56,7 +57,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
     <>
       <SayfaBaslik
         baslik={u.ad}
-        aciklama={<><span className="font-mono">{u.kod}</span> · {URUN_TUR_AD[u.tur]}{u.grup ? ` · ${u.grup.ad}` : ""}{u.marka ? ` · ${u.marka.ad}` : ""}{!u.aktif && " · pasif"}</>}
+        aciklama={<><span className="font-mono">{u.kod}</span>{u.tur === "HIZMET" && " · hizmet"}{u.grup ? ` · ${u.grup.ad}` : ""}{u.marka ? ` · ${u.marka.ad}` : ""}{!u.aktif && " · pasif"}</>}
         sag={<div className="flex gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}</div>}
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Ürün kartı kaydedildi.</p>}
@@ -85,7 +86,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       )}
       <Kart baslik="Kart bilgileri" className="mb-4">
         <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3 xl:grid-cols-2">
-          <Satir ad="Barkod" deger={u.barkod ? <span className="font-mono">{u.barkod}</span> : "-"} />
+          <Satir ad="Barkod" deger={u.barkod ? <span className="font-mono">{u.barkod}</span> : yonetebilir ? <BarkodDugmesi id={u.id} /> : "-"} />
           <Satir ad="Raf / yer" deger={u.raf ?? "-"} />
           <Satir ad="Kritik seviye" deger={u.kritikStok === null ? "-" : `${miktar(u.kritikStok)} ${u.birim}`} />
           {maliyet && <Satir ad="Liste alış fiyatı" deger={tl(u.alisFiyati)} />}

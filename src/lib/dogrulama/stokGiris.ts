@@ -4,7 +4,6 @@ import type { Hatalar } from "./cari";
 export type GirisSatiri = {
   urunId: number | null; // boşsa yeni kart açılır
   yeniAd: string;
-  yeniTur: "YEDEK_PARCA" | "AKSESUAR" | "DIGER";
   birim: string;
   barkod: string | null;
   faturaAdi: string | null;
@@ -25,14 +24,12 @@ export type GirisVeri = {
   satirlar: GirisSatiri[];
 };
 
-const YENI_TUR = ["YEDEK_PARCA", "AKSESUAR", "DIGER"] as const;
-
-/** Satır alanları: s_urun, s_ad, s_tur, s_birim, s_barkod, s_faturaAdi, s_anahtar, s_miktar, s_fiyat (KDV hariç), s_kdv */
+/** Satır alanları: s_urun, s_ad, s_birim, s_barkod, s_faturaAdi, s_anahtar, s_miktar, s_fiyat (KDV hariç), s_kdv */
 export function girisDogrula(f: FormData, bugun: string): { veri: GirisVeri; hatalar: Hatalar } {
   const h: Hatalar = {};
   const s = (k: string) => String(f.get(k) ?? "").trim();
   const hepsi = (k: string) => f.getAll(k).map((x) => String(x).trim());
-  const [urun, ad, tur, birim, barkod, faturaAdi, anahtar, miktar, fiyat, kdv] = ["s_urun", "s_ad", "s_tur", "s_birim", "s_barkod", "s_faturaAdi", "s_anahtar", "s_miktar", "s_fiyat", "s_kdv"].map(hepsi);
+  const [urun, ad, birim, barkod, faturaAdi, anahtar, miktar, fiyat, kdv] = ["s_urun", "s_ad", "s_birim", "s_barkod", "s_faturaAdi", "s_anahtar", "s_miktar", "s_fiyat", "s_kdv"].map(hepsi);
   const satirlar: GirisSatiri[] = [];
   ad.forEach((a, i) => {
     const urunId = Number(urun[i]) || null;
@@ -50,7 +47,6 @@ export function girisDogrula(f: FormData, bugun: string): { veri: GirisVeri; hat
       satirlar.push({
         urunId,
         yeniAd,
-        yeniTur: (YENI_TUR as readonly string[]).includes(tur[i]) ? (tur[i] as GirisSatiri["yeniTur"]) : "YEDEK_PARCA",
         birim: birim[i] || "Adet",
         barkod: barkod[i]?.replace(/\s+/g, "") || null,
         faturaAdi: faturaAdi[i] || null,

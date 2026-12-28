@@ -1,10 +1,9 @@
 "use client";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { BIRIMLER } from "@/lib/dogrulama/urun";
-import { URUN_TUR_AD } from "@/lib/bicim";
 import type { Tanim, VergiSecenek } from "@/lib/stokTanim";
 import { fiyattanKarOrani, marjliFiyat } from "@/lib/stokHesap";
 import { secenekli } from "@/lib/vergi";
@@ -12,14 +11,15 @@ import { vergiDegerYaz, vergiDegerYazi, vergiDegerOku, type EkVergi } from "@/li
 import { sayi } from "@/lib/normalize";
 import { tl, yuzde } from "@/lib/bicim";
 import { AcilisStogu, Fotograflar, OzellikSatirlari, TanimSecimi, UyumluModeller } from "./UrunDetayAlanlari";
-import type { UrunDurum } from "./eylem";
+import { barkodOlustur, type UrunDurum } from "./eylem";
 
 type Eylem = (d: UrunDurum, f: FormData) => Promise<UrunDurum>;
-type Alanlar = "ad" | "tur" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" | "kritikStok" | "satisFiyati" | "kdvOrani" | "otvOrani" | "fiyatTipi" | "karOrani" | "alisFiyati" | "not" | "aciklama" | "ureticiKodu" | "esdegerKodlar" | "tedarikciId" | "tedarikciKodu" | "garantiAy" | "mensei";
-export type UrunVarsayilan = Partial<Record<Alanlar, string>> & { aktif?: boolean };
+type Alanlar = "ad" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" | "kritikStok" | "satisFiyati" | "kdvOrani" | "otvOrani" | "fiyatTipi" | "karOrani" | "alisFiyati" | "not" | "aciklama" | "ureticiKodu" | "esdegerKodlar" | "tedarikciId" | "tedarikciKodu" | "garantiAy" | "mensei";
+export type UrunVarsayilan = Partial<Record<Alanlar, string>> & { aktif?: boolean; hizmet?: boolean };
 
 
-export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [] }: {
+export function UrunFormu({ id = null, eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [] }: {
+  id?: number | null; // kayıtlı ürün
   eylem: Eylem;
   v?: UrunVarsayilan;
   gruplar: Tanim[];
@@ -39,7 +39,7 @@ export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoste
   uyumlar?: number[];
   resimler?: number[];
 }) {
-  const [tur, setTur] = useState(v.tur ?? "YEDEK_PARCA");
+  const [hizmet, setHizmet] = useState(v.hizmet ?? false);
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   return (
@@ -56,23 +56,22 @@ export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoste
       <div className="space-y-4">
       <Kart baslik="Ürün">
         <div className="grid gap-4 md:grid-cols-3">
-          <Alan etiket="Ürün adı" hata={h.ad} className="md:col-span-2"><Girdi name="ad" defaultValue={v.ad} required className="uppercase" autoFocus={yeni} /></Alan>
-          <Alan etiket="Tür" hata={h.tur}>
-            <Secim name="tur" value={tur} onChange={(e) => setTur(e.target.value)}>
-              {["YEDEK_PARCA", "AKSESUAR", "HIZMET", "DIGER"].map((t) => <option key={t} value={t}>{URUN_TUR_AD[t]}</option>)}
-            </Secim>
-          </Alan>
+          <Alan etiket="Ürün adı" hata={h.ad} className="md:col-span-3"><Girdi name="ad" defaultValue={v.ad} required className="uppercase" autoFocus={yeni} /></Alan>
           <Alan etiket="Stok kodu" hata={h.kod}><Girdi name="kod" defaultValue={v.kod} placeholder="Boşsa otomatik" className="font-mono uppercase placeholder:normal-case" /></Alan>
-          <Alan etiket="Barkod" hata={h.barkod}><Girdi name="barkod" defaultValue={v.barkod} className="font-mono" /></Alan>
+          <BarkodAlani id={id} ilk={v.barkod} hata={h.barkod} />
           <Alan etiket="Üretici / OEM kodu"><Girdi name="ureticiKodu" defaultValue={v.ureticiKodu} placeholder="ör. 0800-011300" className="font-mono uppercase" /></Alan>
           <TanimSecimi etiket="Grup" ad="grupId" yeniAd="yeniGrup" liste={gruplar} secili={v.grupId} hata={h.grupId} eklenebilir={yonetici} />
           <TanimSecimi etiket="Marka" ad="markaId" yeniAd="yeniMarka" liste={markalar} secili={v.markaId} hata={h.markaId} eklenebilir={yonetici} />
           <Alan etiket="Birim">
             <Secim name="birim" defaultValue={v.birim ?? "Adet"}>{BIRIMLER.map((b) => <option key={b}>{b}</option>)}</Secim>
           </Alan>
-          <Alan etiket="Raf / yer"><Girdi name="raf" defaultValue={v.raf} className="uppercase" /></Alan>
-          <Alan etiket="Kritik stok seviyesi" hata={h.kritikStok}><Girdi name="kritikStok" inputMode="decimal" defaultValue={v.kritikStok} placeholder="Bu miktara düşünce uyarır" /></Alan>
+          {!hizmet && <Alan etiket="Raf / yer"><Girdi name="raf" defaultValue={v.raf} className="uppercase" /></Alan>}
+          {!hizmet && <Alan etiket="Kritik stok seviyesi" hata={h.kritikStok}><Girdi name="kritikStok" inputMode="decimal" defaultValue={v.kritikStok} placeholder="Bu miktara düşünce uyarır" /></Alan>}
         </div>
+        <label className="mt-4 flex items-center gap-2 text-sm">
+          <input type="checkbox" name="hizmet" checked={hizmet} onChange={(e) => setHizmet(e.target.checked)} /> Hizmet, stok tutulmaz
+        </label>
+        {h.hizmet && <p className="mt-1 text-xs text-red-600">{h.hizmet}</p>}
         {!yonetici && <p className="mt-2 text-xs text-zinc-500">Listede olmayan grup ve markayı yöneticiye eklettirin.</p>}
       </Kart>
       <Kart baslik="Açıklama ve özellikler">
@@ -87,8 +86,8 @@ export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoste
       <Kart baslik="Fiyat ve vergiler">
         <FiyatAlanlari v={v} h={h} maliyetGoster={maliyetGoster} bazMaliyet={bazMaliyet} kdvOranlari={kdvOranlari} otvOranlari={otvOranlari} vergiTanimlari={vergiTanimlari} seciliVergiler={seciliVergiler} />
       </Kart>
-      {yeni && tur !== "HIZMET" && <Kart baslik="Açılış stoğu"><AcilisStogu hatalar={h} alisVar={maliyetGoster} /></Kart>}
-      {tur !== "HIZMET" && <Kart baslik="Uyumlu araçlar"><UyumluModeller modeller={modeller} ilk={uyumlar} hata={h.uyum} /></Kart>}
+      {yeni && !hizmet && <Kart baslik="Açılış stoğu"><AcilisStogu hatalar={h} alisVar={maliyetGoster} /></Kart>}
+      {!hizmet && <Kart baslik="Uyumlu araçlar"><UyumluModeller modeller={modeller} ilk={uyumlar} hata={h.uyum} /></Kart>}
       <Kart baslik="Tedarik ve garanti">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Tedarikçi" hata={h.tedarikciId} className="md:col-span-2">
@@ -115,6 +114,28 @@ export function UrunFormu({ eylem, v = {}, gruplar, markalar, yeni, maliyetGoste
       </div>
       <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt>
     </form>
+  );
+}
+
+/** Barkodu olmayan ürün ve hizmete iş yeri içi barkod; dolu barkodun yanında düğme çıkmaz */
+function BarkodAlani({ id, ilk, hata }: { id: number | null; ilk?: string; hata?: string }) {
+  const [barkod, setBarkod] = useState(ilk ?? "");
+  const [sorun, setSorun] = useState<string>();
+  const [bekliyor, basla] = useTransition();
+  const olustur = () => basla(async () => {
+    setSorun(undefined);
+    try {
+      const b = await barkodOlustur(id);
+      setBarkod((x) => x || b); // beklerken barkod okutulduysa o kalır
+    } catch {
+      setSorun("Barkod oluşturulamadı, yeniden deneyin.");
+    }
+  });
+  return (
+    <div>
+      <Alan etiket="Barkod" hata={hata ?? sorun}><Girdi name="barkod" value={barkod} onChange={(e) => setBarkod(e.target.value)} className="font-mono" /></Alan>
+      {!barkod && <button type="button" onClick={olustur} disabled={bekliyor} className="mt-1 text-xs font-medium text-blue-700 hover:underline disabled:opacity-50">{bekliyor ? "Oluşturuluyor..." : "Barkod oluştur"}</button>}
+    </div>
   );
 }
 

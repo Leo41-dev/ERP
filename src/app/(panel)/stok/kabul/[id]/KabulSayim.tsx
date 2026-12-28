@@ -169,7 +169,6 @@ function TanimsizBarkod({ kod, miktar: m, satirlar, gonder, bekliyor, hata, vazg
             <UrunSecici deger={yazi} secili={!!urun} onYazi={(s) => { setYazi(s); setUrun(null); }} onSec={(u) => { setUrun(u); setYazi(`${u.kod} · ${u.ad}`); }} />
             {!urun && yazi.trim() && (
               <div className="mt-2 flex items-center gap-2 text-xs text-amber-800">Yeni kart:
-                <select name="tur" className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-800"><option value="YEDEK_PARCA">Yedek parça</option><option value="AKSESUAR">Aksesuar</option><option value="DIGER">Diğer</option></select>
                 <select name="birim" className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-800">{BIRIMLER.map((b) => <option key={b}>{b}</option>)}</select>
               </div>
             )}

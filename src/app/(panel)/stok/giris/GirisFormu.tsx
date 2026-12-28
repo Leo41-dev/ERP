@@ -12,9 +12,9 @@ import { yuzde } from "@/lib/bicim";
 import { secenekli } from "@/lib/vergi";
 
 type Satir = {
-  anahtar: number; urun: UrunBulunan | null; yazi: string; tur: string; birim: string; barkod: string; faturaAdi: string; esleme: string; eslesme?: XmlSatir["eslesme"]; miktar: string; fiyat: string; kdv: string;
+  anahtar: number; urun: UrunBulunan | null; yazi: string; birim: string; barkod: string; faturaAdi: string; esleme: string; eslesme?: XmlSatir["eslesme"]; miktar: string; fiyat: string; kdv: string;
 };
-const bos = (): Satir => ({ anahtar: Date.now() + Math.random(), urun: null, yazi: "", tur: "YEDEK_PARCA", birim: "Adet", barkod: "", faturaAdi: "", esleme: "", miktar: "1", fiyat: "", kdv: "0.2" });
+const bos = (): Satir => ({ anahtar: Date.now() + Math.random(), urun: null, yazi: "", birim: "Adet", barkod: "", faturaAdi: "", esleme: "", miktar: "1", fiyat: "", kdv: "0.2" });
 const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 4, useGrouping: false });
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 const ESLESME: Record<string, string> = { kayitli: "önceki eşleme", barkod: "barkoddan", kod: "koddan", ad: "addan" };
@@ -134,7 +134,6 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul }:
             <div key={x.anahtar} className="rounded-md border border-zinc-100 p-2 md:border-0 md:p-0">
               <input type="hidden" name="s_urun" value={x.urun?.id ?? ""} />
               <input type="hidden" name="s_ad" value={x.urun ? "" : x.yazi} />
-              <input type="hidden" name="s_tur" value={x.tur} />
               <input type="hidden" name="s_birim" value={x.birim} />
               <input type="hidden" name="s_barkod" value={x.barkod} />
               <input type="hidden" name="s_faturaAdi" value={x.faturaAdi} />
@@ -164,9 +163,6 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul }:
                 {!x.urun && x.yazi.trim() && (
                   <span className="flex flex-wrap items-center gap-2 text-amber-700">
                     Yeni ürün kartı açılacak:
-                    <select value={x.tur} onChange={(e) => guncelle(x.anahtar, { tur: e.target.value })} className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-800">
-                      <option value="YEDEK_PARCA">Yedek parça</option><option value="AKSESUAR">Aksesuar</option><option value="DIGER">Diğer</option>
-                    </select>
                     <select value={x.birim} onChange={(e) => guncelle(x.anahtar, { birim: e.target.value })} className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-800">
                       {BIRIMLER.map((b) => <option key={b}>{b}</option>)}
                     </select>

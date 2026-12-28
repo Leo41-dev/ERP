@@ -46,7 +46,7 @@ export default async function StokAyarlari() {
           </ul>
         </Kart>
         <Kart baslik="Barkodu olmayan ürünler">
-          <p className="mb-3 text-sm text-zinc-600">Etiket ekranındaki “Barkod ver” düğmesi iş yeri içi 13 haneli barkod üretir (ör. <span className="font-mono">{icBarkod(onek, 12)}</span>). Terazi barkodu kullanıyorsanız önekler çakışmasın diye değiştirin; verilmiş barkodlar değişmez.</p>
+          <p className="mb-3 text-sm text-zinc-600">Ürün formundaki “Barkod oluştur” ve etiket ekranındaki “Barkod ver” düğmeleri iş yeri içi 13 haneli barkod üretir (ör. <span className="font-mono">{icBarkod(onek, 12)}</span>). Terazi barkodu kullanıyorsanız önekler çakışmasın diye değiştirin; verilmiş barkodlar değişmez.</p>
           <AyarFormu eylem={barkodOnekKaydet} buton="Kaydet"><Secim key={onek} name="onek" defaultValue={onek} className="!w-24" aria-label="Barkod öneki">{IC_BARKOD_ONEKLERI.map((x) => <option key={x}>{x}</option>)}</Secim></AyarFormu>
         </Kart>
       </div>
