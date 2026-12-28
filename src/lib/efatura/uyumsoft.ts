@@ -1,5 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-import type { BelgeDurumu, EBelgeSaglayici, GelenFatura, GonderimGirdisi, GonderimSonucu, HesapBilgisi, MukellefBilgisi } from "./saglayici";
+import { BelirsizSonuc, type BelgeDurumu, type EBelgeSaglayici, type GelenFatura, type GonderilenBelge, type GonderimGirdisi, type GonderimSonucu, type HesapBilgisi, type MukellefBilgisi } from "./saglayici";
 
 /**
  * Uyumsoft özel entegratör bağlantısı (SOAP, WS-Security kullanıcı adı/şifre).
@@ -67,6 +67,16 @@ export function uyumsoftYanitOku(islem: string, xml: string): UyumsoftYanit {
   return { basarili: String(sonuc["@IsSucceded"]) === "true", mesaj: mesajTemizle(String(sonuc["@Message"] ?? "")), sonuc };
 }
 
+/** Bağlantı hiç kurulamadıysa istek karşıya ulaşmamıştır */
+const ULASMADI = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT", "CERT_HAS_EXPIRED", "DEPTH_ZERO_SELF_SIGNED_CERT", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "ERR_TLS_CERT_ALTNAME_INVALID"]);
+function ulasmadiMi(e: unknown): boolean {
+  const n = (e as { cause?: { code?: string; errors?: { code?: string }[] } }).cause;
+  if (n?.errors?.length) return n.errors.every((x) => ULASMADI.has(x.code ?? ""));
+  return ULASMADI.has(n?.code ?? "");
+}
+const BOS = (ad: string) => `<${ad} xsi:nil="true" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"/>`;
+const durumCevir = (kod: unknown, mesaj: unknown): BelgeDurumu => ({ durum: DURUM[String(kod)] ?? "BEKLIYOR", aciklama: mesajTemizle(String(mesaj ?? "")) });
+
 const DURUM: Record<string, BelgeDurumu["durum"]> = {
   Draft: "BEKLIYOR", Queued: "BEKLIYOR", Processing: "BEKLIYOR", NotPrepared: "BEKLIYOR", NotSend: "BEKLIYOR", WaitingForAprovement: "ILETILDI",
   SentToGib: "ILETILDI", Approved: "KABUL", Declined: "RED", Return: "RED", Canceled: "IPTAL", EArchivedCanceled: "IPTAL", Error: "HATA",
@@ -93,10 +103,16 @@ export class UyumsoftSaglayici implements EBelgeSaglayici {
         signal: AbortSignal.timeout(60_000),
       });
     } catch (e) {
-      throw new Error(`Uyumsoft'a bağlanılamadı: ${(e as Error).message}`);
+      const m = `Uyumsoft'a bağlanılamadı: ${(e as Error).message}`;
+      throw ulasmadiMi(e) ? new Error(m) : new BelirsizSonuc(m);
     }
-    const metin = await yanit.text();
-    if (!metin.includes("Envelope")) throw new Error(`Uyumsoft yanıtı okunamadı (HTTP ${yanit.status}).`);
+    let metin: string;
+    try {
+      metin = await yanit.text();
+    } catch (e) {
+      throw new BelirsizSonuc(`Uyumsoft yanıtı yarıda kesildi: ${(e as Error).message}`);
+    }
+    if (!metin.includes("Envelope")) throw new BelirsizSonuc(`Uyumsoft yanıtı okunamadı (HTTP ${yanit.status}).`);
     return uyumsoftYanitOku(islem, metin);
   }
 
@@ -146,15 +162,33 @@ export class UyumsoftSaglayici implements EBelgeSaglayici {
       "</InvoiceInfo></invoices>";
     const s = await this.basarili("SendInvoice", govde);
     const k = dizi(s.Value)[0];
-    if (!k) throw new Error("Uyumsoft faturayı aldı ama numara dönmedi; gönderilen faturalar listesinden kontrol edin.");
+    if (!k) throw new BelirsizSonuc("Uyumsoft faturayı aldı ama numara dönmedi.");
     return { uuid: String(k["@Id"] ?? g.uuid), belgeNo: (k["@Number"] as string | undefined) ?? null, durum: "BEKLIYOR" };
   }
 
-  async durumSorgula(uuid: string): Promise<BelgeDurumu> {
-    const s = await this.basarili("QueryOutboxInvoiceStatus", `<invoiceIds><string>${kac(uuid)}</string></invoiceIds>`);
-    const v = dizi(s.Value)[0];
-    if (!v) return { durum: "HATA", aciklama: "Belge Uyumsoft'ta bulunamadı." };
-    return { durum: DURUM[String(v["@Status"])] ?? "BEKLIYOR", aciklama: String(v["@Message"] ?? v["@Status"] ?? "") };
+  async gonderilenBul(uuid: string): Promise<GonderilenBelge | null> {
+    const sorgu =
+      '<query PageIndex="0" PageSize="1" OnlyNewestInvoices="false">' +
+      ["ExecutionStartDate", "ExecutionEndDate", "CreateStartDate", "CreateEndDate", "Status"].map(BOS).join("") +
+      `<InvoiceIds>${kac(uuid)}</InvoiceIds>` +
+      ["SortColumn", "SortMode", "IsArchived"].map(BOS).join("") +
+      `<IncludeTagList>false</IncludeTagList>${BOS("Scenario")}</query>`;
+    const v = dizi((await this.basarili("GetOutboxInvoiceList", sorgu)).Value)[0];
+    // süzgeç yok sayılsa bile başka faturanın numarası alınmaz
+    const x = dizi(v?.Items).find((i) => String(i.DocumentId ?? "").toUpperCase() === uuid.toUpperCase());
+    return x ? { ...durumCevir(x.Status, x.Message), belgeNo: x.InvoiceId ? String(x.InvoiceId) : null } : null;
+  }
+
+  async durumlar(uuidler: string[]): Promise<Map<string, BelgeDurumu>> {
+    if (!uuidler.length) return new Map();
+    const s = await this.basarili("QueryOutboxInvoiceStatus", `<invoiceIds>${uuidler.map((x) => `<string>${kac(x)}</string>`).join("")}</invoiceIds>`);
+    return new Map(dizi(s.Value).map((v) => [String(v["@InvoiceId"] ?? "").toUpperCase(), durumCevir(v["@Status"], v["@Message"])]));
+  }
+
+  async arsivIptal(uuid: string, tarih: Date): Promise<void> {
+    const y = await this.cagir("CancelEArchiveInvoice", `<request InvoiceId="${kac(uuid)}" CancelDate="${tarih.toISOString()}"/>`);
+    // Uyumsoft iptal etmediğinde de IsSucceded=true döner; sonuç Value'dadır
+    if (!y.basarili || String(y.sonuc["@Value"]) !== "true") throw new Error(`Uyumsoft: ${y.mesaj || "fatura iptal edilmedi"}`);
   }
 
   async pdfAl(uuid: string): Promise<Uint8Array> {

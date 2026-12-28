@@ -214,10 +214,12 @@ export function faturaDenetle(g: FaturaGirdisi): string[] {
   if (!g.satici.il || !g.satici.ilce) h.push("Firmanın il ve ilçesi eksik (Ayarlar → E-fatura).");
   const ak = kimlik(g.alici);
   if (g.profil !== "EARSIVFATURA" && ak.sema !== "VKN" && ak.no === NIHAI_TUKETICI_TCKN) h.push("e-Fatura için alıcının VKN veya TCKN'si gerekir.");
-  if (ak.no === NIHAI_TUKETICI_TCKN && faturaToplamlari(g).vergilerDahil > 0)
-    h.push("Alıcının kimlik numarası yok; fatura 11111111111 ile kesilecek. Yasal sınırı aşan tutarlarda alıcının TCKN'si yazılmalı.");
-  if (!g.alici.il) h.push("Alıcının ili eksik (müşteri kartında il ve ilçe).");
+  const aracli = g.satirlar.some((s) => s.sase);
+  if (g.tip === "IADE" && ak.no === NIHAI_TUKETICI_TCKN) h.push("İade faturasında tedarikçinin VKN veya TCKN'si gerekir (müşteri kartı).");
+  if (aracli && ak.no === NIHAI_TUKETICI_TCKN) h.push("Araç faturasında alıcının TCKN veya VKN'si gerekir (müşteri kartı).");
+  if (!g.alici.il && (aracli || g.tip === "IADE" || g.profil !== "EARSIVFATURA")) h.push("Alıcının ili eksik (müşteri kartında il ve ilçe).");
   if (g.tip === "IADE" && !g.iadeReferans) h.push("İade faturasında iade edilen faturanın numarası ve tarihi gerekir.");
+  if (g.tip === "IADE" && g.iadeReferans && !GIB_NO.test(g.iadeReferans.belgeNo)) h.push(`İade edilen faturanın numarası 16 haneli e-fatura numarası değil: ${g.iadeReferans.belgeNo}. İade faturasını elle kesip numarasını yazın.`);
   if (g.profil === "TICARIFATURA" && g.tip === "IADE") h.push("İade faturası TİCARİ senaryoda gönderilemez; TEMEL senaryo kullanılır.");
   g.satirlar.forEach((s, i) => {
     const n = `${i + 1}. satır`;
@@ -230,6 +232,12 @@ export function faturaDenetle(g: FaturaGirdisi): string[] {
   });
   if (g.satirlar.some((s) => s.tevkifat) && g.tip !== "TEVKIFAT" && g.tip !== "IADE") h.push("Tevkifatlı satır var; fatura tipi TEVKİFAT olmalı.");
   return h;
+}
+
+/** Belge gönderilebilir ama kesen kişinin bilerek onaylaması gereken noktalar */
+export function faturaDikkat(g: FaturaGirdisi): string[] {
+  if (kimlik(g.alici).no !== NIHAI_TUKETICI_TCKN || g.profil !== "EARSIVFATURA" || g.satirlar.some((s) => s.sase)) return [];
+  return ["Alıcının kimlik numarası yok; fatura 11111111111 ile kesilecek. Yasal sınırı aşan tutarlarda alıcının TCKN'si yazılmalı."];
 }
 
 export function faturaXml(g: FaturaGirdisi): string {

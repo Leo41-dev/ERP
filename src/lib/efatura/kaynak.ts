@@ -2,7 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { db } from "../db";
 import { efaturaAyarlari, saglayiciAc } from "./ayar";
-import { satistanFatura, type SatisKaynagi } from "./satistan";
+import type { MukellefBilgisi } from "./saglayici";
+import { alisIadesinden, satistanFatura, type AlisIadeKaynagi, type SatisKaynagi } from "./satistan";
 
 const n = (x: unknown) => Number(x);
 
@@ -43,25 +44,57 @@ export async function satisKaynagi(id: number): Promise<SatisKaynagi | null> {
   };
 }
 
+/** Faturası kesilen kayıt: satış ya da tedarikçiye iade */
+export type BelgeKaynagi = { tur: "SATIS" | "ALIS_IADE"; id: number };
+
+async function alisIadeKaynagi(id: number): Promise<AlisIadeKaynagi | null> {
+  const x = Number.isInteger(id)
+    ? await db.alisIade.findUnique({ where: { id }, include: { stokGiris: { include: { tedarikci: true } }, kalemler: { orderBy: { id: "asc" }, include: { girisKalemi: { include: { urun: { select: { kod: true, ad: true } } } } } } } })
+    : null;
+  if (!x || x.iptalZamani || !x.stokGiris.tedarikci) return null;
+  return {
+    belgeNo: x.belgeNo,
+    genelToplam: n(x.genelToplam),
+    alisFaturasi: { no: x.stokGiris.faturaNo, tarih: x.stokGiris.tarih },
+    firma: await db.firma.findFirst({ where: { varsayilan: true, aktif: true } }),
+    cari: x.stokGiris.tedarikci,
+    kalemler: x.kalemler.map((k) => ({
+      aciklama: k.girisKalemi.faturaAdi ?? k.girisKalemi.urun.ad,
+      urunKodu: k.girisKalemi.urun.kod,
+      miktar: n(k.stoktan) + n(k.alinmayan),
+      tutar: n(k.tutar),
+      kdvOrani: n(k.girisKalemi.kdvOrani),
+    })),
+  };
+}
+
 /**
  * Önizleme ve gönderim için belge. Alıcının e-Fatura mükellefi olup olmadığı yalnız canlı bağlantıda GİB listesinden sorulur;
  * test sunucusuna gerçek kimlik numarası gönderilmez, orada VKN'li alıcı mükellef sayılır.
  */
-export async function faturaHazirla(id: number) {
-  const kaynak = await satisKaynagi(id);
-  if (!kaynak) return null;
+export async function belgeHazirla(k: BelgeKaynagi) {
+  const satis = k.tur === "SATIS" ? await satisKaynagi(k.id) : null;
+  const iade = k.tur === "ALIS_IADE" ? await alisIadeKaynagi(k.id) : null;
+  const cari = (satis ?? iade)?.cari;
+  if (!cari) return null;
   const { ayar, baglanti } = await efaturaAyarlari();
-  const no = kaynak.cari.vkn ?? kaynak.cari.tckn;
-  let aliciMukellef = !!kaynak.cari.vkn;
+  const no = cari.vkn ?? cari.tckn;
+  let mukellef: MukellefBilgisi = { mukellef: !!cari.vkn, etiketler: [] };
   let mukellefKaynagi: "SORGU" | "TAHMIN" = "TAHMIN";
   let sorguHatasi: string | null = null;
-  if (baglanti.saglayici !== "YOK" && baglanti.ortam === "CANLI" && no) {
+  if (baglanti.saglayici !== "YOK" && baglanti.ortam === "CANLI") {
     try {
-      aliciMukellef = (await saglayiciAc(baglanti)!.mukellefSorgula(no)).mukellef;
+      // kimliksiz (nihai tüketici) alıcı mükellef olamaz, sorulmaz
+      if (no) mukellef = await saglayiciAc(baglanti)!.mukellefSorgula(no);
       mukellefKaynagi = "SORGU";
     } catch (e) {
       sorguHatasi = (e as Error).message;
     }
   }
-  return { ...satistanFatura(kaynak, ayar, { uuid: randomUUID(), aliciMukellef, tarih: new Date() }), baglanti, mukellefKaynagi, sorguHatasi };
+  const o = { uuid: randomUUID(), aliciMukellef: mukellef.mukellef, tarih: new Date() };
+  const h = satis ? satistanFatura(satis, ayar, o) : alisIadesinden(iade!, ayar, o);
+  return { ...h, baglanti, mukellef, mukellefKaynagi, sorguHatasi };
 }
+export type HazirBelge = NonNullable<Awaited<ReturnType<typeof belgeHazirla>>>;
+
+export const faturaHazirla = (id: number) => belgeHazirla({ tur: "SATIS", id });
