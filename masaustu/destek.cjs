@@ -26,7 +26,8 @@ function maskele(m, gizli = []) {
   let s = m
     .replace(/\w+:\/\/\S+/g, "<adres>")
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<e-posta>")
-    .replace(/\b\d{1,3}(\.\d{1,3}){3}\b(:\d+)?/g, "<ip>");
+    .replace(/\b\d{1,3}(\.\d{1,3}){3}\b(:\d+)?/g, "<ip>")
+    .replace(/\bport(:?) \d+/gi, "port$1 <port>");
   for (const g of gizli.filter((x) => String(x ?? "").length > 2).map(String).sort((a, b) => b.length - a.length)) s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])${kacis(g)}(?![\\p{L}\\p{N}])`, "giu"), "<gizli>");
   return s
     .replace(/"[^"]*"|“[^”]*”|`[^`]*`|(?<![\p{L}\p{N}])'[^']*'/gu, '"..."')
