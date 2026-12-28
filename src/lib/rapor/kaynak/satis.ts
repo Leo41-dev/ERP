@@ -31,7 +31,7 @@ export async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {})
       satici: { select: { adSoyad: true } },
       firma: { select: { unvan: true } },
       servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, garanti: true, birimFiyat: true } } } },
-      iadeler: { where: { iptalZamani: null }, select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } }, geriOdemeler: { select: { tutar: true } } } },
+      iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } }, geriOdemeler: { select: { tutar: true } } } },
       tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true, tanim: { select: { ad: true } } } },
       kalemler: {
         orderBy: { id: "asc" },
@@ -123,7 +123,7 @@ const satislar: Rapor = {
         odeme: [...new Set(s.tahsilatlar.map((t) => t.tanim.ad))].sort().join(" + ") || null, vade: s.vade,
         matrah: n(s.araToplam), otv: n(s.otvToplam), kdv: n(s.kdvToplam), ekVergi: s0(s.ekVergiToplam), kesinti: s0(s.kesintiToplam),
         tutar: s0(s.genelToplam), iade, net: para(s0(s.genelToplam) - iade), tahsil: para(tahsil - geri),
-        kalan: satisKalani({ genelToplam: s0(s.genelToplam), iade, tahsil, geriOdeme: geri, kesinti: s0(s.kesintiToplam) }),
+        kalan: satisKalani({ genelToplam: s0(s.genelToplam), iade, tahsil, geriOdeme: geri, kesinti: s0(s.kesintiToplam), iadeKesinti: topla(s.iadeler, (i) => i.kesintiToplam) }),
         ...karAlanlari(kalemler),
       };
     }),

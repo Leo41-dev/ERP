@@ -38,7 +38,7 @@ export const SUREC_KAYITLARI = {
       // iade edilen araç artık teslim ve tescil beklemez
       kalemler: { where: { OR: [{ aracId: null }, { iadeler: { none: { iade: { iptalZamani: null } } } }] }, select: { aciklama: true, arac: { select: { id: true, sase: true, tescilDurum: true } } } },
       tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } },
-      iadeler: { where: { iptalZamani: null }, select: { tutar: true, geriOdemeler: { select: { tutar: true } } } },
+      iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, geriOdemeler: { select: { tutar: true } } } },
       teslimKontrol: { select: { maddeler: true } },
     },
   },
@@ -58,7 +58,7 @@ function satisOzeti(s: SurecTam): SatisOzeti | null {
   return {
     faturali: x.durum === "FATURALANDI",
     fisli: !!x.fisTarihi,
-    kalan: satisKalani({ genelToplam: Number(x.genelToplam), kesinti: Number(x.kesintiToplam), iade: topla(x.iadeler), tahsil: topla(x.tahsilatlar), geriOdeme: x.iadeler.reduce((t, i) => t + topla(i.geriOdemeler), 0) }),
+    kalan: satisKalani({ genelToplam: Number(x.genelToplam), kesinti: Number(x.kesintiToplam), iadeKesinti: x.iadeler.reduce((t, i) => t + Number(i.kesintiToplam), 0), iade: topla(x.iadeler), tahsil: topla(x.tahsilatlar), geriOdeme: x.iadeler.reduce((t, i) => t + topla(i.geriOdemeler), 0) }),
     aracli: araclar.length > 0,
     tescilli: araclar.length > 0 && araclar.every((a) => a.tescilDurum === "TESCILLI"),
     pdi: pdi.length > 0 && pdi.every((m) => m.tamam),

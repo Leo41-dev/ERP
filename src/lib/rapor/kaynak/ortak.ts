@@ -48,7 +48,7 @@ type VergiKalemi = { miktar: Sayisal; kdvOrani: Sayisal; otvOrani: Sayisal; verg
 export function kalemVergisi(k: VergiKalemi, tutar: number, miktar = s0(k.miktar)) {
   const v = satirVergi({ tutar, miktar, kdvOrani: s0(k.kdvOrani), ekler: [...otvEk(s0(k.otvOrani)), ...k.vergiler.map((x) => ({ ad: x.ad, hesap: x.hesap, deger: s0(x.deger), kdvMatrahina: x.kdvMatrahina, kesinti: x.kesinti }))] });
   const otv = para(topla(v.ekler.filter((x) => x.otv), (x) => x.tutar));
-  return { matrah: v.matrah, otv, kdv: v.kdv, ekVergi: para(v.ekToplam - otv), kesinti: v.kesinti };
+  return { matrah: v.matrah, otv, kdv: v.kdv, ekVergi: para(v.ekToplam - otv), kesinti: v.kesinti, tevkifat: para(topla(v.ekler.filter((x) => x.hesap === "KDV_TEVKIFAT"), (x) => x.tutar)) };
 }
 export const KALEM_VERGI = { select: { ad: true, hesap: true, deger: true, kdvMatrahina: true, kesinti: true } } as const;
 

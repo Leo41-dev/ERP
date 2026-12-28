@@ -1024,6 +1024,7 @@ model Iade {
   tutar               Decimal        @db.Decimal(14, 2) // vergiler dahil
   otvToplam           Decimal        @db.Decimal(14, 2)
   kdvToplam           Decimal        @db.Decimal(14, 2)
+  kesintiToplam       Decimal        @default(0) @db.Decimal(14, 2) // tutarın alıcıda kalan tevkifat / stopaj payı; cariye tutar − bu yazılır
   neden               String
   faturaNo            String? // iade faturası
   giderPusulasiNo     String?        @unique // tüketici iadesinde düzenlenen gider pusulasının seri ve sıra numarası
