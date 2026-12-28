@@ -246,7 +246,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   const { fark } = odemeFarki(tahsilEdilecek, odemeler);
   if (hesap && fark < -0.009) return { genel: `Ödemeler tutardan ${Math.abs(fark).toLocaleString("tr-TR")} ₺ fazla.` };
   if (hesap && fark > 0.009 && f.get("acikOnay") !== "1") {
-    return { uyari: `${fark.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ tahsil edilmeden müşterinin hesabına (açık) yazılacak. Onaylıyorsanız tekrar Teslim et'e basın.`, onayIste: true };
+    return { uyari: `${fark.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺ tahsil edilmeden müşterinin hesabına (açık) yazılacak. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
   }
 
   const fisli = !!hesap && fisSecimi(f);

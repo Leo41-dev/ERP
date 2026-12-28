@@ -1,10 +1,11 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { KONDISYON_AD, TESCIL_AD, satisDurumAd, teklifDurum, yuzde } from "../../bicim";
+import { KONDISYON_AD, TESCIL_AD, satisDurumAd, teklifDurum, telefonGoster, yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { para } from "../../normalize";
 import { gunFarki } from "../../panoHesap";
+import { aracKari } from "../../aracKar";
 import { satisKalani } from "../../satis/iade";
 import { servisKalemEsleri } from "../../servisHesap";
 import { yalnizKendi } from "../../yetki";
@@ -18,7 +19,7 @@ const KAR: Kolon[] = [
   { a: "karTabani", ad: "Kâra esas tutar", tur: "tl", top: "toplam", yetki: "maliyet", gizli: true },
   { a: "marj", ad: "Kârlılık", tur: "yuzde", oran: ["kar", "karTabani"], yetki: "maliyet" },
 ];
-const KAR_NOTU = "Araçta kâr, panodaki gibi KDV dahil net satıştan aracın kayıtlı maliyetleri çıkarılarak; parça ve serviste vergiler hariç net satıştan ortalama stok maliyeti çıkarılarak bulunur. Maliyeti bilinmeyen satışta kâr boş kalır. Kesintiyle geri alınan araçta maliyet sayılmaz, kesinti kâra yazılır.";
+const KAR_NOTU = "Araçta kâr, panodaki gibi KDV hariç net satıştan aracın kayıtlı maliyetleri çıkarılarak (KDV farkı kalemi sayılmaz, KDV zaten düşülmüştür); parça ve serviste vergiler hariç net satıştan ortalama stok maliyeti çıkarılarak bulunur. Maliyeti bilinmeyen satışta kâr boş kalır. Kesintiyle geri alınan araçta maliyet sayılmaz, kesinti kâra yazılır.";
 
 /** Dönemin satışları, kalem bazında net tutar, vergi, maliyet ve kârıyla */
 async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
@@ -37,7 +38,7 @@ async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
         include: {
           vergiler: KALEM_VERGI,
           urun: { select: { kod: true, ad: true, tur: true, birim: true, grup: { select: { ad: true } }, marka: { select: { ad: true } } } },
-          arac: { include: { model: MODEL, konum: { select: { ad: true } }, tedarikci: { select: { unvan: true } }, maliyetler: { select: { tutar: true } } } },
+          arac: { include: { model: MODEL, konum: { select: { ad: true } }, tedarikci: { select: { unvan: true } }, maliyetler: { select: { tur: true, tutar: true } } } },
         },
       },
     },
@@ -54,9 +55,9 @@ async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
       // servis parçası serviste çıkar, iadesi satışa yazılır: ikisi toplanır
       const stoklar = [maliyetler.get(`satis:${k.id}`), maliyetler.get(`servis:${esler.get(k.id)}`)].filter((x) => x !== undefined);
       const stok = stoklar.length ? topla(stoklar, (x) => x) : undefined;
-      const aracMal = k.arac ? topla(k.arac.maliyetler, (m) => m.tutar) : 0;
-      const maliyet = k.arac ? (aracMal > 0 && net > 0.01 ? (iadeEdildi(k, iade) ? 0 : aracMal) : null) : stok ?? null;
-      const karTabani = maliyet === null ? null : para(k.arac ? net : matrahNet);
+      const aracK = k.arac && net > 0.01 ? aracKari({ net, kdvOrani: k.kdvOrani, maliyetler: k.arac.maliyetler, geldi: iadeEdildi(k, iade) }) : null;
+      const maliyet = k.arac ? aracK?.maliyet ?? null : stok ?? null;
+      const karTabani = maliyet === null ? null : k.arac ? aracK!.taban : para(matrahNet);
       return { k, iade, tutar, net, v, matrahNet: para(matrahNet), maliyet: maliyet === null ? null : para(maliyet), karTabani, kar: maliyet === null ? null : para(karTabani! - maliyet) };
     });
     return { s, kalemler, iade: topla(s.iadeler, (i) => i.tutar) };
@@ -115,7 +116,7 @@ const satislar: Rapor = {
       const tahsil = topla(s.tahsilatlar, (t) => t.tutar);
       return {
         _yol: `/satislar/${s.id}`,
-        belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, tur: SATIS_TUR_AD[s.tur], musteri: s.cari.unvan, telefon: s.cari.telefon, il: s.cari.il, ilce: s.cari.ilce,
+        belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, tur: SATIS_TUR_AD[s.tur], musteri: s.cari.unvan, telefon: s.cari.telefon ? telefonGoster(s.cari.telefon) : null, il: s.cari.il, ilce: s.cari.ilce,
         icerik: s.kalemler.map((k) => (k.arac ? `${modelYaz(k.arac.model)} ${k.arac.sase}` : k.aciklama)).join(", "),
         satici: s.satici?.adSoyad ?? null, firma: s.firma?.unvan ?? null, durum: satisDurumAd(s), fatura: satisBelgeNo(s), faturali: satisBelgesi(s),
         odeme: [...new Set(s.tahsilatlar.map((t) => t.tanim.ad))].sort().join(" + ") || null,
@@ -178,7 +179,7 @@ const kalemRaporu: Rapor = {
 
 const aracSatislari: Rapor = {
   a: "arac-satislari", modul: "satis", ad: "Araç satış raporu", yetki: ["satis.gor"], donem: DONEM, sirala: "-tarih", olcu: "net",
-  aciklama: "Satılan her araç şasesiyle: model, stokta bekleme süresi, ÖTV, tescil, net satış ve kâr. Kâr, KDV dahil net satıştan aracın kayıtlı maliyetleri çıkarılarak bulunur.",
+  aciklama: "Satılan her araç şasesiyle: model, stokta bekleme süresi, ÖTV, tescil, net satış ve kâr. Kâr, KDV hariç net satıştan aracın kayıtlı maliyetleri çıkarılarak bulunur; KDV farkı kalemi sayılmaz, KDV zaten düşülmüştür.",
   kolonlar: [
     { a: "belge", ad: "Belge no", tur: "metin" },
     { a: "tarih", ad: "Satış tarihi", tur: "tarih" },
@@ -310,7 +311,7 @@ const teklifler: Rapor = {
       where: { tarih: { gte: b.bas, lt: b.bit }, ...yalnizKendi(b.k) },
       include: { satici: { select: { adSoyad: true } }, kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } }, satis: { select: { belgeNo: true, formNo: true } } },
     })).map((t): Satir => ({
-      _yol: `/teklifler/${t.id}`, belge: belgeNoGoster(t.belgeNo, t.teklifNo), tarih: t.tarih, gecerlilik: t.gecerlilik, musteri: t.musteriAd, telefon: t.telefon, icerik: t.kalemler.map((k) => k.aciklama).join(", "),
+      _yol: `/teklifler/${t.id}`, belge: belgeNoGoster(t.belgeNo, t.teklifNo), tarih: t.tarih, gecerlilik: t.gecerlilik, musteri: t.musteriAd, telefon: t.telefon ? telefonGoster(t.telefon) : null, icerik: t.kalemler.map((k) => k.aciklama).join(", "),
       satici: t.satici?.adSoyad ?? null, durum: teklifDurum(t).ad, ret: t.retNedeni, satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, tutar: s0(t.genelToplam),
       adet: 1, donen: t.durum === "KABUL" ? 1 : 0, donusum: t.durum === "KABUL" ? 100 : 0,
     })),

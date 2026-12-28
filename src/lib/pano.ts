@@ -1,4 +1,5 @@
 import "server-only";
+import { aracKari } from "./aracKar";
 import { db } from "./db";
 import { acikSatislar } from "./cari";
 import { PORTFOYDE } from "./finans";
@@ -26,7 +27,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
       include: {
         satici: { select: { id: true, adSoyad: true } },
         iadeler: { select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } },
-        kalemler: { include: { arac: { include: { model: { include: { marka: true } }, maliyetler: { select: { tutar: true } } } } } },
+        kalemler: { include: { arac: { include: { model: { include: { marka: true } }, maliyetler: { select: { tur: true, tutar: true } } } } } },
       },
       orderBy: { tarih: "asc" },
     }),
@@ -55,13 +56,13 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
   ]);
 
   // ---- satışlar
-  type Grup = { ad: string; adet: number; ciro: number; kar: number; sureToplam: number; sureAdet: number };
-  const grup = (m: Map<string, Grup>, ad: string) => m.get(ad) ?? (m.set(ad, { ad, adet: 0, ciro: 0, kar: 0, sureToplam: 0, sureAdet: 0 }), m.get(ad)!);
+  type Grup = { ad: string; adet: number; ciro: number; kar: number; karTabani: number; sureToplam: number; sureAdet: number };
+  const grup = (m: Map<string, Grup>, ad: string) => m.get(ad) ?? (m.set(ad, { ad, adet: 0, ciro: 0, kar: 0, karTabani: 0, sureToplam: 0, sureAdet: 0 }), m.get(ad)!);
   const markalar = new Map<string, Grup>();
   const personel = new Map<string, Grup & { id: number | null; hizliCiro: number }>();
   const gunluk = new Map<string, { ciro: number; adet: number }>();
   const dusukMarjlar: { id: number; formNo: number; belgeNo: string | null; ad: string; ciro: number; kar: number; marj: number }[] = [];
-  let ciro = 0, aracCiro = 0, hizliCiro = 0, aracAdet = 0, hizliAdet = 0, kar = 0, maliyetliCiro = 0;
+  let ciro = 0, aracCiro = 0, hizliCiro = 0, aracAdet = 0, hizliAdet = 0, kar = 0, karTabani = 0;
 
   for (const s of satislar) {
     const net = Number(s.genelToplam) - s.iadeler.reduce((t, i) => t + Number(i.tutar), 0);
@@ -70,7 +71,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     const gun = trKunye(s.tarih).toISOString().slice(0, 10);
     const g = gunluk.get(gun) ?? { ciro: 0, adet: 0 };
     g.ciro += net;
-    const p = personel.get(String(s.saticiId)) ?? { ad: s.satici?.adSoyad ?? "-", id: s.saticiId, adet: 0, ciro: 0, kar: 0, sureToplam: 0, sureAdet: 0, hizliCiro: 0 };
+    const p = personel.get(String(s.saticiId)) ?? { ad: s.satici?.adSoyad ?? "-", id: s.saticiId, adet: 0, ciro: 0, kar: 0, karTabani: 0, sureToplam: 0, sureAdet: 0, hizliCiro: 0 };
     personel.set(String(s.saticiId), p);
     p.ciro += net;
     // aynı satışta araç ve parça olabilir: araç satırları araç cirosuna, kalanı araç dışı ciroya yazılır
@@ -78,26 +79,22 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     const araclar = s.kalemler.flatMap((x) => {
       const iade = iadeler.get(x.id);
       const n = para(Number(x.tutar) - (iade?.tutar ?? 0));
-      return x.arac && n >= 0.01 ? [{ a: x.arac, n, geldi: iadeEdildi(x, iade) }] : [];
+      return x.arac && n >= 0.01 ? [{ a: x.arac, n, kdvOrani: x.kdvOrani, geldi: iadeEdildi(x, iade) }] : [];
     });
     const digerNet = para(net - araclar.reduce((t, x) => t + x.n, 0));
     if (digerNet >= 0.01) { hizliCiro += digerNet; hizliAdet++; p.hizliCiro += digerNet; }
-    for (const { a, n, geldi } of araclar) {
+    for (const { a, n, kdvOrani, geldi } of araclar) {
       aracCiro += n;
-      const mal = a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0);
+      const k = aracKari({ net: n, kdvOrani, maliyetler: a.maliyetler, geldi });
       const mg = grup(markalar, a.model ? [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" ") : "Modelsiz");
       mg.ciro += n;
       // kesintiyle geri alınan araç satılmış sayılmaz: elde kalan kesinti ciro ve kârdır, maliyeti stoktadır
-      if (geldi) {
-        if (mal > 0) { kar += n; maliyetliCiro += n; mg.kar += n; p.kar += n; }
-        continue;
-      }
+      if (k) { kar += k.kar; karTabani += k.taban; mg.kar += k.kar; mg.karTabani += k.taban; p.kar += k.kar; }
+      if (geldi) continue;
       aracAdet++; g.adet++; p.adet++; mg.adet++;
-      const k = n - mal;
-      if (mal > 0) {
-        kar += k; maliyetliCiro += n; mg.kar += k; p.kar += k;
-        const marj = (k / n) * 100;
-        if (marj < o.dusukMarj) dusukMarjlar.push({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, ad: mg.ad, ciro: n, kar: k, marj });
+      if (k) {
+        const marj = (k.kar / k.taban) * 100;
+        if (marj < o.dusukMarj) dusukMarjlar.push({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, ad: mg.ad, ciro: n, kar: k.kar, marj });
       }
       const sure = gunFarki(a.gelisTarihi ?? a.olusturma, s.tarih);
       mg.sureToplam += sure; mg.sureAdet++; p.sureToplam += sure; p.sureAdet++;
@@ -155,7 +152,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     ozet: {
       ciro: para(ciro), aracCiro: para(aracCiro), hizliCiro: para(hizliCiro), aracAdet, hizliAdet,
       kar: o.maliyet ? para(kar) : null,
-      marj: o.maliyet && maliyetliCiro ? (kar / maliyetliCiro) * 100 : null,
+      marj: o.maliyet && karTabani ? (kar / karTabani) * 100 : null,
       tahsilat: para(Number(tahsilat._sum.tutar ?? 0) - Number(geriOdeme._sum.tutar ?? 0)),
       acikAlacak: para(acik.reduce((t, s) => t + s.kalan, 0)),
       acikAlacakAdet: acik.length,

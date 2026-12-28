@@ -6,6 +6,7 @@ import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/compon
 import { SATIS_DURUM_RENK, satisDurumAd, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
+import { aracKari } from "@/lib/aracKar";
 import { KALEM_VERGI, kalemMaliyetleri, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
@@ -70,13 +71,14 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const kalan = s.durum === "IPTAL" ? 0 : satisKalani({ genelToplam: Number(s.genelToplam), iade: iadeToplam, tahsil, geriOdeme, kesinti: Number(s.kesintiToplam) });
   const iadeAlinir = yetkiVar(k, "satis.iade") && (s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"));
   const sonIade = s.iadeler.find((x) => x.id === yeniIade);
-  // kâr, raporlardaki gibi: araçta KDV dahil tutar − aracın maliyetleri, stok kartında vergisiz tutar − stok maliyeti; maliyeti bilinmeyen satır sayılmaz
+  // kâr, raporlardaki gibi: araçta lib/aracKar, stok kartında vergisiz tutar − stok maliyeti; maliyeti bilinmeyen satır sayılmaz
   const karGoster = maliyetGorur(k) && s.durum !== "IPTAL" && !iadeToplam;
   const stokMaliyeti = karGoster ? await kalemMaliyetleri({ satisIdler: [s.id] }) : null;
   const karlar = karGoster
     ? s.kalemler.map((x) => {
-        const mal = x.arac ? x.arac.maliyetler.reduce((a, m) => a + Number(m.tutar), 0) : stokMaliyeti!.get(`satis:${x.id}`) ?? 0;
-        return mal > 0 ? (x.arac ? Number(x.tutar) : kalemVergisi(x, Number(x.tutar)).matrah) - mal : null;
+        if (x.arac) return aracKari({ net: Number(x.tutar), kdvOrani: x.kdvOrani, maliyetler: x.arac.maliyetler })?.kar ?? null;
+        const mal = stokMaliyeti!.get(`satis:${x.id}`) ?? 0;
+        return mal > 0 ? kalemVergisi(x, Number(x.tutar)).matrah - mal : null;
       })
     : [];
   const bilinen = karlar.filter((x) => x !== null);

@@ -63,7 +63,7 @@ export default async function MusteriDetay({ params }: { params: Promise<{ id: s
       <div className="space-y-4 xl:sticky xl:top-20">
       {ekstre && <div className="grid grid-cols-2 gap-3">
         <Kart><p className="text-xs text-zinc-500">Toplam borç</p><p className="mt-1 text-lg font-semibold">{tl(ekstre.satirlar.reduce((t, x) => t + x.borc, 0))}</p></Kart>
-        <Kart><p className="text-xs text-zinc-500">Toplam ödeme</p><p className="mt-1 text-lg font-semibold">{tl(ekstre.satirlar.reduce((t, x) => t + x.alacak, 0))}</p></Kart>
+        <Kart><p className="text-xs text-zinc-500">Toplam alacak</p><p className="mt-1 text-lg font-semibold">{tl(ekstre.satirlar.reduce((t, x) => t + x.alacak, 0))}</p></Kart>
         <Kart className="col-span-2">
           <p className="text-xs text-zinc-500">Bakiye</p>
           <p className={`mt-1 text-lg font-semibold ${bakiye > 0.004 ? "text-red-600" : bakiye < -0.004 ? "text-green-700" : ""}`}>

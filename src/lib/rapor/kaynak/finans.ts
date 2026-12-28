@@ -115,7 +115,7 @@ const verilenEvrak: Rapor = {
 
 const kdv: Rapor = {
   a: "kdv", modul: "finans", ad: "KDV ve ÖTV dökümü", yetki: ["satis.tumu", "maliyet"], donem: { ad: "Belge tarihi", varsayilan: "gecenay" }, sirala: "tarih", olcu: "hesaplanan",
-  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok alış faturalarının indirilecek KDV'si, orana göre. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Araç alış faturalarının ve masrafların KDV'si programda tutulmadığı için burada yoktur; beyanname öncesi kontrol içindir.",
+  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok ile araç alış faturalarının indirilecek KDV'si, orana göre. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Masrafların ve borcu programa yazılmadan girilmiş araçların KDV'si burada yoktur; beyanname öncesi kontrol içindir.",
   kolonlar: [
     { a: "tarih", ad: "Belge tarihi", tur: "tarih" },
     { a: "tur", ad: "Belge türü", tur: "metin", suz: true, grup: true },

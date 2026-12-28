@@ -10,7 +10,7 @@ const AY_AD = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", 
 export type AracVeri = {
   id: number; marka: string; model: string; konum: string; kondisyon: string; tedarikci: string;
   gelis: Date; maliyet: number; stokta: boolean;
-  satis: { tarih: Date; net: number; otv: number; otvOrani: number; satici: string } | null;
+  satis: { tarih: Date; net: number; kar: { taban: number; kar: number } | null; otv: number; otvOrani: number; satici: string } | null;
 };
 export type TeklifVeri = { durum: string; gecerlilik: Date; tutar: number; retNedeni: string | null };
 
@@ -41,8 +41,7 @@ export function analizHesapla(araclar: AracVeri[], teklifler: TeklifVeri[], o: {
     .filter((a) => a.satis && a.satis.tarih >= o.bas && a.satis.tarih < o.bit)
     .map((a) => {
       const s = a.satis!;
-      const kar = a.maliyet > 0 ? s.net - a.maliyet : null;
-      return { ...a, s, sure: gunFarki(a.gelis, s.tarih), kar, marj: kar !== null && s.net ? (kar / s.net) * 100 : null };
+      return { ...a, s, sure: gunFarki(a.gelis, s.tarih), kar: s.kar?.kar ?? null, marj: s.kar?.taban ? (s.kar.kar / s.kar.taban) * 100 : null };
     });
   const maliyetli = satilan.filter((x) => x.marj !== null);
   const tablolar: Tablo[] = [];
