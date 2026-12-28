@@ -8,6 +8,7 @@ import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
 import { iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
+import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
 import { servisKalemEsleri } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz } from "@/lib/finans";
@@ -58,6 +59,9 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   const aracIdler = s.kalemler.filter((x) => x.aracId && (secim[x.id] ?? 0) > 0).map((x) => x.aracId!);
 
   const iadeId = await db.$transaction(async (tx) => {
+    const son = await satisKilitle(tx, satisId);
+    if (son.gonderimSuruyor) return { hata: GONDERIM_SURUYOR };
+    if (son.durum !== s.durum) return { hata: "Satışın durumu bu sırada değişti; sayfayı yenileyin." };
     const iade = await tx.iade.create({
       data: { belgeNo: await belgeNoAl(tx, "IADE"),
         satisId,
@@ -99,6 +103,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     });
     return iade.id;
   });
+  if (typeof iadeId !== "number") return { genel: iadeId.hata };
   revalidatePath(`/satislar/${satisId}`);
   revalidatePath("/satislar");
   revalidatePath("/araclar");
