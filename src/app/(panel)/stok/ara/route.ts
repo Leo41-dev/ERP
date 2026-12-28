@@ -4,7 +4,7 @@ import { buyukHarfler } from "@/lib/stokTanim";
 import { kodAnahtari } from "@/lib/urunDetay";
 import { maliyetGorur, mevcutKullanici } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
-import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
+import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
 import type { EkVergi } from "@/lib/vergiHesap";
 
 export type UrunBulunan = {
@@ -37,9 +37,7 @@ export async function GET(istek: Request) {
   const oncelik = (u: { barkod: string | null; kod: string; ureticiKodu?: string | null }) => (u.barkod === ham || u.kod === q || u.kod === okunan ? 2 : parcaKodu && kodAnahtari(u.ureticiKodu) === parcaKodu ? 1 : 0);
   const sonuc: UrunBulunan[] = urunler
     .map((u) => ({
-      id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), barkod: u.barkod, ureticiKodu: u.ureticiKodu,
-      satisFiyati: u.satisFiyati === null ? null : Number(u.satisFiyati), kdvOrani: Number(u.kdvOrani), otvOrani: Number(u.otvOrani),
-      ekVergiler: u.vergiler.filter((x) => x.vergi.aktif).map(ekVergi),
+      ...urunBulunan(u),
       ...(maliyet ? { alisFiyati: u.ortMaliyet !== null ? Number(u.ortMaliyet) : u.alisFiyati === null ? null : Number(u.alisFiyati) } : {}),
     }))
     .sort((a, b) => oncelik(b) - oncelik(a))

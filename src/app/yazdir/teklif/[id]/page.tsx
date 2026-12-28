@@ -4,6 +4,7 @@ import { tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { teklifEkVergi } from "@/lib/satis/hesap";
 import { kendiDisi } from "@/lib/yetki";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -19,6 +20,7 @@ export default async function TeklifYazdir({ params }: { params: Promise<{ id: s
   const t = Number.isInteger(id) ? await db.teklif.findUnique({ where: { id }, include: { firma: true, satici: true, kalemler: { orderBy: { sira: "asc" } } } }) : null;
   if (!t || (kendiDisi(k, t.saticiId))) notFound();
   const [ayar, firma] = await Promise.all([belgeAyarlari(), t.firma ? Promise.resolve(t.firma) : db.firma.findFirst({ where: { varsayilan: true } })]);
+  const ekVergi = teklifEkVergi(t);
   const otvVar = t.kalemler.some((x) => Number(x.otvOrani) > 0);
 
   return (
@@ -79,6 +81,7 @@ export default async function TeklifYazdir({ params }: { params: Promise<{ id: s
         <tbody>
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>MATRAH</td><td className={`${kenar} text-right`}>{tl(t.araToplam)}</td></tr>
           {otvVar && <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>ÖTV</td><td className={`${kenar} text-right`}>{tl(t.otvToplam)}</td></tr>}
+          {ekVergi > 0 && <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>DİĞER VERGİLER</td><td className={`${kenar} text-right`}>{tl(ekVergi)}</td></tr>}
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>KDV</td><td className={`${kenar} text-right`}>{tl(t.kdvToplam)}</td></tr>
           <tr><td className={`${kenar} bg-zinc-200 font-bold`}>GENEL TOPLAM</td><td className={`${kenar} text-right text-[13px] font-bold`}>{tl(t.genelToplam)}</td></tr>
         </tbody>

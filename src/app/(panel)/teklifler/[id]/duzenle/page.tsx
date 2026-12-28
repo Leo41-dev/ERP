@@ -6,13 +6,13 @@ import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
 import { teklifKaydet } from "../../eylem";
 import { TeklifFormu } from "../../TeklifFormu";
-import { baslangicYap, formVerisi } from "../../veri";
+import { TEKLIF_KALEMLERI, baslangicYap, formVerisi } from "../../veri";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function TeklifDuzenle({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("teklif");
   const id = Number((await params).id);
-  const t = Number.isInteger(id) ? await db.teklif.findUnique({ where: { id }, include: { kalemler: true } }) : null;
+  const t = Number.isInteger(id) ? await db.teklif.findUnique({ where: { id }, include: TEKLIF_KALEMLERI }) : null;
   if (!t || (kendiDisi(k, t.saticiId))) notFound();
   if (t.durum !== "ACIK") redirect(`/teklifler/${id}`);
   const v = await formVerisi();

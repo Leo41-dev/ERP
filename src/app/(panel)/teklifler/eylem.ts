@@ -7,6 +7,7 @@ import { teklifDogrula } from "@/lib/dogrulama/teklif";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
 import { teklifHesapla } from "@/lib/satis/hesap";
+import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { surecNotu, surecSuzgeci } from "@/lib/akis";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -33,6 +34,9 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
   if (Object.keys(hatalar).length) return { hatalar };
   const modelIdler = [...new Set(v.kalemler.map((x) => x.modelId).filter((x): x is number => x !== null))];
   if (modelIdler.length && (await db.aracModeli.count({ where: { id: { in: modelIdler } } })) !== modelIdler.length) return { genel: "Seçilen araç modeli bulunamadı." };
+  const urunIdler = [...new Set(v.kalemler.flatMap((x) => x.urunId ?? []))];
+  const urunler = await db.urun.findMany({ where: { id: { in: urunIdler }, tur: { not: "ARAC" } }, select: { id: true, otvOrani: true, ...URUN_VERGILERI } });
+  if (urunler.length !== urunIdler.length) return { genel: "Seçilen ürünlerden biri bulunamadı, sayfayı yenileyin." };
   if (v.firmaId && !(await db.firma.findFirst({ where: { id: v.firmaId, aktif: true } }))) return { genel: "Firma geçersiz." };
 
   // kayıtlı müşteri varsa bağlanır; teklif için yeni cari açılmaz
@@ -44,7 +48,13 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
   const istenen = teklifId ? null : Number(form.get("surecId")) || null;
   const surec = istenen ? await db.surec.findFirst({ where: { id: istenen, durum: "ACIK", ...surecSuzgeci(k) }, select: { id: true } }) : null;
   if (istenen && !surec) return { genel: "Bu teklifin bağlanacağı süreç kapalı ya da üzerinde yetkiniz yok." };
-  const hs = teklifHesapla(v.kalemler);
+  // satıştaki gibi: stok kartında ÖTV ve ek vergiler karttan gelir
+  const hs = teklifHesapla(
+    v.kalemler.map((x) => {
+      const u = urunler.find((y) => y.id === x.urunId);
+      return u ? { ...x, otvOrani: Number(u.otvOrani), ekler: u.vergiler.filter((y) => y.vergi.aktif).map(ekVergi) } : x;
+    }),
+  );
   const firmaId = v.firmaId ?? (await db.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } }))?.id ?? null;
   const veri = {
     firmaId,
@@ -64,6 +74,7 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
   const kalemler = hs.satirlar.map((x, i) => ({
     sira: i + 1,
     modelId: x.modelId,
+    urunId: x.urunId ?? null,
     aciklama: x.aciklama,
     miktar: dec(x.miktar),
     birimFiyat: dec(x.birimFiyat),

@@ -121,4 +121,28 @@ describe("teklifHesapla", () => {
     expect(h.matrah + h.otv + h.kdv).toBeCloseTo(456000, 2);
     expect(h.otv).toBeCloseTo(27777.78, 2);
   });
+  it("stok kartındaki ek vergiyi satıştaki gibi ayırır", async () => {
+    const { kalemHesapla, teklifEkVergi, teklifHesapla } = await import("../src/lib/satis/hesap");
+    const k = { aciklama: "YAĞ", modelId: null, urunId: 1, miktar: 2, birimFiyat: 690, kdvOrani: 0.2, otvOrani: 0, ekler: [{ vergiId: 1, ad: "GEKAP", kod: null, hesap: "BIRIM_TUTAR" as const, deger: 10, kdvMatrahina: true, kesinti: false }] };
+    const h = teklifHesapla([k]), satis = kalemHesapla([k]);
+    expect(h.genelToplam).toBe(1380);
+    expect([h.matrah, h.kdv]).toEqual([satis.matrah, satis.kdv]);
+    expect(teklifEkVergi({ genelToplam: h.genelToplam, araToplam: h.matrah, otvToplam: h.otv, kdvToplam: h.kdv })).toBe(20);
+  });
+});
+
+describe("teklifDogrula", () => {
+  const form = (satirlar: [string, string, string][]) => {
+    const f = new FormData();
+    f.set("musteriAd", "ali veli");
+    f.set("gecerlilik", "2999-01-01");
+    for (const [ad, model, urun] of satirlar) for (const [a, d] of [["aciklama", ad], ["model", model], ["urun", urun], ["miktar", "1"], ["fiyat", "100"], ["otv", "0"], ["kdv", "0.2"]]) f.append(`kalem_${a}`, d);
+    return f;
+  };
+  it("stok kartı, serbest ve araç satırlarını ayırır", async () => {
+    const { teklifDogrula } = await import("../src/lib/dogrulama/teklif");
+    const { veri, hatalar } = teklifDogrula(form([["kask", "", "7"], ["nakliye", "", ""], ["CFORCE 625", "2", "9"]]));
+    expect(hatalar).toEqual({});
+    expect(veri.kalemler.map((x) => [x.modelId, x.urunId])).toEqual([[null, 7], [null, null], [2, null]]);
+  });
 });
