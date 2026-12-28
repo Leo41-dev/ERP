@@ -1,4 +1,4 @@
-import { aracKari } from "@/lib/aracKar";
+import { aracKari, otvMasrafiEksik } from "@/lib/aracKar";
 import { iadeEdildi, kalemIadeleri } from "@/lib/rapor/kaynak/ortak";
 import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { SilButonu } from "@/components/SilButonu";
@@ -8,6 +8,7 @@ import { BaglantiButon, Buton, Etiket, Hucre, Kart, SayfaBaslik, Secim, Tablo } 
 import { ARAC_DURUM_AD, KONDISYON_AD, satisDurumAd, TESCIL_AD, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
 import { db } from "@/lib/db";
+import type { Suzgecler } from "@/lib/liste";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { konumDegistir } from "../eylem";
@@ -15,7 +16,7 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 const MALIYET_AD = Object.fromEntries(MALIYET_TURLERI);
 
-export default async function AracDetay({ params }: { params: Promise<{ id: string }> }) {
+export default async function AracDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("arac.gor");
   const id = Number((await params).id);
   const a = Number.isInteger(id)
@@ -99,6 +100,11 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
             {a.maliyetler.map((m) => <div key={m.id}><dt className="text-xs text-zinc-500">{MALIYET_AD[m.tur]}</dt><dd>{tl(m.tutar)}</dd></div>)}
           </dl>
           {!a.maliyetler.length && <p className="text-sm text-zinc-500">Maliyet girilmemiş.</p>}
+          {otvMasrafiEksik(a) && (
+            <p className="mt-3 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
+              ÖTV masrafı girilmemiş. Alış tutarı ÖTV hariçse satıştaki ÖTV kâr gibi görünür.{yetkiVar(k, "arac.yonet") && <Link href={`/araclar/${a.id}/duzenle`} className="ml-1 font-medium underline">ÖTV&apos;yi gir</Link>}
+            </p>
+          )}
         </Kart>
       )}
       {satislar && <>
@@ -123,7 +129,7 @@ export default async function AracDetay({ params }: { params: Promise<{ id: stri
         })}
       </Tablo>
       </>}
-      <ServisGecmisi aracId={a.id} seriNo={a.sase} />
+      <ServisGecmisi aracId={a.id} seriNo={a.sase} yol={`/araclar/${a.id}`} p={await searchParams} />
       </div>
       </div>
     </>

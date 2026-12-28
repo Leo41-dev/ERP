@@ -74,6 +74,27 @@ export async function smsSirala(tx: Tx, servisId: number, durum: ServisDurum, is
   return "Müşteriye SMS bir dakika içinde gidecek.";
 }
 
+/** Anın kendisini doğuran servis durumu */
+const OLAY_DURUMU: Record<OtomatikOlay, ServisDurum> = { KABUL: "KABUL", ONAY: "ONAY_BEKLIYOR", HAZIR: "HAZIR", TESLIM: "TESLIM" };
+
+/**
+ * Kabul bilgisi düzeltilince çağrılır: henüz gitmemiş otomatik mesaj yeni bilgiyle (ve yeni müşterinin numarasına) yeniden yazılır.
+ * Müşteri değiştiyse eski müşteriye elle yazılıp bekleyen mesajlar da gitmez. Gitmiş mesaja dokunulmaz.
+ */
+export async function smsKaydiDuzeltildi(tx: Tx, servisId: number, durum: ServisDurum, musteriDegisti: boolean, isteyen: string, a: SmsAyarlari): Promise<string | null> {
+  const bekleyen = (await tx.smsMesaji.findMany({ where: { servisId, durum: "BEKLIYOR" }, select: { id: true, olay: true, elle: true } })).filter((m) => musteriDegisti || !m.elle);
+  const notlar: string[] = [];
+  if (musteriDegisti && (await tx.smsMesaji.count({ where: { servisId, durum: { in: ["GONDERILIYOR", "GONDERILDI", "BELIRSIZ"] } } }))) notlar.push("Önceki müşteriye SMS gitmiş; yeni müşteriye gerekirse kayıttan gönderin.");
+  if (bekleyen.length) {
+    await tx.smsMesaji.updateMany({ where: { id: { in: bekleyen.map((m) => m.id) }, durum: "BEKLIYOR" }, data: { durum: "IPTAL", aciklama: "Kabul bilgisi düzeltildi." } });
+    if (bekleyen.some((m) => m.elle)) notlar.push("Sıradaki elle yazılmış SMS gönderilmedi.");
+    for (const olay of new Set(bekleyen.filter((m) => !m.elle).map((m) => m.olay))) {
+      if (olay !== "DIGER" && olayGecerli(olay, durum)) notlar.push((await smsSirala(tx, servisId, OLAY_DURUMU[olay], isteyen, a)) ?? "");
+    }
+  }
+  return notlar.filter(Boolean).join(" ") || null;
+}
+
 /**
  * Elle gönderim: beklemez, daha önce gitmiş olsa da gider. Kayıt kilitli olmalı. Hata metni ya da null döner.
  * serbest: taslaktan doldurulup kullanıcının düzenlediği metin; içinde kalan alanlar burada doldurulur.

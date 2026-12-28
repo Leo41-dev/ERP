@@ -7,6 +7,7 @@ import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
+import { giderPusulasiOlur } from "@/lib/satis/giderPusulasi";
 import { alinanOdemeler, iadeCariTutari, iadeKalemleri, satisKalani } from "@/lib/satis/iade";
 import { KALEM_VERGI, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
@@ -24,7 +25,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   const k = await yetkiIste("satis.iade");
   const s = await db.satis.findUnique({
     where: { id: satisId },
-    include: { kalemler: { orderBy: { id: "asc" }, include: { iadeler: true, vergiler: KALEM_VERGI, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
+    include: { cari: { select: { vkn: true } }, kalemler: { orderBy: { id: "asc" }, include: { iadeler: true, vergiler: KALEM_VERGI, urun: { select: { tur: true } } } }, iadeler: { include: { geriOdemeler: true } }, tahsilatlar: true, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
   });
   if (!s) return { genel: "Satış bulunamadı." };
   if (kendiDisi(k, s.saticiId)) return { genel: "Bu satış üzerinde yetkiniz yok." };
@@ -65,6 +66,8 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     const son = await satisKilitle(tx, satisId);
     if (son.gonderimSuruyor) return { hata: GONDERIM_SURUYOR };
     if (son.durum !== s.durum) return { hata: "Satışın durumu bu sırada değişti; sayfayı yenileyin." };
+    // kalan miktar ve geri ödeme sınırı kilitten önce okunan iadelere göre hesaplandı
+    if ((await tx.iade.count({ where: { satisId } })) !== s.iadeler.length) return { hata: "Bu satıştan bu sırada başka bir iade alındı; sayfayı yenileyip kontrol edin." };
     const iade = await tx.iade.create({
       data: { belgeNo: await belgeNoAl(tx, "IADE"),
         satisId,
@@ -111,5 +114,5 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   revalidatePath("/satislar");
   revalidatePath("/araclar");
   revalidatePath("/stok");
-  return tamamla(form, `/satislar/${satisId}?iade=${iadeId}`, { mesaj: "İade kaydedildi.", baglantilar: [{ ad: "İade belgesini yazdır", href: `/yazdir/iade/${iadeId}`, yeniSekme: true }] });
+  return tamamla(form, `/satislar/${satisId}?iade=${iadeId}`, { mesaj: "İade kaydedildi.", baglantilar: [{ ad: "İade belgesini yazdır", href: `/yazdir/iade/${iadeId}`, yeniSekme: true }, ...(giderPusulasiOlur(s.cari, { faturaNo }) ? [{ ad: "Gider pusulası", href: `/yazdir/gider-pusulasi/${iadeId}`, yeniSekme: true }] : [])] });
 }

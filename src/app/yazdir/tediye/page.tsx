@@ -1,8 +1,8 @@
 import type { Cari } from "@prisma/client";
 import { notFound } from "next/navigation";
+import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
 import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
-import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { para } from "@/lib/normalize";
@@ -41,7 +41,7 @@ export default async function Tediye({ searchParams }: { searchParams: Promise<{
   const x = !idler.length ? null : p.evrak ? await evrakMakbuzu(idler) : await hareketMakbuzu(idler[0]);
   if (!x) notFound();
   const c = x.cari;
-  const [ayar, firma, bakiye] = await Promise.all([belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true } }), cariBakiye(c.id)]);
+  const bakiye = await cariBakiye(c.id);
   const tutar = x.tutar;
 
   return (
@@ -52,8 +52,7 @@ export default async function Tediye({ searchParams }: { searchParams: Promise<{
         <tbody>
           <tr>
             <td className={kenar} colSpan={2}>
-              <p className="text-[13px] font-bold">{ayar["belge.baslik"]}</p>
-              {firma && <p className="text-[10px] text-zinc-600">{[firma.unvan, firma.adres, [firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")].filter(Boolean).join(" · ")}</p>}
+              <BelgeKimligi firmaId={null} boy="kucuk" />
             </td>
             <td className={`${kenar} w-[34%]`}>
               <p><b>Makbuz No:</b> {x.no}</p>

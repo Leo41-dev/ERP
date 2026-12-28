@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { IzinTur, Prisma } from "@prisma/client";
 import { izinRengi, kanalYazisi } from "@/components/IzinListesi";
-import { BaglantiButon, Buton, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { IZIN_TUR_AD, iysBekleyen, izinYazisi } from "@/lib/akisHesap";
 import { tarih, tarihSaat, telefonGoster } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { trKunye } from "@/lib/panoHesap";
 import { servisAyarlari } from "@/lib/servis";
@@ -13,21 +15,21 @@ import { yetkiVar } from "@/lib/yetki";
 import { IysListesi } from "./IysListesi";
 
 export const metadata = { title: "İzinler ve İYS" };
-const SINIR = 200;
 
-export default async function Izinler({ searchParams }: { searchParams: Promise<{ q?: string; tur?: string; durum?: string }> }) {
+export default async function Izinler({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("izin.yonet");
   const p = await searchParams;
   const q = (p.q ?? "").trim();
   const rakam = q.replace(/\D/g, "").replace(/^0/, "");
   const where: Prisma.IzinKaydiWhereInput = {
+    zaman: tarihKosulu(p),
     ...(p.tur && p.tur in IZIN_TUR_AD ? { tur: p.tur as IzinTur } : {}),
     ...(p.durum === "gecerli" ? { onay: true, geriZamani: null } : p.durum === "ret" ? { onay: false } : p.durum === "geri" ? { geriZamani: { not: null } } : {}),
     ...(q ? { OR: [{ adSoyad: { contains: q.toLocaleUpperCase("tr-TR") } }, { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } }, ...(rakam.length >= 4 ? [{ telefon: { contains: rakam } }] : [])] } : {}),
   };
-  const [liste, adet, bekleyen, izinliSayisi, iletiVar, eksikMusteri, { tatiller }] = await Promise.all([
-    db.izinKaydi.findMany({ where, orderBy: { zaman: "desc" }, take: SINIR, omit: { imza: true, belge: true, icerik: true }, include: { cari: { select: { id: true, unvan: true } }, surec: { select: { id: true, musteriAd: true } } } }),
-    db.izinKaydi.count({ where }),
+  const d = dilimle(await db.izinKaydi.count({ where }), p.sayfa);
+  const [liste, bekleyen, izinliSayisi, iletiVar, eksikMusteri, { tatiller }] = await Promise.all([
+    db.izinKaydi.findMany({ where, orderBy: [{ zaman: "desc" }, { id: "desc" }], skip: d.skip, take: d.take, omit: { imza: true, belge: true, icerik: true }, include: { cari: { select: { id: true, unvan: true } }, surec: { select: { id: true, musteriAd: true } } } }),
     db.izinKaydi.findMany({ where: { tur: "TICARI_ILETI", onay: true, OR: [{ iysZamani: null, geriZamani: null }, { iysZamani: { not: null }, geriZamani: { not: null }, iysGeriZamani: null }] }, omit: { imza: true, belge: true, icerik: true }, orderBy: { zaman: "asc" } }),
     db.izinKaydi.count({ where: { tur: "TICARI_ILETI", onay: true, geriZamani: null } }),
     db.izinKaydi.count({ where: { tur: "TICARI_ILETI", onay: true } }),
@@ -55,12 +57,12 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
           <IysListesi satirlar={iys.map((x) => ({ id: x.id, islem: x.islem, ad: x.ad, iletisim: x.iletisim, kanallar: x.kanallar, tarih: x.tarih, son: x.son, gecti: x.gecti }))} />
         </Kart>
       )}
-      <form role="search" className="mb-3 flex flex-wrap gap-2">
+      <SuzgecFormu yol="/izinler" p={p} suz={["q", "tur", "durum"]} tarih="Tarih">
         <Girdi name="q" defaultValue={q} placeholder="Ad ya da telefon" className="!w-64" />
         <Secim name="tur" defaultValue={p.tur ?? ""} className="!w-48" aria-label="Tür"><option value="">Bütün türler</option>{Object.entries(IZIN_TUR_AD).map(([a, b]) => <option key={a} value={a}>{b}</option>)}</Secim>
         <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-48" aria-label="Durum"><option value="">Bütün cevaplar</option><option value="gecerli">Geçerli onaylar</option><option value="ret">Olumsuz cevaplar</option><option value="geri">Geri çekilen / yenilenen</option></Secim>
-        <Buton tur="ikincil">Süz</Buton>
-      </form>
+      </SuzgecFormu>
+      <ListeOzeti d={d} birim="izin kaydı" />
       <Tablo basliklar={["Tarih", "Kişi", "Müşteri / süreç", "Metin", "Cevap", "Kanallar", "Yöntem", "Alan", ""]} bos={!liste.length}>
         {liste.map((i) => (
           <tr key={i.id}>
@@ -76,7 +78,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
           </tr>
         ))}
       </Tablo>
-      {adet > liste.length && <p className="mt-2 text-xs text-zinc-500">Son {SINIR} kayıt gösteriliyor, toplam {adet}. Aramayla daraltın{yetkiVar(k, "rapor.aktar") ? " ya da raporu açın" : ""}.</p>}
+      <Sayfalar yol="/izinler" p={p} d={d} />
     </>
   );
 }

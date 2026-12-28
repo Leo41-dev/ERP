@@ -89,6 +89,7 @@ const satislar: Rapor = {
     { a: "fatura", ad: "Fatura / fiş no", tur: "metin", gizli: true },
     { a: "faturali", ad: "Faturalandı", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "odeme", ad: "Ödeme yöntemi", tur: "metin", grup: true, gizli: true },
+    { a: "vade", ad: "Vade", tur: "tarih", gizli: true },
     { a: "matrah", ad: "Vergisiz tutar", tur: "tl", top: "toplam", gizli: true },
     { a: "otv", ad: "ÖTV", tur: "tl", top: "toplam", gizli: true },
     { a: "kdv", ad: "KDV", tur: "tl", top: "toplam", gizli: true },
@@ -119,7 +120,7 @@ const satislar: Rapor = {
         belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, tur: SATIS_TUR_AD[s.tur], musteri: s.cari.unvan, telefon: s.cari.telefon ? telefonGoster(s.cari.telefon) : null, il: s.cari.il, ilce: s.cari.ilce,
         icerik: s.kalemler.map((k) => (k.arac ? `${modelYaz(k.arac.model)} ${k.arac.sase}` : k.aciklama)).join(", "),
         satici: s.satici?.adSoyad ?? null, firma: s.firma?.unvan ?? null, durum: satisDurumAd(s), fatura: satisBelgeNo(s), faturali: satisBelgesi(s),
-        odeme: [...new Set(s.tahsilatlar.map((t) => t.tanim.ad))].sort().join(" + ") || null,
+        odeme: [...new Set(s.tahsilatlar.map((t) => t.tanim.ad))].sort().join(" + ") || null, vade: s.vade,
         matrah: n(s.araToplam), otv: n(s.otvToplam), kdv: n(s.kdvToplam), ekVergi: s0(s.ekVergiToplam), kesinti: s0(s.kesintiToplam),
         tutar: s0(s.genelToplam), iade, net: para(s0(s.genelToplam) - iade), tahsil: para(tahsil - geri),
         kalan: satisKalani({ genelToplam: s0(s.genelToplam), iade, tahsil, geriOdeme: geri, kesinti: s0(s.kesintiToplam) }),
@@ -239,6 +240,7 @@ const iadeler: Rapor = {
     { a: "icerik", ad: "İade edilen", tur: "metin" },
     { a: "neden", ad: "Neden", tur: "metin", grup: true },
     { a: "fatura", ad: "İade faturası", tur: "metin", gizli: true },
+    { a: "pusula", ad: "Gider pusulası", tur: "metin", gizli: true },
     { a: "satici", ad: "Satıcı", tur: "metin", suz: true, grup: true },
     { a: "kaydeden", ad: "Kaydeden", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "sure", ad: "Satıştan sonra", tur: "gun", top: "ort", gizli: true },
@@ -255,7 +257,7 @@ const iadeler: Rapor = {
     })).map((i): Satir => ({
       _yol: `/satislar/${i.satis.id}`,
       belge: belgeNoGoster(i.belgeNo, i.iadeNo), tarih: i.tarih, satis: belgeNoGoster(i.satis.belgeNo, i.satis.formNo), satisTarihi: i.satis.tarih, tur: SATIS_TUR_AD[i.satis.tur], musteri: i.satis.cari.unvan,
-      icerik: i.kalemler.map((k) => `${s0(k.miktar).toLocaleString("tr-TR")} × ${k.satisKalemi.aciklama}`).join(", "), neden: i.neden, fatura: i.faturaNo, satici: i.satis.satici?.adSoyad ?? null, kaydeden: i.kaydeden,
+      icerik: i.kalemler.map((k) => `${s0(k.miktar).toLocaleString("tr-TR")} × ${k.satisKalemi.aciklama}`).join(", "), neden: i.neden, fatura: i.faturaNo, pusula: i.giderPusulasiNo, satici: i.satis.satici?.adSoyad ?? null, kaydeden: i.kaydeden,
       sure: gunFarki(i.satis.tarih, i.tarih), otv: s0(i.otvToplam), kdv: s0(i.kdvToplam), tutar: s0(i.tutar), geri: topla(i.geriOdemeler, (g) => g.tutar),
     })),
 };
