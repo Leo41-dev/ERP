@@ -50,7 +50,7 @@ const tahsilatlar: Rapor = {
 
 const senetCek: Rapor = {
   a: "senet-cek", modul: "tahsilat", ad: "Senet ve çek vade raporu", yetki: ["tahsilat.al"], donem: { ad: "Vade", varsayilan: "tumu" }, sirala: "vade", olcu: "tutar",
-  aciklama: "Alınan senet ve çekler vadesine göre: portföyde bekleyen, vadesi geçen ve tahsil edilen. Vadesi yazılmamış olanlar yalnız “Tüm zamanlar”da görünür.",
+  aciklama: "Alınan senet ve çekler vadesine göre: portföyde bekleyen, vadesi geçen, tahsil edilen ve tedarikçiye ciro edilen. Vadesi yazılmamış olanlar yalnız “Tüm zamanlar”da görünür.",
   kolonlar: [
     { a: "vade", ad: "Vade", tur: "tarih" },
     { a: "yontem", ad: "Tür", tur: "metin", suz: true, grup: true },
@@ -77,9 +77,9 @@ const senetCek: Rapor = {
       where: { iptalZamani: null, yontem: { in: ["SENET", "CEK"] }, ...(tumu ? {} : { vade: gunAraligi(b) }), ...(yetkiVar(b.k, "tahsilat.yonet") ? {} : { kaydeden: b.k.adSoyad }) },
       include: { tanim: { select: { ad: true } }, cari: { select: { unvan: true, telefon: true } }, satis: { select: { id: true, belgeNo: true, formNo: true } } },
     })).map((t): Satir => {
-      const gecti = !t.tahsilTarihi && !!t.vade && t.vade < bugun;
+      const gecti = !t.tahsilTarihi && !t.ciroTarihi && !!t.vade && t.vade < bugun;
       return {
-        _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, vade: t.vade, yontem: t.tanim.ad, durum: t.tahsilTarihi ? "Tahsil edildi" : gecti ? "Vadesi geçti" : "Portföyde", musteri: t.cari.unvan, telefon: tel(t.cari.telefon),
+        _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, vade: t.vade, yontem: t.tanim.ad, durum: t.tahsilTarihi ? "Tahsil edildi" : t.ciroTarihi ? "Ciro edildi" : gecti ? "Vadesi geçti" : "Portföyde", musteri: t.cari.unvan, telefon: tel(t.cari.telefon),
         alindi: t.tarih, tahsil: t.tahsilTarihi, gecikme: gecti ? gunFarki(t.vade!, new Date()) : null, satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, kaydeden: t.kaydeden, aciklama: t.aciklama, tutar: s0(t.tutar),
       };
     });
@@ -184,7 +184,7 @@ const cariHareketleri: Rapor = {
   veri: async (b) =>
     (await db.cariHareket.findMany({ where: { tarih: { gte: b.bas, lt: b.bit } }, include: { cari: { select: { unvan: true, rol: true } } } })).map((h): Satir => {
       const borc = s0(h.borc), alacak = s0(h.alacak);
-      const islem = h.acilisCariId ? "Açılış bakiyesi" : /iptal[iı]\b|^İptal/.test(h.aciklama ?? "") ? "İptal kaydı" : h.geriOdemeId ? "İade ödemesi" : h.iadeId ? "İade" : h.tahsilatId ? "Tahsilat" : h.alisIadeId ? "Alış iadesi" : h.stokGirisId || h.aracAlisId ? "Alış faturası" : h.hesapHareketiId ? "Banka / kasa" : h.satisId && borc > 0 ? "Satış" : "Diğer";
+      const islem = h.acilisCariId ? "Açılış bakiyesi" : /iptal[iı]\b|^İptal/.test(h.aciklama ?? "") ? "İptal kaydı" : h.geriOdemeId ? "İade ödemesi" : h.iadeId ? "İade" : h.tahsilatId ? "Tahsilat" : h.alisIadeId ? "Alış iadesi" : h.stokGirisId || h.aracAlisId ? "Alış faturası" : h.verilenEvrakId ? "Çek / senet verme" : h.hesapHareketiId ? "Banka / kasa" : h.satisId && borc > 0 ? "Satış" : "Diğer";
       return { _yol: `/musteriler/${h.cariId}`, tarih: h.tarih, cari: h.cari.unvan, rol: h.cari.rol === "MUSTERI" ? "Müşteri" : h.cari.rol === "TEDARIKCI" ? "Tedarikçi" : "Müşteri ve tedarikçi", islem, aciklama: h.aciklama, borc, alacak, fark: borc - alacak };
     }),
 };

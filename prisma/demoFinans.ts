@@ -60,6 +60,16 @@ async function main() {
   for (const [hesapId, g, k, aciklama, tutar] of masraflar) {
     await db.hesapHareketi.create({ data: { hesapId, tarih: gunOnce(g), cikis: dec(tutar), aciklama, kategoriId: await kat(k), kaydeden: "Demo" } });
   }
+  // tedarikçiye verilmiş, ödenmeyi bekleyen örnek çekler
+  const tedarikci = await db.cari.findFirst({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] } }, orderBy: { id: "asc" } });
+  const cek = await db.odemeTanimi.findFirst({ where: { tur: "CEK", aktif: true } });
+  if (tedarikci && cek) {
+    for (const [i, gun] of [[1, 2], [2, 32], [3, 62]]) {
+      const vade = new Date(new Date(Date.now() + gun * 86_400_000).toISOString().slice(0, 10));
+      const e = await db.verilenEvrak.create({ data: { belgeNo: "DEMO-CEK-1", cariId: tedarikci.id, tarih: gunOnce(5), yontem: "CEK", tanimId: cek.id, tutar: dec(15_000), vade, evrakNo: `000${i}`, hesapId: banka.id, kaydeden: "Demo" } });
+      await db.cariHareket.create({ data: { cariId: tedarikci.id, tarih: e.tarih, borc: e.tutar, aciklama: `${cek.ad} ${e.evrakNo} verildi`, verilenEvrakId: e.id } });
+    }
+  }
   console.log(`Örnek finans verisi: 3 hesap, ${tahsilatlar.length} tahsilat ve ${geriOdemeler.length} iade ödemesi işlendi.`);
 }
 

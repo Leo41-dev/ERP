@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+import { PORTFOYDE } from "@/lib/finans";
 import { cariBakiyeGorur, mevcutKullanici } from "@/lib/oturum";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { Kart } from "./ui";
@@ -21,7 +22,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
     bakiye ? cariBakiye(cariId) : null,
     yetkiVar(k, "satis.gor", "tahsilat.al") ? acikSatislar({ cariId, ...yalnizKendi(k) }) : [],
     !bakiye ? [] : db.cariHareket.findMany({ where: { cariId }, orderBy: [{ tarih: "desc" }, { id: "desc" }], take: 6 }),
-    !bakiye ? null : db.tahsilat.aggregate({ where: { cariId, yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null }, _sum: { tutar: true }, _count: true }),
+    !bakiye ? null : db.tahsilat.aggregate({ where: { cariId, ...PORTFOYDE }, _sum: { tutar: true }, _count: true }),
   ]);
   if (!c) return null;
   const adres = [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ");

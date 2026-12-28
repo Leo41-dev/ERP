@@ -4,6 +4,7 @@ import { Tus } from "@/components/Tus";
 import { tarih, tarihSaat, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { PORTFOYDE } from "@/lib/finans";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
@@ -20,7 +21,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
   const [portfoy, acik, borclu, son] = await Promise.all([
     db.tahsilat.findMany({
       // portföyün tamamı yalnız yetkiliye; diğerleri kendi aldıkları senet ve çekleri görür
-      where: { yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null, ...(yonet ? {} : { kaydeden: k.adSoyad }) },
+      where: { ...PORTFOYDE, ...(yonet ? {} : { kaydeden: k.adSoyad }) },
       orderBy: { vade: "asc" },
       include: { tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true, telefon: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
@@ -72,7 +73,10 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         ))}
       </Tablo>
 
-      <h2 className="mb-2 mt-6 text-sm font-semibold">Senet ve çek portföyü</h2>
+      <div className="mb-2 mt-6 flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Senet ve çek portföyü</h2>
+        {yetkiVar(k, "finans.gor") && <Link href="/cek-senet" className="text-sm text-zinc-600 hover:underline">Verdiğimiz çek ve senetler</Link>}
+      </div>
       <Tablo basliklar={["Vade", "Tür", "Müşteri", "Telefon", "Tutar", "Satış", "Açıklama", ""]} bos={!portfoy.length}>
         {portfoy.map((t) => (
           <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
@@ -120,7 +124,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
               {!t.iptalZamani && (
                 <span className="flex gap-3">
                   <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>
-                  {yonet && <TahsilatIptalButonu id={t.id} />}
+                  {t.ciroTarihi ? <span className="text-xs text-zinc-500">Ciro edildi</span> : yonet && <TahsilatIptalButonu id={t.id} />}
                 </span>
               )}
               {t.iptalZamani && <span className="text-xs no-underline">İptal: {t.iptalNedeni}</span>}

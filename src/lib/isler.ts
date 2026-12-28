@@ -6,6 +6,7 @@ import { belgeNoGoster } from "./belgeSeriHesap";
 import { tarih } from "./bicim";
 import { acikSatislar } from "./cari";
 import { db } from "./db";
+import { PORTFOYDE } from "./finans";
 import { isGrubu, SERVIS_GRUP, servisGrubu, type Is, type IsGrubu, type IsVerisi } from "./islerHesap";
 import { FATURA_BEKLEYEN } from "./malKabul";
 import { FATURA_BEKLEYEN_SATIS } from "./satis/belge";
@@ -95,12 +96,20 @@ async function tahsilat(k: Kisi, simdi: Date): Gruplar {
   const bugun = trKunye(simdi);
   const [acik, senet] = await Promise.all([
     acikSatislar(yalnizKendi(k)),
-    db.tahsilat.findMany({ where: { yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, iptalZamani: null, vade: { lte: bugun }, ...(yetkiVar(k, "tahsilat.yonet") ? {} : { kaydeden: k.adSoyad }) }, orderBy: { vade: "asc" }, select: { id: true, yontem: true, vade: true, cari: { select: { unvan: true } } } }),
+    db.tahsilat.findMany({ where: { ...PORTFOYDE, vade: { lte: bugun }, ...(yetkiVar(k, "tahsilat.yonet") ? {} : { kaydeden: k.adSoyad }) }, orderBy: { vade: "asc" }, select: { id: true, yontem: true, vade: true, cari: { select: { unvan: true } } } }),
   ]);
   return [
     isGrubu({ kod: "senet", modul: "Tahsilat ve cari", ad: "Senet / çek vadesi geldi", isler: senet.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/tahsilat", gec: !!t.vade && t.vade < bugun, not: `${t.yontem === "SENET" ? "senet" : "çek"} · vade ${tarih(t.vade)}` })) }),
     isGrubu({ kod: "kalan", modul: "Tahsilat ve cari", ad: "Kalan ödeme alınacak", isler: acik.map((s) => ({ id: s.id, ad: s.unvan, href: `/tahsilat/yeni?satis=${s.id}`, not: yaz(belgeNoGoster(s.belgeNo, s.formNo), sure(s.tarih, simdi)) })) }),
   ];
+}
+
+/** Verdiğimiz çek ve senetler: para vade gününde hesapta olsun diye 3 gün önceden listeye girer */
+async function odenecekEvrak(k: Kisi, simdi: Date): Gruplar {
+  if (!yetkiVar(k, "finans.islem")) return [];
+  const bugun = trKunye(simdi);
+  const l = await db.verilenEvrak.findMany({ where: { tahsilatId: null, odemeTarihi: null, iptalZamani: null, vade: { lte: new Date(bugun.getTime() + 3 * 86_400_000) } }, orderBy: { vade: "asc" }, select: { id: true, yontem: true, evrakNo: true, vade: true, cari: { select: { unvan: true } } } });
+  return [isGrubu({ kod: "verilenEvrak", modul: "Banka", ad: "Çek / senet ödenecek", href: "/cek-senet", isler: l.map((e) => ({ id: e.id, ad: e.cari.unvan, href: "/cek-senet", gec: !!e.vade && e.vade < bugun, not: yaz([e.yontem === "SENET" ? "senet" : "çek", e.evrakNo].filter(Boolean).join(" "), `vade ${tarih(e.vade)}`) })) })];
 }
 
 async function servis(k: Kisi, simdi: Date): Promise<{ gruplar: (IsGrubu | null)[]; bekleyen: IsGrubu | null }> {
@@ -167,13 +176,13 @@ const dolu = (l: (IsGrubu | null)[]) => l.filter((g): g is IsGrubu => g !== null
 /** Kullanıcının yapacağı işler, başkasından bekledikleri ve okumadığı haberler */
 export async function isleriBul(k: Kisi): Promise<IsVerisi> {
   const simdi = new Date();
-  const [musteri, fatura, arac, teklif, para, srv, mal, izin, beklenen, haberler] = await Promise.all([
-    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), faturaBeklenen(k, simdi),
+  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, beklenen, haberler] = await Promise.all([
+    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), faturaBeklenen(k, simdi),
     db.bildirim.findMany({ where: { kullaniciId: k.id, okundu: null }, orderBy: { id: "desc" }, take: 20, select: { id: true, mesaj: true, href: true, zaman: true } }),
   ]);
   return {
     // satışla ilgisi olmayan servis personelinde servis işleri başta durur
-    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...musteri, ...arac]), ...para, ...teklif, ...mal, ...izin]),
+    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...musteri, ...arac]), ...para, ...evrak, ...teklif, ...mal, ...izin]),
     bekleyenler: dolu([...beklenen, srv.bekleyen]),
     haberler: haberler.map((h) => ({ ...h, zaman: h.zaman.toISOString() })),
   };

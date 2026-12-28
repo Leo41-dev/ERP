@@ -72,6 +72,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Tedarikçiye ödeme, çek ve senet", yetki: ["finans.islem"],
+    adimlar: [
+      <>Tedarikçinin kartında <b>Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
+      <>Çek verilince borcunuz düşer, banka değişmez. Vadesi gelince <b>Banka → Çek ve senet</b> ekranında <b>Ödendi</b>&apos;ye basın; para o zaman hesaptan çıkar.</>,
+      <>Ciro ettiğiniz çek karşılıksız çıkarsa aynı ekranda <b>İptal</b>&apos;e basın: borcunuz geri gelir, çek yeniden portföyünüze girer.</>,
+    ],
+  },
+  {
     ad: "İade alma", yetki: ["satis.iade"],
     adimlar: [
       <><b>Satışlar</b>&apos;dan satışı açın, <b>İade al</b>&apos;a basın.</>,

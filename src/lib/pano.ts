@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { acikSatislar } from "./cari";
+import { PORTFOYDE } from "./finans";
 import { para } from "./normalize";
 import { iadeEdildi, kalemIadeleri } from "./rapor/kaynak/ortak";
 import { ayBasi, ayKaydir, buAy, donemAraligi, gunFarki, hedefHesapla, trKunye, type Donem } from "./panoHesap";
@@ -36,7 +37,7 @@ export async function panoVerisi(o: { bas: Date; bit: Date; saticiId?: number; m
     db.tahsilat.aggregate({ where: { iptalZamani: null, tarih: { gte: o.bas, lt: o.bit }, ...(o.saticiId ? { satis: { saticiId: o.saticiId } } : {}) }, _sum: { tutar: true } }),
     db.geriOdeme.aggregate({ where: { iade: { tarih: { gte: o.bas, lt: o.bit }, ...(o.saticiId ? { satis: { saticiId: o.saticiId } } : {}) } }, _sum: { tutar: true } }),
     acikSatislar(o.saticiId ? { saticiId: o.saticiId } : {}),
-    db.tahsilat.aggregate({ where: { iptalZamani: null, yontem: { in: ["SENET", "CEK"] }, tahsilTarihi: null, vade: { lt: trKunye(bugun) }, ...(o.saticiId ? { satis: { saticiId: o.saticiId } } : {}) }, _sum: { tutar: true }, _count: true }),
+    db.tahsilat.aggregate({ where: { ...PORTFOYDE, vade: { lt: trKunye(bugun) }, ...(o.saticiId ? { satis: { saticiId: o.saticiId } } : {}) }, _sum: { tutar: true }, _count: true }),
     db.teklif.aggregate({ where: { durum: "ACIK", gecerlilik: { gte: trKunye(bugun) }, ...kendi }, _sum: { genelToplam: true }, _count: true }),
     db.teklif.groupBy({ by: ["durum"], where: { tarih: { gte: o.bas, lt: o.bit }, ...kendi }, _count: true }),
     // hedef için son 3 tam ayın satışları
