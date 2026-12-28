@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { tl } from "@/lib/bicim";
 import { evrakCiroEt, evrakIptal, evrakOdendi, evrakVer, odemeGeriAl } from "@/lib/cekSenet";
 import { evrakSatirlari } from "@/lib/cekSenetHesap";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
@@ -35,7 +36,7 @@ export async function evrakKaydet(_: EvrakDurum, f: FormData): Promise<EvrakDuru
   if (ciro) await yetkiIste("tahsilat.yonet");
   const h: Hatalar = {};
   const cariId = Number(f.get("cariId"));
-  const cari = Number.isInteger(cariId) && cariId > 0 ? await db.cari.findUnique({ where: { id: cariId }, select: { id: true, unvan: true } }) : null;
+  const cari = Number.isInteger(cariId) && cariId > 0 ? await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { id: true, unvan: true } }) : null;
   if (!cari) return { genel: "Cari bulunamadı." };
   const ortak = { cari, tarih: gunOku(f, h).an, aciklama: metin(f, "aciklama") || null };
 

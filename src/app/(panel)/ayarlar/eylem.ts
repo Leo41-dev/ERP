@@ -1,8 +1,9 @@
 "use server";
 import { Prisma, type KategoriTur, type OdemeYontem, type Rol } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { BELGE_AYARLARI, uygulamaAdi, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
+import { BELGE_AYARLARI, belgeAyarlari, uygulamaAdi, type BelgeAyarAnahtari } from "@/lib/belgeAyarlari";
 import { db } from "@/lib/db";
+import { degerliFark, degisenler } from "@/lib/denetim";
 import { ODEME_HESABI } from "@/lib/finans";
 import { kullaniciAdiDuzelt } from "@/lib/girisSiniri";
 import { kurulumAtlananYaz } from "@/lib/kurulum";
@@ -21,8 +22,8 @@ export type AyarDurum = { bitti?: Bitti; hata?: string; tamam?: string } | undef
 const ROLLER: Rol[] = ["YONETICI", "SATIS", "DEPO", "SERVIS", "MUHASEBE"];
 const yazi = (f: FormData, ad: string) => String(f.get(ad) ?? "").replace(/\s+/g, " ").trim();
 
-async function denetim(kullanici: string, islem: string, tablo: string, kayitId: number | string) {
-  await db.denetimKaydi.create({ data: { kullanici, islem, tablo, kayitId: String(kayitId) } });
+async function denetim(kullanici: string, islem: string, tablo: string, kayitId: number | string, detay?: Prisma.InputJsonObject) {
+  await db.denetimKaydi.create({ data: { kullanici, islem, tablo, kayitId: String(kayitId), detay } });
 }
 
 /** Benzersizlik ihlalini okunur mesaja çevirir, diğer hataları yeniden fırlatır. */
@@ -72,7 +73,8 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
   }
   // şifre değiştiyse veya hesap pasif olduysa açık oturumlar kapanır
   if (id && (sifre || !aktif)) await db.oturum.deleteMany({ where: { kullaniciId: id } });
-  await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Kullanici", kayitId);
+  const kullaniciFarki = [...(degisenler(hedef, { kullaniciAdi, adSoyad, eposta, aktif }, { kullaniciAdi: "Kullanıcı adı", adSoyad: "Ad soyad", eposta: "E-posta", aktif: "Aktiflik" }).degisen ?? []), ...(hedef && sifre ? ["Şifre"] : [])];
+  await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Kullanici", kayitId, kullaniciFarki.length ? { degisen: kullaniciFarki } : undefined);
   const once = hedef && hedef.rol !== "YONETICI" ? gecerliYetkiler(hedef) : [];
   if ((hedef?.rol ?? null) !== rol || once.join() !== secilen.join()) {
     await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "YETKI", tablo: "Kullanici", kayitId: String(kayitId), detay: { rol, oncekiRol: hedef?.rol ?? null, verilen: secilen.filter((y) => !once.includes(y)), alinan: once.filter((y) => !secilen.includes(y)) } } });
@@ -91,12 +93,13 @@ export async function firmaKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum>
   if (!unvan) return { hata: "Unvan gerekli." };
   if (!/^\d{10,11}$/.test(vkn)) return { hata: "VKN 10, TCKN 11 haneli olmalı." };
   const veri = { unvan, vkn, vergiDairesi: yazi(f, "vergiDairesi") || null, adres: yazi(f, "adres") || null, telefon: yazi(f, "telefon") || null, eposta: yazi(f, "eposta") || null, varsayilan: f.get("varsayilan") === "on" };
+  const eski = id ? await db.firma.findUnique({ where: { id } }) : null;
   try {
     const kayit = await db.$transaction(async (tx) => {
       if (veri.varsayilan) await tx.firma.updateMany({ where: { varsayilan: true }, data: { varsayilan: false } });
       return id ? tx.firma.update({ where: { id }, data: veri }) : tx.firma.create({ data: veri });
     });
-    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Firma", kayit.id);
+    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Firma", kayit.id, degisenler(eski, veri, { unvan: "Ünvan", vkn: "VKN", vergiDairesi: "Vergi dairesi", adres: "Adres", telefon: "Telefon", eposta: "E-posta", varsayilan: "Varsayılan firma" }));
   } catch (e) {
     return benzersiz(e, "Bu vergi numarasıyla bir firma var.");
   }
@@ -203,9 +206,10 @@ export async function vergiTanimKaydet(id: number | null, _: AyarDurum, f: FormD
     aciklama: yazi(f, "aciklama") || null,
   };
   if (data.kdvMatrahina && data.kesinti) return { hata: "Kesinti olan vergi KDV matrahına giremez." };
+  const eski = id ? await db.vergiTanimi.findUnique({ where: { id } }) : null;
   try {
     const x = id ? await db.vergiTanimi.update({ where: { id }, data }) : await db.vergiTanimi.create({ data });
-    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "VergiTanimi", x.id);
+    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "VergiTanimi", x.id, degerliFark(eski, data, { ad: "Ad", kod: "Kod", hesap: "Hesap şekli", deger: "Oran / tutar", kdvMatrahina: "KDV matrahına girme", kesinti: "Kesinti", aciklama: "Açıklama" }));
   } catch (e) {
     return benzersiz(e, "Bu adla bir vergi var.");
   }
@@ -301,13 +305,14 @@ export async function urunTanimAdDegistir(tur: UrunTanim, id: number, _: AyarDur
   const k = await yetkiIste("ayarlar");
   const ad = tanimAdi(f);
   if (!ad) return { hata: "Ad boş olamaz." };
+  const eski = tur === "urunGrubu" ? await db.urunGrubu.findUnique({ where: { id } }) : await db.urunMarkasi.findUnique({ where: { id } });
   try {
     if (tur === "urunGrubu") await db.urunGrubu.update({ where: { id }, data: { ad } });
     else await db.urunMarkasi.update({ where: { id }, data: { ad } });
   } catch (e) {
     return benzersiz(e, `Bu ${TANIM_AD[tur].ad} zaten var.`);
   }
-  await denetim(k.kullaniciAdi, "GUNCELLE", TANIM_AD[tur].tablo, id);
+  await denetim(k.kullaniciAdi, "GUNCELLE", TANIM_AD[tur].tablo, id, degerliFark(eski, { ad }, { ad: "Ad" }));
   revalidatePath("/ayarlar", "layout");
   revalidatePath("/stok");
   return { tamam: "Kaydedildi." };
@@ -352,6 +357,7 @@ export async function aktiflikDegistir(tablo: "finansKategori" | "konum" | "otvO
 
 export async function belgeAyarKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
   const k = await yetkiIste("ayarlar");
+  const once = await belgeAyarlari();
   // her bölüm yalnızca kendi alanlarını gönderir; formda olmayan anahtara dokunulmaz
   for (const anahtar of Object.keys(BELGE_AYARLARI).filter((x) => f.has(x))) {
     const deger = String(f.get(anahtar) ?? "").trim();
@@ -361,7 +367,9 @@ export async function belgeAyarKaydet(_: AyarDurum, f: FormData): Promise<AyarDu
     if (!deger || unvan || deger === BELGE_AYARLARI[anahtar as BelgeAyarAnahtari].varsayilan) await db.ayar.deleteMany({ where: { anahtar } });
     else await db.ayar.upsert({ where: { anahtar }, update: { deger }, create: { anahtar, deger } });
   }
-  await denetim(k.kullaniciAdi, "GUNCELLE", "Ayar", "belge");
+  const sonra = await belgeAyarlari();
+  const fark = degerliFark(once, sonra, Object.fromEntries(Object.entries(BELGE_AYARLARI).map(([a, t]) => [a, t.ad.replace(/ \(.*$/, "")])));
+  if (fark.degisen) await denetim(k.kullaniciAdi, "GUNCELLE", "Ayar", "belge", fark);
   revalidatePath("/ayarlar", "layout");
   return { tamam: "Kaydedildi." };
 }
@@ -372,12 +380,13 @@ export async function maddeGuncelle(id: number, _: AyarDurum, f: FormData): Prom
   const sira = Number(f.get("sira"));
   if (!ad) return { hata: "Madde boş olamaz." };
   if (!Number.isInteger(sira) || sira < 1) return { hata: "Sıra 1 veya büyük bir tam sayı olmalı." };
+  const eski = await db.kontrolMaddesi.findUnique({ where: { id } });
   try {
     await db.kontrolMaddesi.update({ where: { id }, data: { ad, sira } });
   } catch (e) {
     return benzersiz(e, "Bu madde zaten var.");
   }
-  await denetim(k.kullaniciAdi, "GUNCELLE", "KontrolMaddesi", id);
+  await denetim(k.kullaniciAdi, "GUNCELLE", "KontrolMaddesi", id, degerliFark(eski, { ad, sira }, { ad: "Madde", sira: "Sıra" }));
   revalidatePath("/ayarlar", "layout");
   return { tamam: "Kaydedildi." };
 }
@@ -407,7 +416,7 @@ export async function odemeTanimiKaydet(id: number | null, _: AyarDurum, f: Form
   const data = { ad, tur, hesapId, sira, aktif };
   try {
     const x = id ? await db.odemeTanimi.update({ where: { id }, data }) : await db.odemeTanimi.create({ data });
-    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "OdemeTanimi", x.id);
+    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "OdemeTanimi", x.id, degerliFark(once, data, { ad: "Ad", tur: "Tür", hesapId: "Hesap", sira: "Sıra", aktif: "Aktiflik" }));
   } catch (e) {
     return benzersiz(e, "Bu adla bir ödeme yöntemi var.");
   }
@@ -452,8 +461,9 @@ export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData):
     : tur === "MAL_KABUL" ? await db.malKabul.count({ where: { belgeNo: sonraki } })
     : (await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } })) + (await db.verilenEvrak.count({ where: { belgeNo: sonraki } }));
   if (kullanilmis) return { hata: `${sonraki} numarası zaten kullanılmış. Son numarayı büyütün ya da öneki değiştirin.` };
+  const eski = await db.belgeSerisi.findUnique({ where: { tur } });
   await db.belgeSerisi.upsert({ where: { tur }, create: { tur, ...v, yil }, update: { ...v, yil } });
-  await denetim(k.kullaniciAdi, "GUNCELLE", "BelgeSerisi", tur);
+  await denetim(k.kullaniciAdi, "GUNCELLE", "BelgeSerisi", tur, degerliFark(eski, v, { onEk: "Önek", yilli: "Yıllık sıfırlama", basamak: "Basamak", sonNo: "Son numara" }));
   revalidatePath("/ayarlar", "layout");
   return { tamam: `Kaydedildi. Sıradaki numara: ${sonraki}` };
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { Buton, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -62,6 +63,7 @@ export default async function AlisIadeDetay({ params }: { params: Promise<{ id: 
           </tr>
         ))}
       </Tablo>
+      <KayitGecmisi tablo="AlisIade" id={x.id} className="mt-6" />
     </>
   );
 }

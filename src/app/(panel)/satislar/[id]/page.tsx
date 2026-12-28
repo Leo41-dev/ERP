@@ -2,6 +2,7 @@ import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { SATIS_DURUM_RENK, islemZamani, satisDurumAd, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
@@ -256,6 +257,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       {s.durum === "IPTAL" && (
         <Kart baslik="İptal" className="mt-6"><p className="text-sm">{s.iptalNedeni} · {s.iptalEden} · {tarihSaat(s.iptalZamani)}</p></Kart>
       )}
+      <KayitGecmisi tablo="Satis" id={s.id} className="mt-6" />
       </div>
       </div>
     </>

@@ -12,7 +12,7 @@ const fatura = (govde: string, notlar = "") => `<?xml version="1.0" encoding="UT
   <cac:AccountingSupplierParty><cac:Party>
     <cac:PartyIdentification><cbc:ID schemeID="VKN">1234567890</cbc:ID></cac:PartyIdentification>
     <cac:PartyIdentification><cbc:ID schemeID="MERSISNO">0123</cbc:ID></cac:PartyIdentification>
-    <cac:PartyName><cbc:Name>UĞUR MOTORLU ARAÇLAR A.Ş.</cbc:Name></cac:PartyName>
+    <cac:PartyName><cbc:Name>ÖRNEK MOTORLU ARAÇLAR A.Ş.</cbc:Name></cac:PartyName>
   </cac:Party></cac:AccountingSupplierParty>
   ${govde}
 </Invoice>`;
@@ -47,14 +47,14 @@ describe("faturaOku", () => {
   });
 
   it("satır notundaki şase, motor, yıl ve rengi okur", () => {
-    const xml = fatura(satir(`<cbc:Note>ACK:RENK:SIYAH-GRI - M.N: 172MM2CRE055022 - S.N: LCEPDNLM4T7003264 - M.Y: 2026</cbc:Note>@@<cbc:Name>CFMOTO CFORCE 625 TOURING</cbc:Name>`));
+    const xml = fatura(satir(`<cbc:Note>ACK:RENK:SIYAH-GRI - M.N: 172MM2CRE000001 - S.N: LCEDEMAM4T7000001 - M.Y: 2026</cbc:Note>@@<cbc:Name>CFMOTO CFORCE 625 TOURING</cbc:Name>`));
     const s = faturaOku(xml, "a.xml");
     expect(s.ok).toBe(true);
     if (!s.ok) return;
     expect(s.faturaNo).toBe("ABC2026000000123");
     expect(s.saticiVkn).toBe("1234567890");
     expect(s.araclar).toHaveLength(1);
-    expect(s.araclar[0]).toMatchObject({ sase: "LCEPDNLM4T7003264", motor: "172MM2CRE055022", yil: "2026", renk: "SIYAH-GRI", birimFiyat: 100000, kdvOrani: 0.2, otvOrani: null });
+    expect(s.araclar[0]).toMatchObject({ sase: "LCEDEMAM4T7000001", motor: "172MM2CRE000001", yil: "2026", renk: "SIYAH-GRI", birimFiyat: 100000, kdvOrani: 0.2, otvOrani: null });
     expect(s.araclar[0].uyarilar).toEqual([]);
   });
 

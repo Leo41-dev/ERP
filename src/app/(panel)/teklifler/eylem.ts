@@ -120,6 +120,9 @@ export async function teklifYenidenAc(id: number) {
   const k = await yetkiIste("teklif");
   const t = await teklifGetir(k, id);
   if (t.durum !== "RET") return;
-  await db.teklif.update({ where: { id }, data: { durum: "ACIK", retNedeni: null } });
+  await db.$transaction([
+    db.teklif.update({ where: { id }, data: { durum: "ACIK", retNedeni: null } }),
+    db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "YENIDEN_AC", tablo: "Teklif", kayitId: String(id) } }),
+  ]);
   revalidatePath(`/teklifler/${id}`);
 }

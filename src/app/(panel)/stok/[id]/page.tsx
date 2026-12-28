@@ -1,6 +1,7 @@
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { STOK_HAREKET_AD, miktar, tarihSaat, tl, yuzde } from "@/lib/bicim";
@@ -140,6 +141,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         })}
       </Tablo>
       <Sayfalar yol={`/stok/${u.id}`} p={p} d={sayfa} capa="hareketler" />
+      <KayitGecmisi tablo="Urun" id={u.id} className="mt-6" />
       </div>
       </div>
     </>

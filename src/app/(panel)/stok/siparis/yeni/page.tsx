@@ -1,5 +1,6 @@
 import { SayfaBaslik } from "@/components/ui";
 import { miktar } from "@/lib/bicim";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
@@ -16,7 +17,7 @@ export default async function YeniSiparis({ searchParams }: { searchParams: Prom
   const p = await searchParams;
   const fiyatli = maliyetGorur(k);
   const [tedarikciler, oranlar] = await Promise.all([
-    db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] } }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } }),
+    db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] }, ...KULLANILABILIR }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } }),
     kdvOranlari(db),
   ]);
   let tedarikciId: number | null = null, satirlar: FormSatiri[] = [];

@@ -207,7 +207,7 @@ describe("Uyumsoft bağlantısı", () => {
 
   it("test belgesinde kişisel veri kalmaz, tutarlar değişmez", () => {
     const { girdi } = satistanFatura(aracSatisi(), ayar, { uuid: UUID, aliciMukellef: false });
-    const m = testIcinMaskele(girdi, { unvan: "TEST HESABI", vkn: "9000068418", vergiDairesi: null });
+    const m = testIcinMaskele(girdi, { unvan: "TEST HESABI", vkn: "2222222224", vergiDairesi: null });
     const xml = faturaXml(m);
     for (const gizli of ["Ayşe", "Kaya", "Cumhuriyet", "5321234567", "LCELDTZ48T6000123", "191R123456", "ÖRNEK MOTORLU", "1234567890", "STS2026000042"]) expect(xml).not.toContain(gizli);
     expect(faturaToplamlari(m)).toEqual(faturaToplamlari(girdi));

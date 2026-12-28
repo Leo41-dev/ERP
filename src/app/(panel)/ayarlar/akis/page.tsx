@@ -79,6 +79,7 @@ export default async function AkisAyarlari() {
           </div>
         </Kart>
         <BelgeAyarKarti baslik="Seçenekler" anahtarlar={["belge.akisKaynaklar", "belge.akisKayipNedenleri", "belge.akisHareketsizGun", "belge.akisOtomatik"]} />
+        <BelgeAyarKarti baslik="Kişisel verilerin saklama süreleri" anahtarlar={["belge.kvkkMaliYil", "belge.kvkkServisYil", "belge.kvkkHareketsizYil"]} />
       </div>
     </>
   );

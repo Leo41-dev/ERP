@@ -1,7 +1,9 @@
 "use server";
 import { Prisma, type UrunTur } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { degisenler } from "@/lib/denetim";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { urunDetayDogrula, urunDogrula } from "@/lib/dogrulama/urun";
 import { metin, sayi } from "@/lib/normalize";
@@ -15,6 +17,12 @@ import { RESIM_BOYUT, RESIM_SINIR, kodAnahtari, resimTuru } from "@/lib/urunDeta
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type UrunDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; benzer?: { id: number; kod: string; ad: string } } | undefined;
+
+/** İşlem geçmişinde adı geçen alanlar */
+const URUN_ALANLARI = {
+  kod: "Kod", ad: "Ad", grupId: "Grup", markaId: "Marka", tur: "Hizmet", birim: "Birim", barkod: "Barkod", kdvOrani: "KDV oranı", otvOrani: "ÖTV oranı", alisFiyati: "Alış fiyatı", satisFiyati: "Satış fiyatı", fiyatTipi: "Fiyat şekli", karOrani: "Kâr oranı",
+  paraBirimi: "Para birimi", raf: "Raf", kritikStok: "Kritik stok", aktif: "Aktiflik", not: "Not", aciklama: "Açıklama", ureticiKodu: "Üretici kodu", esdegerKodlar: "Eşdeğer kodlar", tedarikciId: "Tedarikçi", tedarikciKodu: "Tedarikçi kodu", garantiAy: "Garanti", mensei: "Menşei",
+};
 
 const dec = (n: number | null) => (n === null ? null : new Prisma.Decimal(n));
 
@@ -66,7 +74,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   }
   if (veri.grupId && !(await db.urunGrubu.findUnique({ where: { id: veri.grupId }, select: { id: true } }))) return { hatalar: { grupId: "Grup bulunamadı." } };
   if (veri.markaId && !(await db.urunMarkasi.findUnique({ where: { id: veri.markaId }, select: { id: true } }))) return { hatalar: { markaId: "Marka bulunamadı." } };
-  if (veri.tedarikciId && !(await db.cari.findUnique({ where: { id: veri.tedarikciId }, select: { id: true } }))) return { hatalar: { tedarikciId: "Tedarikçi bulunamadı." } };
+  if (veri.tedarikciId && !(await db.cari.findUnique({ where: { id: veri.tedarikciId, ...KULLANILABILIR }, select: { id: true } }))) return { hatalar: { tedarikciId: "Tedarikçi bulunamadı." } };
   if (detay.modelIdler.length && (await db.aracModeli.count({ where: { id: { in: detay.modelIdler } } })) !== detay.modelIdler.length) return { hatalar: { uyum: "Seçilen modellerden biri silinmiş, sayfayı yenileyin." } };
   // aynı ürüne ikinci kart açılmasın: ad ya da üretici kodu aynıysa bir kez sorulur
   if (!id) {
@@ -79,7 +87,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
     const benzer = adaylar.find((x) => x.ad === veri.ad || (kodu && kodAnahtari(x.ureticiKodu) === kodu));
     if (benzer && form.get("benzerOnay") !== String(benzer.id)) return { benzer: { id: benzer.id, kod: benzer.kod, ad: benzer.ad } };
   }
-  const eski = id ? await db.urun.findUnique({ where: { id }, select: { tur: true, miktar: true, alisFiyati: true, ortMaliyet: true, fiyatTipi: true, karOrani: true, ...URUN_VERGILERI } }) : null;
+  const eski = id ? await db.urun.findUnique({ where: { id }, include: URUN_VERGILERI }) : null;
   if (id) {
     if (!eski) return { genel: "Ürün bulunamadı." };
     if (veri.hizmet && eski.tur !== "HIZMET" && Number(eski.miktar) !== 0) return { hatalar: { hizmet: "Stokta miktarı olan ürün hizmete çevrilemez." } };
@@ -137,7 +145,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
       else await tx.urunResim.create({ data: { ...x, urunId: u.id, sira } });
     }
     if (detay.acilis) await stokHareketYaz(tx, { urunId: u.id, tur: "ACILIS", miktar: detay.acilis.miktar, birimMaliyet: detay.acilis.maliyet, aciklama: "Açılış stoğu", kaydeden: k.adSoyad });
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Urun", kayitId: String(u.id) } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Urun", kayitId: String(u.id), detay: degisenler(eski, data, URUN_ALANLARI) } });
     return u;
   });
   revalidatePath("/stok");

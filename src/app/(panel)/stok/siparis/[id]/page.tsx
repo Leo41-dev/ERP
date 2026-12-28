@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { SilButonu } from "@/components/SilButonu";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
@@ -88,6 +89,7 @@ export default async function SiparisDetay({ params }: { params: Promise<{ id: s
           </tr>
         ))}
       </Tablo>
+      <KayitGecmisi tablo="SatinalmaSiparisi" id={s.id} className="mt-6" />
     </>
   );
 }

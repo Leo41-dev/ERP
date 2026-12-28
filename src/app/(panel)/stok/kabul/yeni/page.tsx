@@ -1,4 +1,5 @@
 import { SayfaBaslik } from "@/components/ui";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { korSayimMi } from "@/lib/malKabul";
@@ -12,7 +13,7 @@ export default async function YeniKabul({ searchParams }: { searchParams: Promis
   const k = await yetkiIste("stok.kabul");
   const p = await searchParams;
   const [tedarikciler, siparisler, kor] = await Promise.all([
-    db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] } }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } }),
+    db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] }, ...KULLANILABILIR }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } }),
     kabulBekleyenSiparisler(db),
     korSayimMi(k),
   ]);

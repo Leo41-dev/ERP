@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SilButonu } from "@/components/SilButonu";
 import { AcilirPencere } from "@/components/Pencere";
+import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { paraYaz, tarih } from "@/lib/bicim";
@@ -95,6 +96,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
         })}
       </Tablo>
       <Sayfalar yol={hesapYolu(h)} p={p} d={d.dilim} />
+      <KayitGecmisi tablo="FinansHesabi" id={h.id} className="mt-6" />
     </>
   );
 }
