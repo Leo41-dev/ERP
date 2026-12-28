@@ -24,6 +24,8 @@ export function tarih(d: Date | null | undefined): string {
   return d ? d.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "-";
 }
 
+export const saat = (d: Date) => d.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+
 export function tarihSaat(d: Date | null | undefined): string {
   return d ? d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }) : "-";
 }

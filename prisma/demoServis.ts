@@ -138,6 +138,17 @@ async function main() {
     });
     await db.servisGecmisi.create({ data: { servisId: s.id, zaman: teslim, durum: "TESLIM", aciklama: "Teslim edildi", kullanici: kabulEden.adSoyad } });
   }
+  // randevular: bugün, yarın ve önceki günler; saatler Türkiye saatiyle
+  const randevu = (gun: number, saat: string, r: { ad: string; tel: string; cihaz: string; marka: string; model: string; konu: string; teknisyen?: boolean; durum?: "GELMEDI" }) => ({
+    tarih: new Date(`${new Date(Date.now() + 3 * 3_600_000 + gun * 86_400_000).toISOString().slice(0, 10)}T${saat}:00+03:00`), musteriAd: r.ad, telefon: r.tel, cihaz: r.cihaz, marka: r.marka, model: r.model, konu: r.konu,
+    teknisyenId: r.teknisyen ? teknisyen.id : null, durum: r.durum ?? ("BEKLIYOR" as const), olusturan: kabulEden.adSoyad,
+  });
+  await db.servisRandevu.createMany({ data: [
+    randevu(-1, "11:00", { ad: "TOLGA ERSOY", tel: "5331112244", cihaz: "ATV", marka: "CFMOTO", model: "CFORCE 450", konu: "Periyodik bakım", durum: "GELMEDI" }),
+    randevu(0, "17:30", { ad: "NURAY ÇELİK", tel: "5365557788", cihaz: "ATV", marka: "KYMCO", model: "MXU 300", konu: "Fren kontrolü", teknisyen: true }),
+    randevu(1, "10:00", { ad: "HAKAN ŞEN", tel: "5419990011", cihaz: "UTV", marka: "POLARIS", model: "RZR 1000", konu: "Varyatör kayışı değişimi", teknisyen: true }),
+    randevu(1, "14:00", { ad: "GİZEM ARSLAN", tel: "5073334455", cihaz: "ATV", marka: "CFMOTO", model: "CFORCE 625", konu: "1.000 km bakımı" }),
+  ] });
   console.log(`Örnek servis verisi: ${n} kayıt, teknisyen girişi mehmet / servis12345.`);
 }
 

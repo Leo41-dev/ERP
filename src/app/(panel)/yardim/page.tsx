@@ -18,8 +18,17 @@ const KONULAR: Konu[] = [
       <>Araç bizden alındıysa şasesini ya da plakasını yazıp listeden seçin; müşteri ve garanti kendiliğinden gelir. Değilse aracı ve müşteriyi elle yazın.</>,
       <>Müşterinin söylediği arızayı, teslim alınanları ve çizik, hasar gibi görünen durumu yazın.</>,
       <><b>Garanti kapsamında</b> kutusunu yalnız iş ücretsiz yapılacaksa işaretleyin.</>,
-      <><b>Servis kaydını aç</b>, sonra <b>Kabul fişini yazdır</b>; fişi müşteriye imzalatın.</>,
+      <>İsterseniz aracın fotoğraflarını ekleyin ve müşteriye aynı ekranda imzalatın; imza kabul fişine basılır.</>,
+      <><b>Servis kaydını aç</b>, sonra <b>Kabul fişini yazdır</b>. Ekranda imza almadıysanız fişi müşteriye imzalatın.</>,
       <>Yanlış yazılan plaka, şase, müşteri ya da arıza için kaydı açıp <b>Bilgileri düzelt</b>&apos;e basın. Eski ve yeni bilgi kaydın geçmişinde kalır.</>,
+    ],
+  },
+  {
+    ad: "Servis: randevu", yetki: ["servis.randevu"],
+    adimlar: [
+      <>Üst menüde <b>Servis → Randevular</b>&apos;ı açın, <b>Randevu ver</b>&apos;e ya da günün yanındaki <b>+</b> işaretine basın.</>,
+      <>Araç gelince <b>Servise al</b>&apos;a basın; kabul formu randevudaki bilgilerle dolu açılır.</>,
+      <>Müşteri gelmediyse <b>Gelmedi</b>&apos;ye, vazgeçtiyse <b>İptal</b>&apos;e basın. Gününü değiştirmek için müşterinin adına basın.</>,
     ],
   },
   {

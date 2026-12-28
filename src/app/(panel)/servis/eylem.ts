@@ -14,6 +14,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
 import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
+import { randevuAlinir } from "@/lib/randevuHesap";
 import { servisAyarlari, servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, TAHMINI_UCRET, degisiklikler, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
@@ -58,7 +59,14 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
   if (v.cariId && !(await db.cari.findUnique({ where: { id: v.cariId }, select: { id: true } }))) return { genel: "Seçilen müşteri bulunamadı." };
 
   const [smsAyar, ayar] = await Promise.all([smsAyarlari(), servisAyarlari()]);
-  const { id, sms } = await db.$transaction(async (tx) => {
+  const randevuId = Number(f.get("randevuId")) || null;
+  const sonuc = await db.$transaction(async (tx) => {
+    if (randevuId) {
+      // aynı randevu iki bilgisayardan birden servise alınmasın
+      await tx.$queryRaw`SELECT 1 FROM "ServisRandevu" WHERE "id" = ${randevuId} FOR UPDATE`;
+      const r = await tx.servisRandevu.findUnique({ where: { id: randevuId }, select: { durum: true } });
+      if (!r || !randevuAlinir(r.durum)) return { hata: "Bu randevu iptal edilmiş ya da servise alınmış. Randevular ekranını yenileyin." };
+    }
     let cariId = v.cariId;
     if (!cariId && v.yeniMusteri) {
       const m = v.yeniMusteri;
@@ -85,8 +93,12 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
     });
     if (imza.imza) await tx.servisImza.create({ data: { servisId: s.id, teslim: false, adSoyad: imzalayan(f) || s.cari.unvan, imza: imza.imza, metin: ayar.sorumluluk, alan: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_KABUL", tablo: "ServisKaydi", kayitId: String(s.id), detay: { servisNo: s.servisNo } } });
+    if (randevuId) await tx.servisRandevu.update({ where: { id: randevuId }, data: { durum: "GELDI", servisId: s.id, cariId: cariId! } });
     return { id: s.id, sms: await smsSirala(tx, s.id, "KABUL", k.adSoyad, smsAyar) };
   });
+  if ("hata" in sonuc) return { genel: sonuc.hata };
+  const { id, sms } = sonuc;
+  if (randevuId) revalidatePath("/servis/randevu");
   revalidatePath("/servis");
   return tamamla(f, `/servis/${id}?kabul=1`, {
     mesaj: `Servis kaydı açıldı. ${imza.imza ? "Müşterinin imzası kabul fişinde." : "Kabul fişini müşteriye imzalatın."}${sms ? ` ${sms}` : ""}`,

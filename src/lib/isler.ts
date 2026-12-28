@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { akisAyarlari, surecSuzgeci } from "./akis";
 import { iysBekleyen } from "./akisHesap";
 import { belgeNoGoster } from "./belgeSeriHesap";
-import { tarih } from "./bicim";
+import { saat, tarih } from "./bicim";
 import { acikSatislar } from "./cari";
 import { db } from "./db";
 import { PORTFOYDE } from "./finans";
@@ -11,6 +11,7 @@ import { isGrubu, SERVIS_GRUP, servisGrubu, type Is, type IsGrubu, type IsVerisi
 import { FATURA_BEKLEYEN } from "./malKabul";
 import { FATURA_BEKLEYEN_SATIS } from "./satis/belge";
 import { gunFarki, trKunye } from "./panoHesap";
+import { gunBasi } from "./randevuHesap";
 import { servisAyarlari } from "./servis";
 import { ACIK_DURUMLAR, isGunuEkle, sureDurumu } from "./servisHesap";
 import { olayGecerli, smsAdi } from "./sms/metin";
@@ -115,7 +116,9 @@ async function odenecekEvrak(k: Kisi, simdi: Date): Gruplar {
 async function servis(k: Kisi, simdi: Date): Promise<{ gruplar: (IsGrubu | null)[]; bekleyen: IsGrubu | null }> {
   if (!yetkiVar(k, "servis.islem")) return { gruplar: [], bekleyen: null };
   const bugun = trKunye(simdi);
-  const [l, ayar, sms] = await Promise.all([
+  const [randevular, l, ayar, sms] = await Promise.all([
+    // bugünün randevuları ve günü geçip sonucu işaretlenmemiş olanlar
+    db.servisRandevu.findMany({ where: { durum: "BEKLIYOR", tarih: { lt: gunBasi(new Date(simdi.getTime() + 86_400_000)) } }, orderBy: { tarih: "asc" }, select: { id: true, tarih: true, musteriAd: true, konu: true } }),
     db.servisKaydi.findMany({ where: { durum: { in: ACIK_DURUMLAR } }, orderBy: { kabulTarihi: "asc" }, select: { id: true, durum: true, teknisyenId: true, kabulTarihi: true, sozTarihi: true, cihaz: true, marka: true, model: true, cari: { select: { unvan: true } } } }),
     servisAyarlari(),
     // müşterinin beklediği haber gitmedi: onay ve teslime hazır mesajlarının sonuncusu
@@ -132,7 +135,8 @@ async function servis(k: Kisi, simdi: Date): Promise<{ gruplar: (IsGrubu | null)
   }
   const grup = (g: keyof typeof SERVIS_GRUP) => isGrubu({ kod: `servis${g}`, modul: "Teknik servis", ad: SERVIS_GRUP[g].ad, href: SERVIS_GRUP[g].href, isler: yer[g] });
   const smsGrubu = isGrubu({ kod: "servisSms", modul: "Teknik servis", ad: "SMS gitmedi, müşteri aranacak", isler: gitmeyen.map((m) => ({ id: m.servis.id, ad: m.servis.cari.unvan, href: `/servis/${m.servis.id}`, not: smsAdi(m).toLocaleLowerCase("tr-TR") })) });
-  return { gruplar: [smsGrubu, grup("GECIKEN"), grup("ONARIM"), grup("ONAY"), grup("HAZIR")], bekleyen: grup("PARCA") };
+  const randevuGrubu = isGrubu({ kod: "servisRandevu", modul: "Teknik servis", ad: "Servis randevusu", href: "/servis/randevu", isler: randevular.map((r) => ({ id: r.id, ad: r.musteriAd, href: "/servis/randevu", gec: r.tarih < simdi, not: yaz(r.tarih < gunBasi(simdi) ? tarih(r.tarih) : `bugün ${saat(r.tarih)}`, r.konu) })) });
+  return { gruplar: [randevuGrubu, smsGrubu, grup("GECIKEN"), grup("ONARIM"), grup("ONAY"), grup("HAZIR")], bekleyen: grup("PARCA") };
 }
 
 async function stok(k: Kisi, simdi: Date): Gruplar {

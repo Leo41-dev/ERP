@@ -9,16 +9,19 @@ import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, MetinAlani, Secim } from 
 import { servisKabulKaydet } from "../eylem";
 import type { ServisAraci } from "../arac/route";
 
-export function KabulFormu({ fotoSinir, sorumluluk, ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { fotoSinir: number; sorumluluk: string; ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
+/** Randevudan gelen araç: form dolu açılır, kaydedince randevu "geldi" olur */
+export type KabulRandevusu = { id: number; cari: CariBulunan | null; musteriAd: string; telefon: string; cihaz: string; marka: string; model: string; seriNo: string; plaka: string; konu: string; teknisyenId: string };
+
+export function KabulFormu({ randevu, fotoSinir, sorumluluk, ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { randevu: KabulRandevusu | null; fotoSinir: number; sorumluluk: string; ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(servisKabulKaydet);
   const h = d?.hatalar ?? {};
   const [arama, setArama] = useState("");
   const [adaylar, setAdaylar] = useState<ServisAraci[]>([]);
   const [arac, setArac] = useState<ServisAraci | null>(null);
-  const [cari, setCari] = useState<CariBulunan | null>(null);
+  const [cari, setCari] = useState<CariBulunan | null>(randevu?.cari ?? null);
   const [cariAnahtar, setCariAnahtar] = useState(0);
-  const [musteriYazi, setMusteriYazi] = useState("");
-  const [alanlar, setAlanlar] = useState({ cihaz: cihazlar[0] ?? "", marka: "", model: "", seriNo: "", plaka: "" });
+  const [musteriYazi, setMusteriYazi] = useState(randevu && !randevu.cari ? randevu.musteriAd : "");
+  const [alanlar, setAlanlar] = useState(randevu ? { cihaz: randevu.cihaz, marka: randevu.marka, model: randevu.model, seriNo: randevu.seriNo, plaka: randevu.plaka } : { cihaz: cihazlar[0] ?? "", marka: "", model: "", seriNo: "", plaka: "" });
   const [garanti, setGaranti] = useState(false);
   const sira = useRef(0);
 
@@ -44,6 +47,7 @@ export function KabulFormu({ fotoSinir, sorumluluk, ucret, cihazlar, teknisyenle
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={d?.genel} />
+      {randevu && <><input type="hidden" name="randevuId" value={randevu.id} /><p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-800">{randevu.musteriAd} randevusundan dolduruldu. Kaydedince randevu &quot;Geldi&quot; olur.</p></>}
       <div className="grid items-start gap-4 xl:grid-cols-2">
       <div className="space-y-4">
       <Kart baslik="Araç / cihaz">
@@ -93,7 +97,7 @@ export function KabulFormu({ fotoSinir, sorumluluk, ucret, cihazlar, teknisyenle
           {!cari && (
             <>
               <Alan etiket="Yeni müşteri adı soyadı"><Girdi name="musteriAd" defaultValue={musteriYazi} key={musteriYazi ? "y" : "b"} /></Alan>
-              <Alan etiket="Telefon" hata={h.musteriTelefon}><Girdi name="musteriTelefon" inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
+              <Alan etiket="Telefon" hata={h.musteriTelefon}><Girdi name="musteriTelefon" defaultValue={randevu?.telefon} inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
               <Alan etiket="TCKN / VKN (isteğe bağlı)" hata={h.musteriKimlik}><Girdi name="musteriKimlik" inputMode="numeric" /></Alan>
               <p className="text-xs text-zinc-500 md:col-span-3">Aynı telefon ya da kimlik numarasıyla kayıtlı müşteri varsa yenisi açılmaz, o kullanılır.</p>
             </>
@@ -104,7 +108,7 @@ export function KabulFormu({ fotoSinir, sorumluluk, ucret, cihazlar, teknisyenle
       </div>
       <Kart baslik="Arıza ve kabul">
         <div className="grid gap-3 md:grid-cols-2">
-          <Alan etiket="Müşterinin bildirdiği arıza / istek" hata={h.sikayet} className="md:col-span-2"><MetinAlani name="sikayet" rows={3} placeholder="Ör. Soğukta geç çalışıyor, 4x4 devreye girmiyor. Periyodik bakım." /></Alan>
+          <Alan etiket="Müşterinin bildirdiği arıza / istek" hata={h.sikayet} className="md:col-span-2"><MetinAlani name="sikayet" rows={3} defaultValue={randevu?.konu} placeholder="Ör. Soğukta geç çalışıyor, 4x4 devreye girmiyor. Periyodik bakım." /></Alan>
           <Alan etiket="Teslim alınanlar (anahtar, aksesuar, belge)"><MetinAlani name="teslimAlinanlar" rows={2} placeholder="Ör. 1 anahtar, ruhsat, ön çanta" /></Alan>
           <Alan etiket="Kabuldeki görünür durum (çizik, hasar)"><MetinAlani name="gorselDurum" rows={2} placeholder="Ör. Sağ ön çamurlukta çizik" /></Alan>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında</label>
@@ -113,7 +117,7 @@ export function KabulFormu({ fotoSinir, sorumluluk, ucret, cihazlar, teknisyenle
           <Alan etiket="Müşteriye söylenen teslim günü" hata={h.sozTarihi}><Girdi name="sozTarihi" type="date" defaultValue={sozOnerisi} /></Alan>
           {teknisyenler.length > 0 && (
             <Alan etiket="Teknisyen">
-              <Secim name="teknisyenId" defaultValue=""><option value="">Atanmadı</option>{teknisyenler.map((t) => <option key={t.id} value={t.id}>{t.adSoyad}</option>)}</Secim>
+              <Secim name="teknisyenId" defaultValue={randevu?.teknisyenId ?? ""}><option value="">Atanmadı</option>{teknisyenler.map((t) => <option key={t.id} value={t.id}>{t.adSoyad}</option>)}</Secim>
             </Alan>
           )}
           {firmalar.length > 1 && (
