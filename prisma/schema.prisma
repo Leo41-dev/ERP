@@ -1284,6 +1284,8 @@ model HesapHareketi {
   cikis          Decimal         @default(0) @db.Decimal(14, 2)
   aciklama       String?
   belgeNo        String?
+  kdvOrani       Decimal?        @db.Decimal(6, 4) // masrafın faturasındaki KDV; boşsa girilmemiş (lib/masrafKdv.ts)
+  kdvTutar       Decimal?        @db.Decimal(14, 2) // cikis tutarının içindedir
   kategoriId     Int?
   kategori       FinansKategori? @relation(fields: [kategoriId], references: [id])
   tanimId        Int? // elle girilen giriş/çıkışta ödeme yöntemi
