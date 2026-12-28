@@ -1,6 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { bugunTr } from "@/lib/dogrulama/teklif";
+import { para, sayi } from "@/lib/normalize";
 import { cariDogrula, formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -24,4 +27,35 @@ export async function cariKaydet(id: number | null, _: CariDurum, form: FormData
     mesaj: `${kayit.unvan} kaydedildi.`,
     baglantilar: id ? undefined : [{ ad: "Kartı aç", href: `/musteriler/${kayit.id}` }],
   });
+}
+
+/**
+ * Açılış bakiyesi: programa geçilen gün müşterinin ya da tedarikçinin eski defterden gelen borcu / alacağı.
+ * Cari başına tek kayıttır; yeniden girilirse düzeltilir, sıfır yazılırsa kaldırılır. Kasa ve bankaya dokunmaz.
+ */
+export async function acilisBakiyesiKaydet(cariId: number, _: CariDurum, form: FormData): Promise<CariDurum> {
+  const k = await yetkiIste("finans.islem");
+  const yon = String(form.get("yon"));
+  const okunan = sayi(form.get("tutar"));
+  const tutar = okunan === null ? null : para(okunan);
+  const gun = String(form.get("tarih") ?? "");
+  const h: Hatalar = {};
+  if (yon !== "BORC" && yon !== "ALACAK") h.yon = "Kimin borçlu olduğunu seçin.";
+  if (tutar === null || tutar < 0) h.tutar = "Tutarı yazın (kaldırmak için 0).";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(gun) || Number.isNaN(Date.parse(gun))) h.tarih = "Tarih geçersiz.";
+  else if (gun > bugunTr()) h.tarih = "İleri tarih girilemez.";
+  if (Object.keys(h).length) return { hatalar: h };
+  const cari = await db.cari.findUnique({ where: { id: cariId }, select: { unvan: true } });
+  if (!cari) return { genel: "Müşteri bulunamadı." };
+  await db.$transaction(async (tx) => {
+    const eski = await tx.cariHareket.findUnique({ where: { acilisCariId: cariId }, select: { borc: true, alacak: true, tarih: true } });
+    if (tutar) {
+      const veri = { tarih: new Date(`${gun}T00:00:00+03:00`), borc: new Prisma.Decimal(yon === "BORC" ? tutar : 0), alacak: new Prisma.Decimal(yon === "ALACAK" ? tutar : 0), aciklama: "Açılış bakiyesi" };
+      await tx.cariHareket.upsert({ where: { acilisCariId: cariId }, update: veri, create: { ...veri, cariId, acilisCariId: cariId } });
+    } else await tx.cariHareket.deleteMany({ where: { acilisCariId: cariId } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "CARI_ACILIS", tablo: "Cari", kayitId: String(cariId), detay: { yon, tutar, tarih: gun, onceki: eski && { borc: Number(eski.borc), alacak: Number(eski.alacak), tarih: eski.tarih.toISOString() } } } });
+  });
+  revalidatePath("/musteriler", "layout");
+  revalidatePath("/tahsilat", "layout");
+  return { bitti: { mesaj: `${cari.unvan}: açılış bakiyesi ${tutar ? "kaydedildi" : "kaldırıldı"}.` } };
 }

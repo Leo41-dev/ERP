@@ -31,7 +31,7 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
       <SayfaBaslik baslik="Cari bakiyeler" aciklama="Hesabı kapanmamış cariler. Alacaklarımız müşterilerden tahsil edilecek; borçlarımız tedarikçilere ödenecek (alış faturaları buraya alacak olarak düşer)." />
       <div className="mb-4 grid grid-cols-3 gap-3">
         <Kart><p className="text-xs text-zinc-500">Alacağımız (bize borçlu)</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{tl(alacak.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
-        <Kart><p className="text-xs text-zinc-500">Borcumuz (tedarikçilere)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{tl(-borc.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
+        <Kart><p className="text-xs text-zinc-500">Borcumuz (tedarikçilere)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{tl(borc.reduce((t, s) => t - s.bakiye, 0))}</p></Kart>
         <Kart><p className="text-xs text-zinc-500">Net</p><p className="mt-1 text-lg font-semibold tabular-nums">{tl(liste.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
       </div>
       <div className="mb-3 flex gap-2">{sekme("alacagimiz", "Bize borçlular", alacak.length)}{sekme("borcumuz", "Borçlu olduklarımız", borc.length)}</div>
