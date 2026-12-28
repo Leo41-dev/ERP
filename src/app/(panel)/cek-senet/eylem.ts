@@ -85,5 +85,9 @@ async function nedenli(id: number, neden: string, is: typeof evrakIptal): Promis
   yenile(r.sonuc);
   return {};
 }
-export const evrakIptalEt = async (id: number, neden: string) => nedenli(id, neden, evrakIptal);
+export async function evrakIptalEt(id: number, neden: string) {
+  // ciro iptali müşteri çekini portföye geri alır; ciro ederkenki yetki burada da aranır
+  if (await db.verilenEvrak.count({ where: { id, tahsilatId: { not: null } } })) await yetkiIste("tahsilat.yonet");
+  return nedenli(id, neden, evrakIptal);
+}
 export const evrakOdemeGeriAl = async (id: number, neden: string) => nedenli(id, neden, odemeGeriAl);

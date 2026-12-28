@@ -1,44 +1,73 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Rol } from "@prisma/client";
 import { db } from "./db";
+import { ADRES_LIMIT, HESAP_LIMIT, HataSayaci, kilitMetni, kullaniciAdiDuzelt, sonrakiSayac } from "./girisSiniri";
 import type { MenuTercihi } from "./moduller";
-import { sifreDogrula } from "./sifre";
+import { sifreDogrula, sifreKurali, sifreOzetle } from "./sifre";
 import { gecerliYetkiler, yetkiVar, type Yetki } from "./yetki";
 
 const CEREZ = "erp_oturum";
 const SURE_SAAT = 12;
-const DENEME_LIMIT = 5;
-const KILIT_DAKIKA = 10;
 
 const ozet = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export type OturumKullanici = { id: number; adSoyad: string; kullaniciAdi: string; rol: Rol; yetkiler: readonly Yetki[]; menu: MenuTercihi };
+export type OturumKullanici = { id: number; adSoyad: string; kullaniciAdi: string; rol: Rol; yetkiler: readonly Yetki[]; menu: MenuTercihi; sifreDegismeli: boolean };
+
+const adresler = new HataSayaci(ADRES_LIMIT);
+const olmayanAdlar = new HataSayaci(HESAP_LIMIT);
+/** Var olmayan ad denenince de aynı süre harcanır; hangi adların kayıtlı olduğu yanıt süresinden anlaşılmasın */
+const bosOzet = sifreOzetle(randomBytes(16).toString("hex"));
+
+/**
+ * Şifreyi sınar. Deneme hakkı, sınamadan önce düşülür: aynı anda gönderilen istekler sınırı aşamaz.
+ * Doğruysa sayaç sıfırlanır; hak bittiyse şifre doğru olsa da kilit süresince kabul edilmez.
+ */
+async function sifreSina(id: number, sifre: string): Promise<{ dogru: true } | { dogru: false; kilit: Date | null }> {
+  for (;;) {
+    const simdi = new Date();
+    const k = await db.kullanici.findUnique({ where: { id }, select: { kullaniciAdi: true, sifreOzet: true, hataliDeneme: true, kilitBitis: true } });
+    if (!k) return { dogru: false, kilit: null };
+    if (k.kilitBitis && k.kilitBitis > simdi) return { dogru: false, kilit: k.kilitBitis };
+    const yeni = sonrakiSayac(k.hataliDeneme, simdi);
+    // sayaç bu sırada değiştiyse (eşzamanlı deneme) baştan okunur; her turda biri ilerler, en geç kilitte biter
+    const g = await db.kullanici.updateMany({ where: { id, hataliDeneme: k.hataliDeneme, kilitBitis: k.kilitBitis }, data: yeni });
+    if (!g.count) continue;
+    if (await sifreDogrula(sifre, k.sifreOzet)) {
+      await db.kullanici.update({ where: { id }, data: { hataliDeneme: 0, kilitBitis: null } });
+      return { dogru: true };
+    }
+    if (yeni.kilitBitis) await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GIRIS_KILIT", tablo: "Kullanici", kayitId: String(id) } });
+    return { dogru: false, kilit: null };
+  }
+}
 
 export async function girisYap(kullaniciAdi: string, sifre: string): Promise<{ hata: string } | { ok: true }> {
-  const genelHata = { hata: "Kullanıcı adı veya şifre hatalı." };
-  const k = await db.kullanici.findUnique({ where: { kullaniciAdi: kullaniciAdi.trim().toLowerCase() } });
-  if (!k || !k.aktif) return genelHata;
-  if (k.kilitBitis && k.kilitBitis > new Date()) {
-    return { hata: `Çok fazla hatalı deneme. ${KILIT_DAKIKA} dakika sonra tekrar deneyin.` };
+  const ad = kullaniciAdiDuzelt(kullaniciAdi);
+  // Next bu başlığı bağlantının adresiyle kendisi doldurur; elle değiştirilirse hesap başına sınır yine geçerlidir
+  const adres = (await headers()).get("x-forwarded-for") ?? "";
+  const engel = adresler.engel(adres) ?? olmayanAdlar.engel(ad);
+  if (engel) return { hata: kilitMetni(engel) };
+  const hatali = () => {
+    if (adres) adresler.hata(adres);
+    return { hata: "Kullanıcı adı veya şifre hatalı." };
+  };
+  const k = await db.kullanici.findUnique({ where: { kullaniciAdi: ad }, select: { id: true, aktif: true, sifreOzet: true } });
+  if (!k || !k.aktif || !k.sifreOzet) {
+    await sifreDogrula(sifre, await bosOzet);
+    olmayanAdlar.hata(ad);
+    return hatali();
   }
-  if (!(await sifreDogrula(sifre, k.sifreOzet))) {
-    const deneme = k.hataliDeneme + 1;
-    await db.kullanici.update({
-      where: { id: k.id },
-      data: deneme >= DENEME_LIMIT
-        ? { hataliDeneme: 0, kilitBitis: new Date(Date.now() + KILIT_DAKIKA * 60_000) }
-        : { hataliDeneme: deneme },
-    });
-    return genelHata;
-  }
+  const s = await sifreSina(k.id, sifre);
+  if (!s.dogru) return s.kilit ? { hata: kilitMetni(s.kilit) } : hatali();
   const token = randomBytes(32).toString("base64url");
   const bitis = new Date(Date.now() + SURE_SAAT * 3_600_000);
   await db.$transaction([
     db.oturum.create({ data: { id: ozet(token), kullaniciId: k.id, bitis } }),
-    db.kullanici.update({ where: { id: k.id }, data: { hataliDeneme: 0, kilitBitis: null, sonGiris: new Date() } }),
+    db.oturum.deleteMany({ where: { bitis: { lt: new Date() } } }),
+    db.kullanici.update({ where: { id: k.id }, data: { sonGiris: new Date() } }),
   ]);
   (await cookies()).set(CEREZ, token, {
     httpOnly: true,
@@ -58,20 +87,44 @@ export async function cikisYap() {
   c.delete(CEREZ);
 }
 
+/** Kişinin kendi şifresi. Bu oturum açık kalır, diğer bilgisayarlardaki oturumlar kapanır. */
+export async function sifremiDegistir(k: OturumKullanici, eski: string, yeni: string, tekrar: string): Promise<{ hata: string } | { ok: true }> {
+  const kural = sifreKurali(yeni);
+  if (kural) return { hata: kural };
+  if (yeni !== tekrar) return { hata: "Yeni şifre iki yerde aynı yazılmadı." };
+  if (yeni === eski) return { hata: "Yeni şifre eskisinden farklı olmalı." };
+  const s = await sifreSina(k.id, eski);
+  if (!s.dogru) return { hata: s.kilit ? kilitMetni(s.kilit) : "Şu anki şifreniz hatalı." };
+  await db.kullanici.update({ where: { id: k.id }, data: { sifreOzet: await sifreOzetle(yeni), sifreDegismeli: false } });
+  await digerOturumlariKapat(k);
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SIFRE", tablo: "Kullanici", kayitId: String(k.id) } });
+  return { ok: true };
+}
+
+const buOturum = async () => ozet((await cookies()).get(CEREZ)?.value ?? "");
+
+export const digerOturumSayisi = async (k: OturumKullanici) =>
+  db.oturum.count({ where: { kullaniciId: k.id, id: { not: await buOturum() }, bitis: { gt: new Date() } } });
+
+export async function digerOturumlariKapat(k: OturumKullanici) {
+  return (await db.oturum.deleteMany({ where: { kullaniciId: k.id, id: { not: await buOturum() } } })).count;
+}
+
 export async function mevcutKullanici(): Promise<OturumKullanici | null> {
   const token = (await cookies()).get(CEREZ)?.value;
   if (!token) return null;
   const o = await db.oturum.findUnique({ where: { id: ozet(token) }, include: { kullanici: true } });
   if (!o || o.bitis < new Date() || !o.kullanici.aktif) return null;
-  const { id, adSoyad, kullaniciAdi, rol, menuSira, menuGizli } = o.kullanici;
-  return { id, adSoyad, kullaniciAdi, rol, yetkiler: gecerliYetkiler(o.kullanici), menu: { sira: menuSira, gizli: menuGizli } };
+  const { id, adSoyad, kullaniciAdi, rol, menuSira, menuGizli, sifreDegismeli } = o.kullanici;
+  return { id, adSoyad, kullaniciAdi, rol, yetkiler: gecerliYetkiler(o.kullanici), menu: { sira: menuSira, gizli: menuGizli }, sifreDegismeli };
 }
 
-/** Giriş yoksa giriş sayfasına, verilen yetkilerden hiçbiri yoksa ana sayfaya yönlendirir. Yetki verilmezse yalnız giriş yeterlidir. */
+/** Giriş yoksa giriş sayfasına, şifresini yenilemesi gerekiyorsa o ekrana, verilen yetkilerden hiçbiri yoksa ana sayfaya yönlendirir. Yetki verilmezse yalnız giriş yeterlidir. */
 export async function yetkiIste(...herhangi: Yetki[]): Promise<OturumKullanici> {
   const k = await mevcutKullanici();
   if (!k) redirect("/giris");
-  if (herhangi.length && !yetkiVar(k, ...herhangi)) redirect("/");
+  if (k.sifreDegismeli) redirect("/giris/sifre");
+  if (herhangi.length && !yetkiVar(k, ...herhangi)) redirect("/?yetkisiz=1");
   return k;
 }
 

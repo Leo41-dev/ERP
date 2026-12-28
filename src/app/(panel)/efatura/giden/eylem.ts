@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
 import { durumlariTazele, faturaDusur, faturaKes, kesimOzeti, sonucSor, type KesimOzeti, type Sonuc } from "@/lib/efatura/gonder";
 import type { BelgeKaynagi } from "@/lib/efatura/kaynak";
 import { yetkiIste } from "@/lib/oturum";
@@ -9,6 +10,11 @@ async function kesen(kaynak: BelgeKaynagi) {
   const k = await yetkiIste("satis.fatura");
   if (kaynak.tur !== "SATIS") await yetkiIste("alis.iade");
   return k;
+}
+/** Var olan belgede işlem: belge tedarikçiye iadeyse iade yetkisi de aranır */
+async function belgeKesen(id: number) {
+  const b = await db.eBelge.findUnique({ where: { id: Number(id) || 0 }, select: { satisId: true } });
+  return kesen({ tur: b && !b.satisId ? "ALIS_IADE" : "SATIS", id: 0 });
 }
 const temiz = (k: BelgeKaynagi): BelgeKaynagi => ({ tur: k.tur === "ALIS_IADE" ? "ALIS_IADE" : "SATIS", id: Number(k.id) || 0 });
 const bitir = (s: Sonuc) => {
@@ -30,12 +36,12 @@ export async function kes(kaynak: BelgeKaynagi, onay: { eArsiv: boolean; tutar: 
 }
 
 export async function sonucSorgula(id: number): Promise<Sonuc> {
-  const k = await yetkiIste("satis.fatura");
+  const k = await belgeKesen(id);
   return bitir(await sonucSor(Number(id) || 0, k));
 }
 
 export async function dusur(id: number, neden: string): Promise<{ hata?: string }> {
-  const k = await yetkiIste("satis.fatura");
+  const k = await belgeKesen(id);
   const s = bitir(await faturaDusur(Number(id) || 0, String(neden), k));
   return "hata" in s ? { hata: s.hata } : {};
 }

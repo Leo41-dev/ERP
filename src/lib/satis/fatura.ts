@@ -45,7 +45,7 @@ export async function satisFislendi(tx: Tx, id: number, f: { tarih: Date; sinir:
 /** Yanlış işlenen ya da sonradan faturası istenen satış yeniden fatura bekler */
 export async function satisFisiGeriAl(tx: Tx, id: number): Promise<string | null> {
   await satisKilitle(tx, id);
-  if (await tx.iade.count({ where: { satisId: id } })) return "Bu satıştan iade alınmış; fiş kaydı kaldırılamaz.";
+  if (await tx.iade.count({ where: { satisId: id, iptalZamani: null } })) return "Bu satıştan iade alınmış; fiş kaydı kaldırılamaz.";
   const r = await tx.satis.updateMany({ where: { id, durum: "FATURALANDI", fisTarihi: { not: null } }, data: { durum: "KAYITLI", fisTarihi: null } });
   return r.count ? null : "Bu satışta fiş kaydı yok; sayfayı yenileyin.";
 }

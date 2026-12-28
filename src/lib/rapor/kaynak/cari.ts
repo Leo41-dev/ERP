@@ -154,7 +154,7 @@ const cariler: Rapor = {
       yetkiVar(b.k, "satis.tumu")
         ? db.$queryRaw<{ cariId: number; adet: number; net: number; son: Date }[]>`
             SELECT s."cariId", count(*)::int AS adet, max(s.tarih) AS son,
-                   sum(s."genelToplam" - coalesce((SELECT sum(i.tutar) FROM "Iade" i WHERE i."satisId" = s.id), 0))::float AS net
+                   sum(s."genelToplam" - coalesce((SELECT sum(i.tutar) FROM "Iade" i WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL), 0))::float AS net
             FROM "Satis" s WHERE s.durum IN ('KAYITLI', 'FATURALANDI', 'IADE') GROUP BY s."cariId"`
         : [],
     ]);

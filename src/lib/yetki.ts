@@ -29,6 +29,7 @@ export const YETKI_GRUPLARI = [
       "satis.gecmis": { ad: "Geçmiş tarihli satış girme", aciklama: "Satış, ödemesi ve stok çıkışı yazılan güne işlenir; ileri tarih girilemez", gerek: ["satis.gor"] },
       "satis.iptal": { ad: "Satış iptal etme", gerek: ["satis.gor"] },
       "satis.iade": { ad: "İade alma", gerek: ["satis.gor"] },
+      "satis.iadeIptal": { ad: "İade iptal etme", aciklama: "Yanlış girilen iadeyi geri alır: stok, müşteri hesabı, kasa ve araç iadeden önceki haline döner", finansal: true, gerek: ["satis.gor", "satis.iade"] },
       "satis.fatura": { ad: "Fatura kesme", aciklama: "Bu yetki yoksa satış kaydedilir, faturasını yetkili kişi keser", finansal: true, gerek: ["satis.gor", "satis.tumu"] },
       "satis.teslim": { ad: "Araç teslim kontrolünü doldurma", aciklama: "Tutarlar satışları görme yetkisi yoksa gizlenir" },
       teklif: { ad: "Teklif hazırlama" },
@@ -79,7 +80,7 @@ export const YETKI_GRUPLARI = [
     ad: "Maliyet, rapor ve analiz",
     yetkiler: {
       maliyet: { ad: "Alış fiyatı, maliyet ve kâr görme", finansal: true },
-      "rapor.aktar": { ad: "Raporları Excel'e aktarma ve yazdırma", aciklama: "Raporlar ekranında herkes yalnız görebildiği bilgiyi görür; bu yetki toplu olarak dışarı almayı açar" },
+      "rapor.aktar": { ad: "Raporları Excel'e aktarma ve yazdırma", aciklama: "Raporlar ekranında herkes yalnız görebildiği bilgiyi görür; bu yetki toplu olarak dışarı almayı açar (stok listesi ve analiz tabloları dahil)" },
       analiz: { ad: "Analiz merkezi", finansal: true, gerek: ["satis.gor", "satis.tumu", "maliyet"] },
     },
   },
