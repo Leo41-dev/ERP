@@ -1,6 +1,7 @@
 import "server-only";
-import { Prisma } from "@prisma/client";
+import { Prisma, type FinansHesabi } from "@prisma/client";
 import { db } from "./db";
+import { hesapBolumu } from "./hesapBolum";
 import { duzenlemeEngeli, kendiDisi, yetkiVar, type Yetki, type Yetkili } from "./yetki";
 
 /**
@@ -16,7 +17,7 @@ type Tanim = {
   model: Prisma.ModelName;
   ad: string;
   yetki: Yetki;
-  liste?: string; // silindikten sonra dönülecek sayfa
+  liste?: string | ((kayit: object) => string); // silindikten sonra dönülecek sayfa
   sahipli?: Prisma.ModelName[]; // geçmiş sayılmayan, kayıtla birlikte silinen bağlı kayıtlar
   engel?: (id: number, k: Yetkili) => Promise<string | null>;
 };
@@ -50,7 +51,7 @@ export const SILINEBILIR = {
   akisAsama: { model: "AkisAsama", ad: "aşama", yetki: "ayarlar" },
   akisAdimi: { model: "AkisAdimi", ad: "adım", yetki: "ayarlar" },
   izinMetni: { model: "IzinMetni", ad: "izin metni", yetki: "ayarlar", liste: "/ayarlar/akis" },
-  finansHesabi: { model: "FinansHesabi", ad: "hesap", yetki: "finans.islem", liste: "/finans" },
+  finansHesabi: { model: "FinansHesabi", ad: "hesap", yetki: "finans.islem", liste: (h) => `/${hesapBolumu((h as FinansHesabi).tur)}` },
   finansKategori: { model: "FinansKategori", ad: "kategori", yetki: "ayarlar" },
   odemeTanimi: {
     model: "OdemeTanimi",
@@ -183,5 +184,5 @@ export async function kaydiSil(tur: SilinebilirTur, id: number, k: Yetkili & { k
     if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2003" || e.code === "P2014")) return { hata: `Bu ${t.ad} başka kayıtlarda kullanılıyor, silinemez.` };
     throw e;
   }
-  return { tamam: true, liste: t.liste };
+  return { tamam: true, liste: typeof t.liste === "function" ? t.liste(kayit) : t.liste };
 }

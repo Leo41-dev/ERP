@@ -1,5 +1,5 @@
 import "server-only";
-import { HESAP_TUR_AD } from "../../finans";
+import { HESAP_TUR_AD, hesapYolu } from "../../hesapBolum";
 import { yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
@@ -32,15 +32,17 @@ const hareketler: Rapor = {
   ],
   hazir: [
     { ad: "Hareket listesi", sorgu: "" },
+    { ad: "Yalnız kasa", sorgu: "s_hesapTuru=Kasa" },
+    { ad: "Yalnız banka", sorgu: "s_hesapTuru=Banka hesabı&s_hesapTuru=POS&s_hesapTuru=Kredi kartı" },
     { ad: "Masraflar, türüne göre", sorgu: "s_kaynak=Elle girilen&s_yon=Çıkış&g1=kategori&gor=ozet&sirala=-cikis" },
     { ad: "Aylık nakit akışı (12 ay)", sorgu: "donem=365&s_kaynak=Elle girilen&s_kaynak=Tahsilat&s_kaynak=İade ödemesi&s_kaynak=Banka entegrasyonu&g1=tarih@ay&gor=ozet" },
     { ad: "Hesap ve güne göre", sorgu: "g1=hesap&g2=tarih@gun&gor=ozet" },
     { ad: "Aya ve gider türüne göre", sorgu: "donem=365&s_kaynak=Elle girilen&g1=tarih@ay&g2=kategori&gor=ozet" },
   ],
   veri: async (b) =>
-    (await db.hesapHareketi.findMany({ where: { iptalZamani: null, tarih: { gte: b.bas, lt: b.bit } }, include: { hesap: { select: { ad: true, tur: true, paraBirimi: true } }, kategori: { select: { ad: true } }, tanim: { select: { ad: true } }, tahsilat: { select: { tanim: { select: { ad: true } } } }, geriOdeme: { select: { tanim: { select: { ad: true } } } }, cari: { select: { unvan: true } } } })).map((h): Satir => {
+    (await db.hesapHareketi.findMany({ where: { iptalZamani: null, tarih: { gte: b.bas, lt: b.bit } }, include: { hesap: { select: { id: true, ad: true, tur: true, paraBirimi: true } }, kategori: { select: { ad: true } }, tanim: { select: { ad: true } }, tahsilat: { select: { tanim: { select: { ad: true } } } }, geriOdeme: { select: { tanim: { select: { ad: true } } } }, cari: { select: { unvan: true } } } })).map((h): Satir => {
       const giris = s0(h.giris), cikis = s0(h.cikis);
-      return { _yol: `/finans/${h.hesapId}`, tarih: h.tarih, hesap: h.hesap.ad, hesapTuru: HESAP_TUR_AD[h.hesap.tur], yon: giris > 0 ? "Giriş" : "Çıkış", kaynak: KAYNAK_AD[h.kaynak], kategori: h.kategori?.ad ?? null, yontem: (h.tanim ?? h.tahsilat?.tanim ?? h.geriOdeme?.tanim)?.ad ?? null, cari: h.cari?.unvan ?? null, belge: h.belgeSeriNo ?? h.belgeNo, aciklama: h.aciklama, kaydeden: h.kaydeden, para: h.hesap.paraBirimi, giris, cikis, net: para(giris - cikis) };
+      return { _yol: hesapYolu(h.hesap), tarih: h.tarih, hesap: h.hesap.ad, hesapTuru: HESAP_TUR_AD[h.hesap.tur], yon: giris > 0 ? "Giriş" : "Çıkış", kaynak: KAYNAK_AD[h.kaynak], kategori: h.kategori?.ad ?? null, yontem: (h.tanim ?? h.tahsilat?.tanim ?? h.geriOdeme?.tanim)?.ad ?? null, cari: h.cari?.unvan ?? null, belge: h.belgeSeriNo ?? h.belgeNo, aciklama: h.aciklama, kaydeden: h.kaydeden, para: h.hesap.paraBirimi, giris, cikis, net: para(giris - cikis) };
     }),
 };
 
@@ -66,7 +68,7 @@ const bakiyeler: Rapor = {
     return hesaplar.map((h): Satir => {
       const o = once.find((x) => x.hesapId === h.id)?._sum, d = donem.find((x) => x.hesapId === h.id)?._sum;
       const devreden = para(s0(h.acilisBakiye) + s0(o?.giris) - s0(o?.cikis)), giris = s0(d?.giris), cikis = s0(d?.cikis);
-      return { _yol: `/finans/${h.id}`, hesap: h.ad, tur: HESAP_TUR_AD[h.tur], banka: h.banka, iban: h.iban ?? h.hesapNo, aktif: evet(h.aktif), para: h.paraBirimi, devreden, giris, cikis, kapanis: para(devreden + giris - cikis) };
+      return { _yol: hesapYolu(h), hesap: h.ad, tur: HESAP_TUR_AD[h.tur], banka: h.banka, iban: h.iban ?? h.hesapNo, aktif: evet(h.aktif), para: h.paraBirimi, devreden, giris, cikis, kapanis: para(devreden + giris - cikis) };
     });
   },
 };

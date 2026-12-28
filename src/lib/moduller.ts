@@ -1,3 +1,4 @@
+import { bolumRaporu } from "./hesapBolum";
 import { yetkiVar, type Yetki, type Yetkili } from "./yetki";
 
 /**
@@ -56,18 +57,28 @@ export const MODULLER: Modul[] = [
     ana: { href: "/tahsilat", ad: "Tahsilat", yetki: ["tahsilat.al"] },
     islemler: [
       { href: "/tahsilat/yeni", ad: "Tahsilat al", yetki: ["tahsilat.al"] },
+      { href: "/tahsilat/cariler", ad: "Cari bakiyeler", yetki: ["cari.bakiye"] },
       { href: "/raporlar?modul=tahsilat", ad: "Raporlar", yetki: ["tahsilat.al"] },
     ],
   },
   {
-    ad: "Banka ve kasa",
-    aciklama: "Kasa, banka, POS hesapları, masraf, virman",
-    ana: { href: "/finans", ad: "Banka ve kasa", yetki: ["finans.gor"] },
+    ad: "Kasa",
+    aciklama: "Eldeki nakit, masraf, bankaya yatırma",
+    ana: { href: "/kasa", ad: "Kasa", yetki: ["finans.gor"] },
     islemler: [
-      { href: "/finans/hareket?tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
-      { href: "/finans/cariler", ad: "Cari bakiyeler", yetki: ["cari.bakiye"] },
-      { href: "/finans/hareket?tur=VIRMAN", ad: "Virman", yetki: ["finans.islem"] },
-      { href: "/raporlar?modul=finans", ad: "Raporlar", yetki: ["finans.gor"] },
+      { href: "/finans/hareket?bolum=kasa&tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
+      { href: "/finans/hareket?bolum=kasa&tur=VIRMAN", ad: "Bankaya yatır", yetki: ["finans.islem"] },
+      { href: bolumRaporu("kasa"), ad: "Kasa raporu", yetki: ["finans.gor"] },
+    ],
+  },
+  {
+    ad: "Banka",
+    aciklama: "Banka, POS ve kredi kartı hesapları",
+    ana: { href: "/banka", ad: "Banka", yetki: ["finans.gor"] },
+    islemler: [
+      { href: "/finans/hareket?bolum=banka&tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
+      { href: "/finans/hareket?bolum=banka&tur=VIRMAN", ad: "Bankadan çek / virman", yetki: ["finans.islem"] },
+      { href: bolumRaporu("banka"), ad: "Banka raporu", yetki: ["finans.gor"] },
     ],
   },
   {

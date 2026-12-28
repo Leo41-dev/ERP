@@ -9,6 +9,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { PORTFOY } from "@/lib/finans";
+import { hesapYolu } from "@/lib/hesapBolum";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -54,8 +55,10 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
     throw e;
   }
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "FinansHesabi", kayitId: String(yeniId) } });
-  revalidatePath("/finans", "layout");
-  if (!id) return tamamla(f, `/finans/${yeniId}`, { mesaj: `${ad} hesabı açıldı.`, baglantilar: [{ ad: "Hesabı aç", href: `/finans/${yeniId}` }] });
+  revalidatePath("/kasa", "layout");
+  revalidatePath("/banka", "layout");
+  const yol = hesapYolu({ id: yeniId!, tur: tur! });
+  if (!id) return tamamla(f, yol, { mesaj: `${ad} ${tur === "KASA" ? "kasası" : "hesabı"} açıldı.`, baglantilar: [{ ad: "Hesabı aç", href: yol }] });
   return f.get("pencere") === "1" ? { bitti: { mesaj: `${ad} kaydedildi.` } } : { tamam: "Kaydedildi." };
 }
 
@@ -115,11 +118,12 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hesapId), detay: { tutar, hedefId, cariId, kategoriId } } });
     return hareketId;
   });
-  revalidatePath("/finans", "layout");
+  revalidatePath("/kasa", "layout");
+  revalidatePath("/banka", "layout");
   if (cari) revalidatePath(`/musteriler/${cari.id}`);
-  return tamamla(f, `/finans/${hesapId}?kayit=1`, {
+  return tamamla(f, `${hesapYolu(hesap!)}?kayit=1`, {
     mesaj: `${tur === "VIRMAN" ? "Virman" : cari ? cari.unvan : tur === "GIRIS" ? "Giriş" : "Çıkış"}: ${paraYaz(tutar, hesap!.paraBirimi)} kaydedildi.`,
-    baglantilar: cari && tur === "CIKIS" ? [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?id=${hareketId}`, yeniSekme: true }] : [{ ad: "Hesap dökümü", href: `/finans/${hesapId}` }],
+    baglantilar: cari && tur === "CIKIS" ? [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?id=${hareketId}`, yeniSekme: true }] : [{ ad: "Hesap dökümü", href: hesapYolu(hesap!) }],
   });
 }
 
@@ -146,7 +150,8 @@ export async function hareketIptal(id: number, neden: string): Promise<{ hata?: 
     return true;
   });
   if (!iptal) return { hata: "Hareket bulunamadı ya da zaten iptal edilmiş." };
-  revalidatePath("/finans", "layout");
+  revalidatePath("/kasa", "layout");
+  revalidatePath("/banka", "layout");
   if (x.cariHareket) revalidatePath(`/musteriler/${x.cariHareket.cariId}`);
   return {};
 }

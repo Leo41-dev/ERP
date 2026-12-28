@@ -60,7 +60,7 @@ describe("yetki düzenleme", () => {
 describe("menü ve servis metinleri", () => {
   it("servis menüsünde finans, tahsilat, analiz ve ayarlar yoktur", () => {
     const ad = modulleri(kisi("SERVIS")).map((m) => m.ad);
-    for (const x of ["Banka ve kasa", "Tahsilat ve cari", "Analiz", "Ayarlar", "Teklif"]) expect(ad).not.toContain(x);
+    for (const x of ["Kasa", "Banka", "Tahsilat ve cari", "Analiz", "Ayarlar", "Teklif"]) expect(ad).not.toContain(x);
     expect(ad).toContain("Teknik servis");
   });
   it("yalnız kullanıcı düzenleyen kişide ayarlar doğrudan kullanıcılara açılır", () => {

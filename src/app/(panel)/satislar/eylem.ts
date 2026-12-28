@@ -260,7 +260,8 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   revalidatePath(`/satislar/${id}`);
   revalidatePath("/stok");
   revalidatePath("/tahsilat");
-  revalidatePath("/finans", "layout");
+  revalidatePath("/kasa", "layout");
+  revalidatePath("/banka", "layout");
   revalidatePath("/akis", "layout");
   return undefined;
 }

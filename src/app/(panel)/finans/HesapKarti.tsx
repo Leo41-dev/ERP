@@ -1,21 +1,26 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { SilButonu } from "@/components/SilButonu";
 import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { paraYaz, tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
-import { HESAP_TUR_AD, hesapDokumu } from "@/lib/finans";
+import { hesapDokumu } from "@/lib/finans";
+import { HESAP_TUR_AD, bolumTurleri, hesapBolumu, hesapYolu, type HesapBolumu } from "@/lib/hesapBolum";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
-import { hesapKaydet } from "../eylem";
-import { HareketIptalButonu, HesapFormu } from "../Formlar";
+import { HareketIlgisi } from "./BolumSayfasi";
+import { hesapKaydet } from "./eylem";
+import { HareketIptalButonu, HesapFormu } from "./Formlar";
 
 const KAYNAK_AD = { MANUEL: "Elle", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu" } as const;
 const gunAl = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
 
-export default async function HesapKarti({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string; kayit?: string }> }) {
+export type HesapKartiProps = { params: Promise<{ id: string }>; searchParams: Promise<{ bas?: string; bit?: string; kayit?: string }> };
+
+/** Kasa ya da banka hesabının dökümü; adres öbür bölümünkiyse doğru bölüme gider */
+export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProps & { bolum: HesapBolumu }) {
   const islem = yetkiVar(await yetkiIste("finans.gor"), "finans.islem");
   const id = Number((await params).id);
   const p = await searchParams;
@@ -25,6 +30,7 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
   const d = Number.isInteger(id) ? await hesapDokumu(id, new Date(`${bas}T00:00:00+03:00`), new Date(new Date(`${bit}T00:00:00+03:00`).getTime() + 86_400_000)) : null;
   if (!d) notFound();
   const h = d.hesap;
+  if (hesapBolumu(h.tur) !== bolum) redirect(hesapYolu(h));
   const para = (n: number) => paraYaz(n, h.paraBirimi);
   const firmalar = await db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } });
   const gecerli = d.satirlar.filter((x) => !x.iptalZamani);
@@ -38,13 +44,14 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
             <AcilirPencere dugme="Düzenle" tur="ikincil" baslik="Hesap bilgileri">
               <HesapFormu
                 eylem={hesapKaydet.bind(null, h.id)}
+                turler={[...bolumTurleri("kasa"), ...bolumTurleri("banka")]}
                 firmalar={firmalar}
                 bugun={bugun}
                 hesap={{ ...h, acilisBakiye: Number(h.acilisBakiye), acilisTarihi: h.acilisTarihi.toISOString().slice(0, 10) }}
               />
             </AcilirPencere>
             <SilButonu tur="finansHesabi" id={h.id} ad={h.ad} />
-            {h.aktif && <BaglantiButon href={`/finans/hareket?hesap=${h.id}`}>Hareket gir</BaglantiButon>}
+            {h.aktif && <BaglantiButon href={`/finans/hareket?bolum=${bolum}&hesap=${h.id}`}>Hareket gir</BaglantiButon>}
           </div>
         }
       />
@@ -60,7 +67,7 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
         <label className="text-xs text-zinc-500">Bitiş<Girdi type="date" name="bit" defaultValue={bit} /></label>
         <button className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">Göster</button>
       </form>
-      <Tablo basliklar={["Tarih", "Açıklama", "Kategori / cari", "Kaynak", "Giriş", "Çıkış", "Bakiye", ""]} bos={!d.satirlar.length}>
+      <Tablo basliklar={["Tarih", "Açıklama", "Kategori / cari", "Kaynak", "Giriş", "Çıkış", "Bakiye", ""]} sagaYasli={["Giriş", "Çıkış", "Bakiye"]} bos={!d.satirlar.length}>
         {d.satirlar.map((x) => {
           const satisId = x.tahsilat?.satisId ?? x.geriOdeme?.iade.satisId;
           return (
@@ -71,7 +78,7 @@ export default async function HesapKarti({ params, searchParams }: { params: Pro
                 {x.belgeNo && <span className="ml-1 text-xs text-zinc-500">({x.belgeNo})</span>}
                 {x.iptalZamani && <span className="ml-1 text-xs no-underline">iptal: {x.iptalNedeni}</span>}
               </Hucre>
-              <Hucre>{[x.kategori?.ad, x.cari && <Link key="c" href={`/musteriler/${x.cari.id}`} className="hover:underline">{x.cari.unvan}</Link>].filter(Boolean).reduce<React.ReactNode[]>((a, y, i) => (i ? [...a, " · ", y] : [y]), [])}</Hucre>
+              <Hucre><HareketIlgisi x={x} /></Hucre>
               <Hucre className="text-xs text-zinc-500">{[KAYNAK_AD[x.kaynak], (x.tanim ?? x.tahsilat?.tanim ?? x.geriOdeme?.tanim)?.ad].filter(Boolean).join(" · ")}</Hucre>
               <Hucre className="text-right tabular-nums">{x.giris ? para(x.giris) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x.cikis ? para(x.cikis) : ""}</Hucre>
