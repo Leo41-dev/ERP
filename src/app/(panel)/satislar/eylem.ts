@@ -237,9 +237,8 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     const aracIdler = s.kalemler.map((x) => x.aracId).filter((x): x is number => x !== null);
     await tx.arac.updateMany({ where: { id: { in: aracIdler }, durum: "REZERVE" }, data: { durum: "STOKTA" } });
     await satisStoguGeriAl(tx, id, k.adSoyad);
-    // alınan ödemeler müşteriye döner: tahsilatlar ve hesap hareketleri iptal edilir, senet ve çek takipten düşer
+    // alınan ödemeler müşteriye döner: hesap hareketleri iptal edilir
     const tahsilatlar = await tx.tahsilat.findMany({ where: { satisId: id }, select: { id: true } });
-    await tx.tahsilat.updateMany({ where: { satisId: id, iptalZamani: null }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: `Satış iptali: ${neden}` } });
     await tahsilatHareketleriniIptalEt(tx, tahsilatlar.map((x) => x.id), k.adSoyad, `Satış ${s.belgeNo ?? s.formNo} iptali: ${neden}`);
     // cari hareketleri silinmez; ters kayıtla kapatılır
     const hareketler = await tx.cariHareket.findMany({ where: { satisId: id } });
