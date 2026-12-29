@@ -27,6 +27,8 @@ import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { akisAyarlari, satisiSureceBagla, surecNotu } from "@/lib/akis";
 import { belgeNoAl } from "@/lib/belgeSeri";
+import { IrsaliyeHatasi, irsaliyeSatisaYaz, irsaliyeStoguBirak, SATISA_BAGLANABILIR, satisIptalEngeli, satistanAyir } from "@/lib/irsaliye";
+import { urunToplami } from "@/lib/irsaliyeHesap";
 
 export type SatisDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean; eksiUyari?: string; eksiOnay?: boolean; limitOnay?: string; fisEngel?: string } | undefined;
 
@@ -91,6 +93,14 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   if (v.aracli && !yetkiVar(k, "satis.arac")) return { genel: "Araç satma yetkiniz yok." };
   if (v.kalemler.some((x) => !x.aracId) && !yetkiVar(k, "satis.hizli")) return { genel: "Parça, aksesuar ve hizmet satma yetkiniz yok." };
 
+  // önceden irsaliyeyle gitmiş mal: çıkışı satışa geçeceği için eldeki stoğa eklenerek denetlenir
+  const irsaliyeIdler = [...new Set(form.getAll("irsaliyeId").map(Number))].filter((x) => Number.isInteger(x) && x > 0);
+  if (irsaliyeIdler.length && !yetkiVar(k, "irsaliye")) return { genel: "İrsaliyeyi satışa çevirme yetkiniz yok." };
+  const irsaliyeler = irsaliyeIdler.length ? await db.irsaliye.findMany({ where: { id: { in: irsaliyeIdler }, ...SATISA_BAGLANABILIR }, include: { kalemler: true } }) : [];
+  if (irsaliyeler.length !== irsaliyeIdler.length) return { genel: "İrsaliye bu sırada satışa bağlanmış ya da kapatılmış; sayfayı yenileyin." };
+  if (irsaliyeler.some((i) => i.cariId !== cariId)) return { genel: "Satışın müşterisi irsaliyedekiyle aynı olmalı." };
+  const donecek = urunToplami(irsaliyeler.filter((i) => i.stokDusen).flatMap((i) => i.kalemler.map((x) => ({ urunId: x.urunId, miktar: Number(x.miktar) - Number(x.donen) }))));
+
   const urunIds = [...new Set(v.kalemler.flatMap((x) => x.urunId ?? []))];
   const urunler = await db.urun.findMany({ where: { id: { in: urunIds }, tur: { not: "ARAC" } }, select: { id: true, ad: true, miktar: true, birim: true, tur: true, otvOrani: true, ...URUN_VERGILERI } });
   if (urunler.length !== urunIds.length) return { genel: "Seçilen ürünlerden biri bulunamadı, sayfayı yenileyin." };
@@ -115,7 +125,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   // yetmeyen stok yalnızca yetkilinin onayıyla eksiye düşer
   const yetmeyen = stokYetersiz(
     v.kalemler.flatMap((x) => (x.urunId ? [{ urunId: x.urunId, miktar: x.miktar }] : [])),
-    urunler.map((u) => ({ id: u.id, ad: u.ad, miktar: Number(u.miktar), birim: u.birim, hizmet: u.tur === "HIZMET" })),
+    urunler.map((u) => ({ id: u.id, ad: u.ad, miktar: Number(u.miktar) + (donecek.get(u.id) ?? 0), birim: u.birim, hizmet: u.tur === "HIZMET" })),
   );
   const stokYanit = (liste: string): SatisDurum | null => {
     if (!yetkiVar(k, "stok.eksi")) return { genel: `Stok yetersiz:\n${liste}\nÖnce stok girişi yapılmalı ya da yetkili birinin onaylaması gerekir.` };
@@ -129,22 +139,22 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
 
   let id: number;
   try {
-    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, fisli: fisSecimi(form), islem, vade: fark > 0.005 ? vade.vade : null, limitOnay: String(form.get("limitOnay") ?? ""), eksiyeDusme: !(onay.eksiOnay && yetkiVar(k, "stok.eksi")) });
+    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, irsaliyeIdler, fisli: fisSecimi(form), islem, vade: fark > 0.005 ? vade.vade : null, limitOnay: String(form.get("limitOnay") ?? ""), eksiyeDusme: !(onay.eksiOnay && yetkiVar(k, "stok.eksi")) });
   } catch (e) {
     if (e instanceof StokYetmedi) return stokYanit(e.message) ?? { genel: `Stok yetersiz:\n${e.message}` };
     if (e instanceof FisHatasi) return { genel: `Satış kaydedilmedi: bu satışa fatura şart. ${e.message} Yeniden kaydedin.`, fisEngel: e.message };
     if (e instanceof LimitHatasi) return e.onay ? { uyari: `${e.message} Onaylamak için tekrar Kaydet'e basın.`, limitOnay: e.onay, ...onay } : { genel: e.message };
-    if (e instanceof SatisHatasi) return { genel: e.message };
+    if (e instanceof SatisHatasi || e instanceof IrsaliyeHatasi) return { genel: e.message };
     throw e;
   }
-  for (const y of ["/satislar", "/araclar", "/stok", "/teklifler"]) revalidatePath(y);
+  for (const y of ["/satislar", "/araclar", "/stok", "/teklifler", "/irsaliye"]) revalidatePath(y);
   revalidatePath("/akis", "layout");
   redirect(`/satislar/yeni?kayit=${id}`);
 }
 
 type Kayit = {
   v: SatisVeri; h: ReturnType<typeof kalemHesapla<SatisKalemVeri & KalemGirdisi>>; urunler: { id: number; tur: string }[];
-  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null; fisli: boolean;
+  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null; irsaliyeIdler: number[]; fisli: boolean;
   islem: { tarih: Date; gecmis: boolean }; vade: Date | null; limitOnay: string; eksiyeDusme: boolean;
 };
 
@@ -163,10 +173,11 @@ async function satisCarisi(tx: Prisma.TransactionClient, { veri: m }: SatisMuste
   return c.id;
 }
 
-async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId, fisli, islem, vade, limitOnay, eksiyeDusme }: Kayit) {
+async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId, irsaliyeIdler, fisli, islem, vade, limitOnay, eksiyeDusme }: Kayit) {
   const gunu = gun(gunTr(islem.tarih));
   const [{ otomatik }, sinir] = await Promise.all([akisAyarlari(), fisSiniri()]);
   return db.$transaction(async (tx) => {
+    const irsaliyeler = irsaliyeIdler.length ? await irsaliyeStoguBirak(tx, k, irsaliyeIdler, { cariId: secilen, tarih: islem.tarih }) : [];
     // araçları yalnızca hâlâ stoktaysa rezerve et (aynı aracın iki kez satılmasını önler)
     const araclar = new Map<number, { sase: string; ad: string }>();
     for (const x of v.kalemler) {
@@ -221,6 +232,7 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       const u = urunler.find((y) => y.id === x.urunId);
       if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, tarih: s.tarih, kaydeden: k.adSoyad, eksiyeDusme });
     }
+    if (irsaliyeler.length) await irsaliyeSatisaYaz(tx, k, irsaliyeler, s.id);
     await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(h.tahsilEdilecek), aciklama: `Satış ${no}`, satisId: s.id } });
     if (teklifId) {
       const t = await tx.teklif.updateMany({ where: { id: teklifId, durum: "ACIK", satisId: null, ...yalnizKendi(k) }, data: { durum: "KABUL", satisId: s.id, cariId } });
@@ -262,6 +274,8 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     if (son.gonderimSuruyor) return GONDERIM_SURUYOR;
     if (son.durum !== "KAYITLI") return "Satışın durumu bu sırada değişti; sayfayı yenileyin.";
     if (await tx.iade.count({ where: { satisId: id, iptalZamani: null } })) return "İade alınmış satış iptal edilemez.";
+    const irsaliyeEngeli = await satisIptalEngeli(tx, id);
+    if (irsaliyeEngeli) return irsaliyeEngeli;
     // ciro edilmiş çek / senet artık bizde değildir; kilit, bu sırada ciro edilmesini de önler
     const evraklar = await tx.$queryRaw<{ ciro: boolean }[]>`SELECT "ciroTarihi" IS NOT NULL AS ciro FROM "Tahsilat" WHERE "satisId" = ${id} AND "iptalZamani" IS NULL FOR UPDATE`;
     if (evraklar.some((x) => x.ciro)) return "Bu satışta alınan çek ya da senet ciro edilmiş; önce Çek ve senet ekranından ciroyu iptal edin.";
@@ -269,6 +283,7 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
     const aracIdler = s.kalemler.map((x) => x.aracId).filter((x): x is number => x !== null);
     await tx.arac.updateMany({ where: { id: { in: aracIdler }, durum: "REZERVE" }, data: { durum: "STOKTA" } });
     await satisStoguGeriAl(tx, id, k.adSoyad);
+    await satistanAyir(tx, k, id);
     // alınan ödemeler müşteriye döner: hesap hareketleri iptal edilir
     const tahsilatlar = await tx.tahsilat.findMany({ where: { satisId: id }, select: { id: true } });
     const iptalNedeni = `Satış ${s.belgeNo ?? s.formNo} iptali: ${neden}`;
@@ -290,6 +305,7 @@ export async function satisIptal(id: number, _: SatisDurum, form: FormData): Pro
   revalidatePath("/servis", "layout");
   revalidatePath(`/satislar/${id}`);
   revalidatePath("/stok");
+  revalidatePath("/irsaliye", "layout");
   revalidatePath("/tahsilat");
   revalidatePath("/kasa", "layout");
   revalidatePath("/banka", "layout");

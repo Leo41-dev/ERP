@@ -27,6 +27,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/satislar/yeni", ad: "Yeni satış", yetki: ["satis.arac", "satis.hizli"] },
       { href: "/satislar?durum=KAYITLI", ad: "Fatura kesilecekler", yetki: ["satis.fatura"] },
+      { href: "/irsaliye", ad: "Sevk irsaliyeleri", yetki: ["irsaliye"] },
       { href: "/raporlar?modul=satis", ad: "Raporlar", yetki: ["satis.gor"] },
     ],
   },
@@ -112,6 +113,7 @@ export const MODULLER: Modul[] = [
       { href: "/stok/kabul", ad: "Mal kabul", yetki: ["stok.kabul"] },
       { href: "/stok/giris/yeni", ad: "Stok girişi", yetki: ["stok.giris"] },
       { href: "/stok/alis-iade", ad: "Alış iadeleri", yetki: ["alis.iade"] },
+      { href: "/irsaliye", ad: "Sevk irsaliyeleri", yetki: ["irsaliye"] },
       { href: "/stok/yeni", ad: "Yeni ürün / hizmet", yetki: ["stok.kart"] },
       { href: "/stok/sayim", ad: "Sayım", yetki: ["stok.sayim"] },
       { href: "/stok/etiket", ad: "Etiket bas", yetki: ["stok.gor"] },

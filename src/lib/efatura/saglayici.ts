@@ -44,3 +44,17 @@ export interface EBelgeSaglayici {
   gelenFaturalar(baslangic: Date, bitis: Date): Promise<GelenFatura[]>;
   gelenFaturaXml(uuid: string): Promise<string>;
 }
+
+export type IrsaliyeGonderimi = { xml: string; uuid: string; alici: { no: string; unvan: string; etiket: string } /* belgenin iletileceği posta kutusu */; aliciEposta?: string | null };
+
+/** e-İrsaliye servisi; sözleşmesi EBelgeSaglayici ile aynıdır. Gönderilen e-irsaliye iptal edilemediği için iptal işlemi yoktur. */
+export interface EIrsaliyeSaglayici {
+  readonly ad: string;
+  readonly test: boolean;
+  dogrula(xml: string): Promise<string[]>;
+  mukellefSorgula(vknTckn: string): Promise<MukellefBilgisi>;
+  irsaliyeGonder(g: IrsaliyeGonderimi): Promise<GonderimSonucu>;
+  gonderilenBul(uuid: string): Promise<GonderilenBelge | null>;
+  durumlar(uuidler: string[]): Promise<Map<string, BelgeDurumu>>;
+  pdfAl(uuid: string): Promise<Uint8Array>;
+}

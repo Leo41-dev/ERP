@@ -19,6 +19,7 @@ export type HareketGirdisi = {
   servisKalemiId?: number;
   malKabulId?: number;
   alisIadeId?: number;
+  irsaliyeId?: number;
   aciklama?: string | null;
   kaydeden?: string;
   /** Çıkış stoğu eksiye düşürecekse yazılmaz, StokYetmedi atılır. Ekrandaki denetimden sonra başka biri aynı ürünü satmış olabilir. */
@@ -62,6 +63,7 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
       servisKalemiId: h.servisKalemiId,
       malKabulId: h.malKabulId,
       alisIadeId: h.alisIadeId,
+      irsaliyeId: h.irsaliyeId,
       aciklama: h.aciklama ?? null,
       kaydeden: h.kaydeden,
     },

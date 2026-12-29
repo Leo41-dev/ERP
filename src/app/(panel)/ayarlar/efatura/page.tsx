@@ -1,7 +1,7 @@
 import { Alan, Etiket, Girdi, Kart, MetinAlani, Secim } from "@/components/ui";
 import { efaturaAyarlari, SAGLAYICILAR } from "@/lib/efatura/ayar";
 import { AyarFormu } from "../Formlar";
-import { efaturaBaglantiDene, efaturaBaglantiKaydet, efaturaBilgiKaydet, gonderimAyarla } from "./eylem";
+import { efaturaBaglantiDene, efaturaBaglantiKaydet, efaturaBilgiKaydet, gonderimAyarla, irsaliyeGonderimAyarla } from "./eylem";
 import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · E-fatura" };
@@ -36,6 +36,19 @@ export default async function EfaturaAyarlari() {
                   <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="onay" className="mt-0.5" /> Kesilen faturaların gerçek olduğunu ve GİB&apos;e bildirileceğini biliyorum. Programı deniyorsam kapalı bırakırım.</label>
                 </AyarFormu>
               ) : <p className="text-sm text-zinc-600">Yalnız yönetici açabilir.</p>}
+            </div>
+          )}
+          {b.saglayici !== "YOK" && b.ortam === "CANLI" && (
+            <div className="mt-4 border-t border-zinc-100 pt-4">
+              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">Gerçek e-irsaliye gönderimi <Etiket renk={b.irsaliyeAcik ? "yesil" : "gri"}>{b.irsaliyeAcik ? "Açık" : "Kapalı"}</Etiket></h3>
+              {b.irsaliyeAcik ? (
+                <AyarFormu key="irsaliyeKapat" eylem={irsaliyeGonderimAyarla.bind(null, false)} buton="Gönderimi kapat"><p className="w-full text-sm text-zinc-600">E-irsaliye gönderme yetkisi olanlar irsaliye ekranından gerçek e-irsaliye gönderebilir.</p></AyarFormu>
+              ) : k.rol === "YONETICI" ? (
+                <AyarFormu key="irsaliyeAc" eylem={irsaliyeGonderimAyarla.bind(null, true)} buton="Gönderimi aç" className="grid justify-items-start gap-3">
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="onay" className="mt-0.5" /> Gönderilen e-irsaliyelerin gerçek olduğunu, GİB&apos;e bildirileceğini ve iptal edilemeyeceğini biliyorum.</label>
+                </AyarFormu>
+              ) : <p className="text-sm text-zinc-600">Yalnız yönetici açabilir.</p>}
+              <p className="mt-2 text-xs text-zinc-500">E-irsaliye zorunluluğunuzu mali müşavirinize sorun. Zorunlu değilseniz matbu irsaliye kullanmaya devam edebilirsiniz.</p>
             </div>
           )}
         </Kart>

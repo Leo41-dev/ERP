@@ -64,6 +64,7 @@ export type FaturaGirdisi = {
   notlar?: string[];
   iadeReferans?: { belgeNo: string; tarih: Date } | null; // iade faturasında iade edilen fatura
   siparis?: { no: string; tarih: Date } | null;
+  irsaliyeler?: { no: string; tarih: Date }[]; // malın önceden sevk edildiği, resmî numarası olan irsaliyeler
 };
 
 export const KDV_KODU = "0015";
@@ -82,10 +83,10 @@ export function gibFaturaNo(seri: string, yil: number, sira: number) {
   return `${s}${yil}${String(sira).padStart(9, "0")}`;
 }
 
-const kac = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+export const kac = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const tutar = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 /** Birim fiyat ve miktar: gereksiz sıfırlar atılır, en çok 8 hane */
-const ondalik = (n: number, hane = 8) => {
+export const ondalik = (n: number, hane = 8) => {
   const s = n.toFixed(hane).replace(/0+$/, "").replace(/\.$/, "");
   return s === "-0" ? "0" : s;
 };
@@ -94,13 +95,13 @@ const gun = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const saat = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
 
 /** <cbc:Ad>değer</cbc:Ad>; değer boşsa hiç yazılmaz */
-function e(ad: string, deger: string | number | null | undefined, nitelik = ""): string {
+export function e(ad: string, deger: string | number | null | undefined, nitelik = ""): string {
   if (deger === null || deger === undefined || deger === "") return "";
   return `<${ad}${nitelik}>${kac(String(deger))}</${ad}>`;
 }
 const para = (ad: string, n: number, pb: string) => `<${ad} currencyID="${kac(pb)}">${tutar(n)}</${ad}>`;
 
-function kimlik(t: Taraf) {
+export function kimlik(t: Taraf) {
   const vkn = (t.vkn ?? "").replace(/\D/g, "");
   const tckn = (t.tckn ?? "").replace(/\D/g, "");
   if (vkn.length === 10) return { sema: "VKN" as const, no: vkn };
@@ -115,7 +116,7 @@ export function adSoyadAyir(adSoyad: string) {
   return { ad: p.slice(0, -1).join(" "), soyad: p[p.length - 1] };
 }
 
-function adres(t: Taraf) {
+export function adres(t: Taraf) {
   return (
     "<cac:PostalAddress>" +
     e("cbc:StreetName", t.adres) +
@@ -127,7 +128,7 @@ function adres(t: Taraf) {
   );
 }
 
-function taraf(t: Taraf) {
+export function taraf(t: Taraf) {
   const k = kimlik(t);
   const ekKimlik = [e("cbc:ID", t.mersisNo, ' schemeID="MERSISNO"'), e("cbc:ID", t.ticaretSicilNo, ' schemeID="TICARETSICILNO"')]
     .filter(Boolean)
@@ -299,6 +300,7 @@ export function faturaXml(g: FaturaGirdisi): string {
     (g.iadeReferans
       ? `<cac:BillingReference><cac:InvoiceDocumentReference>${e("cbc:ID", g.iadeReferans.belgeNo)}${e("cbc:IssueDate", gun(g.iadeReferans.tarih))}${e("cbc:DocumentTypeCode", "IADE")}</cac:InvoiceDocumentReference></cac:BillingReference>`
       : "") +
+    (g.irsaliyeler ?? []).map((x) => `<cac:DespatchDocumentReference>${e("cbc:ID", x.no)}${e("cbc:IssueDate", gun(x.tarih))}</cac:DespatchDocumentReference>`).join("") +
     "<cac:Signature>" +
     `<cbc:ID schemeID="VKN_TCKN">${sk.no}</cbc:ID>` +
     `<cac:SignatoryParty><cac:PartyIdentification><cbc:ID schemeID="${sk.sema}">${sk.no}</cbc:ID></cac:PartyIdentification>${adres(g.satici)}</cac:SignatoryParty>` +

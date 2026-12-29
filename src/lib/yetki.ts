@@ -82,6 +82,14 @@ export const YETKI_GRUPLARI = [
     },
   },
   {
+    ad: "Sevk irsaliyesi",
+    yetkiler: {
+      irsaliye: { ad: "Sevk irsaliyesi hazırlama ve yazdırma", aciklama: "Satıştan ya da tek başına; tutar görünmez. Bütün irsaliyeleri görür" },
+      "irsaliye.iptal": { ad: "İrsaliye iptali ve mal geri geldi", aciklama: "İrsaliyeyle düşen mal stoğa döner", gerek: ["irsaliye"] },
+      "irsaliye.gonder": { ad: "E-irsaliye gönderme", aciklama: "Gönderilen e-irsaliye iptal edilemez; gönderimi yönetici ayarlardan açar", gerek: ["irsaliye"] },
+    },
+  },
+  {
     ad: "Maliyet, rapor ve analiz",
     yetkiler: {
       maliyet: { ad: "Alış fiyatı, maliyet ve kâr görme", finansal: true },
@@ -132,9 +140,9 @@ export function gerekliler(y: Yetki): Yetki[] {
  */
 export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
-  SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
+  SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor", "irsaliye"]),
   MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil"].includes(y)),
-  DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim"]),
+  DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim", "irsaliye", "irsaliye.iptal"]),
   SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "servis.islem", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };
 
