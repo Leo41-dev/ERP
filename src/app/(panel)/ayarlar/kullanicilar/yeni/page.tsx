@@ -1,4 +1,5 @@
 import { SayfaBaslik } from "@/components/ui";
+import { kullaniciDepolari } from "@/lib/depo";
 import { yetkiIste } from "@/lib/oturum";
 import { verilebilir } from "@/lib/yetki";
 import { kullaniciKaydet } from "../../eylem";
@@ -9,7 +10,7 @@ export default async function YeniKullanici() {
   return (
     <>
       <SayfaBaslik baslik="Yeni kullanıcı" />
-      <KullaniciFormu eylem={kullaniciKaydet.bind(null, null)} verebilir={verilebilir(ben)} yonetici={ben.rol === "YONETICI"} />
+      <KullaniciFormu eylem={kullaniciKaydet.bind(null, null)} depolar={await kullaniciDepolari()} verebilir={verilebilir(ben)} yonetici={ben.rol === "YONETICI"} />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { Prisma, type StokHareketTur } from "@prisma/client";
+import { cokluDepoAcik, depoStokEkle, varsayilanDepoId, yazilacakDepo } from "./depo";
 import { kodOner, miktarYuvarla, yeniOrtalama } from "./stokHesap";
 
 type Tx = Prisma.TransactionClient;
@@ -19,6 +20,9 @@ export type HareketGirdisi = {
   servisKalemiId?: number;
   malKabulId?: number;
   alisIadeId?: number;
+  /** Verilmezse varsayılan depo. Geri alma hareketlerinde asıl hareketin deposu verilir. */
+  depoId?: number;
+  transferId?: number;
   aciklama?: string | null;
   kaydeden?: string;
   /** Çıkış stoğu eksiye düşürecekse yazılmaz, StokYetmedi atılır. Ekrandaki denetimden sonra başka biri aynı ürünü satmış olabilir. */
@@ -31,6 +35,7 @@ export class StokYetmedi extends Error {}
 /**
  * Tek yazım noktası: hareketi kaydeder, ürünün miktarını ve ortalama maliyetini aynı işlemde günceller.
  * Ürün satırı kilitlenir, aynı anda yapılan iki satış miktarı bozmaz.
+ * Depodaki miktar da burada yazılır: ürünün depolardaki toplamı hep ürünün miktarına eşittir.
  */
 export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
   const [u] = await tx.$queryRaw<{ ad: string; birim: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`
@@ -39,7 +44,12 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
   const eski = Number(u.miktar);
   const eskiOrt = u.ortMaliyet === null ? null : Number(u.ortMaliyet);
   const bakiye = miktarYuvarla(eski + h.miktar);
-  if (h.eksiyeDusme && h.miktar < 0 && bakiye < 0) throw new StokYetmedi(`${u.ad}: istenen ${(-h.miktar).toLocaleString("tr-TR")}, stokta ${eski.toLocaleString("tr-TR")} ${u.birim}`);
+  const depoId = await yazilacakDepo(tx, h.depoId);
+  const depoBakiye = await depoStokEkle(tx, h.urunId, depoId, h.miktar);
+  if (h.eksiyeDusme && h.miktar < 0 && depoBakiye < 0) {
+    const yer = (await cokluDepoAcik(tx)) ? `${(await tx.depo.findUniqueOrThrow({ where: { id: depoId } })).ad} deposunda` : "stokta";
+    throw new StokYetmedi(`${u.ad}: istenen ${(-h.miktar).toLocaleString("tr-TR")}, ${yer} ${miktarYuvarla(depoBakiye - h.miktar).toLocaleString("tr-TR")} ${u.birim}`);
+  }
   let ort = eskiOrt;
   let birimMaliyet = h.birimMaliyet ?? null;
   if (h.miktar > 0 && birimMaliyet !== null) ort = yeniOrtalama(eski, eskiOrt, h.miktar, birimMaliyet);
@@ -62,6 +72,9 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
       servisKalemiId: h.servisKalemiId,
       malKabulId: h.malKabulId,
       alisIadeId: h.alisIadeId,
+      depoId,
+      depoBakiye: dec(depoBakiye),
+      transferId: h.transferId,
       aciklama: h.aciklama ?? null,
       kaydeden: h.kaydeden,
     },
@@ -73,28 +86,31 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
  * kart yeni olduğu için eski miktar ve ortalama yoktur.
  */
 export async function acilisStoklariYaz(tx: Tx, kartlar: { urunId: number; miktar: number; maliyet: number | null }[], ortak: { yuklemeId: number; aciklama: string; kaydeden: string }) {
+  const depoId = await varsayilanDepoId(tx);
   for (let i = 0; i < kartlar.length; i += 1000) {
     const l = kartlar.slice(i, i + 1000);
-    await tx.stokHareketi.createMany({ data: l.map((x) => ({ urunId: x.urunId, tur: "ACILIS" as const, miktar: dec(x.miktar), birimMaliyet: x.maliyet === null ? null : dec(x.maliyet), bakiye: dec(x.miktar), ...ortak })) });
+    await tx.stokHareketi.createMany({ data: l.map((x) => ({ urunId: x.urunId, tur: "ACILIS" as const, miktar: dec(x.miktar), birimMaliyet: x.maliyet === null ? null : dec(x.maliyet), bakiye: dec(x.miktar), depoId, depoBakiye: dec(x.miktar), ...ortak })) });
+    await tx.depoStok.createMany({ data: l.map((x) => ({ urunId: x.urunId, depoId, miktar: dec(x.miktar) })) });
     await tx.$executeRaw`
       UPDATE "Urun" u SET "miktar" = h."miktar", "ortMaliyet" = h."birimMaliyet"
       FROM "StokHareketi" h WHERE h."urunId" = u."id" AND h."yuklemeId" = ${ortak.yuklemeId} AND u."id" = ANY(${l.map((x) => x.urunId)})`;
   }
 }
 
-/** İptal edilen satışın stok çıkışlarını geri alır (yalnızca iade edilmemiş kısmı). */
+/** İptal edilen satışın stok çıkışlarını geri alır (yalnızca iade edilmemiş kısmı). Mal satıldığı depoya döner. */
 export async function satisStoguGeriAl(tx: Tx, satisId: number, kaydeden: string) {
   const hareketler = await tx.stokHareketi.findMany({ where: { satisId, tur: { in: ["SATIS", "IADE", "IPTAL"] } } });
-  const net = new Map<number, { miktar: number; maliyet: number | null }>();
+  const net = new Map<number, { miktar: number; maliyet: number | null; depoId?: number }>();
   for (const h of hareketler) {
     const x = net.get(h.urunId) ?? { miktar: 0, maliyet: null };
     x.miktar += Number(h.miktar);
+    if (h.tur === "SATIS") x.depoId = h.depoId;
     if (h.tur === "SATIS" && h.birimMaliyet !== null) x.maliyet = Number(h.birimMaliyet);
     net.set(h.urunId, x);
   }
   for (const [urunId, x] of net) {
     const geri = miktarYuvarla(-x.miktar);
-    if (geri > 0) await stokHareketYaz(tx, { urunId, tur: "IPTAL", miktar: geri, birimMaliyet: x.maliyet, satisId, aciklama: "Satış iptali", kaydeden });
+    if (geri > 0) await stokHareketYaz(tx, { urunId, tur: "IPTAL", miktar: geri, birimMaliyet: x.maliyet, depoId: x.depoId, satisId, aciklama: "Satış iptali", kaydeden });
   }
 }
 

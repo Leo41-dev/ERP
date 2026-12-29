@@ -10,10 +10,10 @@ import { ROL_YETKILERI, yetkiTemizle, type Yetki } from "@/lib/yetki";
 import type { AyarDurum } from "../eylem";
 import { YetkiSecimi } from "./YetkiSecimi";
 
-type Kullanici = { kullaniciAdi: string; adSoyad: string; eposta: string | null; rol: Rol; aktif: boolean; yetkiler: Yetki[] };
+type Kullanici = { kullaniciAdi: string; adSoyad: string; eposta: string | null; rol: Rol; aktif: boolean; yetkiler: Yetki[]; depoId?: number | null };
 
 /** verebilir: düzenleyenin verebileceği yetkiler; yonetici değilse yönetici rolü seçilemez */
-export function KullaniciFormu({ eylem, k, verebilir, yonetici, kendisi }: { eylem: (d: AyarDurum, f: FormData) => Promise<AyarDurum>; k?: Kullanici; verebilir: Yetki[]; yonetici: boolean; kendisi?: boolean }) {
+export function KullaniciFormu({ eylem, k, verebilir, yonetici, kendisi, depolar }: { /** Birden fazla depo açıksa aktif depolar, kapalıysa null */ depolar: { id: number; ad: string }[] | null; eylem: (d: AyarDurum, f: FormData) => Promise<AyarDurum>; k?: Kullanici; verebilir: Yetki[]; yonetici: boolean; kendisi?: boolean }) {
   const [d, gonder, bekliyor] = useFormEylemi(eylem);
   const varsayilan = (r: Rol) => (r === "YONETICI" ? [] : yetkiTemizle(ROL_YETKILERI[r].filter((y) => verebilir.includes(y))));
   const [rol, setRol] = useState<Rol>(k?.rol ?? "SATIS");
@@ -43,11 +43,16 @@ export function KullaniciFormu({ eylem, k, verebilir, yonetici, kendisi }: { eyl
             </label>
           </div>
         )}
+        {depolar && (
+          <Alan etiket="Çalıştığı depo (formlarda seçili gelir)">
+            <Secim name="depoId" defaultValue={String(k?.depoId ?? "")}><option value="">Varsayılan depo</option>{depolar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}</Secim>
+          </Alan>
+        )}
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" name="aktif" defaultChecked={k?.aktif ?? true} /> Aktif (pasif kullanıcı giriş yapamaz)
         </label>
       </div>
-      <YetkiSecimi rol={rol} secili={yetkiler} degistir={setYetkiler} verebilir={verebilir} />
+      <YetkiSecimi rol={rol} secili={yetkiler} degistir={setYetkiler} verebilir={verebilir} cokluDepo={!!depolar} />
       <FormAlt><Buton disabled={bekliyor}>Kaydet</Buton></FormAlt>
     </form>
   );

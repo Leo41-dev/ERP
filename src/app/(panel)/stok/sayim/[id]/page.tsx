@@ -4,6 +4,7 @@ import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { depoMiktarlari } from "@/lib/depo";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { sayimFarki } from "@/lib/stokHesap";
 import { sayimIptal, sayimKapat, sayimSatirSil, sayimSatirYaz } from "../eylem";
@@ -15,13 +16,14 @@ export default async function SayimDetay({ params }: { params: Promise<{ id: str
   const k = await yetkiIste("stok.sayim");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
-    ? await db.sayim.findUnique({ where: { id }, include: { satirlar: { orderBy: { guncelleme: "desc" }, include: { urun: true } } } })
+    ? await db.sayim.findUnique({ where: { id }, include: { depo: { select: { ad: true } }, satirlar: { orderBy: { guncelleme: "desc" }, include: { urun: true } } } })
     : null;
   if (!s) notFound();
   const acik = s.durum === "ACIK";
   const maliyet = maliyetGorur(k);
+  const depoda = await depoMiktarlari(db, s.depoId, s.satirlar.filter((x) => x.sistem === null).map((x) => x.urunId));
   const satirlar = s.satirlar.map((x) => {
-    const sistem = Number(x.sistem ?? (acik ? x.urun.miktar : 0));
+    const sistem = Number(x.sistem ?? (acik ? (depoda.get(x.urunId) ?? 0) : 0));
     const fark = sayimFarki(Number(x.sayilan), sistem);
     return { ...x, sistemM: sistem, fark, deger: fark * Number(x.urun.ortMaliyet ?? 0) };
   });
@@ -32,7 +34,7 @@ export default async function SayimDetay({ params }: { params: Promise<{ id: str
     <>
       <SayfaBaslik
         baslik={`Sayım ${s.sayimNo} · ${s.aciklama}`}
-        aciklama={<><SayimEtiketi durum={s.durum} /> · {s.kaydeden}, {tarihSaat(s.baslangic)}{s.kapanis && <> · Kapanış: {[s.kapatan, tarihSaat(s.kapanis)].filter(Boolean).join(", ")}</>}</>}
+        aciklama={<><SayimEtiketi durum={s.durum} />{k.cokluDepo && ` · ${s.depo.ad}`} · {s.kaydeden}, {tarihSaat(s.baslangic)}{s.kapanis && <> · Kapanış: {[s.kapatan, tarihSaat(s.kapanis)].filter(Boolean).join(", ")}</>}</>}
         sag={
           <div className="flex flex-wrap items-center gap-3">
             {acik && <NedenPenceresi baslik="Sayımı iptal et" aciklama="Sayım kapatılmadan bırakılır: stok değişmez, sayılanlar kayıtta kalır ama bir daha devam edilemez." eylem={sayimIptal.bind(null, s.id)} bitti="Sayım iptal edildi, stok değişmedi." dugme="Sayımı iptal et" />}
@@ -44,7 +46,7 @@ export default async function SayimDetay({ params }: { params: Promise<{ id: str
       {s.durum === "IPTAL" && <p className="mb-4 rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-700">Bu sayım iptal edildi, stok değişmedi. {s.iptalEden}, {tarihSaat(s.iptalZamani)} · Neden: {s.iptalNedeni}</p>}
       {acik && (
         <Kart baslik="Sayım girişi" className="mb-4">
-          <SayimGirisFormu eylem={sayimSatirYaz.bind(null, s.id)} />
+          <SayimGirisFormu depoId={k.cokluDepo ? s.depoId : undefined} eylem={sayimSatirYaz.bind(null, s.id)} />
         </Kart>
       )}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm">

@@ -6,7 +6,7 @@ import { yetkiVar, type Yetki, type Yetkili } from "./yetki";
  * Yeni modül eklenince yalnızca bu listeye eklenir. yetki boşsa herkes görür (birden çoksa biri yeterlidir);
  * sayfaların kendi yetki kontrolü ayrıca geçerlidir, buradaki yetki onunla aynı tutulur.
  */
-export type Baglanti = { href: string; ad: string; yetki?: Yetki[] };
+export type Baglanti = { href: string; ad: string; yetki?: Yetki[]; cokluDepo?: true /* yalnız "Birden fazla depo" ayarı açıkken görünür */ };
 export type Modul = { ad: string; aciklama: string; ana: Baglanti; islemler: Baglanti[]; yakinda?: boolean; menuAd?: string /* üst menüde kısa ad */ };
 
 export const MODULLER: Modul[] = [
@@ -115,6 +115,7 @@ export const MODULLER: Modul[] = [
       { href: "/stok/alis-iade", ad: "Alış iadeleri", yetki: ["alis.iade"] },
       { href: "/stok/yeni", ad: "Yeni ürün / hizmet", yetki: ["stok.kart"] },
       { href: "/stok/sayim", ad: "Sayım", yetki: ["stok.sayim"] },
+      { href: "/stok/transfer", ad: "Depo transferi", yetki: ["stok.transfer"], cokluDepo: true },
       { href: "/stok/etiket", ad: "Etiket bas", yetki: ["stok.gor"] },
       { href: "/raporlar?modul=stok", ad: "Raporlar", yetki: ["stok.gor"] },
     ],
@@ -155,8 +156,8 @@ export const MODULLER: Modul[] = [
   },
 ];
 
-type Kisi = Pick<Yetkili, "rol" | "yetkiler">;
-export const gorur = (k: Kisi, b: Baglanti) => !b.yetki?.length || yetkiVar(k, ...b.yetki);
+type Kisi = Pick<Yetkili, "rol" | "yetkiler"> & { cokluDepo?: boolean };
+export const gorur = (k: Kisi, b: Baglanti) => (!b.cokluDepo || !!k.cokluDepo) && (!b.yetki?.length || yetkiVar(k, ...b.yetki));
 
 /** Kişinin üst menü tercihi: modül adları. Yetkiyi etkilemez, yalnız sıra ve yer değiştirir. */
 export type MenuTercihi = { sira: string[]; gizli: string[] };

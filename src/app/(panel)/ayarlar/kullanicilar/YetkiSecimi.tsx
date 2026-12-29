@@ -5,7 +5,7 @@ import { ROL_AD } from "@/lib/bicim";
 import { ROL_YETKILERI, YETKILER, YETKI_GRUPLARI, gerekliler, rolVarsayilani, yetkiTemizle, type Yetki } from "@/lib/yetki";
 
 /** Modül modül yetki kutuları. Bir yetki açılınca gerektirdikleri de açılır, kapatılınca ona bağlı olanlar da kapanır. */
-export function YetkiSecimi({ rol, secili, degistir, verebilir }: { rol: Rol; secili: Yetki[]; degistir: (y: Yetki[]) => void; verebilir: readonly Yetki[] }) {
+export function YetkiSecimi({ rol, secili, degistir, verebilir, cokluDepo }: { cokluDepo: boolean; rol: Rol; secili: Yetki[]; degistir: (y: Yetki[]) => void; verebilir: readonly Yetki[] }) {
   if (rol === "YONETICI") return <p className="rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-700">Yönetici bütün ekranları ve finansal bilgileri görür, herkesin yetkisini düzenler. Yetkileri tek tek kapatılamaz.</p>;
   const varsayilan = ROL_YETKILERI[rol].filter((y) => verebilir.includes(y));
   const finansal = secili.filter((y) => YETKILER[y].finansal);
@@ -28,6 +28,8 @@ export function YetkiSecimi({ rol, secili, degistir, verebilir }: { rol: Rol; se
             <legend className="px-1 text-sm font-semibold">{g.ad}</legend>
             <ul className="space-y-2">
               {(Object.keys(g.yetkiler) as Yetki[]).map((y) => {
+                // depo transferi yalnız birden fazla depo açıkken sorulur; kapalıyken kayıtlı hali korunur
+                if (y === "stok.transfer" && !cokluDepo) return secili.includes(y) ? <li key={y} hidden><input type="hidden" name="yetki" value={y} /></li> : null;
                 const t = YETKILER[y];
                 const kapali = !gerekliler(y).every((x) => verebilir.includes(x));
                 return (

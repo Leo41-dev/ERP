@@ -12,6 +12,7 @@ export const BELGE_TUR_AD: Record<BelgeTur, string> = {
   SATINALMA_SIPARISI: "Satın alma siparişi",
   GIDER_PUSULASI: "Gider pusulası",
   KUR_FARKI: "Kur farkı",
+  DEPO_TRANSFER: "Depo transferi",
 };
 
 export type SeriBicimi = { onEk: string; yilli: boolean; basamak: number };

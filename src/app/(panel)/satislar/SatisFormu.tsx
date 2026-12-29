@@ -7,6 +7,9 @@ import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirla
 import { SatisBelgesi } from "@/components/SatisBelgesi";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
+import { DepoAlani } from "@/components/DepoAlani";
+import type { DepoSecimi } from "@/lib/depo";
+import { depodaki } from "@/lib/depoHesap";
 import { yuzde } from "@/lib/bicim";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { anahtar, para, sayi } from "@/lib/normalize";
@@ -28,7 +31,8 @@ const yeniKalem = (x: Partial<IlkKalem> = {}): Kalem => ({
 });
 const SUTUNLAR = "md:grid-cols-[minmax(0,1fr)_4.5rem_8.5rem_6rem_5.5rem_7.5rem_3.5rem]";
 
-export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun }: {
+export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun, depolar }: {
+  depolar?: DepoSecimi | null; // birden fazla depo açıksa malın çıkacağı depo
   araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; fisSiniri: number | null;
   ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string; gecmisGirer: boolean; bugun: string;
 }) {
@@ -40,6 +44,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
   const [tutarElle, setTutarElle] = useState(false);
   const [satisGunu, setSatisGunu] = useState("");
   const [dovizli, setDovizli] = useState(false);
+  const [depoId, setDepoId] = useState(depolar?.secili);
 
   /* ---- müşteri ---- */
   const [musteri, setMusteri] = useState<FormMusterisi | null>(ilkMusteri);
@@ -162,6 +167,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
           </Kart>
 
           <Kart baslik="Araç, ürün ve hizmetler" sag={<span className="text-sm font-semibold">{tl(hesap.genelToplam)}</span>}>
+            <DepoAlani secim={depolar} etiket="Malın çıkacağı depo" className="mb-3 max-w-60" deger={depoId} onDegis={setDepoId} />
             <div className={`mb-2 hidden gap-2 text-xs text-zinc-500 md:grid ${SUTUNLAR}`}>
               <span>{urunSatar ? "Barkod okut, ürün ya da şase ara, serbest yaz" : "Araç"}</span><span>Adet</span><span>Fiyat (vergiler dahil)</span><span>ÖTV</span><span>KDV</span><span className="text-right">Tutar</span><span />
             </div>
@@ -169,7 +175,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
               {kalemler.map((k, i) => {
                 const arac = k.tur === "ARAC";
                 const tutar = (arac ? 1 : sayi(k.miktar) ?? 0) * (sayi(k.fiyat) ?? 0);
-                const az = k.urun && k.urun.tur !== "HIZMET" && (sayi(k.miktar) ?? 0) > k.urun.miktar;
+                const az = k.urun && k.urun.tur !== "HIZMET" && (sayi(k.miktar) ?? 0) > depodaki(k.urun, depoId);
                 const uygun = k.modelId ? araclar.filter((a) => a.modelId === k.modelId) : [];
                 const diger = k.modelId ? araclar.filter((a) => a.modelId !== k.modelId) : araclar;
                 return (
@@ -203,6 +209,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                             placeholder={aracSatar ? "Barkod, ürün adı, şase..." : "Barkod, kask, yağ, lastik..."}
                             autoFocus={!k.aciklama && (i === 0 || i === kalemler.length - 1)}
                             yerelAra={aracAra}
+                            depoId={depoId}
                             onYazi={(d) => guncelle(k.anahtar, { aciklama: d, urun: null, ...(k.urun ? { otv: "0" } : {}) })}
                             onSec={(u) => satirSec(k.anahtar, u)}
                           />
@@ -228,7 +235,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                     {k.urun && (
                       <p className={`mt-0.5 text-xs ${az ? "text-red-600" : "text-zinc-500"}`}>
                         <span className="font-mono">{k.urun.kod}</span>
-                        {k.urun.tur === "HIZMET" ? " · hizmet" : ` · stokta ${k.urun.miktar.toLocaleString("tr-TR")} ${k.urun.birim}${az ? " (yetersiz)" : ""}`}
+                        {k.urun.tur === "HIZMET" ? " · hizmet" : ` · ${depolar ? `${depolar.depolar.find((d) => d.id === depoId)?.ad} deposunda` : "stokta"} ${depodaki(k.urun, depoId).toLocaleString("tr-TR")} ${k.urun.birim}${az ? " (yetersiz)" : ""}`}
                         {k.urun.ekVergiler?.map((v) => ` · ${vergiEtiketi(v)}`)}
                       </p>
                     )}

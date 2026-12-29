@@ -12,6 +12,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { kabulBekleyenSiparisler } from "@/lib/siparis";
 import { alisFaturasiYaz, tedarikciBul, tedarikciKilitle } from "@/lib/alisFaturasi";
 import { KabulHatasi, faturaBekleyenUyarisi, faturalanacakKabuller, faturayiKabullereBagla, kabulFaturaFarki } from "@/lib/malKabul";
+import { formDepo } from "@/lib/depo";
 import { stokHareketYaz } from "@/lib/stok";
 import type { UrunBulunan } from "../ara/route";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -109,6 +110,8 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
     if (uyarilar.length) return { uyari: `${uyarilar.join("\n")}\nYine de kaydetmek için tekrar Kaydet'e basın.`, onayIste: true };
   }
 
+  const depo = await formDepo(form.get("depoId"), k);
+  if ("hata" in depo) return { genel: depo.hata };
   let id: number;
   try {
     id = await db.$transaction(async (tx) => {
@@ -120,7 +123,7 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
       }
       const g = await alisFaturasiYaz(tx, { ...v, tedarikciId, doviz: await islemDovizi(tx, k, dovizSecimiOku(form), tedarikciId, v.tarih) }, k.adSoyad);
       if (kabuller) await faturayiKabullereBagla(tx, kabulIdler, g);
-      else for (const x of g.kalemler) await stokHareketYaz(tx, { urunId: x.urunId, tur: "ALIS", miktar: x.miktar, birimMaliyet: x.birimFiyat, stokGirisId: g.id, kaydeden: k.adSoyad });
+      else for (const x of g.kalemler) await stokHareketYaz(tx, { urunId: x.urunId, tur: "ALIS", miktar: x.miktar, birimMaliyet: x.birimFiyat, stokGirisId: g.id, depoId: depo.id, kaydeden: k.adSoyad });
       await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "STOK_GIRIS", tablo: "StokGiris", kayitId: String(g.id), detay: { girisNo: g.girisNo, satir: v.satirlar.length, tutar: g.tutar, ...(kabuller ? { malKabul: kabuller.kabuller.map((x) => x.belgeNo) } : {}) } } });
       return g.id;
     }, { timeout: 60_000 });

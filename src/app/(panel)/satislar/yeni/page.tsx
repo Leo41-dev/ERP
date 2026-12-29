@@ -11,6 +11,7 @@ import { kdvOranlari, otvOranlariYazi } from "@/lib/vergi";
 import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
 import { fisSiniri } from "@/lib/satis/fatura";
 import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
+import { depoluUrunler, depoSecimi } from "@/lib/depo";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { FaturaFormu } from "../[id]/Islemler";
 import { faturaIsle, musteriBul } from "../eylem";
@@ -62,6 +63,8 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     : secili
       ? [{ tur: "ARAC", aracId: String(secili.id), kdv: secili.kdv, otv: secili.otv }]
       : [];
+  const [depolar, ilkUrunler] = await Promise.all([urunSatar ? depoSecimi(k) : null, depoluUrunler(ilkKalemler.flatMap((x) => x.urun ?? []))]);
+  for (const x of ilkKalemler) if (x.urun) x.urun = ilkUrunler.find((u) => u.id === x.urun!.id) ?? x.urun;
   const teklifNo = t && belgeNoGoster(t.belgeNo, t.teklifNo);
   const kaynak = t ?? s;
   const ilkMusteri = kaynak?.cariId ? await musteriBul({ id: kaynak.cariId }) : null;
@@ -107,7 +110,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             key={[kayitId, teklifId, surecId, aracId].join("-")}
             araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
             otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
-            gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
+            depolar={depolar} gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
             ilkKalemler={ilkKalemler} ilkMusteri={ilkMusteri} ilkAlanlar={ilkAlanlar}
             teklif={t ? { id: t.id, no: teklifNo! } : undefined}
             surec={s ? { id: s.id, ad: s.musteriAd } : undefined}

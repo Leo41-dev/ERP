@@ -41,7 +41,7 @@ export async function satisIadeIptalEt(tx: Tx, id: number, neden: string, k: { k
     if (r.count !== 1 || sonraki) throw new KabulHatasi(`${a.sase} şaseli araç iadeden sonra yeniden satılmış ya da stoktan çıkmış; iade iptal edilemez.`);
   }
   for (const h of x.stokHareketleri) {
-    await stoktanCikar(tx, { urunId: h.urunId, miktar: Number(h.miktar), maliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), tur: "IPTAL", satisId, satisKalemiId: h.satisKalemiId ?? undefined, iadeId: id, aciklama: `İade ${no} iptali`, kaydeden: k.adSoyad });
+    await stoktanCikar(tx, { urunId: h.urunId, miktar: Number(h.miktar), maliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), tur: "IPTAL", depoId: h.depoId, satisId, satisKalemiId: h.satisKalemiId ?? undefined, iadeId: id, aciklama: `İade ${no} iptali`, kaydeden: k.adSoyad });
   }
 
   const iptalNedeni = `İade ${no} iptali: ${neden}`;

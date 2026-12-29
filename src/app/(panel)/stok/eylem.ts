@@ -9,6 +9,7 @@ import { urunDetayDogrula, urunDogrula } from "@/lib/dogrulama/urun";
 import { metin, sayi } from "@/lib/normalize";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
+import { depoMiktarlari, formDepo } from "@/lib/depo";
 import { barkodVer, formBarkodu } from "@/lib/etiket";
 import { stokHareketYaz, StokYetmedi, yeniUrunKodu } from "@/lib/stok";
 import { marjliFiyat } from "@/lib/stokHesap";
@@ -123,6 +124,8 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   // alış fiyatını göremeyen kullanıcı kaydettiğinde mevcut değer korunur; kâr oranıyla hesaplanan fiyata dokunamaz
   if (form.get("alisFiyati") === null) delete (data as Partial<typeof data>).alisFiyati;
   if (tip === "SABIT" && !fiyatTipi && form.get("satisFiyati") === null) delete (data as Partial<typeof data>).satisFiyati;
+  const depo = detay.acilis ? await formDepo(form.get("depoId"), k) : null;
+  if (depo && "hata" in depo) return { genel: depo.hata };
   const u = await db.$transaction(async (tx) => {
     for (const [ad, tablo] of [[yeniGrup, "grup"], [yeniMarka, "marka"]] as const) {
       if (!ad) continue;
@@ -144,7 +147,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
       if ("id" in x) await tx.urunResim.updateMany({ where: { id: x.id, urunId: u.id }, data: { sira } });
       else await tx.urunResim.create({ data: { ...x, urunId: u.id, sira } });
     }
-    if (detay.acilis) await stokHareketYaz(tx, { urunId: u.id, tur: "ACILIS", miktar: detay.acilis.miktar, birimMaliyet: detay.acilis.maliyet, aciklama: "Açılış stoğu", kaydeden: k.adSoyad });
+    if (detay.acilis) await stokHareketYaz(tx, { urunId: u.id, tur: "ACILIS", miktar: detay.acilis.miktar, birimMaliyet: detay.acilis.maliyet, depoId: depo?.id, aciklama: "Açılış stoğu", kaydeden: k.adSoyad });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Urun", kayitId: String(u.id), detay: degisenler(eski, data, URUN_ALANLARI) } });
     return u;
   });
@@ -182,11 +185,14 @@ export async function stokDuzelt(urunId: number, _: UrunDurum, form: FormData): 
   const u = await db.urun.findUnique({ where: { id: urunId }, select: { tur: true, miktar: true, birim: true } });
   if (!u) return { genel: "Ürün bulunamadı." };
   if (u.tur === "HIZMET") return { genel: "Hizmet kartları stok tutmaz." };
-  if (tur === "CIKIS" && Number(u.miktar) - miktar < 0 && !yetkiVar(k, "stok.eksi")) return { genel: `Stokta ${Number(u.miktar).toLocaleString("tr-TR")} ${u.birim} var, daha fazlası çıkılamaz.` };
+  const depo = await formDepo(form.get("depoId"), k);
+  if ("hata" in depo) return { genel: depo.hata };
+  const eldeki = depo.coklu ? ((await depoMiktarlari(db, depo.id, [urunId])).get(urunId) ?? 0) : Number(u.miktar);
+  if (tur === "CIKIS" && eldeki - miktar < 0 && !yetkiVar(k, "stok.eksi")) return { genel: `${depo.coklu ? `${depo.ad} deposunda` : "Stokta"} ${eldeki.toLocaleString("tr-TR")} ${u.birim} var, daha fazlası çıkılamaz.` };
   try {
     await db.$transaction(async (tx) => {
-      await stokHareketYaz(tx, { eksiyeDusme: tur === "CIKIS" && !yetkiVar(k, "stok.eksi"), urunId, tur, miktar: tur === "CIKIS" ? -miktar : miktar, birimMaliyet: maliyet, aciklama: aciklama || null, kaydeden: k.adSoyad });
-      await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `STOK_${tur}`, tablo: "Urun", kayitId: String(urunId), detay: { miktar, aciklama } } });
+      await stokHareketYaz(tx, { eksiyeDusme: tur === "CIKIS" && !yetkiVar(k, "stok.eksi"), urunId, tur, miktar: tur === "CIKIS" ? -miktar : miktar, birimMaliyet: maliyet, depoId: depo.id, aciklama: aciklama || null, kaydeden: k.adSoyad });
+      await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `STOK_${tur}`, tablo: "Urun", kayitId: String(urunId), detay: { miktar, aciklama, ...(depo.coklu ? { depo: depo.ad } : {}) } } });
     });
   } catch (e) {
     if (e instanceof StokYetmedi) return { genel: `Stok yetersiz. ${e.message}. Daha fazlası çıkılamaz.` };

@@ -4,6 +4,7 @@ import { dovizAlani, kaynakDoviz, tersDoviz } from "./doviz";
 import { alisFiyatiGeriAl } from "./alisFaturasi";
 import { iadeSinirlari } from "./alisIadeHesap";
 import { belgeNoAl } from "./belgeSeri";
+import { depoYetmezse } from "./depo";
 import { girisToplam } from "./dogrulama/stokGiris";
 import { ortalamadanCikar } from "./kabulHesap";
 import { KabulHatasi } from "./malKabul";
@@ -23,12 +24,14 @@ async function girisKilitle(tx: Tx, id: number) {
 }
 
 /** Malı verilen maliyetle stoktan çıkarır; ortalama maliyet, o mal hiç girmemiş gibi düzelir. Stok yetmiyorsa hata verir. */
-export async function stoktanCikar(tx: Tx, h: { urunId: number; miktar: number; maliyet: number | null; tur: "ALIS_IADE" | "IPTAL"; stokGirisId?: number; alisIadeId?: number; satisId?: number; satisKalemiId?: number; iadeId?: number; aciklama: string; kaydeden: string }) {
+export async function stoktanCikar(tx: Tx, h: { urunId: number; miktar: number; maliyet: number | null; tur: "ALIS_IADE" | "IPTAL"; stokGirisId?: number; alisIadeId?: number; satisId?: number; satisKalemiId?: number; iadeId?: number; depoId?: number; aciklama: string; kaydeden: string }) {
   const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;
   const stok = Number(u.miktar);
   if (stok < h.miktar) throw new KabulHatasi(`${u.ad}: stoktan ${sayiYaz(h.miktar)} çıkması gerekiyor, stokta ${sayiYaz(stok)} var.`);
+  const depo = await depoYetmezse(tx, { ...h, ad: u.ad });
+  if (depo) throw new KabulHatasi(depo);
   const ort = ortalamadanCikar(stok, u.ortMaliyet === null ? null : Number(u.ortMaliyet), h.miktar, h.maliyet);
-  await stokHareketYaz(tx, { urunId: h.urunId, tur: h.tur, miktar: -h.miktar, birimMaliyet: h.maliyet, stokGirisId: h.stokGirisId, alisIadeId: h.alisIadeId, satisId: h.satisId, satisKalemiId: h.satisKalemiId, iadeId: h.iadeId, aciklama: h.aciklama, kaydeden: h.kaydeden });
+  await stokHareketYaz(tx, { urunId: h.urunId, tur: h.tur, miktar: -h.miktar, birimMaliyet: h.maliyet, depoId: h.depoId, stokGirisId: h.stokGirisId, alisIadeId: h.alisIadeId, satisId: h.satisId, satisKalemiId: h.satisKalemiId, iadeId: h.iadeId, aciklama: h.aciklama, kaydeden: h.kaydeden });
   if (ort !== null) await tx.urun.update({ where: { id: h.urunId }, data: { ortMaliyet: dec(Math.round(ort * 10000) / 10000) } });
 }
 
@@ -51,7 +54,7 @@ export async function iadeEdilebilir(tx: Tx, girisId: number) {
   return { giris: g, sinir, acikEkKabul: g.malKabuller.flatMap((x) => x.sonrakiler.map((y) => y.belgeNo)) };
 }
 
-export async function alisIadeYaz(tx: Tx, girisId: number, v: { tarih: Date; faturaNo: string | null; neden: string; satirlar: { kalemId: number; stoktan: number; alinmayan: number }[] }, k: K) {
+export async function alisIadeYaz(tx: Tx, girisId: number, v: { depoId?: number; tarih: Date; faturaNo: string | null; neden: string; satirlar: { kalemId: number; stoktan: number; alinmayan: number }[] }, k: K) {
   await girisKilitle(tx, girisId);
   const { giris: g, sinir, acikEkKabul } = (await iadeEdilebilir(tx, girisId))!;
   if (v.tarih < g.tarih) throw new KabulHatasi("İade tarihi fatura tarihinden önce olamaz.");
@@ -72,7 +75,7 @@ export async function alisIadeYaz(tx: Tx, girisId: number, v: { tarih: Date; fat
     },
   });
   for (const x of secilen) {
-    if (x.stoktan > 0) await stoktanCikar(tx, { urunId: x.kalem.urunId, miktar: x.stoktan, maliyet: Number(x.kalem.birimFiyat), tur: "ALIS_IADE", alisIadeId: iade.id, aciklama: `Tedarikçiye iade ${iade.belgeNo}`, kaydeden: k.adSoyad });
+    if (x.stoktan > 0) await stoktanCikar(tx, { urunId: x.kalem.urunId, miktar: x.stoktan, maliyet: Number(x.kalem.birimFiyat), tur: "ALIS_IADE", depoId: v.depoId, alisIadeId: iade.id, aciklama: `Tedarikçiye iade ${iade.belgeNo}`, kaydeden: k.adSoyad });
   }
   if (g.tedarikciId && t.genelToplam > 0) {
     await tx.cariHareket.create({ data: { cariId: g.tedarikciId, tarih: v.tarih, borc: dec(t.genelToplam), aciklama: `Alış iadesi ${iade.belgeNo}${v.faturaNo ? ` · fatura ${v.faturaNo}` : ""}`, alisIadeId: iade.id, ...dovizAlani(await kaynakDoviz(tx, { stokGirisId: girisId }), { borc: t.genelToplam, ters: true }) } });
@@ -91,7 +94,7 @@ export async function alisIadeIptalEt(tx: Tx, id: number, neden: string, k: K) {
   const x = await tx.alisIade.findUniqueOrThrow({ where: { id }, include: { stokGiris: { select: { tedarikciId: true } }, hareketler: true } });
   if (x.iptalZamani) throw new KabulHatasi("Bu iade zaten iptal edilmiş.");
   await tx.alisIade.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
-  for (const h of x.hareketler) await stokHareketYaz(tx, { urunId: h.urunId, tur: "IPTAL", miktar: -Number(h.miktar), birimMaliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), alisIadeId: id, aciklama: `Tedarikçiye iade ${x.belgeNo} iptali`, kaydeden: k.adSoyad });
+  for (const h of x.hareketler) await stokHareketYaz(tx, { urunId: h.urunId, tur: "IPTAL", miktar: -Number(h.miktar), birimMaliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), depoId: h.depoId, alisIadeId: id, aciklama: `Tedarikçiye iade ${x.belgeNo} iptali`, kaydeden: k.adSoyad });
   if (x.stokGiris.tedarikciId && Number(x.genelToplam) > 0) await tx.cariHareket.create({ data: { cariId: x.stokGiris.tedarikciId, tarih: new Date(), alacak: x.genelToplam, aciklama: `Alış iadesi ${x.belgeNo} iptali: ${neden}`, alisIadeId: id, ...tersDoviz(await tx.cariHareket.findFirst({ where: { alisIadeId: id, doviz: { not: null } }, orderBy: { id: "asc" } })) } });
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "ALIS_IADE_IPTAL", tablo: "AlisIade", kayitId: String(id), detay: { belgeNo: x.belgeNo, neden } } });
 }
@@ -109,7 +112,7 @@ export async function alisFaturasiIptalEt(tx: Tx, id: number, neden: string, k: 
     await tx.stokHareketi.updateMany({ where: { stokGirisId: id, malKabulId: { not: null } }, data: { stokGirisId: null } });
     await tx.malKabul.updateMany({ where: { stokGirisId: id }, data: { stokGirisId: null } });
   } else {
-    for (const h of g.hareketler) await stoktanCikar(tx, { urunId: h.urunId, miktar: Number(h.miktar), maliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), tur: "IPTAL", stokGirisId: id, aciklama: `Alış faturası iptali, giriş ${g.girisNo}`, kaydeden: k.adSoyad });
+    for (const h of g.hareketler) await stoktanCikar(tx, { urunId: h.urunId, miktar: Number(h.miktar), maliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), tur: "IPTAL", depoId: h.depoId, stokGirisId: id, aciklama: `Alış faturası iptali, giriş ${g.girisNo}`, kaydeden: k.adSoyad });
   }
   // sondan başa: aynı ürün iki satırdaysa ilk satırın önceki fiyatına kadar inilir
   for (const x of [...g.kalemler].sort((a, b) => b.sira - a.sira)) await alisFiyatiGeriAl(tx, x.urunId, Number(x.birimFiyat), x.oncekiAlisFiyati === null ? null : Number(x.oncekiAlisFiyati));
