@@ -66,6 +66,7 @@ export const YETKI_GRUPLARI = [
     yetkiler: {
       "arac.gor": { ad: "Araçları görme" },
       "arac.yonet": { ad: "Araç girişi ve düzenleme", gerek: ["arac.gor"] },
+      "arac.iade": { ad: "Aracı tedarikçiye iade etme", aciklama: "Aracı stoktan çıkarır, tedarikçiye borcu azaltır; yapılan iadeyi iptal eder", finansal: true, gerek: ["arac.gor", "arac.yonet", "maliyet"] },
       "arac.konum": { ad: "Araç konumunu değiştirme", gerek: ["arac.gor"] },
       "stok.gor": { ad: "Stok ve satış fiyat listesini görme" },
       "stok.kart": { ad: "Ürün kartı ekleme, düzenleme, stok düzeltme", gerek: ["stok.gor"] },

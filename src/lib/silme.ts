@@ -156,6 +156,8 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   FaturaEsleme: "fatura eşlemesi",
   SatisHedefi: "satış hedefi",
   AracAlisFaturasi: "araç alış faturası",
+  AracAlisIade: "tedarikçiye araç iadesi",
+  AracAlisIadeKalemi: "tedarikçiye iade",
   HesapHareketi: "hesap hareketi",
   GeriOdeme: "iade ödemesi",
   VerilenEvrak: "verilen çek / senet",

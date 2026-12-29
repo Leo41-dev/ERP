@@ -31,6 +31,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
           transferler: { orderBy: { tarih: "desc" }, include: { eskiKonum: true, yeniKonum: true } },
           kalemler: { include: { satis: { include: { cari: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } } } } } } } },
           garanti: true,
+          alisIadeleri: { where: { iade: { iptalZamani: null } }, select: { iade: { select: { id: true, belgeNo: true, tarih: true } } } },
           alisKalemi: { include: { fatura: { select: { id: true, iptalZamani: true } } } },
         },
       })
@@ -64,11 +65,15 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
           <div className="flex gap-2">
             <BaglantiButon href={`/yazdir/etiket?id=${a.id}`} target="_blank" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">QR etiket</BaglantiButon>
             {a.durum === "STOKTA" && yetkiVar(k, "satis.arac") && <BaglantiButon href={`/satislar/yeni?arac=${a.id}`}>Satış yap</BaglantiButon>}
+            {a.durum === "STOKTA" && a.tedarikciId && yetkiVar(k, "arac.iade") && <BaglantiButon href={`/araclar/alis-iade/yeni?arac=${a.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tedarikçiye iade</BaglantiButon>}
             {yetkiVar(k, "kayit.sil") && <SilButonu tur="arac" id={a.id} ad={a.sase} />}
             {yetkiVar(k, "arac.yonet") && <BaglantiButon href={`/araclar/${a.id}/duzenle`} className="bg-zinc-600">Düzenle</BaglantiButon>}
           </div>
         }
       />
+      {a.alisIadeleri.map(({ iade: i }) => (
+        <p key={i.id} className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{a.durum === "IADE" ? `Bu araç ${tarih(i.tarih)} tarihinde tedarikçiye iade edildi: ` : `Bu araç ${tarih(i.tarih)} tarihinde tedarikçiye iade edilmiş, sonra yeniden alınmıştır: `}{yetkiVar(k, "arac.iade") ? <Link href={`/araclar/alis-iade/${i.id}`} className="font-medium underline">{i.belgeNo}</Link> : i.belgeNo}</p>
+      ))}
       <div className="grid items-start gap-4 xl:grid-cols-[28rem_1fr]">
       <div className="space-y-4">
         <Kart baslik="Bilgiler">

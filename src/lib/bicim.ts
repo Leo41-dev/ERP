@@ -42,7 +42,7 @@ export const kimlikTelefon = (c: { tckn: string | null; vkn: string | null; tele
 
 export const ROL_AD: Record<string, string> = { YONETICI: "Yönetici", SATIS: "Satış", DEPO: "Depo", SERVIS: "Servis", MUHASEBE: "Muhasebe" };
 export const KONDISYON_AD: Record<string, string> = { SIFIR: "Sıfır", IKINCI_EL: "2. el", KONSINYE: "Konsinye" };
-export const ARAC_DURUM_AD: Record<string, string> = { STOKTA: "Stokta", REZERVE: "Rezerve", SATILDI: "Satıldı", IADE: "İade" };
+export const ARAC_DURUM_AD: Record<string, string> = { STOKTA: "Stokta", REZERVE: "Rezerve", SATILDI: "Satıldı", IADE: "Tedarikçiye iade" };
 export const SATIS_DURUM_AD: Record<string, string> = { TASLAK: "Taslak", KAYITLI: "Kayıtlı", FATURALANDI: "Faturalandı", IPTAL: "İptal", IADE: "İade edildi" };
 /** Fişli satış da FATURALANDI durumundadır; ekranda fişi yazılır */
 export const satisDurumAd = (s: { durum: string; fisTarihi: Date | null }) => (s.durum === "FATURALANDI" && s.fisTarihi ? "Fiş verildi" : SATIS_DURUM_AD[s.durum]);

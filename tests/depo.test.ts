@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { depodaki, transferSatirlari } from "../src/lib/depoHesap";
 import { modulleri } from "../src/lib/moduller";
+import type { Prisma } from "@prisma/client";
+import { stokHareketYaz } from "../src/lib/stok";
 import { izinliKolonlar } from "../src/lib/rapor/hesap";
 import { ROL_YETKILERI, yetkiTemizle } from "../src/lib/yetki";
 
@@ -36,4 +38,28 @@ describe("ayar kapalıyken görünmez", () => {
     expect(izinliKolonlar(r, { ...kisi, cokluDepo: true }).map((x) => x.a)).toEqual(["u", "depo"]);
   });
   it("transfer yetkisi stok görmeyi gerektirir", () => expect(yetkiTemizle(["stok.transfer"])).toEqual([]));
+});
+
+describe("hareketin yazıldığı depo", () => {
+  const dene = async (acik: boolean, h: { miktar: number; eksiyeDusme?: boolean }) => {
+    const depolar: Record<number, number> = { 1: 5, 2: 3 };
+    let hareket: { depoId?: number } = {};
+    const tx = {
+      $queryRaw: async () => [{ ad: "YAĞ", birim: "Adet", miktar: 8, ortMaliyet: 100 }],
+      urun: { update: async () => ({}) },
+      ayar: { findUnique: async () => (acik ? { deger: "1" } : null) },
+      depo: { findFirst: async () => ({ id: 1 }), findUniqueOrThrow: async () => ({ ad: "Servis" }) },
+      depoStok: { findUnique: async (g: { where: { urunId_depoId: { depoId: number } } }) => ({ miktar: depolar[g.where.urunId_depoId.depoId] }), upsert: async (g: { create: { depoId: number; miktar: unknown } }) => { depolar[g.create.depoId] = Number(g.create.miktar); } },
+      stokHareketi: { create: async (g: { data: { depoId: number } }) => { hareket = g.data; } },
+    } as unknown as Prisma.TransactionClient;
+    await stokHareketYaz(tx, { urunId: 1, tur: "SATIS", depoId: 2, ...h });
+    return { depolar, depoId: hareket.depoId };
+  };
+  it("ayar açıkken seçilen depo, kapalıyken her zaman varsayılan depo değişir", async () => {
+    expect(await dene(true, { miktar: -2 })).toEqual({ depolar: { 1: 5, 2: 1 }, depoId: 2 });
+    expect(await dene(false, { miktar: -2 })).toEqual({ depolar: { 1: 3, 2: 3 }, depoId: 1 });
+  });
+  it("toplam yetse de seçilen depoda yetmeyen mal çıkmaz", async () => {
+    await expect(dene(true, { miktar: -4, eksiyeDusme: true })).rejects.toThrow("Servis deposunda 3 Adet");
+  });
 });

@@ -1,4 +1,4 @@
-import "server-only";
+// Depo bazında stok, veritabanı tarafı (yalnız sunucu). Saf hesaplar depoHesap.ts'de.
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { miktarYuvarla } from "./stokHesap";
