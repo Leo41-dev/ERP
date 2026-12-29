@@ -10,6 +10,8 @@ import { isleriBul } from "@/lib/isler";
 import { KISAYOLLAR } from "@/lib/kisayol";
 import { YENI_SATIS, gorur, menuOgeleri } from "@/lib/moduller";
 import { yetkiIste } from "@/lib/oturum";
+import { lisansDurumu } from "@/lib/lisans";
+import { lisansUyarisi } from "@/lib/lisans/hesap";
 import { yetkiVar } from "@/lib/yetki";
 import { cikisEylemi } from "./eylem";
 import { IsSaglayici, IsTakibi, IsTakibiDugmesi } from "./IsTakibi";
@@ -20,13 +22,20 @@ import { SilindiBildirimi } from "./SilindiBildirimi";
 /** pencere: @pencere yuvası; form sayfaları uygulama içinden açılınca burada, alttaki ekranın üstünde görünür */
 export default async function PanelDuzeni({ children, pencere }: { children: ReactNode; pencere: ReactNode }) {
   const k = await yetkiIste();
-  const [isler, cerez] = await Promise.all([isleriBul(k), cookies()]);
+  const [isler, cerez, lisans] = await Promise.all([isleriBul(k), cookies(), lisansDurumu()]);
+  const ayarYetkisi = yetkiVar(k, "ayarlar");
+  const uyari = lisansUyarisi(lisans, ayarYetkisi);
   return (
     <BildirimSaglayici>
       <IsSaglayici ilk={isler} sabitAcik={cerez.get("is_takibi")?.value !== "kapali"}>
       <div className="min-h-screen bg-zinc-50">
         <header id="ust-cubuk" className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
           {denemeMi() && <p className="bg-amber-400 px-4 py-0.5 text-center text-xs font-semibold text-amber-950">DENEME: örnek veriler. Burada yaptıklarınız gerçek kayıtlarınıza geçmez. Çıkmak için Dosya → Gerçek programa dön.</p>}
+          {uyari && (
+            <p role="status" className={`px-4 py-1 text-center text-xs font-medium ${uyari.onemli ? "bg-red-600 text-white" : "bg-blue-50 text-blue-900"}`}>
+              {uyari.metin} {ayarYetkisi ? <Link href="/ayarlar/lisans" className="underline">Lisans anahtarı gir</Link> : "Yöneticinize haber verin."}
+            </p>
+          )}
           <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 lg:flex-nowrap lg:px-6">
             <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-semibold">{await uygulamaAdi()}</Link>
             <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k, k.menu)} /></div>

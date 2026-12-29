@@ -5,13 +5,13 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { KisiselVeriHatasi, kisiselVerileriSil, SILME_NEDENLERI, type SilmeNedeni } from "@/lib/kisiselVeri";
 import { onayTutuyor } from "@/lib/kisiselVeriHesap";
-import { yetkiIste } from "@/lib/oturum";
+import { lisanssizYetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type KisiselDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 export async function kisiselVeriSil(id: number, _: KisiselDurum, f: FormData): Promise<KisiselDurum> {
-  const k = await yetkiIste("kvkk.sil");
+  const k = await lisanssizYetkiIste("kvkk.sil");
   const h: Hatalar = {};
   const neden = String(f.get("neden") ?? ""), basvuru = String(f.get("basvuru") ?? "").trim();
   if (!Object.hasOwn(SILME_NEDENLERI, neden)) h.neden = "Nedeni seçin.";
