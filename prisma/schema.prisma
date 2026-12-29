@@ -407,6 +407,7 @@ model Cari {
   garantiler       Garanti[]
   tedarikEdilen    Arac[]             @relation("Tedarikci")
   aracAlislari     AracAlisFaturasi[]
+  aracIadeleri     AracAlisIade[]
   hesapHareketleri HesapHareketi[]
   stokGirisleri    StokGiris[]        @relation("StokGirisTedarikci")
   tedarikUrunleri  Urun[]             @relation("UrunTedarikci")
@@ -452,6 +453,8 @@ model CariHareket {
   acilisCariId    Int?              @unique // açılış bakiyesi (programa geçmeden önceki borç / alacak): cari başına tek kayıt, cariId ile aynı
   alisIadeId      Int? // tedarikçiye iade (borç); iptalinde ters kayıt (alacak)
   alisIade        AlisIade?         @relation(fields: [alisIadeId], references: [id])
+  aracAlisIadeId  Int? // tedarikçiye araç iadesi (borç); iptalinde ters kayıt (alacak)
+  aracAlisIade    AracAlisIade?     @relation(fields: [aracAlisIadeId], references: [id])
 
   @@index([cariId, tarih])
   @@index([satisId])
@@ -877,6 +880,7 @@ model Arac {
   yuklemeId    Int?
   yukleme      TopluYukleme?    @relation(fields: [yuklemeId], references: [id], onDelete: SetNull) // Excel'den yüklendiyse
   alisKalemi   AracAlisKalemi? // boşsa tedarikçi borcu yazılmamıştır (açılış stoğu, eski kayıt)
+  alisIadeleri AracAlisIadeKalemi[]
 
   @@index([durum])
   @@index([plaka])
@@ -894,6 +898,7 @@ model AracAlisFaturasi {
   kaydeden       String
   olusturma      DateTime         @default(now())
   kalemler       AracAlisKalemi[]
+  iadeler        AracAlisIade[]
   cariHareketler CariHareket[]
   iptalNedeni    String?
   iptalEden      String?
@@ -915,6 +920,46 @@ model AracAlisKalemi {
   silinme  DateTime? // araç silindi, payı tedarikçi borcundan düşüldü
 
   @@index([faturaId])
+}
+
+/// Aracın tedarikçiye iadesi. Araç kaydı kalır (durumu IADE olur), tedarikçi borcu iade tutarı kadar düşer. src/lib/aracAlisIade.ts
+model AracAlisIade {
+  id             Int                  @id @default(autoincrement())
+  belgeNo        String               @unique
+  tedarikciId    Int
+  tedarikci      Cari                 @relation(fields: [tedarikciId], references: [id])
+  faturaId       Int? // boşsa araç borç yazılmadan girilmişti (açılış stoğu, konsinye), tutar elle yazılır
+  fatura         AracAlisFaturasi?    @relation(fields: [faturaId], references: [id], onDelete: Restrict)
+  alisFaturaNo   String? // iade edilen alış faturasının numarası
+  tarih          DateTime             @db.Date
+  faturaNo       String? // tedarikçiye kesilen iade faturası
+  neden          String
+  genelToplam    Decimal              @db.Decimal(14, 2) // vergiler dahil
+  kaydeden       String
+  olusturma      DateTime             @default(now())
+  iptalNedeni    String?
+  iptalEden      String?
+  iptalZamani    DateTime?
+  kalemler       AracAlisIadeKalemi[]
+  cariHareketler CariHareket[]
+
+  @@index([tedarikciId])
+  @@index([faturaId])
+}
+
+model AracAlisIadeKalemi {
+  id       Int          @id @default(autoincrement())
+  iadeId   Int
+  iade     AracAlisIade @relation(fields: [iadeId], references: [id], onDelete: Cascade)
+  aracId   Int
+  arac     Arac         @relation(fields: [aracId], references: [id])
+  sase     String // iade günündeki hali
+  tutar    Decimal      @db.Decimal(14, 2) // vergiler dahil
+  kdvOrani Decimal      @default(0) @db.Decimal(6, 4)
+  otvOrani Decimal      @default(0) @db.Decimal(6, 4)
+
+  @@index([iadeId])
+  @@index([aracId])
 }
 
 model AracMaliyet {
@@ -1975,4 +2020,25 @@ model EIrsaliye {
 
   @@index([irsaliyeId])
   @@index([durum])
+}
+
+/// Bu kurulumun lisansı; tek satır (id 1). muaf: lisans sisteminden önce kullanılmaya başlanmış kurulum, hiç kilitlenmez
+model LisansDurumu {
+  id          Int       @id @default(1)
+  kurulus     DateTime  @default(now()) // deneme süresi buradan sayılır
+  muaf        Boolean   @default(false)
+  anahtar     String? // imzalı lisans anahtarı (lib/lisans)
+  girisZamani DateTime?
+}
+
+/// Satıcının ürettiği lisanslar; yalnız imza anahtarı duran bilgisayarda dolar
+model VerilenLisans {
+  id        Int       @id @default(autoincrement())
+  no        String    @unique
+  unvan     String
+  vkn       String
+  bitis     DateTime? @db.Date // boş: süresiz
+  anahtar   String
+  veren     String
+  olusturma DateTime  @default(now())
 }

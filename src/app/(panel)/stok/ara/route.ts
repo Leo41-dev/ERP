@@ -16,7 +16,7 @@ export type UrunBulunan = {
 export async function GET(istek: Request) {
   const k = await mevcutKullanici();
   if (!k) return Response.json([], { status: 401 });
-  if (!yetkiVar(k, "stok.gor", "satis.hizli", "teklif", "servis.islem")) return Response.json([], { status: 403 });
+  if (!yetkiVar(k, "stok.gor", "satis.hizli", "teklif", "servis.islem", "irsaliye")) return Response.json([], { status: 403 });
   const ham = (new URL(istek.url).searchParams.get("q") ?? "").trim();
   if (!ham) return Response.json([]);
   const q = ham.toLocaleUpperCase("tr-TR");
@@ -42,5 +42,7 @@ export async function GET(istek: Request) {
     }))
     .sort((a, b) => oncelik(b) - oncelik(a))
     .slice(0, 15);
-  return Response.json(sonuc);
+  // yalnız irsaliye hazırlayan kişi fiyat görmez
+  const fiyat = yetkiVar(k, "stok.gor", "satis.hizli", "teklif", "servis.islem");
+  return Response.json(fiyat ? sonuc : sonuc.map((u) => ({ ...u, satisFiyati: null })));
 }

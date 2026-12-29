@@ -79,7 +79,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
             <Hucre>{a.konum?.ad ?? "-"}</Hucre>
             <Hucre><Etiket renk={DURUM_RENK[a.durum]}>{ARAC_DURUM_AD[a.durum]}</Etiket></Hucre>
             <Hucre>{tarih(a.gelisTarihi)}</Hucre>
-            <Hucre>{a.gelisTarihi && a.durum !== "SATILDI" ? `${Math.floor((bugun - a.gelisTarihi.getTime()) / 86_400_000)} gün` : "-"}</Hucre>
+            <Hucre>{a.gelisTarihi && a.durum !== "SATILDI" && a.durum !== "IADE" ? `${Math.floor((bugun - a.gelisTarihi.getTime()) / 86_400_000)} gün` : "-"}</Hucre>
             {maliyet && <Hucre>{tl(a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0))}</Hucre>}
           </tr>
         ))}

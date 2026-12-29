@@ -50,6 +50,8 @@ export const aracBorcunuGeriAl = (tx: Tx, aracId: number) => araclarinBorcunuGer
 export async function aracAlisIptalYaz(tx: Tx, id: number, neden: string, k: { kullaniciAdi: string; adSoyad: string }): Promise<{ hata: string } | { araclar: { id: number; sase: string }[] }> {
   const f = await kilitle(tx, id);
   if (f.iptalZamani) return { hata: "Bu alış faturası iptal edilmiş." };
+  const iadeler = await tx.aracAlisIade.findMany({ where: { faturaId: id, iptalZamani: null }, select: { belgeNo: true } });
+  if (iadeler.length) return { hata: `Bu faturadan araç iade edilmiş (${iadeler.map((x) => x.belgeNo).join(", ")}). Önce iadeyi iptal edin.` };
   const toplam = f.kalemler.reduce((t, x) => t.add(x.tutar), dec(0));
   await tx.aracAlisFaturasi.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
   if (toplam.gt(0)) await tx.cariHareket.create({ data: { cariId: f.tedarikciId, tarih: new Date(), borc: toplam, aciklama: `${faturaAdi(f)} iptali: ${neden}`, aracAlisId: id } });

@@ -22,8 +22,10 @@ const SEKMELER = [["", "Geçerli"], ["bekleyen", "Faturası beklenen"], ["kapali
 export default async function Irsaliyeler({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("irsaliye");
   const p = await searchParams, q = p.q?.trim();
+  const satisId = Number(p.satis) || null; // satış kartındaki "birden çok irsaliye" bağlantısı
   const kosul: Prisma.IrsaliyeWhereInput = p.durum === "bekleyen" ? SATISA_BAGLANABILIR : p.durum === "kapali" ? { durum: { not: "GECERLI" } } : p.durum === "hepsi" ? {} : { durum: "GECERLI" };
   const where: Prisma.IrsaliyeWhereInput = {
+    ...(satisId ? { satisId } : {}),
     AND: [kosul, q ? { OR: buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { matbuNo: { contains: b } }, { eIrsaliyeler: { some: { belgeNo: { contains: b } } } }, { cari: { unvan: { contains: b } } }, { plaka: { contains: b } }, { kalemler: { some: { aciklama: { contains: b } } } }]) } : {}],
     duzenleme: tarihKosulu(p),
   };
@@ -39,7 +41,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
         <nav className="flex flex-wrap gap-1 text-sm">
           {SEKMELER.map(([d, ad]) => <Link key={d} href={listeAdresi("/irsaliye", { durum: d, q, bas: p.bas, bit: p.bit })} className={`rounded-md px-3 py-1.5 ${(p.durum ?? "") === d ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{d === "bekleyen" && bekleyen ? ` (${bekleyen})` : ""}</Link>)}
         </nav>
-        <SuzgecFormu yol="/irsaliye" p={p} suz={["q"]} koru={["durum"]} tarih="Düzenleme" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, kime, mal ya da plaka" className="!w-64" /></SuzgecFormu>
+        <SuzgecFormu yol="/irsaliye" p={p} suz={["q"]} koru={["durum", "satis"]} tarih="Düzenleme" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, kime, mal ya da plaka" className="!w-64" /></SuzgecFormu>
       </div>
       <ListeOzeti d={dilim} birim="irsaliye" />
       <Tablo basliklar={["No", "Resmî no", "Düzenleme", "Kime", "Tür", "Mal", "Satış / fatura", "Durum"]} bos={!liste.length}>

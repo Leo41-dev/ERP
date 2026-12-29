@@ -8,7 +8,7 @@ import { irsaliyeSatirlari, serbestTur, sevkDogrula } from "@/lib/dogrulama/irsa
 import { eIrsaliyeGonder, eIrsaliyeKapat, eIrsaliyeSonucSor, eIrsaliyeTazele, irsaliyeOzeti, type IrsaliyeOzeti, type IrsaliyeSonucu } from "@/lib/efatura/irsaliyeGonder";
 import { IrsaliyeHatasi, irsaliyeDuzelt, irsaliyeKapat, irsaliyeOlustur, varOlanSatisaBagla, type IrsaliyeKaynagi } from "@/lib/irsaliye";
 import { trZamani } from "@/lib/irsaliyeHesap";
-import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
+import { lisanssizYetkiIste, yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { StokYetmedi } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
@@ -110,7 +110,7 @@ export async function satisaBagla(id: number, satisId: number): Promise<{ hata?:
 
 /** Seçilen kişinin kayıtlı adresi, teslim adresine önerilir (yalnız okur) */
 export async function cariAdresi(id: number): Promise<{ adres: string; il: string; ilce: string } | null> {
-  await yetkiIste("irsaliye");
+  await lisanssizYetkiIste("irsaliye");
   const c = await db.cari.findFirst({ where: { id: Number(id) || 0, ...KULLANILABILIR }, select: { acikAdres: true, il: true, ilce: true } });
   return c && { adres: c.acikAdres ?? "", il: c.il ?? "", ilce: c.ilce ?? "" };
 }
@@ -118,7 +118,7 @@ export async function cariAdresi(id: number): Promise<{ adres: string; il: strin
 /* ---------- e-irsaliye ---------- */
 
 export async function eOzet(id: number): Promise<IrsaliyeOzeti | { hata: string }> {
-  await yetkiIste("irsaliye.gonder");
+  await lisanssizYetkiIste("irsaliye.gonder");
   return irsaliyeOzeti(Number(id) || 0);
 }
 
@@ -133,7 +133,7 @@ export async function eGonder(id: number, onay: { sanalAlici: boolean; sevk: str
 }
 
 export async function eSonucSorgula(belgeId: number): Promise<IrsaliyeSonucu> {
-  const k = await yetkiIste("irsaliye.gonder");
+  const k = await lisanssizYetkiIste("irsaliye.gonder");
   const s = await eIrsaliyeSonucSor(Number(belgeId) || 0, k);
   yenile();
   return s;
@@ -148,7 +148,7 @@ export async function eKapat(belgeId: number, neden: string): Promise<{ hata?: s
 
 /** Liste açılınca arka planda da çağrılır; bağlantı yoksa eski durum görünür */
 export async function eTazele(belgeId?: number): Promise<{ degisen: number; hata?: string }> {
-  await yetkiIste("irsaliye.gonder");
+  await lisanssizYetkiIste("irsaliye.gonder");
   try {
     const degisen = await eIrsaliyeTazele(belgeId === undefined ? undefined : Number(belgeId) || 0);
     if (degisen) yenile();

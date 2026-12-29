@@ -126,10 +126,10 @@ const hareketler: Rapor = {
   veri: async (b) =>
     (await db.stokHareketi.findMany({
       where: { tarih: { gte: b.bas, lt: b.bit } }, orderBy: { id: "asc" },
-      include: { urun: URUN, satis: { select: { belgeNo: true, formNo: true } }, servis: { select: { belgeNo: true, servisNo: true } }, stokGiris: { select: { girisNo: true, faturaNo: true } }, malKabul: { select: { belgeNo: true } }, alisIade: { select: { belgeNo: true } }, sayim: { select: { sayimNo: true } } },
+      include: { urun: URUN, satis: { select: { belgeNo: true, formNo: true } }, servis: { select: { belgeNo: true, servisNo: true } }, stokGiris: { select: { girisNo: true, faturaNo: true } }, malKabul: { select: { belgeNo: true } }, alisIade: { select: { belgeNo: true } }, sayim: { select: { sayimNo: true } }, irsaliye: { select: { belgeNo: true } } },
     })).map((h): Satir => {
       const mal = n(h.birimMaliyet);
-      const belge = h.satis ? `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}` : h.servis ? `Servis ${belgeNoGoster(h.servis.belgeNo, h.servis.servisNo)}` : h.alisIade ? `Alış iadesi ${h.alisIade.belgeNo}` : h.malKabul ? `Mal kabul ${h.malKabul.belgeNo}` : h.stokGiris ? `Fatura ${h.stokGiris.faturaNo ?? h.stokGiris.girisNo}` : h.sayim ? `Sayım ${h.sayim.sayimNo}` : null;
+      const belge = h.satis ? `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}` : h.servis ? `Servis ${belgeNoGoster(h.servis.belgeNo, h.servis.servisNo)}` : h.alisIade ? `Alış iadesi ${h.alisIade.belgeNo}` : h.malKabul ? `Mal kabul ${h.malKabul.belgeNo}` : h.stokGiris ? `Fatura ${h.stokGiris.faturaNo ?? h.stokGiris.girisNo}` : h.sayim ? `Sayım ${h.sayim.sayimNo}` : h.irsaliye ? `İrsaliye ${h.irsaliye.belgeNo}` : null;
       return { _yol: `/stok/${h.urunId}`, tarih: h.tarih, ...urunAlanlari(h.urun), tur: STOK_HAREKET_AD[h.tur] ?? h.tur, belge, aciklama: h.aciklama, kaydeden: h.kaydeden, miktar: s0(h.miktar), bakiye: s0(h.bakiye), maliyet: mal, tutar: mal === null ? null : para(s0(h.miktar) * mal) };
     }),
 };
