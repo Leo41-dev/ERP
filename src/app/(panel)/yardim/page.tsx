@@ -53,7 +53,7 @@ const KONULAR: Konu[] = [
     ad: "Servis: parça ve işçilik ekleme", yetki: ["servis.islem"],
     adimlar: [
       <><b>Parça ve işçilik</b> bölümünde adını yazın ya da barkodu okutun, listeden seçin, <b>Ekle</b>&apos;ye basın.</>,
-      <>Stok kartı olan parça eklenince stoktan düşer. Yanlış eklediyseniz <b>Sil</b>; parça stoğa geri girer.</>,
+      <>Stok kartı olan parça eklenince stoktan düşer. Miktarı, fiyatı ya da adı yanlışsa satırdaki <b>Düzelt</b>; parça yanlışsa <b>Sil</b>, stoğa geri girer.</>,
       <>Parça garantiden karşılanıyorsa eklemeden önce o satırın garanti kutusunu işaretleyin; müşteriye ücreti yansımaz.</>,
       <>Parça yoksa durumu <b>Parça bekleniyor</b> yapın.</>,
     ],
@@ -106,6 +106,13 @@ const KONULAR: Konu[] = [
       <><b>Kasa</b> ya da <b>Banka</b>&apos;yı açın; hesabın satırında sağdaki <b>Düzelt</b>&apos;e basın.</>,
       <>Ad, tür, IBAN, açılış bakiyesi gibi yanlış olanı değiştirip <b>Kaydet</b>&apos;e basın. Eski ve yeni bilgi hesabın sayfasında, <b>Kim, ne zaman değiştirdi</b> bölümünde kalır.</>,
       <>Hareketi olan hesabın para birimi değişmez: yeni hesap açın, eskisini pasif yapın.</>,
+    ],
+  },
+  {
+    ad: "Yanlış yazılan tanımı düzeltme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar</b>&apos;da ilgili sekmeyi açın: gelir ve gider kategorileri <b>Finans</b>&apos;ta, KDV ve ÖTV oranları <b>Satış</b>&apos;ta, konum, araç tipi, marka ve model <b>Araçlar</b>&apos;da.</>,
+      <>Satırdaki <b>Düzelt</b>&apos;e basıp doğrusunu yazın. Bağlı kayıtlar yeni adı gösterir; oran değişikliği kayıtlı satışları değiştirmez.</>,
     ],
   },
   {
@@ -259,7 +266,7 @@ const KONULAR: Konu[] = [
       <>Ay bitince <b>Aylık maaş yaz</b>&apos;ı açın. Mali müşavirinizin verdiği net tutarı, varsa ek ödeme ve kesintiyi yazıp kaydedin. Gider bu anda yazılır.</>,
       <><b>Maaş öde</b>&apos;de hesabı seçin, <b>Ödemeyi kaydet</b>&apos;e basın. Her kişiye makbuz çıkar.</>,
       <>Maaşı Kasa ya da Banka&apos;dan elle masraf olarak girmeyin, yoksa gider iki kez sayılır.</>,
-      <>Yanlış yazılanı karttaki hareketin yanındaki <b>İptal</b> ile geri alın. Program bordro, vergi ve SGK hesabı yapmaz.</>,
+      <>Yanlış yazılan tutarı, tarihi, hesabı ya da izni karttaki satırın yanındaki <b>Düzelt</b> ile değiştirin; hiç olmaması gerekeni <b>İptal</b> edin. Program bordro, vergi ve SGK hesabı yapmaz.</>,
     ],
   },
 ];

@@ -1,6 +1,6 @@
 import { SilButonu } from "@/components/SilButonu";
 import { AcilirPencere } from "@/components/Pencere";
-import { Etiket, Girdi, Hucre, Kart, Tablo } from "@/components/ui";
+import { Alan, Etiket, Girdi, Hucre, Kart, Tablo } from "@/components/ui";
 import { ODEME_AD } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { ODEME_HESABI, PORTFOY } from "@/lib/finans";
@@ -9,6 +9,8 @@ import { aktiflikDegistir, finansKategoriEkle, odemeTanimiKaydet } from "../eyle
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { BelgeAyarKarti, Liste } from "../ortak";
 import { OdemeTanimiFormu } from "./OdemeTanimiFormu";
+import { kayitIzi } from "@/lib/duzeltme";
+import { TanimDuzelt } from "../TanimDuzelt";
 import { yetkiIste } from "@/lib/oturum";
 import Link from "next/link";
 import { dovizAcik } from "@/lib/doviz";
@@ -54,7 +56,7 @@ export default async function FinansAyarlari() {
             <Liste
               ogeler={kategoriler.filter((k) => k.tur === tur).map((k) => ({
                 id: k.id, ad: k.ad, aktif: k.aktif,
-                sag: <span className="flex gap-3"><AktiflikButonu aktif={k.aktif} eylem={aktiflikDegistir.bind(null, "finansKategori", k.id)} /><SilButonu kucuk tur="finansKategori" id={k.id} ad={k.ad} /></span>,
+                sag: <span className="flex gap-3"><TanimDuzelt tablo="FinansKategori" id={k.id} iz={kayitIzi(k)} ad={k.ad}><Alan etiket="Ad"><Girdi name="ad" defaultValue={k.ad} required /></Alan></TanimDuzelt><AktiflikButonu aktif={k.aktif} eylem={aktiflikDegistir.bind(null, "finansKategori", k.id)} /><SilButonu kucuk tur="finansKategori" id={k.id} ad={k.ad} /></span>,
               }))}
             />
             <AyarFormu eylem={finansKategoriEkle.bind(null, tur)}><Girdi name="ad" placeholder={tur === "GIDER" ? "Yeni gider (ör. Yakıt)" : "Yeni gelir (ör. Kira geliri)"} className="w-auto flex-1" required /></AyarFormu>

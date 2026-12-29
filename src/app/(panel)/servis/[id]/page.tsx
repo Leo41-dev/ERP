@@ -19,7 +19,8 @@ import { kdvOranlari } from "@/lib/vergi";
 import { SERVIS_FOTO_SINIR } from "@/lib/dogrulama/servis";
 import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
-import { DurumFormu, IptalFormu, IslemFormu, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
+import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
+import { kayitIzi } from "@/lib/duzeltme";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Servis kaydı" };
@@ -205,7 +206,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               <Hucre>{yuzde(x.kdvOrani)}</Hucre>
               <Hucre className={`text-right tabular-nums ${x.garanti ? "text-zinc-400 line-through" : ""}`}>{tl(x.tutar)}</Hucre></>}
               <Hucre>{x.garanti ? <Etiket renk="yesil">Garanti</Etiket> : null}</Hucre>
-              <Hucre>{acik && <KalemSilButonu id={s.id} kalemId={x.id} />}</Hucre>
+              <Hucre>{acik && <span className="flex justify-end gap-3"><KalemDuzelt id={s.id} ucret={ucret} kdvOranlari={kdv} stoklu={!!x.urun} x={{ id: x.id, iz: kayitIzi(x), aciklama: x.aciklama, miktar: String(Number(x.miktar)).replace(".", ","), birimFiyat: ucret ? Number(x.birimFiyat).toFixed(2).replace(".", ",") : "", kdvOrani: String(Number(x.kdvOrani)), garanti: x.garanti }} /><KalemSilButonu id={s.id} kalemId={x.id} /></span>}</Hucre>
             </tr>
           ))}
         </Tablo>

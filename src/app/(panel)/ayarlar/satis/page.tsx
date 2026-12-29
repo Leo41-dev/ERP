@@ -1,14 +1,19 @@
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
-import { Girdi, Kart } from "@/components/ui";
+import { Alan, Girdi, Kart } from "@/components/ui";
 import { yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { aktiflikDegistir, kdvEkle, maddeEkle, maddeGuncelle, otvEkle } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { BelgeAyarKarti, Liste, VergiTanimKarti } from "../ortak";
+import { kayitIzi } from "@/lib/duzeltme";
+import { TanimDuzelt } from "../TanimDuzelt";
 import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Satış" };
+
+const ORAN_NOTU = "Yalnız seçim listesindeki oran değişir. Kayıtlı satış, teklif ve ürün kartları kendi oranını korur; ürün kartında yanlışsa orada da düzeltin.";
+const yuzdeMetni = (o: unknown) => String(Math.round(Number(o) * 10000) / 100).replace(".", ",");
 
 export default async function SatisAyarlari() {
   await yetkiIste("ayarlar");
@@ -23,11 +28,11 @@ export default async function SatisAyarlari() {
       <p className="mb-4 text-sm text-zinc-500">Satış ve teklif ekranlarında kullanılan oranlar, teslim kontrol listesi ve belge metinleri.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Kart baslik="KDV oranları" sag={<span className="text-xs text-zinc-500">Ürün kartı, satış ve teklifte seçilir</span>}>
-          <Liste ogeler={kdvler.map((x) => ({ id: x.id, ad: yuzde(x.oran), aktif: x.aktif, sag: <span className="flex gap-3"><AktiflikButonu aktif={x.aktif} eylem={aktiflikDegistir.bind(null, "kdvOrani", x.id)} /><SilButonu kucuk tur="kdvOrani" id={x.id} ad={yuzde(x.oran)} /></span> }))} />
+          <Liste ogeler={kdvler.map((x) => ({ id: x.id, ad: yuzde(x.oran), aktif: x.aktif, sag: <span className="flex gap-3"><TanimDuzelt tablo="KdvOrani" id={x.id} iz={kayitIzi(x)} ad={yuzde(x.oran)} not={ORAN_NOTU}><Alan etiket="Oran, %"><Girdi name="oran" inputMode="decimal" defaultValue={yuzdeMetni(x.oran)} required /></Alan></TanimDuzelt><AktiflikButonu aktif={x.aktif} eylem={aktiflikDegistir.bind(null, "kdvOrani", x.id)} /><SilButonu kucuk tur="kdvOrani" id={x.id} ad={yuzde(x.oran)} /></span> }))} />
           <AyarFormu eylem={kdvEkle}><Girdi name="oran" placeholder="Oran, % (ör. 20)" inputMode="decimal" className="w-auto flex-1" required /></AyarFormu>
         </Kart>
         <Kart baslik="ÖTV oranları" sag={<span className="text-xs text-zinc-500">Satışta araç satırında ve ürün kartında seçilir</span>}>
-          <Liste ogeler={otvler.map((x) => ({ id: x.id, ad: yuzde(x.oran), aktif: x.aktif, sag: <span className="flex gap-3"><AktiflikButonu aktif={x.aktif} eylem={aktiflikDegistir.bind(null, "otvOrani", x.id)} /><SilButonu kucuk tur="otvOrani" id={x.id} ad={yuzde(x.oran)} /></span> }))} />
+          <Liste ogeler={otvler.map((x) => ({ id: x.id, ad: yuzde(x.oran), aktif: x.aktif, sag: <span className="flex gap-3"><TanimDuzelt tablo="OtvOrani" id={x.id} iz={kayitIzi(x)} ad={yuzde(x.oran)} not={ORAN_NOTU}><Alan etiket="Oran, %"><Girdi name="oran" inputMode="decimal" defaultValue={yuzdeMetni(x.oran)} required /></Alan></TanimDuzelt><AktiflikButonu aktif={x.aktif} eylem={aktiflikDegistir.bind(null, "otvOrani", x.id)} /><SilButonu kucuk tur="otvOrani" id={x.id} ad={yuzde(x.oran)} /></span> }))} />
           <AyarFormu eylem={otvEkle}><Girdi name="oran" placeholder="Oran, % (ör. 37)" inputMode="decimal" className="w-auto flex-1" required /></AyarFormu>
         </Kart>
         <VergiTanimKarti liste={vergiler.map((v) => ({ ...v, deger: Number(v.deger) }))} />

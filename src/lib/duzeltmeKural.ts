@@ -12,7 +12,7 @@ export function hareketEngeli(x: Hareket): DuzeltmeEngeli {
   if (x.kaynak === "TAHSILAT") return { neden: "Bu hareket tahsilattan geliyor; tahsilatı düzeltince kendiliğinden düzelir.", yol: `/tahsilat/${x.tahsilatId}/duzelt`, yolAd: "Tahsilatı düzelt" };
   if (x.kaynak === "GERI_ODEME") return { neden: "Bu hareket müşteri iadesinin ödemesi. Yanlışsa satış kartında iadeyi iptal edip doğrusunu girin.", yol: x.geriOdeme ? `/satislar/${x.geriOdeme.iade.satisId}` : undefined, yolAd: "Satışı aç" };
   if (x.kaynak === "CEK_SENET") return { neden: "Bu hareket verdiğiniz çek ya da senedin ödemesi. Çek ve senet ekranında ödemeyi geri alın, evrakı düzeltin, sonra yeniden ödendi deyin.", yol: "/cek-senet", yolAd: "Çek ve senet" };
-  if (x.kaynak === "PERSONEL") return { neden: "Bu hareket maaş ya da avans ödemesi; yanlışsa Personel bölümünde kişinin kartında iptal edip doğrusunu girin.", yol: "/personel", yolAd: "Personel" };
+  if (x.kaynak === "PERSONEL") return { neden: "Bu hareket maaş ya da avans ödemesi; Personel bölümünde kişinin kartından düzeltilir.", yol: "/personel", yolAd: "Personel" };
   return { neden: "Bu hareket bankadan otomatik geldi, düzeltilemez." };
 }
 

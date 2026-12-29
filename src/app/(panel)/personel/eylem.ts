@@ -3,9 +3,11 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type PersonelHareketTur, type PersonelIzinTur } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { tl } from "@/lib/bicim";
+import { tarih as tarihYaz, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { degisenler } from "@/lib/denetim";
+import { degisenler, yaziliFark } from "@/lib/denetim";
+import { kayitIzi } from "@/lib/duzeltme";
+import { ODEME_HESABI } from "@/lib/finans";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { eposta, para, sayi, tcknGecerli, telefon } from "@/lib/normalize";
@@ -242,6 +244,57 @@ export async function personelHareketIptal(id: number, neden: string): Promise<{
   return {};
 }
 
+/** Girilmiş hareketi düzeltir; kasa/banka hareketi, makbuz numarası aynı kalarak birlikte değişir. Aylık maaşta yalnız tutar ve açıklama. */
+export async function personelHareketDuzelt(id: number, _: PersonelDurum, f: FormData): Promise<PersonelDurum> {
+  const k = await yetkiIste("personel.maasIslem");
+  const h: Hatalar = {};
+  const tutar = tutarOku(f.get("tutar")), tarih = f.has("tarih") ? gun(metin(f, "tarih")) : null, aciklama = metin(f, "aciklama") || null;
+  if (!tutar) h.tutar = "Tutar sıfırdan büyük olmalı.";
+  if (f.has("tarih") && !tarih) h.tarih = "Tarih geçersiz.";
+  else if (tarih && tarih > bugun()) h.tarih = "İleri tarih girilemez.";
+  if (Object.keys(h).length) return { hatalar: h };
+  const on = await db.personelHareket.findUnique({ where: { id }, select: { personelId: true, personel: { select: { adSoyad: true } } } });
+  if (!on) return { genel: "Hareket bulunamadı." };
+  try {
+    await db.$transaction(async (tx) => {
+      const bakiye = await personelKilitle(tx, on.personelId);
+      const x = await tx.personelHareket.findUniqueOrThrow({ where: { id }, include: { hesapHareketi: { include: { hesap: { select: { ad: true } } } } } });
+      if (x.iptalZamani) throw new PersonelHatasi("Bu hareket iptal edilmiş; doğrusunu yeniden girin.");
+      if (f.get("iz") !== kayitIzi(x)) throw new PersonelHatasi("Siz bu pencereyi açtıktan sonra kayıt değişti. Kaydedilmedi; pencereyi kapatıp yeniden açın, güncel bilgiyi görüp düzeltin.");
+      const eski = Number(x.alacak) || Number(x.borc);
+      const alacakli = x.tur === "ACILIS" && f.has("yon") ? metin(f, "yon") === "alacak" : Number(x.alacak) > 0;
+      // bu hareket hiç yazılmamış gibi bakiye
+      const onceki = para(bakiye - Number(x.alacak) + Number(x.borc));
+      if (x.tur === "ODEME" && tutar! - onceki >= 0.01) throw new PersonelHatasi(`Ödenecek tutar en çok ${tl(Math.max(onceki, 0))}. Fazlası avanssa bu hareketi iptal edip avans olarak girin.`);
+      if (x.tur === "AVANS_IADE" && tutar! + onceki >= 0.01) throw new PersonelHatasi(`Personelde ${tl(Math.max(-onceki, 0))} avans var; daha fazlası geri alınamaz.`);
+      if (x.grup) {
+        const g = await tx.personelHareket.findMany({ where: { grup: x.grup, iptalZamani: null, NOT: { id } } });
+        const net = g.reduce((t, y) => t + Number(y.alacak) - Number(y.borc), 0) + (alacakli ? tutar! : -tutar!);
+        if (net < -0.004) throw new PersonelHatasi("Kesinti, o ay hak ettiği tutardan fazla olamaz.");
+      }
+      const yeniTarih = x.donem ? x.tarih : (tarih ?? x.tarih);
+      const y = await tx.personelHareket.update({ where: { id }, data: { tarih: yeniTarih, alacak: alacakli ? tutar! : 0, borc: alacakli ? 0 : tutar!, aciklama } });
+      let yeniHesap = x.hesapHareketi?.hesap.ad ?? "";
+      if (x.hesapHareketi) {
+        const hesapId = no(f.get("hesapId"));
+        const hesap = await tx.finansHesabi.findFirst({ where: hesapId === x.hesapHareketi.hesapId ? { id: hesapId } : { id: hesapId, ...ODEME_HESABI }, select: { id: true, ad: true } });
+        if (!hesap) throw new PersonelHatasi("Kasa ya da banka hesabı seçilmeli.");
+        yeniHesap = hesap.ad;
+        const gunDegisti = yeniTarih.getTime() !== x.tarih.getTime();
+        await tx.hesapHareketi.update({ where: { id: x.hesapHareketi.id }, data: { hesapId: hesap.id, giris: alacakli ? tutar! : 0, cikis: alacakli ? 0 : tutar!, ...(gunDegisti ? { tarih: yeniTarih.getTime() === bugun().getTime() ? new Date() : new Date(yeniTarih.getTime() + 12 * 3_600_000) } : {}) } });
+      }
+      const yazi = (z: typeof y, t: number, hesap: string) => ({ Tutar: tl(t), Tarih: tarihYaz(z.tarih), Hesap: hesap, Yön: x.tur === "ACILIS" ? (Number(z.alacak) ? "firma borçlu" : "personelde avans") : "", Açıklama: z.aciklama ?? "" });
+      const fark = yaziliFark(yazi(x, eski, x.hesapHareketi?.hesap.ad ?? ""), yazi(y, tutar!, yeniHesap), ["Açıklama"]);
+      if (fark.degisen) await denetim(tx, k.kullaniciAdi, "DUZELT", "Personel", on.personelId, { ...fark, neden: HAREKET_AD[x.tur] });
+    });
+  } catch (e) {
+    if (e instanceof PersonelHatasi) return { genel: e.message };
+    throw e;
+  }
+  yenile();
+  return tamamla(f, `/personel/${on.personelId}`, { mesaj: `${on.personel.adSoyad}: hareket düzeltildi.` });
+}
+
 const IZIN_TURLERI = Object.keys(IZIN_AD) as PersonelIzinTur[];
 
 /** Seçilen günler için izinden düşecek gün sayısı önerisi (hafta tatili ve resmî tatiller hariç) */
@@ -253,10 +306,13 @@ export async function izinGunuOner(bas: string, bit: string): Promise<number | n
   return izinGunu(a, b, tatiller, hafta);
 }
 
-export async function izinKaydet(_: PersonelDurum, f: FormData): Promise<PersonelDurum> {
+/** id verilirse kayıtlı izin düzeltilir; kişi değişmez */
+export async function izinKaydet(id: number | null, _: PersonelDurum, f: FormData): Promise<PersonelDurum> {
   const k = await yetkiIste("personel.izin");
   const h: Hatalar = {};
-  const personelId = no(f.get("personelId")), tur = IZIN_TURLERI.find((x) => x === metin(f, "tur"));
+  const eski = id ? await db.personelIzin.findUnique({ where: { id } }) : null;
+  if (id && !eski) return { genel: "İzin bulunamadı, sayfayı yenileyin." };
+  const personelId = eski?.personelId ?? no(f.get("personelId")), tur = IZIN_TURLERI.find((x) => x === metin(f, "tur"));
   const baslangic = gun(metin(f, "baslangic")), bitis = gun(metin(f, "bitis")), gunSayisi = sayi(f.get("gun"));
   const p = personelId ? await db.personel.findUnique({ where: { id: personelId }, select: { adSoyad: true, iseGiris: true, istenCikis: true } }) : null;
   if (!p) h.personelId = "Personel seçilmeli.";
@@ -273,16 +329,28 @@ export async function izinKaydet(_: PersonelDurum, f: FormData): Promise<Persone
   if (Object.keys(h).length) return { hatalar: h };
   const sonuc = await db.$transaction(async (tx) => {
     await personelKilitle(tx, personelId);
-    const var_ = await tx.personelIzin.findFirst({ where: { personelId, iptalZamani: null, baslangic: { lte: bitis! }, bitis: { gte: baslangic! } } });
+    const simdi = id ? await tx.personelIzin.findUniqueOrThrow({ where: { id } }) : null;
+    if (simdi?.iptalZamani) return { hata: "Bu izin iptal edilmiş; doğrusunu yeniden girin." };
+    if (simdi && f.get("iz") !== kayitIzi(simdi)) return { hata: "Siz bu pencereyi açtıktan sonra kayıt değişti. Kaydedilmedi; pencereyi kapatıp yeniden açın." };
+    const var_ = await tx.personelIzin.findFirst({ where: { personelId, iptalZamani: null, ...(id ? { NOT: { id } } : {}), baslangic: { lte: bitis! }, bitis: { gte: baslangic! } } });
     // yarım günlük iki izin aynı güne girebilir
     if (var_ && !(gunSayisi! < 1 && Number(var_.gun) < 1)) return null;
+    if (simdi) {
+      const y = await tx.personelIzin.update({ where: { id: simdi.id }, data: { tur: tur!, baslangic: baslangic!, bitis: bitis!, gun: gunSayisi!, aciklama: metin(f, "aciklama") || null } });
+      const s = (z: typeof y) => ({ "İzin türü": IZIN_AD[z.tur], "İlk gün": tarihYaz(z.baslangic), "Son gün": tarihYaz(z.bitis), Gün: String(Number(z.gun)), Açıklama: z.aciklama ?? "" });
+      // tür ve açıklama sağlık bilgisi olabilir: geçmişe yalnız alanın adı yazılır
+      const fark = yaziliFark(s(simdi), s(y), ["İzin türü", "Açıklama"]);
+      if (fark.degisen) await denetim(tx, k.kullaniciAdi, "DUZELT", "Personel", personelId, { ...fark, neden: "İzin" });
+      return { id: simdi.id };
+    }
     const x = await tx.personelIzin.create({ data: { personelId, tur: tur!, baslangic: baslangic!, bitis: bitis!, gun: gunSayisi!, aciklama: metin(f, "aciklama") || null, kaydeden: k.adSoyad } });
     await denetim(tx, k.kullaniciAdi, "PERSONEL_IZIN", "Personel", personelId);
-    return x.id;
+    return { id: x.id };
   });
   if (!sonuc) return { hatalar: { baslangic: "Bu günlerde kayıtlı başka izni var." } };
+  if ("hata" in sonuc) return { genel: sonuc.hata };
   yenile();
-  return tamamla(f, `/personel/${personelId}`, { mesaj: `${p!.adSoyad}: izin kaydedildi.`, baglantilar: [{ ad: "İzin formunu yazdır", href: `/yazdir/personel/izin/${sonuc}`, yeniSekme: true }] });
+  return tamamla(f, `/personel/${personelId}`, { mesaj: `${p!.adSoyad}: izin ${id ? "düzeltildi" : "kaydedildi"}.`, baglantilar: [{ ad: "İzin formunu yazdır", href: `/yazdir/personel/izin/${sonuc.id}`, yeniSekme: true }] });
 }
 
 export async function izinIptal(id: number, neden: string): Promise<{ hata?: string }> {

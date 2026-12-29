@@ -2,10 +2,11 @@
 import { Prisma, type ServisDurum } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { tarih, tarihSaat, tl } from "@/lib/bicim";
+import { miktar as miktarYaz, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
-import { degisenler } from "@/lib/denetim";
+import { degisenler, yaziliFark } from "@/lib/denetim";
+import { degismisUyarisi } from "@/lib/duzeltme";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { SERVIS_FOTO_SINIR, fotolariOku, kabulDuzeltDogrula, servisImzaOku, servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/lib/dogrulama/servis";
@@ -25,6 +26,7 @@ import { randevuAlinir } from "@/lib/randevuHesap";
 import { servisAyarlari, servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, TAHMINI_UCRET, degisiklikler, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik } from "@/lib/servisHesap";
 import { stokHareketYaz, StokYetmedi } from "@/lib/stok";
+import { miktarYuvarla } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -297,6 +299,50 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
   if (hata) return { genel: hata };
   yenile(id);
   return { tamam: `${v.aciklama} eklendi.` };
+}
+
+/** Eklenmiş satırı düzeltir: miktar farkı stoğa yansır. Ürünün kendisi değişmez; yanlış parça silinip doğrusu eklenir. */
+export async function servisKalemDuzelt(id: number, kalemId: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
+  const k = await yetkiIste("servis.islem");
+  const ucret = yetkiVar(k, "servis.ucret");
+  const { veri: v, hatalar } = servisKalemDogrula(f);
+  if (!ucret) for (const x of ["birimFiyat", "kdvOrani"]) delete hatalar[x];
+  if (Object.keys(hatalar).length) return { hatalar };
+  const eksiOnayli = yetkiVar(k, "stok.eksi") && f.get("eksiOnay") === "1";
+  try {
+    const hata = await db.$transaction(async (tx) => {
+      const r = await acikKayit(tx, id);
+      if ("hata" in r) return r.hata;
+      const x = await tx.servisKalemi.findFirst({ where: { id: kalemId, servisId: id } });
+      if (!x) return "Satır bulunamadı; bu sırada silinmiş olabilir. Sayfayı yenileyin.";
+      const uyari = await degismisUyarisi(tx, f, x, "ServisKalemi", kalemId);
+      if (uyari) return uyari;
+      const fiyat = ucret ? v.birimFiyat : Number(x.birimFiyat), kdv = ucret ? v.kdvOrani : Number(x.kdvOrani);
+      const y = await tx.servisKalemi.update({ where: { id: kalemId }, data: { aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(fiyat), kdvOrani: dec(kdv), garanti: v.garanti, tutar: dec(Math.round(v.miktar * fiyat * 100) / 100) } });
+      const cikis = await tx.stokHareketi.findFirst({ where: { servisId: id, servisKalemiId: kalemId, tur: "SERVIS" }, orderBy: { id: "asc" } });
+      const fark = miktarYuvarla(v.miktar - Number(x.miktar));
+      if (cikis && fark) {
+        const ortak = { urunId: cikis.urunId, miktar: -fark, servisId: id, servisKalemiId: kalemId, depoId: cikis.depoId, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo} miktar düzeltmesi`, kaydeden: k.adSoyad };
+        // azalan miktar, çıktığı maliyetle geri girer
+        await stokHareketYaz(tx, fark > 0 ? { ...ortak, tur: "SERVIS", eksiyeDusme: !eksiOnayli } : { ...ortak, tur: "IPTAL", birimMaliyet: cikis.birimMaliyet === null ? null : Number(cikis.birimMaliyet) });
+      }
+      const s = (z: typeof x) => ({ Açıklama: z.aciklama, Miktar: miktarYaz(z.miktar), "Birim fiyat": tl(z.birimFiyat), KDV: yuzde(z.kdvOrani), Garanti: z.garanti ? "evet" : "hayır" });
+      const d = yaziliFark(s(x), s(y));
+      if (d.degisen) {
+        await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "DUZELT", tablo: "ServisKalemi", kayitId: String(kalemId), detay: { servisId: id, ...d } } });
+        // fiyat burada yazılmaz: servis geçmişini ücreti görmeyen teknisyen de okur
+        await tx.servisGecmisi.create({ data: { servisId: id, durum: r.s.durum, aciklama: `Satır düzeltildi: ${x.aciklama}${fark ? `, miktar ${miktarYaz(x.miktar)} yerine ${miktarYaz(v.miktar)}` : ""}`, kullanici: k.adSoyad } });
+      }
+      return null;
+    });
+    if (hata) return { genel: hata };
+  } catch (e) {
+    if (!(e instanceof StokYetmedi)) throw e;
+    if (!yetkiVar(k, "stok.eksi")) return { genel: `Stok yetersiz. ${e.message}. Önce stok girişi yapılmalı ya da eksi stok onayı olan biri düzeltmeli.` };
+    return { uyari: `Stok yetersiz. ${e.message}. Onaylarsanız eksi stoğa düşer; tekrar Kaydet'e basın.`, onayIste: true };
+  }
+  yenile(id);
+  return tamamla(f, `/servis/${id}`, { mesaj: `${v.aciklama} düzeltildi.` });
 }
 
 export async function servisKalemSil(id: number, kalemId: number) {

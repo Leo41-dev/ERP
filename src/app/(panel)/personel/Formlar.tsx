@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Hucre, Kart, MetinAlani, Secim, Tablo } from "@/components/ui";
@@ -8,7 +8,7 @@ import { tl } from "@/lib/bicim";
 import { para, sayi } from "@/lib/normalize";
 import { HAREKET_AD, IZIN_AD, PARALI } from "@/lib/personelHesap";
 import type { PersonelHareketTur } from "@prisma/client";
-import { izinGunuOner, izinIptal, izinKaydet, personelHareketIptal, personelHareketKaydet, tahakkukKaydet, topluOde, ucretKaydet, type PersonelDurum } from "./eylem";
+import { izinGunuOner, izinIptal, izinKaydet, personelHareketDuzelt, personelHareketIptal, personelHareketKaydet, tahakkukKaydet, topluOde, ucretKaydet, type PersonelDurum } from "./eylem";
 
 type Eylem = (d: PersonelDurum, f: FormData) => Promise<PersonelDurum>;
 type Hesap = { id: number; ad: string };
@@ -138,24 +138,57 @@ function HesapSecimi({ hesaplar, etiket, hata }: { hesaplar: Hesap[]; etiket: st
   );
 }
 
-export function IzinFormu({ kisiler, personelId, bugun }: { kisiler: { id: number; ad: string; kalan: number }[]; personelId?: number; bugun: string }) {
-  const [d, gonder, bekliyor] = useFormEylemi(izinKaydet);
+export type IzinKaydi = { id: number; iz: string; tur: string; baslangic: string; bitis: string; gun: string; aciklama: string | null };
+
+const DUZELT_SINIF = "text-xs text-zinc-700 underline-offset-2 hover:underline";
+export function IzinDuzelt({ x, kisi }: { x: IzinKaydi; kisi: { id: number; ad: string; kalan: number } }) {
+  return <AcilirPencere dugme="Düzelt" tur="yazi" dugmeSinif={DUZELT_SINIF} baslik="İzni düzelt"><IzinFormu x={x} kisiler={[kisi]} personelId={kisi.id} bugun={x.baslangic} /></AcilirPencere>;
+}
+
+type HareketKaydi = { id: number; iz: string; tur: PersonelHareketTur; donemli: boolean; alacakli: boolean; tutar: string; tarih: string; hesapId: number | null; aciklama: string | null };
+export function HareketDuzelt({ x, hesaplar, bugun }: { x: HareketKaydi; hesaplar: Hesap[]; bugun: string }) {
+  return <AcilirPencere dugme="Düzelt" tur="yazi" dugmeSinif={DUZELT_SINIF} genislik="dar" baslik={`${HAREKET_AD[x.tur]} düzelt`}><HareketDuzeltFormu x={x} hesaplar={hesaplar} bugun={bugun} /></AcilirPencere>;
+}
+
+function HareketDuzeltFormu({ x, hesaplar, bugun }: { x: HareketKaydi; hesaplar: Hesap[]; bugun: string }) {
+  const [d, gonder, bekliyor] = useFormEylemi(personelHareketDuzelt.bind(null, x.id));
+  const h = d?.hatalar ?? {};
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
+      <HataKutusu mesaj={d?.genel} />
+      <input type="hidden" name="iz" value={x.iz} />
+      {x.tur === "ACILIS" && <Alan etiket="Kim borçlu"><Secim name="yon" defaultValue={x.alacakli ? "alacak" : "borc"}><option value="alacak">Firma personele borçlu (ödenmemiş maaş)</option><option value="borc">Personelde avans var</option></Secim></Alan>}
+      <Alan etiket="Tutar (TL)" hata={h.tutar}><Girdi name="tutar" inputMode="decimal" defaultValue={x.tutar} required /></Alan>
+      {!x.donemli && <Alan etiket="Tarih" hata={h.tarih}><Girdi type="date" name="tarih" defaultValue={x.tarih} max={bugun} required /></Alan>}
+      {x.hesapId && <Alan etiket="Hesap"><Secim name="hesapId" defaultValue={String(x.hesapId)}>{hesaplar.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}</Secim></Alan>}
+      <Alan etiket="Açıklama"><Girdi name="aciklama" defaultValue={x.aciklama ?? ""} /></Alan>
+      <p className="text-xs text-zinc-500">{x.hesapId ? "Kasa ya da banka hareketi de değişir. Makbuz verdiyseniz yeniden yazdırın. " : ""}{x.donemli ? "Ay yanlışsa iptal edip doğru aya yazın. Maaş, ödenmiş tutarın altına inerse fark personelde avans olarak kalır." : "İşlemin türü ya da kişi yanlışsa iptal edip yeniden girin."}</p>
+      <FormAlt><Buton disabled={bekliyor}>Kaydet</Buton></FormAlt>
+    </form>
+  );
+}
+
+export function IzinFormu({ kisiler, personelId, bugun, x }: { kisiler: { id: number; ad: string; kalan: number }[]; personelId?: number; bugun: string; x?: IzinKaydi }) {
+  const [d, gonder, bekliyor] = useFormEylemi(izinKaydet.bind(null, x?.id ?? null));
   const h = d?.hatalar ?? {};
   const [kisi, setKisi] = useState(String(personelId ?? ""));
-  const [tur, setTur] = useState("YILLIK");
+  const [tur, setTur] = useState(x?.tur ?? "YILLIK");
   const [bas, setBas] = useState(bugun);
-  const [bit, setBit] = useState(bugun);
-  const [gun, setGun] = useState("");
+  const [bit, setBit] = useState(x?.bitis ?? bugun);
+  const [gun, setGun] = useState(x?.gun ?? "");
+  const ayniGunler = bas === x?.baslangic && bit === x?.bitis; // düzeltmede elle yazılmış gün sayısı korunur
   useEffect(() => {
+    if (ayniGunler) return;
     let gecerli = true;
     izinGunuOner(bas, bit).then((n) => { if (gecerli && n !== null) setGun(String(n)); }).catch(() => {});
     return () => { gecerli = false; };
-  }, [bas, bit]);
+  }, [bas, bit, ayniGunler]);
   const k = kisiler.find((x) => String(x.id) === kisi);
   const sonra = k ? k.kalan - (sayi(gun) ?? 0) : 0;
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
       <HataKutusu mesaj={d?.genel} />
+      {x && <input type="hidden" name="iz" value={x.iz} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <Alan etiket="Personel" hata={h.personelId}>
           <Secim name="personelId" value={kisi} onChange={(e) => setKisi(e.target.value)} required><option value="">Seçin</option>{kisiler.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}</Secim>
@@ -164,11 +197,11 @@ export function IzinFormu({ kisiler, personelId, bugun }: { kisiler: { id: numbe
         <Alan etiket="İlk izinli gün" hata={h.baslangic}><Girdi type="date" name="baslangic" value={bas} onChange={(e) => { setBas(e.target.value); if (e.target.value > bit) setBit(e.target.value); }} required /></Alan>
         <Alan etiket="Son izinli gün" hata={h.bitis}><Girdi type="date" name="bitis" value={bit} min={bas} onChange={(e) => setBit(e.target.value)} required /></Alan>
         <Alan etiket="İzinden düşecek gün" hata={h.gun}><Girdi name="gun" inputMode="decimal" value={gun} onChange={(e) => setGun(e.target.value)} required /></Alan>
-        <Alan etiket="Açıklama"><Girdi name="aciklama" /></Alan>
+        <Alan etiket="Açıklama"><Girdi name="aciklama" defaultValue={x?.aciklama ?? ""} /></Alan>
       </div>
       <p className="text-xs text-zinc-500">Gün sayısı hafta tatili ve resmî tatiller düşülerek önerilir. Yarım gün için 0,5 yazın. Yıllık izin hakkını mali müşavirinize teyit ettirin; günler Ayarlar → Personel&apos;den değişir.</p>
       {k && tur === "YILLIK" && <p className={`rounded-md px-3 py-2 text-sm ${sonra < 0 ? "bg-amber-50 text-amber-800" : "bg-zinc-100 text-zinc-700"}`}>Kalan yıllık izin {k.kalan.toLocaleString("tr-TR")} gün, bu izinden sonra {sonra.toLocaleString("tr-TR")} gün.{sonra < 0 && " Hak edilenden fazla kullandırılıyor."}</p>}
-      <FormAlt><Buton disabled={bekliyor}>İzni kaydet</Buton></FormAlt>
+      <FormAlt><Buton disabled={bekliyor}>{x ? "Kaydet" : "İzni kaydet"}</Buton></FormAlt>
     </form>
   );
 }
