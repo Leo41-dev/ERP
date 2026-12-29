@@ -8,7 +8,7 @@ import { AyarFormu } from "../Formlar";
 
 export const metadata = { title: "Ayarlar · Belge serileri" };
 
-const VARSAYILAN: Record<BelgeTur, string> = { SATIS: "SAT", TEKLIF: "TKL", TAHSILAT: "THS", IADE: "IAD", SERVIS: "SRV", TEDIYE: "TDY", MAL_KABUL: "MKB", ALIS_IADE: "AIA", GIDER_PUSULASI: "GP", SATINALMA_SIPARISI: "SIP", DEPO_TRANSFER: "TRF" };
+const VARSAYILAN: Record<BelgeTur, string> = { SATIS: "SAT", TEKLIF: "TKL", TAHSILAT: "THS", IADE: "IAD", SERVIS: "SRV", TEDIYE: "TDY", MAL_KABUL: "MKB", ALIS_IADE: "AIA", GIDER_PUSULASI: "GP", SATINALMA_SIPARISI: "SIP", DEPO_TRANSFER: "TRF", PERSONEL_ODEME: "PRS" };
 
 export default async function BelgeSerileri() {
   const k = await yetkiIste("ayarlar");

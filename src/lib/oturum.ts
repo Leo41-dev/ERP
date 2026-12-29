@@ -7,6 +7,7 @@ import { db } from "./db";
 import { cokluDepoAcik } from "./depo";
 import { yazmaEngelliMi } from "./lisans";
 import { ADRES_LIMIT, HESAP_LIMIT, HataSayaci, kilitMetni, kullaniciAdiDuzelt, sonrakiSayac } from "./girisSiniri";
+import { kapaliYetkiler } from "./modulAyar";
 import type { MenuTercihi } from "./moduller";
 import { sifreDogrula, sifreKurali, sifreOzetle } from "./sifre";
 import { gecerliYetkiler, yetkiVar, type Yetki } from "./yetki";
@@ -16,7 +17,7 @@ const SURE_SAAT = 12;
 
 const ozet = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export type OturumKullanici = { id: number; adSoyad: string; kullaniciAdi: string; rol: Rol; yetkiler: readonly Yetki[]; menu: MenuTercihi; sifreDegismeli: boolean; depoId?: number | null; /** "Birden fazla depo" ayarı açık mı (menü, rapor ve depo sütunları buna bakar) */ cokluDepo?: boolean };
+export type OturumKullanici = { id: number; adSoyad: string; kullaniciAdi: string; rol: Rol; yetkiler: readonly Yetki[]; kapali: readonly Yetki[]; menu: MenuTercihi; sifreDegismeli: boolean; depoId?: number | null; /** "Birden fazla depo" ayarı açık mı (menü, rapor ve depo sütunları buna bakar) */ cokluDepo?: boolean };
 
 const adresler = new HataSayaci(ADRES_LIMIT);
 const olmayanAdlar = new HataSayaci(HESAP_LIMIT);
@@ -115,10 +116,10 @@ export async function digerOturumlariKapat(k: OturumKullanici) {
 export async function mevcutKullanici(): Promise<OturumKullanici | null> {
   const token = (await cookies()).get(CEREZ)?.value;
   if (!token) return null;
-  const o = await db.oturum.findUnique({ where: { id: ozet(token) }, include: { kullanici: true } });
+  const [o, kapali] = await Promise.all([db.oturum.findUnique({ where: { id: ozet(token) }, include: { kullanici: true } }), kapaliYetkiler()]);
   if (!o || o.bitis < new Date() || !o.kullanici.aktif) return null;
   const { id, adSoyad, kullaniciAdi, rol, menuSira, menuGizli, sifreDegismeli, depoId } = o.kullanici;
-  return { id, adSoyad, kullaniciAdi, rol, yetkiler: gecerliYetkiler(o.kullanici), menu: { sira: menuSira, gizli: menuGizli }, sifreDegismeli, depoId, cokluDepo: await cokluDepoAcik() };
+  return { id, adSoyad, kullaniciAdi, rol, yetkiler: gecerliYetkiler(o.kullanici), kapali, menu: { sira: menuSira, gizli: menuGizli }, sifreDegismeli, depoId, cokluDepo: await cokluDepoAcik() };
 }
 
 /**

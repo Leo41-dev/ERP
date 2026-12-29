@@ -7,6 +7,8 @@ import { hesapYolu } from "../../hesapBolum";
 import { NAKIT_ZAMAN, cariFarki, nakitZamani } from "../../nakitHesap";
 import { para } from "../../normalize";
 import { trKunye } from "../../panoHesap";
+import { personelBakiyeleri } from "../../personel";
+import { yetkiVar } from "../../yetki";
 import type { Rapor, Satir } from "../tur";
 import { s0 } from "./ortak";
 
@@ -15,7 +17,7 @@ const ACIK = `s_zaman=${Object.values(NAKIT_ZAMAN).slice(0, 6).join("&s_zaman=")
 const nakitAkisi: Rapor = {
   a: "nakit-akisi", modul: "finans", ad: "Nakit akışı (beklenen)", yetki: ["finans.gor", "tahsilat.yonet", "cari.bakiye"], sirala: "vade", olcu: "giris",
   aciklama:
-    "Bugünkü kasa ve banka parasıyla başlar; vadesi gelecek çek, senet ve alacakları ekler, ödenecekleri düşer. “Birikimli”, o güne kadar hepsi beklendiği gibi gerçekleşirse elde kalacak paradır. Vadesi geçmiş olanlar bugün beklenir sayılır. Vadesi yazılmamış alacak ve borçlar en sonda, tarihsizdir. Yalnız TL hesaplar; kira ve maaş gibi henüz girilmemiş giderler bilinmediği için yoktur.",
+    "Bugünkü kasa ve banka parasıyla başlar; vadesi gelecek çek, senet ve alacakları ekler, ödenecekleri düşer. “Birikimli”, o güne kadar hepsi beklendiği gibi gerçekleşirse elde kalacak paradır. Vadesi geçmiş olanlar bugün beklenir sayılır. Vadesi yazılmamış alacak ve borçlar en sonda, tarihsizdir. Yalnız TL hesaplar; yazılıp ödenmemiş maaşlar tek satırdadır, kira ve sonraki ayların maaşı gibi henüz girilmemiş giderler bilinmediği için yoktur.",
   kolonlar: [
     { a: "zaman", ad: "Ne zaman", tur: "metin", suz: true, grup: true, adaGore: true },
     { a: "vade", ad: "Beklenen gün", tur: "tarih" },
@@ -36,7 +38,7 @@ const nakitAkisi: Rapor = {
     { ad: "Gün gün liste", sorgu: "" },
     { ad: "Cariye göre", sorgu: "g1=cari&gor=ozet" },
   ],
-  veri: async () => {
+  veri: async ({ k }) => {
     const bugun = trKunye(new Date());
     const CARI = { select: { id: true, unvan: true } } as const, TANIM = { select: { ad: true } } as const;
     const [kasa, banka, alinan, verilen, satislar, bakiye, cariler] = await Promise.all([
@@ -61,12 +63,14 @@ const nakitAkisi: Rapor = {
       const f = cariFarki({ bakiye: bakiye.get(c.id)?.bakiye ?? 0, acikSatis: satisToplami.get(c.id) ?? 0, tedarikci: c.rol !== "MUSTERI" });
       return f ? [satir({ yol: `/musteriler/${c.id}`, cari: c.unvan, vade: null, ...f })] : [];
     });
+    const maaslar = para([...(await personelBakiyeleri()).values()].reduce((t, x) => t + Math.max(0, x), 0));
     // yürüyen toplam aynı günde bu sırayı izler: önce eldeki para, sonra gecikenler
     return [
       ...elde,
       ...alinan.map((t) => satir({ yol: t.satisId ? `/satislar/${t.satisId}` : `/musteriler/${t.cariId}`, tur: "Alınan çek / senet", cari: t.cari.unvan, vade: t.vade, belge: t.belgeNo, aciklama: [t.tanim.ad, t.aciklama].filter(Boolean).join(" · "), giris: s0(t.tutar) })),
       ...verilen.map((e) => satir({ yol: "/cek-senet", tur: "Verilen çek / senet", cari: e.cari.unvan, vade: e.vade, belge: e.evrakNo ?? e.belgeNo, aciklama: [e.tanim.ad, e.aciklama].filter(Boolean).join(" · "), cikis: s0(e.tutar) })),
       ...satislar.map((s) => satir({ yol: `/satislar/${s.id}`, tur: "Açık satış alacağı", cari: s.unvan, vade: s.vade, belge: belgeNoGoster(s.belgeNo, s.formNo), giris: s.kalan })),
+      ...(maaslar ? [{ ...satir({ yol: "/personel/odeme", tur: "Ödenmemiş maaşlar", cari: "Personel", vade: null, cikis: maaslar }), ...(yetkiVar(k, "personel.maasIslem") ? {} : { _yol: undefined }) }] : []),
       ...digerHesap, ...farklar,
     ].sort((a, b) => String(a.zaman).localeCompare(String(b.zaman)));
   },
