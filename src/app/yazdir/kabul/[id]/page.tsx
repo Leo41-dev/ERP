@@ -12,9 +12,9 @@ const kenar = "border border-zinc-800 px-2 py-1";
 
 /** Mal kabul tutanağı: beklenen, gelen, hasarlı miktarlar ve imzalar. Fiyat yazmaz, tedarikçiye ve nakliyeciye verilebilir. */
 export default async function Tutanak({ params }: { params: Promise<{ id: string }> }) {
-  await yetkiIste("stok.kabul");
+  const k = await yetkiIste("stok.kabul");
   const id = Number((await params).id);
-  const x = Number.isInteger(id) ? await db.malKabul.findUnique({ where: { id }, include: { tedarikci: true, stokGiris: { select: { faturaNo: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: true } } } }) : null;
+  const x = Number.isInteger(id) ? await db.malKabul.findUnique({ where: { id }, include: { depo: { select: { ad: true } }, tedarikci: true, stokGiris: { select: { faturaNo: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: true } } } }) : null;
   if (!x || x.durum === "SAYILIYOR") notFound();
   const belgeli = x.satirlar.some((s) => s.beklenen !== null);
   const satirlar = x.satirlar
@@ -30,7 +30,7 @@ export default async function Tutanak({ params }: { params: Promise<{ id: string
             <td className={kenar} colSpan={2}>
               <BelgeKimligi firmaId={null} />
             </td>
-            <td className={`${kenar} w-[34%]`} colSpan={2}><p><b>No:</b> {x.belgeNo}</p><p><b>Geliş tarihi:</b> {tarih(x.tarih)}</p></td>
+            <td className={`${kenar} w-[34%]`} colSpan={2}><p><b>No:</b> {x.belgeNo}</p><p><b>Geliş tarihi:</b> {tarih(x.tarih)}</p>{k.cokluDepo && <p><b>Depo:</b> {x.depo.ad}</p>}</td>
           </tr>
           <tr><th colSpan={4} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>MAL KABUL TUTANAĞI{x.durum === "IPTAL" ? " (İPTAL)" : ""}</th></tr>
           <tr><td className={`${kenar} w-[16%] bg-zinc-50 font-semibold`}>TEDARİKÇİ</td><td className={kenar}>{x.tedarikci.unvan}</td><td className={`${kenar} bg-zinc-50 font-semibold`}>İRSALİYE NO</td><td className={kenar}>{x.irsaliyeNo ?? "-"}</td></tr>

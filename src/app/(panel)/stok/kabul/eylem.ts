@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { kabulDogrula } from "@/lib/dogrulama/malKabul";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { formDepo } from "@/lib/depo";
 import { okutmaSatiri, teslimAlinmayan } from "@/lib/kabulHesap";
 import { KOR_SAYIM, KabulHatasi, faturaIslenmis, kabulIptalEt, kabulKilitle, kabulTamamla, korSayimMi } from "@/lib/malKabul";
 import { metin, sayi } from "@/lib/normalize";
@@ -42,6 +43,8 @@ export async function kabulAc(_: KabulDurumu, form: FormData): Promise<KabulDuru
   const ids = [...new Set(v.satirlar.flatMap((x) => x.urunId ?? []))];
   if ((await db.urun.count({ where: { id: { in: ids }, tur: { not: "ARAC" } } })) !== ids.length) return { genel: "Seçilen ürünlerden biri bulunamadı, sayfayı yenileyin." };
 
+  const depo = await formDepo(form.get("depoId"), k);
+  if ("hata" in depo) return { genel: depo.hata };
   const kor = await korSayimMi(k);
   const r = await kuralli(() => db.$transaction(async (tx) => {
     const tedarikciId = (await tedarikciBul(tx, v))!;
@@ -59,7 +62,7 @@ export async function kabulAc(_: KabulDurumu, form: FormData): Promise<KabulDuru
     void _u; void _v;
     const x = await tx.malKabul.create({
       data: {
-        ...alanlar, tedarikciId, belgeNo: await belgeNoAl(tx, "MAL_KABUL"), acan: k.adSoyad,
+        ...alanlar, tedarikciId, depoId: depo.id, belgeNo: await belgeNoAl(tx, "MAL_KABUL"), acan: k.adSoyad,
         satirlar: { create: satirlar.map((s, i) => ({ ...s, yeniTur: "DIGER" as const, sira: i + 1, beklenen: dec(s.beklenen), birimFiyat: s.birimFiyat === null ? null : dec(s.birimFiyat), kdvOrani: s.kdvOrani === null ? null : dec(s.kdvOrani) })) },
       },
     });
@@ -283,7 +286,7 @@ export async function eksikKabulAc(kabulId: number): Promise<{ hata?: string }> 
     if (!eksik.length) throw new KabulHatasi("Bu kabulde beklenen eksik ürün kalmadı; eksikler tedarikçiye iade edilmiş ya da başka bir kabulle gelmiş olabilir.");
     const y = await tx.malKabul.create({
       data: {
-        belgeNo: await belgeNoAl(tx, "MAL_KABUL"), tedarikciId: x.tedarikciId, kaynak: "EKSIK", tarih: new Date(`${bugunTr()}T00:00:00.000Z`), bedelsiz: x.bedelsiz, acan: k.adSoyad, oncekiId: x.id, siparisId: x.siparisId,
+        belgeNo: await belgeNoAl(tx, "MAL_KABUL"), tedarikciId: x.tedarikciId, kaynak: "EKSIK", tarih: new Date(`${bugunTr()}T00:00:00.000Z`), bedelsiz: x.bedelsiz, depoId: x.depoId, acan: k.adSoyad, oncekiId: x.id, siparisId: x.siparisId,
         satirlar: { create: eksik.map(({ s, m }, i) => ({ sira: i + 1, urunId: s.urunId, belgeAdi: s.belgeAdi, yeniTur: s.yeniTur, birim: s.birim, barkod: s.barkod, anahtar: s.anahtar, beklenen: dec(m), birimFiyat: s.birimFiyat, kdvOrani: s.kdvOrani, siparisSatiriId: s.siparisSatiriId })) },
       },
     });

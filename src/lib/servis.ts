@@ -46,16 +46,17 @@ export async function servisTeslimiGeriAl(tx: Tx, satisId: number, kullanici: st
 /** Kalemin stoktan düşen kısmı geri alınır (kalem silinirken ya da kayıt iptalinde) */
 export async function servisKalemStokGeriAl(tx: Tx, servisId: number, kalemId: number, kaydeden: string, aciklama: string) {
   const hareketler = await tx.stokHareketi.findMany({ where: { servisId, servisKalemiId: kalemId } });
-  const net = new Map<number, { miktar: number; maliyet: number | null }>();
+  const net = new Map<number, { miktar: number; maliyet: number | null; depoId?: number }>();
   for (const h of hareketler) {
     const x = net.get(h.urunId) ?? { miktar: 0, maliyet: null };
     x.miktar += Number(h.miktar);
+    if (h.tur === "SERVIS") x.depoId = h.depoId;
     if (h.tur === "SERVIS" && h.birimMaliyet !== null) x.maliyet = Number(h.birimMaliyet);
     net.set(h.urunId, x);
   }
   for (const [urunId, x] of net) {
     const geri = miktarYuvarla(-x.miktar);
-    if (geri > 0) await stokHareketYaz(tx, { urunId, tur: "IPTAL", miktar: geri, birimMaliyet: x.maliyet, servisId, servisKalemiId: kalemId, aciklama, kaydeden });
+    if (geri > 0) await stokHareketYaz(tx, { urunId, tur: "IPTAL", miktar: geri, birimMaliyet: x.maliyet, depoId: x.depoId, servisId, servisKalemiId: kalemId, aciklama, kaydeden });
   }
 }
 

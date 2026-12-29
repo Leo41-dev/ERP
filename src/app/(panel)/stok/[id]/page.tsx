@@ -12,6 +12,7 @@ import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { kritikDurum, fiyattanKarOrani } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
+import { depoDagilimi, depoSecimi } from "@/lib/depo";
 import { yoldakiler } from "@/lib/siparis";
 import { stokDuzelt } from "../eylem";
 import { modelAdi } from "@/lib/stokTanim";
@@ -38,12 +39,13 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       orderBy: { id: "desc" },
       skip: sayfa.skip,
       take: sayfa.take,
-      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true, belgeNo: true } } },
+      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true, belgeNo: true } }, depo: { select: { ad: true } }, transfer: { select: { id: true, belgeNo: true, kaynak: { select: { ad: true } }, hedef: { select: { ad: true } } } } },
     }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
     yoldakiler(db, id),
   ]);
   const m = Number(u.miktar);
+  const dagilim = k.cokluDepo && u.tur !== "HIZMET" ? ((await depoDagilimi([id])).get(id) ?? []) : null;
   const d = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
   const aylikSatis = -Number(satis90._sum.miktar ?? 0) / 3 || 0;
   const marj = u.satisFiyati ? fiyattanKarOrani(Number(u.satisFiyati), u.ortMaliyet === null ? null : Number(u.ortMaliyet), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi)) : null;
@@ -56,6 +58,10 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
     if (h.stokGiris) return <Link href={`/stok/giris/${h.stokGiris.id}`} className="hover:underline">Giriş {h.stokGiris.girisNo}{h.stokGiris.faturaNo ? ` · fatura ${h.stokGiris.faturaNo}` : ""}{h.stokGiris.tedarikci ? ` · ${h.stokGiris.tedarikci.unvan}` : ""}</Link>;
     if (h.sayim && !yetkiVar(k, "stok.sayim")) return `Sayım ${h.sayim.sayimNo}`;
     if (h.sayim) return <Link href={`/stok/sayim/${h.sayim.id}`} className="hover:underline">Sayım {h.sayim.sayimNo}</Link>;
+    if (h.transfer) {
+      const yazi = `Transfer ${h.transfer.belgeNo} · ${h.transfer.kaynak.ad} → ${h.transfer.hedef.ad}`;
+      return yetkiVar(k, "stok.transfer") ? <Link href={`/stok/transfer/${h.transfer.id}`} className="hover:underline">{yazi}</Link> : yazi;
+    }
     return h.aciklama ?? "-";
   };
 
@@ -90,6 +96,15 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
           )}
         </Kart>
       )}
+      {dagilim && (
+        <Kart baslik="Depolardaki miktar" className="mb-4" sag={dagilim.some((x) => x.miktar > 0) && yetkiVar(k, "stok.transfer") && <Link href={`/stok/transfer/yeni?urun=${u.id}`} className="text-xs text-zinc-600 underline">Transfer et</Link>}>
+          {dagilim.length ? (
+            <dl className="divide-y divide-zinc-100 text-sm">
+              {dagilim.map((x) => <div key={x.id} className="flex justify-between gap-3 py-1.5"><dt className="min-w-0 truncate">{x.ad}</dt><dd className={`tabular-nums ${x.miktar < 0 ? "text-red-700" : ""}`}>{miktar(x.miktar)} {u.birim}</dd></div>)}
+            </dl>
+          ) : <p className="text-sm text-zinc-500">Hiçbir depoda yok.</p>}
+        </Kart>
+      )}
       <Kart baslik="Kart bilgileri" className="mb-4">
         <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3 xl:grid-cols-2">
           <Satir ad="Barkod" deger={u.barkod ? <span className="font-mono">{u.barkod}</span> : yonetebilir ? <BarkodDugmesi id={u.id} /> : "-"} />
@@ -113,7 +128,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       </Kart>
       {yonetebilir && u.tur !== "HIZMET" && (
         <Kart baslik="Stok çıkışı / elle giriş">
-          <StokDuzeltFormu eylem={stokDuzelt.bind(null, u.id)} birim={u.birim} />
+          <StokDuzeltFormu depolar={await depoSecimi(k)} eylem={stokDuzelt.bind(null, u.id)} birim={u.birim} />
         </Kart>
       )}
       </div>
@@ -123,13 +138,14 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         <SuzgecFormu yol={`/stok/${u.id}`} p={p} suz={[]} tarih="Tarih" capa="hareketler" className="" />
       </div>
       <ListeOzeti d={sayfa} birim="hareket" />
-      <Tablo sagaYasli={["Giriş", "Çıkış", "Kalan", "Birim maliyet"]} basliklar={["Tarih", "İşlem", "Belge / açıklama", "Giriş", "Çıkış", "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
+      <Tablo sagaYasli={["Giriş", "Çıkış", "Kalan", "Kalan (toplam)", "Birim maliyet"]} basliklar={["Tarih", "İşlem", ...(k.cokluDepo ? ["Depo"] : []), "Belge / açıklama", "Giriş", "Çıkış", k.cokluDepo ? "Kalan (toplam)" : "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
         {hareketler.map((h) => {
           const x = Number(h.miktar);
           return (
             <tr key={h.id}>
               <Hucre>{tarihSaat(h.tarih)}</Hucre>
               <Hucre>{STOK_HAREKET_AD[h.tur]}</Hucre>
+              {k.cokluDepo && <Hucre className="max-w-40 truncate">{h.depo.ad}</Hucre>}
               <Hucre className="max-w-96 truncate">{belge(h)}</Hucre>
               <Hucre className="text-right tabular-nums">{x > 0 ? miktar(x) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x < 0 ? miktar(-x) : ""}</Hucre>

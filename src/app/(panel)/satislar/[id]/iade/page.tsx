@@ -8,6 +8,7 @@ import { alinanOdemeler, kalemKesintisi, satisKalani } from "@/lib/satis/iade";
 import { iadeKaydet } from "./eylem";
 import { IadeFormu } from "./IadeFormu";
 import { odemeHesapSecenekleri } from "@/lib/finans";
+import { depoSecimi } from "@/lib/depo";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function IadeAl({ params }: { params: Promise<{ id: string }> }) {
@@ -24,12 +25,15 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
   const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar);
   const geri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const iade = s.iadeler.reduce((a, i) => a + Number(i.tutar), 0);
+  // iade edilen mal, satıldığı depo seçili gelir
+  const cikis = k.cokluDepo ? await db.stokHareketi.findFirst({ where: { OR: [{ satisId: s.id, tur: "SATIS" }, { tur: "SERVIS", servis: { satisId: s.id } }] }, select: { depoId: true } }) : null;
+  const depolar = await depoSecimi({ depoId: cikis?.depoId ?? k.depoId });
   return (
     <>
       <SayfaBaslik baslik={`Satış ${belgeNoGoster(s.belgeNo, s.formNo)} · iade`} aciklama={`${s.cari.unvan} · kayıt silinmez; iade cariye alacak, geri ödeme borç olarak yazılır.`} />
       <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
       <CariOzet cariId={s.cariId} satisId={s.id} />
-      <IadeFormu hesaplar={await odemeHesapSecenekleri()}
+      <IadeFormu depolar={depolar} hesaplar={await odemeHesapSecenekleri()}
         eylem={iadeKaydet.bind(null, s.id)}
         alinan={Math.round((eldeki - geri) * 100) / 100}
         bekleyen={bekleyen}

@@ -77,6 +77,7 @@ export const YETKI_GRUPLARI = [
       "alis.iade": { ad: "Tedarikçiye iade yapma", aciklama: "Stoktan düşer, tedarikçiye borcu azaltır", finansal: true, gerek: ["stok.gor", "stok.giris", "maliyet"] },
       "alis.iptal": { ad: "Alış faturası iptal etme", finansal: true, gerek: ["stok.gor", "stok.giris", "maliyet"] },
       "stok.sayim": { ad: "Stok sayımı yapma", gerek: ["stok.gor"] },
+      "stok.transfer": { ad: "Depolar arası transfer yapma ve iptal etme", aciklama: "Birden fazla depo kullanılıyorsa; tutar görünmez", gerek: ["stok.gor"] },
       "stok.eksi": { ad: "Stoğu eksiye düşüren işlemi onaylama", gerek: ["stok.gor"] },
       "efatura.gelen": { ad: "Gelen e-faturaları görme", finansal: true },
     },
@@ -134,7 +135,7 @@ export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
   SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
   MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil"].includes(y)),
-  DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim"]),
+  DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim", "stok.transfer"]),
   SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "servis.islem", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };
 

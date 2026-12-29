@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { alisFaturasiIptalEt, alisIadeIptalEt, alisIadeYaz } from "@/lib/alisIade";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { formDepo } from "@/lib/depo";
 import { KabulHatasi } from "@/lib/malKabul";
 import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
@@ -32,7 +33,9 @@ export async function alisIadeKaydet(girisId: number, _: IadeDurum, f: FormData)
     if (s === null || a === null || s < 0 || a < 0) return { genel: `${i + 1}. satırda miktar geçersiz.` };
     satirlar.push({ kalemId: Number(id), stoktan: s, alinmayan: a });
   }
-  const r = await kuralli(() => db.$transaction((tx) => alisIadeYaz(tx, girisId, { tarih: new Date(`${tarih}T00:00:00.000Z`), faturaNo: faturaNoOku(f), neden, satirlar }, k), { timeout: 60_000 }));
+  const depo = await formDepo(f.get("depoId"), k);
+  if ("hata" in depo) return { genel: depo.hata };
+  const r = await kuralli(() => db.$transaction((tx) => alisIadeYaz(tx, girisId, { depoId: depo.id, tarih: new Date(`${tarih}T00:00:00.000Z`), faturaNo: faturaNoOku(f), neden, satirlar }, k), { timeout: 60_000 }));
   if ("hata" in r) return { genel: r.hata };
   revalidatePath("/", "layout");
   return tamamla(f, `/stok/alis-iade/${r.id}`, { mesaj: `${r.belgeNo} kaydedildi, stok ve tedarikçi carisi güncellendi.`, baglantilar: [{ ad: "İadeyi aç", href: `/stok/alis-iade/${r.id}` }, { ad: "Yazdır", href: `/yazdir/alis-iade/${r.id}`, yeniSekme: true }] });
