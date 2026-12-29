@@ -1901,3 +1901,24 @@ model SmsTaslagi {
   metin      String
   guncelleme DateTime @updatedAt
 }
+
+/// Bu kurulumun lisansı; tek satır (id 1). muaf: lisans sisteminden önce kullanılmaya başlanmış kurulum, hiç kilitlenmez
+model LisansDurumu {
+  id          Int       @id @default(1)
+  kurulus     DateTime  @default(now()) // deneme süresi buradan sayılır
+  muaf        Boolean   @default(false)
+  anahtar     String? // imzalı lisans anahtarı (lib/lisans)
+  girisZamani DateTime?
+}
+
+/// Satıcının ürettiği lisanslar; yalnız imza anahtarı duran bilgisayarda dolar
+model VerilenLisans {
+  id        Int       @id @default(autoincrement())
+  no        String    @unique
+  unvan     String
+  vkn       String
+  bitis     DateTime? @db.Date // boş: süresiz
+  anahtar   String
+  veren     String
+  olusturma DateTime  @default(now())
+}
