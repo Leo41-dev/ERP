@@ -63,7 +63,10 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
   if (engel) return { hata: engel };
   if (id === k.id && (rol !== "YONETICI" || !aktif)) return { hata: "Kendi yönetici yetkinizi kaldıramaz veya hesabınızı pasif yapamazsınız." };
 
-  const veri = { kullaniciAdi, adSoyad, eposta, rol, ozelYetki, yetkiler: ozelYetki ? secilen : [], aktif, ...(sifre ? { sifreOzet: await sifreOzetle(sifre), sifreDegismeli: f.get("sifreDegismeli") === "on", hataliDeneme: 0, kilitBitis: null } : {}) };
+  // depo yalnız birden fazla depo açıkken formda sorulur; sorulmadıysa kayıtlı seçim korunur
+  const depoId = f.has("depoId") ? Number(f.get("depoId")) || null : undefined;
+  if (depoId && !(await db.depo.count({ where: { id: depoId, aktif: true } }))) return { hata: "Seçilen depo kullanımda değil, sayfayı yenileyin." };
+  const veri = { kullaniciAdi, adSoyad, eposta, rol, ozelYetki, yetkiler: ozelYetki ? secilen : [], aktif, ...(depoId === undefined ? {} : { depoId }), ...(sifre ? { sifreOzet: await sifreOzetle(sifre), sifreDegismeli: f.get("sifreDegismeli") === "on", hataliDeneme: 0, kilitBitis: null } : {}) };
   let kayitId: number;
   try {
     const kayit = id ? await db.kullanici.update({ where: { id }, data: veri }) : await db.kullanici.create({ data: veri });
@@ -73,7 +76,7 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
   }
   // şifre değiştiyse veya hesap pasif olduysa açık oturumlar kapanır
   if (id && (sifre || !aktif)) await db.oturum.deleteMany({ where: { kullaniciId: id } });
-  const kullaniciFarki = [...(degisenler(hedef, { kullaniciAdi, adSoyad, eposta, aktif }, { kullaniciAdi: "Kullanıcı adı", adSoyad: "Ad soyad", eposta: "E-posta", aktif: "Aktiflik" }).degisen ?? []), ...(hedef && sifre ? ["Şifre"] : [])];
+  const kullaniciFarki = [...(degisenler(hedef, { kullaniciAdi, adSoyad, eposta, aktif, ...(depoId === undefined ? {} : { depoId }) }, { kullaniciAdi: "Kullanıcı adı", adSoyad: "Ad soyad", eposta: "E-posta", aktif: "Aktiflik", depoId: "Depo" }).degisen ?? []), ...(hedef && sifre ? ["Şifre"] : [])];
   await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Kullanici", kayitId, kullaniciFarki.length ? { degisen: kullaniciFarki } : undefined);
   const once = hedef && hedef.rol !== "YONETICI" ? gecerliYetkiler(hedef) : [];
   if ((hedef?.rol ?? null) !== rol || once.join() !== secilen.join()) {
@@ -455,9 +458,10 @@ export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData):
     : tur === "TAHSILAT" ? await db.tahsilat.count({ where: { belgeNo: sonraki } })
     : tur === "IADE" ? await db.iade.count({ where: { belgeNo: sonraki } })
     : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
-    : tur === "ALIS_IADE" ? await db.alisIade.count({ where: { belgeNo: sonraki } })
+    : tur === "ALIS_IADE" ? (await db.alisIade.count({ where: { belgeNo: sonraki } })) + (await db.aracAlisIade.count({ where: { belgeNo: sonraki } }))
     : tur === "SATINALMA_SIPARISI" ? await db.satinalmaSiparisi.count({ where: { belgeNo: sonraki } })
     : tur === "GIDER_PUSULASI" ? await db.iade.count({ where: { giderPusulasiNo: sonraki } })
+    : tur === "DEPO_TRANSFER" ? await db.depoTransfer.count({ where: { belgeNo: sonraki } })
     : tur === "MAL_KABUL" ? await db.malKabul.count({ where: { belgeNo: sonraki } })
     : (await db.hesapHareketi.count({ where: { belgeSeriNo: sonraki } })) + (await db.verilenEvrak.count({ where: { belgeNo: sonraki } }));
   if (kullanilmis) return { hata: `${sonraki} numarası zaten kullanılmış. Son numarayı büyütün ya da öneki değiştirin.` };

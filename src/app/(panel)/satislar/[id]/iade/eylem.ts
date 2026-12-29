@@ -17,6 +17,7 @@ import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
 import { servisKalemEsleri } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz, odemeYontemleri } from "@/lib/finans";
+import { formDepo } from "@/lib/depo";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -56,7 +57,10 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   const oncekiGeri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const geriToplam = para(geriOdemeler.reduce((a, g) => a + g.tutar, 0));
   if (geriToplam - (eldeki - oncekiGeri) > 0.005) h.odemeler = `Geri ödeme, müşteriden alınan tutarı (${tl(para(eldeki - oncekiGeri))}) aşamaz.${bekleyen ? " Tahsil edilmemiş senet ve çek alınan paraya girmez." : ""}`;
-  if (Object.keys(h).length || "hata" in kalem) return { hatalar: h };
+  // iade başka depoya alınabilir; seçilmezse mal satıldığı depoya döner
+  const depo = form.get("depoId") ? await formDepo(form.get("depoId"), k) : null;
+  if (depo && "hata" in depo) h.depo = depo.hata;
+  if (Object.keys(h).length || "hata" in kalem || (depo && "hata" in depo)) return { hatalar: h };
 
   // vergiler iade edilen kalemlerden hesaplanır; elle düşürülen tutar kalemlere oranla dağılır
   const oran = kalem.toplam ? tutar / kalem.toplam : 0;
@@ -101,15 +105,15 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     }
     // stok kartlı kalemler satıştaki maliyetle stoğa döner; kusurlu ürün için bu adım kapatılabilir
     if (form.get("stogaAl") === "on") {
-      const cikislar = await tx.stokHareketi.findMany({ where: { satisId, tur: "SATIS" }, select: { satisKalemiId: true, birimMaliyet: true } });
+      const cikislar = await tx.stokHareketi.findMany({ where: { satisId, tur: "SATIS" }, select: { satisKalemiId: true, birimMaliyet: true, depoId: true } });
       // servis satışında çıkış, parça servis kaydına eklenirken yazılmıştır
-      const servisCikislari = s.servis ? await tx.stokHareketi.findMany({ where: { servisId: s.servis.id, tur: "SERVIS" }, select: { servisKalemiId: true, birimMaliyet: true } }) : [];
+      const servisCikislari = s.servis ? await tx.stokHareketi.findMany({ where: { servisId: s.servis.id, tur: "SERVIS" }, select: { servisKalemiId: true, birimMaliyet: true, depoId: true } }) : [];
       const esler = servisKalemEsleri(s.kalemler, s.servis?.kalemler ?? []);
       for (const x of kalem.satirlar) {
         const sk = s.kalemler.find((y) => y.id === x.satisKalemiId);
         if (!sk?.urunId || sk.urun?.tur === "HIZMET") continue;
         const c = cikislar.find((y) => y.satisKalemiId === sk.id) ?? servisCikislari.find((y) => y.servisKalemiId !== null && y.servisKalemiId === esler.get(sk.id));
-        await stokHareketYaz(tx, { urunId: sk.urunId, tur: "IADE", miktar: x.miktar, birimMaliyet: c?.birimMaliyet ? Number(c.birimMaliyet) : null, satisId, satisKalemiId: sk.id, iadeId: iade.id, kaydeden: k.adSoyad });
+        await stokHareketYaz(tx, { urunId: sk.urunId, tur: "IADE", miktar: x.miktar, birimMaliyet: c?.birimMaliyet ? Number(c.birimMaliyet) : null, depoId: depo?.coklu ? depo.id : c?.depoId, satisId, satisKalemiId: sk.id, iadeId: iade.id, kaydeden: k.adSoyad });
       }
     }
     if (kalem.tamami) await tx.satis.update({ where: { id: satisId }, data: { durum: "IADE" } });

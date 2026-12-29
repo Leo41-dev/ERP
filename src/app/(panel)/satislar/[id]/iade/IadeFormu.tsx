@@ -5,6 +5,8 @@ import { sifirlamadan } from "@/components/form";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { Alan, Buton, Girdi, HataKutusu, Kart } from "@/components/ui";
+import { DepoAlani } from "@/components/DepoAlani";
+import type { DepoSecimi } from "@/lib/depo";
 import { sayi } from "@/lib/normalize";
 import { geriOdemeOnerisi, iadeKesintisi } from "@/lib/satis/iade";
 import type { IadeDurumu } from "./eylem";
@@ -14,7 +16,7 @@ const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currenc
 const virgul = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 /** alinan: elde olan para (tahsilat − önceki geri ödemeler); bekleyen: tahsil edilmemiş senet / çek; acik: iade öncesi kalan alacak */
-export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, tescilli, hesaplar }: { hesaplar: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; bekleyen: number; acik: number; tescilli: boolean }) {
+export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, tescilli, hesaplar, depolar }: { depolar: DepoSecimi | null; hesaplar: OdemeHesaplari; eylem: (d: IadeDurumu, f: FormData) => Promise<IadeDurumu>; kalemler: IadeKalem[]; alinan: number; bekleyen: number; acik: number; tescilli: boolean }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const tekAracli = kalemler.length === 1 && kalemler[0].arac;
@@ -60,6 +62,7 @@ export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, tescilli, h
             <input type="checkbox" name="stogaAl" defaultChecked /> İade edilen ürünler satılabilir durumda, stoğa geri alınsın
           </label>
         )}
+        {kalemler.some((k) => k.stoklu && (sayi(secim[k.id]) ?? 0) > 0) && <DepoAlani secim={depolar} etiket="Ürünlerin gireceği depo" className="mt-3 max-w-60" hata={h.depo} />}
         {aracSecili && (
           <label className="mt-4 flex items-center gap-2 text-sm">
             <input type="checkbox" name="ikinciEl" defaultChecked={tescilli} /> Araç stoğa 2. el olarak dönsün

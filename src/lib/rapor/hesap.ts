@@ -40,8 +40,8 @@ export const BOS = "(boş)";
 const tarihMi = (k: Kolon) => k.tur === "tarih" || k.tur === "zaman";
 
 /** Kullanıcının görebileceği sütunlar; oranı görünmeyen sütundan çıkan yüzde de düşer */
-export function izinliKolonlar(r: Pick<Rapor, "kolonlar">, k: Pick<Yetkili, "rol" | "yetkiler">): Kolon[] {
-  const l = r.kolonlar.filter((x) => !x.yetki || yetkiVar(k, x.yetki));
+export function izinliKolonlar(r: Pick<Rapor, "kolonlar">, k: Pick<Yetkili, "rol" | "yetkiler"> & { cokluDepo?: boolean }): Kolon[] {
+  const l = r.kolonlar.filter((x) => (!x.yetki || yetkiVar(k, x.yetki)) && (!x.cokluDepo || k.cokluDepo));
   return l.filter((x) => !x.oran || x.oran.every((o) => l.some((y) => y.a === o)));
 }
 

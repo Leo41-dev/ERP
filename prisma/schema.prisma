@@ -86,6 +86,7 @@ enum StokHareketTur {
   IPTAL // iptal edilen belgenin ters hareketi (satışta stoğa dönüş, mal kabulde stoktan çıkış)
   SERVIS // teknik serviste kullanılan parça
   ALIS_IADE // tedarikçiye geri gönderilen mal
+  TRANSFER // depolar arası: kaynak depodan çıkış ve hedef depoya giriş, iki satır; toplam değişmez
 }
 
 /// Vergi motoru: hesap şekilleri (src/lib/vergiHesap.ts)
@@ -234,6 +235,8 @@ model Kullanici {
   surecler       Surec[]
   bildirimler    Bildirim[]
   personel       Personel?
+  depoId         Int? // formlarda seçili gelen depo; boşsa varsayılan depo. Kısıtlama değildir.
+  depo           Depo?           @relation(fields: [depoId], references: [id], onDelete: SetNull)
 }
 
 model Oturum {
@@ -407,6 +410,7 @@ model Cari {
   garantiler       Garanti[]
   tedarikEdilen    Arac[]             @relation("Tedarikci")
   aracAlislari     AracAlisFaturasi[]
+  aracIadeleri     AracAlisIade[]
   hesapHareketleri HesapHareketi[]
   stokGirisleri    StokGiris[]        @relation("StokGirisTedarikci")
   tedarikUrunleri  Urun[]             @relation("UrunTedarikci")
@@ -451,6 +455,8 @@ model CariHareket {
   acilisCariId    Int?              @unique // açılış bakiyesi (programa geçmeden önceki borç / alacak): cari başına tek kayıt, cariId ile aynı
   alisIadeId      Int? // tedarikçiye iade (borç); iptalinde ters kayıt (alacak)
   alisIade        AlisIade?         @relation(fields: [alisIadeId], references: [id])
+  aracAlisIadeId  Int? // tedarikçiye araç iadesi (borç); iptalinde ters kayıt (alacak)
+  aracAlisIade    AracAlisIade?     @relation(fields: [aracAlisIadeId], references: [id])
 
   @@index([cariId, tarih])
   @@index([satisId])
@@ -509,6 +515,8 @@ model Urun {
   servisKalemleri ServisKalemi[]
   kabulSatirlari  MalKabulSatiri[]
   siparisler      SiparisSatiri[]
+  depoStoklari    DepoStok[]
+  transferler     DepoTransferKalemi[]
 
   @@index([barkod])
   @@index([ad])
@@ -594,12 +602,19 @@ model StokHareketi {
   yukleme        TopluYukleme?  @relation(fields: [yuklemeId], references: [id])
   aciklama       String?
   kaydeden       String?
+  depoId         Int            @default(1) // çoklu depo kapalıyken hep varsayılan depo
+  depo           Depo           @relation(fields: [depoId], references: [id])
+  depoBakiye     Decimal?       @db.Decimal(14, 3) // hareketten sonra o depodaki miktar; çoklu depodan önceki satırlarda boş (bakiye ile aynı)
+  transferId     Int?
+  transfer       DepoTransfer?  @relation(fields: [transferId], references: [id])
 
   @@index([urunId, tarih])
   @@index([satisId])
   @@index([servisId])
   @@index([malKabulId])
   @@index([yuklemeId])
+  @@index([depoId, tarih])
+  @@index([transferId])
 }
 
 /// Tedarikçiden mal girişi (alış faturası ya da irsaliye). Elle ya da e-fatura XML'inden.
@@ -718,6 +733,8 @@ model MalKabul {
   siparis      SatinalmaSiparisi? @relation(fields: [siparisId], references: [id])
   satirlar     MalKabulSatiri[]
   hareketler   StokHareketi[]
+  depoId       Int                @default(1) // malın gireceği depo
+  depo         Depo               @relation(fields: [depoId], references: [id])
 
   @@index([durum, tarih])
   @@index([siparisId])
@@ -819,6 +836,8 @@ model Sayim {
   iptalNedeni String?
   iptalEden   String?
   iptalZamani DateTime?
+  depoId      Int            @default(1) // sayılan depo
+  depo        Depo           @relation(fields: [depoId], references: [id])
 }
 
 model SayimSatiri {
@@ -870,6 +889,7 @@ model Arac {
   yuklemeId    Int?
   yukleme      TopluYukleme?    @relation(fields: [yuklemeId], references: [id], onDelete: SetNull) // Excel'den yüklendiyse
   alisKalemi   AracAlisKalemi? // boşsa tedarikçi borcu yazılmamıştır (açılış stoğu, eski kayıt)
+  alisIadeleri AracAlisIadeKalemi[]
 
   @@index([durum])
   @@index([plaka])
@@ -887,6 +907,7 @@ model AracAlisFaturasi {
   kaydeden       String
   olusturma      DateTime         @default(now())
   kalemler       AracAlisKalemi[]
+  iadeler        AracAlisIade[]
   cariHareketler CariHareket[]
   iptalNedeni    String?
   iptalEden      String?
@@ -908,6 +929,46 @@ model AracAlisKalemi {
   silinme  DateTime? // araç silindi, payı tedarikçi borcundan düşüldü
 
   @@index([faturaId])
+}
+
+/// Aracın tedarikçiye iadesi. Araç kaydı kalır (durumu IADE olur), tedarikçi borcu iade tutarı kadar düşer. src/lib/aracAlisIade.ts
+model AracAlisIade {
+  id             Int                  @id @default(autoincrement())
+  belgeNo        String               @unique
+  tedarikciId    Int
+  tedarikci      Cari                 @relation(fields: [tedarikciId], references: [id])
+  faturaId       Int? // boşsa araç borç yazılmadan girilmişti (açılış stoğu, konsinye), tutar elle yazılır
+  fatura         AracAlisFaturasi?    @relation(fields: [faturaId], references: [id], onDelete: Restrict)
+  alisFaturaNo   String? // iade edilen alış faturasının numarası
+  tarih          DateTime             @db.Date
+  faturaNo       String? // tedarikçiye kesilen iade faturası
+  neden          String
+  genelToplam    Decimal              @db.Decimal(14, 2) // vergiler dahil
+  kaydeden       String
+  olusturma      DateTime             @default(now())
+  iptalNedeni    String?
+  iptalEden      String?
+  iptalZamani    DateTime?
+  kalemler       AracAlisIadeKalemi[]
+  cariHareketler CariHareket[]
+
+  @@index([tedarikciId])
+  @@index([faturaId])
+}
+
+model AracAlisIadeKalemi {
+  id       Int          @id @default(autoincrement())
+  iadeId   Int
+  iade     AracAlisIade @relation(fields: [iadeId], references: [id], onDelete: Cascade)
+  aracId   Int
+  arac     Arac         @relation(fields: [aracId], references: [id])
+  sase     String // iade günündeki hali
+  tutar    Decimal      @db.Decimal(14, 2) // vergiler dahil
+  kdvOrani Decimal      @default(0) @db.Decimal(6, 4)
+  otvOrani Decimal      @default(0) @db.Decimal(6, 4)
+
+  @@index([iadeId])
+  @@index([aracId])
 }
 
 model AracMaliyet {
@@ -1556,6 +1617,7 @@ enum BelgeTur {
   SATINALMA_SIPARISI
   GIDER_PUSULASI
   PERSONEL_ODEME // maaş, avans ve avans iadesi makbuzu
+  DEPO_TRANSFER
 }
 
 /// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.
@@ -1976,6 +2038,72 @@ model PersonelIzin {
 
   @@index([personelId, baslangic])
   @@index([baslangic])
+}
+
+/// Ürün stoğunun durduğu yer (src/lib/depo.ts). "Birden fazla depo" ayarı kapalıyken bütün stok varsayılan depodadır.
+/// Araçların yeri ayrıdır (Konum). 1 numaralı depo göçle açılır ve silinemez: depo yazmayan kayıtların varsayılanıdır.
+model Depo {
+  id           Int            @id @default(autoincrement())
+  ad           String         @unique
+  adres        String?
+  varsayilan   Boolean        @default(false)
+  aktif        Boolean        @default(true)
+  olusturma    DateTime       @default(now())
+  stoklar      DepoStok[]
+  hareketler   StokHareketi[]
+  kabuller     MalKabul[]
+  sayimlar     Sayim[]
+  kullanicilar Kullanici[]
+  cikanlar     DepoTransfer[] @relation("TransferKaynak")
+  girenler     DepoTransfer[] @relation("TransferHedef")
+}
+
+/// Ürünün depodaki miktarı, hareketlerden türeyen önbellek. Bir ürünün satırlarının toplamı Urun.miktar'dır.
+model DepoStok {
+  urunId Int
+  urun   Urun    @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  depoId Int
+  depo   Depo    @relation(fields: [depoId], references: [id], onDelete: Cascade)
+  miktar Decimal @default(0) @db.Decimal(14, 3)
+
+  @@id([urunId, depoId])
+  @@index([depoId])
+}
+
+model DepoTransfer {
+  id          Int                  @id @default(autoincrement())
+  belgeNo     String               @unique
+  tarih       DateTime             @default(now())
+  kaynakId    Int
+  kaynak      Depo                 @relation("TransferKaynak", fields: [kaynakId], references: [id])
+  hedefId     Int
+  hedef       Depo                 @relation("TransferHedef", fields: [hedefId], references: [id])
+  teslimEden  String?
+  teslimAlan  String?
+  not         String?
+  kaydeden    String
+  iptalNedeni String?
+  iptalEden   String?
+  iptalZamani DateTime?
+  kalemler    DepoTransferKalemi[]
+  hareketler  StokHareketi[]
+
+  @@index([tarih])
+  @@index([kaynakId])
+  @@index([hedefId])
+}
+
+model DepoTransferKalemi {
+  id         Int          @id @default(autoincrement())
+  transferId Int
+  transfer   DepoTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  sira       Int
+  urunId     Int
+  urun       Urun         @relation(fields: [urunId], references: [id])
+  miktar     Decimal      @db.Decimal(14, 3)
+
+  @@unique([transferId, urunId])
+  @@index([urunId])
 }
 
 /// Bu kurulumun lisansı; tek satır (id 1). muaf: lisans sisteminden önce kullanılmaya başlanmış kurulum, hiç kilitlenmez

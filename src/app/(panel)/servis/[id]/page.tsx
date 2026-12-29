@@ -8,6 +8,7 @@ import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { fisSiniri } from "@/lib/satis/fatura";
 import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
+import { depoSecimi } from "@/lib/depo";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
@@ -209,7 +210,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           ))}
         </Tablo>
         {ucret && s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
-        {acik && <div className="mt-4 border-t border-zinc-100 pt-3"><KalemFormu ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
+        {acik && <div className="mt-4 border-t border-zinc-100 pt-3"><KalemFormu depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
       </Kart>
 
       {acik && (

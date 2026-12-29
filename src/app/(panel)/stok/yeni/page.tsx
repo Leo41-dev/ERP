@@ -1,6 +1,7 @@
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { depoSecimi } from "@/lib/depo";
 import { yetkiVar } from "@/lib/yetki";
 import { urunTanimlari } from "@/lib/stokTanim";
 import { urunKaydet } from "../eylem";
@@ -24,6 +25,7 @@ export default async function YeniUrun({ searchParams }: { searchParams: Promise
       <UrunFormu
         eylem={urunKaydet.bind(null, null)}
         yeni
+        depolar={await depoSecimi(k)}
         {...tanim}
         yonetici={yetkiVar(k, "ayarlar")}
         {...kopya?.alanlar}

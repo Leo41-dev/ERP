@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { depoMiktarlari, formDepo } from "@/lib/depo";
 import { stokHareketYaz } from "@/lib/stok";
 import { miktarYuvarla, sayimFarki } from "@/lib/stokHesap";
 
@@ -20,7 +21,9 @@ export async function sayimBaslat(_: SayimDurum, form: FormData): Promise<SayimD
   const k = await yetkiIste("stok.sayim");
   const aciklama = String(form.get("aciklama") ?? "").trim();
   if (!aciklama) return { genel: "Sayıma bir ad verin (ör. Ekim 2026 genel sayım, Yağ rafı)." };
-  const s = await db.sayim.create({ data: { aciklama, kaydeden: k.adSoyad } });
+  const depo = await formDepo(form.get("depoId"), k);
+  if ("hata" in depo) return { genel: depo.hata };
+  const s = await db.sayim.create({ data: { aciklama, depoId: depo.id, kaydeden: k.adSoyad } });
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SAYIM_BASLA", tablo: "Sayim", kayitId: String(s.id) } });
   redirect(`/stok/sayim/${s.id}`);
 }
@@ -36,8 +39,9 @@ export async function sayimSatirYaz(sayimId: number, _: SayimDurum, form: FormDa
   const u = await db.urun.findUnique({ where: { id: urunId }, select: { tur: true, ad: true, birim: true } });
   if (!u || u.tur === "HIZMET" || u.tur === "ARAC") return { genel: "Bu ürün sayılamaz." };
   const s = await db.$transaction(async (tx) => {
-    if (!(await acikSayim(tx, sayimId))) return null;
-    const { miktar: sistem } = await tx.urun.findUniqueOrThrow({ where: { id: urunId }, select: { miktar: true } });
+    const sayim = await acikSayim(tx, sayimId);
+    if (!sayim) return null;
+    const sistem = (await depoMiktarlari(tx, sayim.depoId, [urunId])).get(urunId) ?? 0; // sayılan depodaki miktar
     return tx.sayimSatiri.upsert({
       where: { sayimId_urunId: { sayimId, urunId } },
       create: { sayimId, urunId, sayilan: new Prisma.Decimal(miktar), sistem },
@@ -66,13 +70,14 @@ export async function sayimKapat(sayimId: number, _: SayimDurum): Promise<SayimD
   const hata = await db.$transaction(async (tx) => {
     const sayim = await acikSayim(tx, sayimId);
     if (!sayim) return "Bu sayım artık açık değil; sayfayı yenileyin.";
-    const satirlar = await tx.sayimSatiri.findMany({ where: { sayimId }, orderBy: { urunId: "asc" }, include: { urun: { select: { miktar: true } } } });
+    const satirlar = await tx.sayimSatiri.findMany({ where: { sayimId }, orderBy: { urunId: "asc" } });
     if (!satirlar.length) return "Sayılmış ürün yok.";
+    const depoda = await depoMiktarlari(tx, sayim.depoId, satirlar.map((x) => x.urunId));
     for (const x of satirlar) {
-      const sistem = Number(x.sistem ?? x.urun.miktar); // eski sürümde sayılan satırda sistem miktarı yoktur
+      const sistem = Number(x.sistem ?? depoda.get(x.urunId) ?? 0); // eski sürümde sayılan satırda sistem miktarı yoktur
       const fark = sayimFarki(Number(x.sayilan), sistem);
       await tx.sayimSatiri.update({ where: { id: x.id }, data: { sistem: new Prisma.Decimal(miktarYuvarla(sistem)) } });
-      if (fark !== 0) await stokHareketYaz(tx, { urunId: x.urunId, tur: "SAYIM", miktar: fark, sayimId, aciklama: `Sayım ${sayim.sayimNo}: ${sayim.aciklama}`, kaydeden: k.adSoyad });
+      if (fark !== 0) await stokHareketYaz(tx, { urunId: x.urunId, tur: "SAYIM", miktar: fark, depoId: sayim.depoId, sayimId, aciklama: `Sayım ${sayim.sayimNo}: ${sayim.aciklama}`, kaydeden: k.adSoyad });
     }
     await tx.sayim.update({ where: { id: sayimId }, data: { durum: "KAPALI", kapanis: new Date(), kapatan: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SAYIM_KAPAT", tablo: "Sayim", kayitId: String(sayimId), detay: { satir: satirlar.length } } });

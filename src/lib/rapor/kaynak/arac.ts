@@ -67,6 +67,7 @@ const girisler: Rapor = {
     { a: "model", ad: "Model", tur: "metin", suz: true, grup: true },
     { a: "tedarikci", ad: "Tedarikçi", tur: "metin", suz: true, grup: true },
     { a: "fatura", ad: "Alış faturası", tur: "metin" },
+    { a: "durum", ad: "Aracın durumu", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "tur", ad: "Maliyet türü", tur: "metin", suz: true, grup: true },
     { a: "aciklama", ad: "Açıklama", tur: "metin", gizli: true },
     { a: "tutar", ad: "Tutar", tur: "tl", top: "toplam" },
@@ -75,7 +76,7 @@ const girisler: Rapor = {
   veri: async (b) => {
     const aralik = { gte: b.bas, lt: b.bit };
     return (await db.aracMaliyet.findMany({ where: { arac: { OR: [{ gelisTarihi: gunAraligi(b) }, { gelisTarihi: null, olusturma: aralik }] } }, include: { arac: { include: { model: MODEL, tedarikci: { select: { unvan: true } } } } } })).map((m): Satir => ({
-      _yol: `/araclar/${m.aracId}`, gelis: m.arac.gelisTarihi ?? m.arac.olusturma, sase: m.arac.sase, marka: m.arac.model?.marka.ad ?? null, model: modelYaz(m.arac.model), tedarikci: m.arac.tedarikci?.unvan ?? null, fatura: m.arac.alisFaturaNo, tur: MALIYET_AD[m.tur] ?? m.tur, aciklama: m.aciklama, tutar: s0(m.tutar),
+      _yol: `/araclar/${m.aracId}`, gelis: m.arac.gelisTarihi ?? m.arac.olusturma, sase: m.arac.sase, marka: m.arac.model?.marka.ad ?? null, model: modelYaz(m.arac.model), tedarikci: m.arac.tedarikci?.unvan ?? null, fatura: m.arac.alisFaturaNo, durum: ARAC_DURUM_AD[m.arac.durum], tur: MALIYET_AD[m.tur] ?? m.tur, aciklama: m.aciklama, tutar: s0(m.tutar),
     }));
   },
 };

@@ -81,6 +81,26 @@ async function satinalmaOrnekleri(tx: Prisma.TransactionClient, tedarikciId: num
   await tx.cariHareket.create({ data: { cariId: tedarikciId, tarih: gunOnce(2), borc: dec(ara * 1.2), aciklama: `Alış iadesi ${iade.belgeNo}`, alisIadeId: iade.id } });
 }
 
+/** Aynı faturayla alınan iki araçtan biri tedarikçiye iade edilmiş */
+async function aracIadeOrnegi(tx: Prisma.TransactionClient) {
+  const [modeller, konum] = await Promise.all([tx.aracModeli.findMany({ orderBy: { id: "asc" }, take: 1 }), tx.konum.findFirst({ orderBy: { id: "asc" } })]);
+  const ted = await tx.cari.create({ data: { unvan: "ÖRNEK ATV İTHALAT A.Ş.", tip: "KURUMSAL", rol: "TEDARIKCI", not: "Demo verisi" } });
+  const faturaNo = "ORN2026000000077", tutar = 360_000, oranlar = { kdvOrani: dec(0.2), otvOrani: dec(0.25) };
+  const fatura = await tx.aracAlisFaturasi.create({ data: { tedarikciId: ted.id, faturaNo, tarih: gun(10), kaydeden: "Demo" } });
+  const araclar: { id: number; sase: string }[] = [];
+  for (const [sase, renk] of [["LCEDEMO200001", "SİYAH"], ["LCEDEMO200002", "YEŞİL"]]) {
+    const a = await tx.arac.create({
+      data: { sase, renk, motorNo: `DM${sase.slice(-6)}`, modelId: modeller[0]?.id, konumId: konum?.id, yil: gun(0).getUTCFullYear(), gelisTarihi: gun(10), tedarikciId: ted.id, alisFaturaNo: faturaNo, alisSekli: "FATURA", ...oranlar, alisKalemi: { create: { faturaId: fatura.id, sase, tutar: dec(tutar), ...oranlar } }, maliyetler: { create: [{ tur: "ALIS", tutar: dec(240_000) }, { tur: "OTV", tutar: dec(60_000) }] } },
+    });
+    araclar.push(a);
+  }
+  await tx.cariHareket.create({ data: { cariId: ted.id, tarih: gun(10), alacak: dec(tutar * araclar.length), aciklama: `Araç alış faturası ${faturaNo} · ${araclar.length} araç`, aracAlisId: fatura.id } });
+  const x = araclar[1];
+  const iade = await tx.aracAlisIade.create({ data: { belgeNo: "DEMO-AIA-2", tedarikciId: ted.id, faturaId: fatura.id, alisFaturaNo: faturaNo, tarih: gun(3), neden: "Nakliyede hasar görmüş", genelToplam: dec(tutar), kaydeden: "Demo", kalemler: { create: { aracId: x.id, sase: x.sase, tutar: dec(tutar), ...oranlar } } } });
+  await tx.arac.update({ where: { id: x.id }, data: { durum: "IADE" } });
+  await tx.cariHareket.create({ data: { cariId: ted.id, tarih: gun(3), borc: dec(tutar), aciklama: `Araç iadesi ${iade.belgeNo} · ${x.sase}`, aracAlisIadeId: iade.id } });
+}
+
 async function main() {
   const db = new PrismaClient();
   try {
@@ -113,6 +133,7 @@ async function main() {
       for (const x of cikanlar) await stokHareketYaz(tx, { urunId: x.urunId, tur: "CIKIS", miktar: -x.miktar, tarih: gunOnce(5), aciklama: "Demo: önceki satışlar ve servis kullanımı", kaydeden: "Demo" });
       for (const [kod, ad, fiyat] of HIZMETLER) await tx.urun.create({ data: { kod, ad, tur: "HIZMET", grupId: grupId.get("SERVİS"), birim: "Adet", satisFiyati: dec(fiyat), kdvDahil: true, kdvOrani: dec(0.2) } });
       await satinalmaOrnekleri(tx, ted.id, g.id);
+      await aracIadeOrnegi(tx);
     }, { timeout: 60_000 });
     console.log(`Örnek stok yüklendi (${URUNLER.length} ürün, ${HIZMETLER.length} hizmet).`);
   } finally {

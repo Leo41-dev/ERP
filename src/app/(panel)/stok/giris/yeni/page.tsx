@@ -3,6 +3,7 @@ import { HataKutusu, SayfaBaslik } from "@/components/ui";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { depoSecimi } from "@/lib/depo";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { faturalanacakKabuller, type FaturalanacakKabul } from "@/lib/malKabul";
 import { GirisFormu, type KabulFaturasi } from "../GirisFormu";
@@ -28,7 +29,7 @@ export default async function YeniGiris({ searchParams }: { searchParams: Promis
   return (
     <>
       <SayfaBaslik baslik="Stok girişi" aciklama="Tedarikçiden gelen parça ve aksesuarlar. Kaydedince stok artar, ortalama maliyet güncellenir." />
-      <GirisFormu tedarikciler={tedarikciler} bugun={bugunTr()} kdvOranlari={await kdvOranlari(db)} efatura={p.efatura} />
+      <GirisFormu depolar={await depoSecimi(k)} tedarikciler={tedarikciler} bugun={bugunTr()} kdvOranlari={await kdvOranlari(db)} efatura={p.efatura} />
     </>
   );
 }
