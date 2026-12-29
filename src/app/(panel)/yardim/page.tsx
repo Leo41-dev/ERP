@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { denemeMi } from "@/lib/deneme";
 import { DIGER_TUSLAR, KISAYOLLAR } from "@/lib/kisayol";
+import { dovizAcik } from "@/lib/doviz";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar, type Yetki } from "@/lib/yetki";
 
 export const metadata = { title: "Yardım" };
 
-type Konu = { ad: string; yetki: Yetki[]; cokluDepo?: true; adimlar: ReactNode[] };
+type Konu = { ad: string; yetki: Yetki[]; cokluDepo?: true; doviz?: true; adimlar: ReactNode[] };
 
 /** Ekrandaki düğme adları kalın yazılır; bir ekran değişince buradaki adımı da güncelleyin. */
 const KONULAR: Konu[] = [
@@ -151,6 +152,24 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Aracı tedarikçiye iade etme", yetki: ["arac.iade"],
+    adimlar: [
+      <><b>Araçlar</b>&apos;dan aracı açıp <b>Tedarikçiye iade</b>&apos;ye basın. Aynı faturadaki birkaç aracı birlikte iade edecekseniz araç alış faturasını açıp oradan başlayın.</>,
+      <>Nedeni ve tarihi yazıp <b>İadeyi kaydet</b>&apos;e basın. Araç stoktan çıkar, kartı ve geçmişi kalır; tedarikçiye borcunuz aracın vergiler dahil payı kadar düşer.</>,
+      <>Program iade faturasını göndermez. Faturayı ayrıca kesip numarasını iade kaydına yazın.</>,
+      <>Satılmış, serviste kaydı olan ya da tescil edilmiş sıfır araç iade edilemez. Yanlış olduysa iadeyi açıp nedenini yazarak iptal edin.</>,
+    ],
+  },
+  {
+    ad: "Dolar ya da euro ile izlenen müşteri ve tedarikçi", yetki: ["doviz.islem"], doviz: true,
+    adimlar: [
+      <>Carinin kartındaki <b>Döviz hesabı</b> bölümünden dolar ya da euroyu seçin. Eski kayıtlar değişmez, bundan sonraki işlemler dövizle de yazılır.</>,
+      <><b>Döviz kurları</b> sayfasında günün kurunu yazın ya da Merkez Bankası&apos;ndan alın. O gün kur yoksa en çok yedi gün önceki kur kullanılır.</>,
+      <>Fiyatları her zamanki gibi TL girin; program günün kuruyla dövize çevirir. Müşteri döviz verirse karttan <b>Döviz al</b>&apos;a basın.</>,
+      <>Kur değiştiği için doğan fark kartta görünür. <b>Kur farkını yaz</b> ile cariye işlenir; faturası ayrıca kesilir, KDV oranını mali müşavirinize sorun.</>,
+    ],
+  },
+  {
     ad: "Müşteri kişisel verisini isterse ya da sildirmek isterse", yetki: ["kvkk.dokum"],
     adimlar: [
       <>Müşterinin kartında <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
@@ -224,6 +243,7 @@ const Tuslar = ({ liste }: { liste: readonly { tus: string; ad: string }[] }) =>
 
 export default async function Yardim() {
   const k = await yetkiIste();
+  const doviz = await dovizAcik();
   return (
     <>
       <SayfaBaslik baslik="Yardım" aciklama="Klavye kısayolları ve sık yapılan işler. Yalnız sizin yapabildiğiniz işler görünür." />
@@ -244,7 +264,7 @@ export default async function Yardim() {
               <p className="mt-2 text-sm">Bir sorun olursa pencerenin üstündeki <b>Yardım → Destek dosyası oluştur</b>&apos;a basın, içeriğine bakıp kaydedin ve destek aldığınız kişiye gönderin. Dosyada müşteri kaydı, şifre ve bağlantı bilgisi olmaz.</p>
             </Kart>
           )}
-          {KONULAR.filter((x) => (!x.cokluDepo || k.cokluDepo) && (!x.yetki.length || yetkiVar(k, ...x.yetki))).map((x) => (
+          {KONULAR.filter((x) => (!x.cokluDepo || k.cokluDepo) && (!x.doviz || doviz) && (!x.yetki.length || yetkiVar(k, ...x.yetki))).map((x) => (
             <Kart key={x.ad} baslik={x.ad}>
               <ol className="list-decimal space-y-1.5 pl-5 text-sm">{x.adimlar.map((a, i) => <li key={i}>{a}</li>)}</ol>
             </Kart>

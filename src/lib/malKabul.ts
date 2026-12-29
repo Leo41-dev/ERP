@@ -130,7 +130,7 @@ export async function kabulIptalEt(tx: Tx, id: number, neden: string, k: { kulla
     if (kabul.stokGirisId) throw new KabulHatasi("Faturası işlenmiş kabul iptal edilemez. Önce alış faturasını iptal edin; yalnız sayım yanlışsa ürünü stok kartından düzeltin.");
     if (kabul.sonrakiler.length) throw new KabulHatasi(`Önce eksikleri için açılan ${kabul.sonrakiler.map((x) => x.belgeNo).join(", ")} iptal edilmeli.`);
     for (const h of kabul.hareketler) {
-      const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;
+      const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`;
       const m = Number(h.miktar), stok = Number(u.miktar);
       if (stok < m) throw new KabulHatasi(`${u.ad}: bu kabulle ${m.toLocaleString("tr-TR")} girdi, stokta ${stok.toLocaleString("tr-TR")} kaldı. Malın bir kısmı çıkmış, kabul iptal edilemez.`);
       const depo = await depoYetmezse(tx, { urunId: h.urunId, depoId: h.depoId, miktar: m, ad: u.ad });
@@ -183,7 +183,7 @@ export async function faturayiKabullereBagla(tx: Tx, idler: number[], f: { id: n
     const hs = hareketler.filter((h) => h.urunId === urunId);
     const miktar = hs.reduce((t, h) => t + Number(h.miktar), 0);
     const gecici = hs.some((h) => h.birimMaliyet === null) ? null : hs.reduce((t, h) => t + Number(h.miktar) * Number(h.birimMaliyet), 0) / miktar;
-    const [u] = await tx.$queryRaw<{ miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${urunId} FOR UPDATE`;
+    const [u] = await tx.$queryRaw<{ miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${urunId} FOR NO KEY UPDATE`;
     await tx.urun.update({ where: { id: urunId }, data: { ortMaliyet: dec4(maliyetDuzelt(Number(u.miktar), u.ortMaliyet === null ? null : Number(u.ortMaliyet), miktar, gecici, yeni)) } });
     await tx.stokHareketi.updateMany({ where: { id: { in: hs.map((h) => h.id) } }, data: { birimMaliyet: dec4(yeni) } });
   }

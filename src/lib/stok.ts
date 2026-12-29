@@ -35,12 +35,13 @@ export class StokYetmedi extends Error {}
 
 /**
  * Tek yazım noktası: hareketi kaydeder, ürünün miktarını ve ortalama maliyetini aynı işlemde günceller.
- * Ürün satırı kilitlenir, aynı anda yapılan iki satış miktarı bozmaz.
+ * Ürün satırı kilitlenir, aynı anda yapılan iki satış miktarı bozmaz. Kilit NO KEY UPDATE olmalı: satış, irsaliye ve servis
+ * satırları önce yazılıp ürüne bağlanır (KEY SHARE); FOR UPDATE ile aynı ürünü satan iki kişi karşılıklı kilitleniyordu.
  * Depodaki miktar da burada yazılır: ürünün depolardaki toplamı hep ürünün miktarına eşittir.
  */
 export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
   const [u] = await tx.$queryRaw<{ ad: string; birim: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`
-    SELECT "ad", "birim", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;
+    SELECT "ad", "birim", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`;
   if (!u) throw new Error(`Ürün bulunamadı: ${h.urunId}`);
   const eski = Number(u.miktar);
   const eskiOrt = u.ortMaliyet === null ? null : Number(u.ortMaliyet);

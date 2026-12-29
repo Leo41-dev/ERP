@@ -18,7 +18,7 @@ const faturaAdi = (f: { id: number; faturaNo: string | null }) => `Araç alış 
 export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML" | "EXCEL"; satirlar: AlisSatiri[]; doviz?: IslemDovizi | null }, kaydeden: string) {
   const satirlar = v.satirlar.filter((x) => x.tutar > 0);
   if (!satirlar.length) return null;
-  await tx.$queryRaw`SELECT 1 FROM "Cari" WHERE "id" = ${v.tedarikciId} FOR UPDATE`; // aynı fatura iki kez açılmasın
+  await tx.$queryRaw`SELECT 1 FROM "Cari" WHERE "id" = ${v.tedarikciId} FOR NO KEY UPDATE`; // aynı fatura iki kez açılmasın
   await tx.cari.updateMany({ where: { id: v.tedarikciId, rol: "MUSTERI" }, data: { rol: "MUSTERI_TEDARIKCI" } });
   const varOlan =
     v.faturaNo ? await tx.aracAlisFaturasi.findFirst({ where: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, iptalZamani: null } }) : null;

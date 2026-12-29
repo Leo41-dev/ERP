@@ -14,6 +14,7 @@ import { masrafKdvOku } from "@/lib/masrafKdv";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
+import { satisKilitle } from "@/lib/satis/fatura";
 import { perakendeMi } from "@/lib/satis/perakende";
 import { yalnizKendi } from "@/lib/yetki";
 import type { AyarDurum } from "../ayarlar/eylem";
@@ -190,6 +191,7 @@ export async function dovizTahsilatKaydet(_: DovizDurum, f: FormData): Promise<D
   if (!d || d.birim !== hesap!.paraBirimi) return { hatalar: { hesapId: d ? "Hesabın para birimi carinin dövizinden farklı." : "Bu cari dövizli izlenmiyor." } };
   const doviz = d, karsilik = para(tutar! * d.kur);
   const id = await db.$transaction(async (tx) => {
+    if (satis && (await satisKilitle(tx, satis.id)).durum === "IPTAL") return "IPTAL" as const;
     await cariKilitle(tx, cariId);
     const sd = satis && (await satisDovizi(tx, satis.id));
     if (satis && sd?.birim !== doviz.birim) return null;
@@ -203,6 +205,7 @@ export async function dovizTahsilatKaydet(_: DovizDurum, f: FormData): Promise<D
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "TAHSILAT", tablo: "Tahsilat", kayitId: String(t.id), detay: { cariId, satisId, toplam: karsilik, doviz: doviz.birim, dovizTutar: tutar, kur: doviz.kur } } });
     return t.id;
   });
+  if (id === "IPTAL") return { genel: "Satış bu sırada iptal edildi; sayfayı yenileyin." };
   if (!id) return { genel: "Bu satış TL kaydedilmiş; ödemesi Tahsilat al ekranından TL girilir." };
   for (const y of ["/tahsilat", `/musteriler/${cariId}`, ...(satis ? [`/satislar/${satis.id}`] : [])]) revalidatePath(y);
   revalidatePath("/kasa", "layout");

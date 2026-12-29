@@ -25,7 +25,7 @@ async function girisKilitle(tx: Tx, id: number) {
 
 /** Malı verilen maliyetle stoktan çıkarır; ortalama maliyet, o mal hiç girmemiş gibi düzelir. Stok yetmiyorsa hata verir. */
 export async function stoktanCikar(tx: Tx, h: { urunId: number; miktar: number; maliyet: number | null; tur: "ALIS_IADE" | "IPTAL"; stokGirisId?: number; alisIadeId?: number; satisId?: number; satisKalemiId?: number; iadeId?: number; depoId?: number; aciklama: string; kaydeden: string }) {
-  const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;
+  const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`;
   const stok = Number(u.miktar);
   if (stok < h.miktar) throw new KabulHatasi(`${u.ad}: stoktan ${sayiYaz(h.miktar)} çıkması gerekiyor, stokta ${sayiYaz(stok)} var.`);
   const depo = await depoYetmezse(tx, { ...h, ad: u.ad });
