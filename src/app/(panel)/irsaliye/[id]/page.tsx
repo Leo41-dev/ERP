@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { efaturaAyarlari, irsaliyeGonderimiAcikMi } from "@/lib/efatura/ayar";
 import { EBELGE_DURUM_AD, EBELGE_DURUM_RENK, SONUCSUZ } from "@/lib/efatura/durum";
 import { eIrsaliyeKapatilabilir } from "@/lib/efatura/irsaliyeGonder";
-import { SATISA_BAGLANABILIR } from "@/lib/irsaliye";
+import { irsaliyeDepolari, SATISA_BAGLANABILIR } from "@/lib/irsaliye";
 import { faturayaKalan, IRSALIYE_DURUM, IRSALIYE_TUR_AD, sonFaturaGunu } from "@/lib/irsaliyeHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
@@ -31,6 +31,8 @@ export default async function IrsaliyeDetay({ params }: { params: Promise<{ id: 
     bekler && satar ? db.irsaliye.findMany({ where: { ...SATISA_BAGLANABILIR, cariId: i.cariId }, orderBy: { id: "asc" }, select: { id: true } }) : [],
     bekler && satisGorur ? db.satis.findMany({ where: { cariId: i.cariId!, durum: { in: ["KAYITLI", "FATURALANDI"] }, tarih: { gte: new Date(i.duzenleme.getTime() - 30 * 86_400_000) }, ...yalnizKendi(k) }, orderBy: { tarih: "desc" }, take: 20, select: { id: true, belgeNo: true, formNo: true, tarih: true, durum: true, kalemler: { select: { aciklama: true } } } }) : [],
   ]);
+  const depoId = k.cokluDepo && i.stokDusen ? (await irsaliyeDepolari(db, [id])).get(id) : undefined;
+  const depo = depoId ? await db.depo.findUnique({ where: { id: depoId }, select: { ad: true } }) : null;
   const e = i.eIrsaliyeler.find((x) => x.kilit), eskiE = i.eIrsaliyeler.filter((x) => !x.kilit), gonderir = yetkiVar(k, "irsaliye.gonder");
   const kalan = faturayaKalan(i.sevk), geriGelen = i.kalemler.some((x) => Number(x.donen) > 0);
   const kapatir = gecerli && yetkiVar(k, "irsaliye.iptal"), stokNotu = i.stokDusen ? " Mal stoğa geri girer." : " Stok değişmez; malı stoktan düşen kayıt satışın ya da iadenin kendisidir.";
@@ -90,7 +92,7 @@ export default async function IrsaliyeDetay({ params }: { params: Promise<{ id: 
               <dt className="text-zinc-500">Araç / şoför</dt><dd>{[i.plaka, i.soforAd].filter(Boolean).join(" · ") || "-"}</dd>
               {i.tasiyiciUnvan && <><dt className="text-zinc-500">Taşıyıcı</dt><dd>{i.tasiyiciUnvan}{i.tasiyiciVkn && ` · ${i.tasiyiciVkn}`}</dd></>}
               <dt className="text-zinc-500">Matbu no</dt><dd>{i.matbuNo ?? "-"}</dd>
-              <dt className="text-zinc-500">Stok</dt><dd>{i.stokDusen ? "Bu irsaliyeyle düştü" : !gecerli ? "Etkisi yok" : i.satisId ? "Satışta düştü" : i.alisIadeId ? "Alış iadesinde düştü" : "Değişmedi"}</dd>
+              <dt className="text-zinc-500">Stok</dt><dd>{i.stokDusen ? `Bu irsaliyeyle düştü${depo ? ` · ${depo.ad}` : ""}` : !gecerli ? "Etkisi yok" : i.satisId ? "Satışta düştü" : i.alisIadeId ? "Alış iadesinde düştü" : "Değişmedi"}</dd>
               {i.not && <><dt className="text-zinc-500">Not</dt><dd className="whitespace-pre-line">{i.not}</dd></>}
             </dl>
           </Kart>
