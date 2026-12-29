@@ -8,6 +8,8 @@ import { SilButonu } from "@/components/SilButonu";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { kayitIzi } from "@/lib/duzeltme";
+import { ODEME_HESABI } from "@/lib/finans";
 import { hesapYolu } from "@/lib/hesapBolum";
 import { dilimle, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
@@ -16,11 +18,12 @@ import { izinDurumlari, personelBakiyeleri } from "@/lib/personel";
 import { HAREKET_AD, IZIN_AD, ayAdi, ayYaz, gecerliUcret, tamYil } from "@/lib/personelHesap";
 import { yetkiVar } from "@/lib/yetki";
 import { ucretSil } from "../eylem";
-import { HareketIptali, IzinIptali, UcretFormu } from "../Formlar";
+import { HareketDuzelt, HareketIptali, IzinDuzelt, IzinIptali, UcretFormu } from "../Formlar";
 import { numara } from "../secenek";
 
 export const metadata = { title: "Personel kartı" };
 
+const gunYazi = (d: Date) => d.toISOString().slice(0, 10);
 const gunYaz = (n: number) => `${n.toLocaleString("tr-TR")} gün`;
 const ikincil = "!bg-white !text-zinc-800 ring-1 ring-zinc-300";
 
@@ -44,6 +47,7 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
     izinDurumlari([x]),
     maas ? personelBakiyeleri([id]) : null,
   ]);
+  const hesaplar = islem ? await db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true } }) : [];
   const izin = durumlar.get(id)!;
   const ucretler = maas ? x.ucretler : [];
   const simdiki = gecerliUcret(ucretler, ayYaz(bugun));
@@ -91,7 +95,7 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
                     </Hucre>
                     <Hucre className="text-right tabular-nums">{Number(h.alacak) ? tl(h.alacak) : ""}</Hucre>
                     <Hucre className="text-right tabular-nums">{Number(h.borc) ? tl(h.borc) : ""}</Hucre>
-                    <Hucre><div className="flex justify-end gap-3">{h.belgeNo && <Link href={`/yazdir/personel/odeme?id=${h.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}{islem && !h.iptalZamani && <HareketIptali id={h.id} tur={h.tur} birlikte={h.tur === "MAAS"} />}</div></Hucre>
+                    <Hucre><div className="flex justify-end gap-3">{h.belgeNo && <Link href={`/yazdir/personel/odeme?id=${h.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}{islem && !h.iptalZamani && <HareketDuzelt hesaplar={h.hesapHareketi && !hesaplar.some((y) => y.id === h.hesapHareketi!.hesap.id) ? [...hesaplar, h.hesapHareketi.hesap] : hesaplar} bugun={gunYazi(bugun)} x={{ id: h.id, iz: kayitIzi(h), tur: h.tur, donemli: !!h.donem, alacakli: Number(h.alacak) > 0, tutar: (Number(h.alacak) || Number(h.borc)).toFixed(2).replace(".", ","), tarih: gunYazi(h.tarih), hesapId: h.hesapHareketi?.hesap.id ?? null, aciklama: h.aciklama }} />}{islem && !h.iptalZamani && <HareketIptali id={h.id} tur={h.tur} birlikte={h.tur === "MAAS"} />}</div></Hucre>
                   </tr>
                 ))}
               </Tablo>
@@ -108,7 +112,7 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
                   <Hucre>{tarih(i.bitis)}</Hucre>
                   <Hucre className="text-right tabular-nums">{Number(i.gun).toLocaleString("tr-TR")}</Hucre>
                   {turGor && <Hucre className="max-w-64 truncate" baslik={i.iptalNedeni ?? i.aciklama ?? undefined}>{i.iptalZamani ? `iptal: ${i.iptalNedeni}` : i.aciklama}</Hucre>}
-                  <Hucre><div className="flex justify-end gap-3">{turGor && !i.iptalZamani && <Link href={`/yazdir/personel/izin/${i.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Form</Link>}{izinGir && !i.iptalZamani && <IzinIptali id={i.id} />}</div></Hucre>
+                  <Hucre><div className="flex justify-end gap-3">{turGor && !i.iptalZamani && <Link href={`/yazdir/personel/izin/${i.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Form</Link>}{izinGir && !i.iptalZamani && <IzinDuzelt kisi={{ id, ad: x.adSoyad, kalan: izin.kalan + (i.tur === "YILLIK" ? Number(i.gun) : 0) }} x={{ id: i.id, iz: kayitIzi(i), tur: i.tur, baslangic: gunYazi(i.baslangic), bitis: gunYazi(i.bitis), gun: String(Number(i.gun)).replace(".", ","), aciklama: i.aciklama }} />}{izinGir && !i.iptalZamani && <IzinIptali id={i.id} />}</div></Hucre>
                 </tr>
               ))}
             </Tablo>
@@ -131,7 +135,7 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
               </ul>
             </Kart>
           )}
-          <KayitGecmisi tablo="Personel" id={id} />
+          <KayitGecmisi tablo="Personel" id={id} degerler={maas} />
         </div>
       </div>
     </>

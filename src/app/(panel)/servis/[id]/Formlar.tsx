@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { FormAlt } from "@/components/Pencere";
+import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { sifirlamadan } from "@/components/form";
 import { SatisBelgesi } from "@/components/SatisBelgesi";
@@ -18,7 +18,7 @@ import { fisEngeli } from "@/lib/satis/belge";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { sayi } from "@/lib/normalize";
 import { secenekli } from "@/lib/vergi";
-import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemEkle, servisKalemSil, servisOnayKaydet, servisSmsGonder, servisSmsVazgec, servisTeslimEt, type ServisDurumu } from "../eylem";
+import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemDuzelt, servisKalemEkle, servisKalemSil, servisOnayKaydet, servisSmsGonder, servisSmsVazgec, servisTeslimEt, type ServisDurumu } from "../eylem";
 
 type Eylem = (d: ServisDurumu, f: FormData) => Promise<ServisDurumu>;
 const Sonuc = ({ d }: { d: ServisDurumu }) => (
@@ -123,6 +123,37 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret, depolar 
       </div>
       {(h.aciklama || h.miktar || h.birimFiyat || h.kdvOrani) && <p className="text-xs text-red-600">{h.aciklama ?? h.miktar ?? h.birimFiyat ?? h.kdvOrani}</p>}
       <Sonuc d={d} />
+    </form>
+  );
+}
+
+/** Eklenmiş satırın miktarı, fiyatı, KDV'si, adı ve garantisi; miktar farkı stoğa yansır */
+export function KalemDuzelt({ id, x, kdvOranlari, ucret, stoklu }: { id: number; x: { id: number; iz: string; aciklama: string; miktar: string; birimFiyat: string; kdvOrani: string; garanti: boolean }; kdvOranlari: string[]; ucret: boolean; stoklu: boolean }) {
+  return (
+    <AcilirPencere dugme="Düzelt" tur="yazi" dugmeSinif="text-xs text-zinc-700 underline-offset-2 hover:underline" genislik="dar" baslik="Satırı düzelt">
+      <KalemDuzeltFormu id={id} x={x} kdvOranlari={kdvOranlari} ucret={ucret} stoklu={stoklu} />
+    </AcilirPencere>
+  );
+}
+
+function KalemDuzeltFormu({ id, x, kdvOranlari, ucret, stoklu }: Parameters<typeof KalemDuzelt>[0]) {
+  const [d, gonder, bekliyor] = useFormEylemi<NonNullable<ServisDurumu>>(servisKalemDuzelt.bind(null, id, x.id));
+  const h = d?.hatalar ?? {};
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
+      <HataKutusu mesaj={d?.genel} />
+      {d?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{d.uyari}</p>}
+      <input type="hidden" name="iz" value={x.iz} />
+      {d?.onayIste && <input type="hidden" name="eksiOnay" value="1" />}
+      <Alan etiket="Açıklama" hata={h.aciklama}><Girdi name="aciklama" defaultValue={x.aciklama} required /></Alan>
+      <Alan etiket="Miktar" hata={h.miktar}><Girdi name="miktar" inputMode="decimal" defaultValue={x.miktar} required /></Alan>
+      {ucret && <>
+        <Alan etiket="Birim fiyat (vergiler dahil)" hata={h.birimFiyat}><Girdi name="birimFiyat" inputMode="decimal" defaultValue={x.birimFiyat} /></Alan>
+        <Alan etiket="KDV" hata={h.kdvOrani}><Secim name="kdvOrani" defaultValue={x.kdvOrani}>{secenekli(kdvOranlari, x.kdvOrani).map((o) => <option key={o} value={o}>{yuzde(Number(o))}</option>)}</Secim></Alan>
+      </>}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="garanti" defaultChecked={x.garanti} /> Garanti kapsamında (müşteriye ücret yansımaz)</label>
+      <p className="text-xs text-zinc-500">{stoklu ? "Miktar değişirse fark stoktan düşer ya da stoğa döner. " : ""}Parçanın kendisi yanlışsa satırı silip doğrusunu ekleyin.</p>
+      <FormAlt><Buton disabled={bekliyor}>{d?.onayIste ? "Onayla ve kaydet" : "Kaydet"}</Buton></FormAlt>
     </form>
   );
 }
