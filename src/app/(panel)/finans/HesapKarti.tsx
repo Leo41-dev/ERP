@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { DuzeltBagi } from "@/components/DuzeltBagi";
 import { SilButonu } from "@/components/SilButonu";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
@@ -7,6 +8,8 @@ import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { paraYaz, tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { hareketDuzeltYolu } from "@/lib/duzeltmeKural";
+import { duzeltilenler } from "@/lib/finansDuzelt";
 import { hesapDokumu } from "@/lib/finans";
 import { HESAP_TUR_AD, hesapBolumu, hesapYolu, type HesapBolumu } from "@/lib/hesapBolum";
 import { gunler, type Suzgecler } from "@/lib/liste";
@@ -37,6 +40,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
   if (hesapBolumu(h.tur) !== bolum) redirect(hesapYolu(h));
   const para = (n: number) => paraYaz(n, h.paraBirimi);
   const firmalar = await db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } });
+  const duzeltilmis = await duzeltilenler("HesapHareketi", d.satirlar.map((x) => x.id)), tahsilatDuzelt = yetkiVar(k, "tahsilat.duzelt");
   return (
     <>
       <SayfaBaslik
@@ -80,6 +84,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
                 <div className="flex items-center gap-2">
                   {x.cari && x.cikis > 0 && <Link href={`/yazdir/tediye?${x.verilenEvrakId ? `evrak=${x.verilenEvrakId}` : `id=${x.id}`}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}
                   {x.virmanNo && !x.iptalZamani && <Link href={`/yazdir/virman?id=${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Fiş</Link>}
+                  <DuzeltBagi duzeltildi={duzeltilmis.has(x.id)} href={!x.iptalZamani && (x.kaynak === "TAHSILAT" ? tahsilatDuzelt : duzelt) ? hareketDuzeltYolu(x) : null} />
                   {islem && !x.iptalZamani && (x.kaynak === "MANUEL" || x.kaynak === "VIRMAN") && <HareketIptalButonu id={x.id} />}
                 </div>
               </Hucre>

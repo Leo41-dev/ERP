@@ -28,7 +28,7 @@ export function kayitIzi(kayit: object): string {
 /** Formdaki iz kaydın şimdiki haliyle aynı değilse uyarı metni; aynıysa null */
 export async function degismisUyarisi(tx: Tx, f: FormData, kayit: object, tablo: string, id: number): Promise<string | null> {
   if (f.get("iz") === kayitIzi(kayit)) return null;
-  const son = await tx.denetimKaydi.findFirst({ where: { tablo, kayitId: String(id) }, orderBy: { id: "desc" }, select: { kullanici: true, zaman: true } });
+  const son = await tx.denetimKaydi.findFirst({ where: { tablo, OR: [{ kayitId: String(id) }, { kayitId: { startsWith: `${id},` } }, { kayitId: { endsWith: `,${id}` } }] }, orderBy: { id: "desc" }, select: { kullanici: true, zaman: true } });
   const kim = son?.kullanici ? ((await tx.kullanici.findUnique({ where: { kullaniciAdi: son.kullanici }, select: { adSoyad: true } }))?.adSoyad ?? son.kullanici) : null;
   return `Siz bu pencereyi açtıktan sonra kayıt değişti${kim ? ` (son değiştiren ${kim}, ${tarihSaat(son!.zaman)})` : ""}. Kaydedilmedi; pencereyi kapatıp yeniden açın, güncel bilgiyi görüp düzeltin.`;
 }

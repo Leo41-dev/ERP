@@ -11,15 +11,17 @@ const EN_COK = 50;
 /**
  * Kayıt kartlarının altındaki "kim, ne zaman değiştirdi" bölümü. İşlem geçmişinden (DenetimKaydi) okunur; tutar yazılmaz.
  * degerler: düzeltmelerin eski ve yeni değeri de yazılır; yalnız tutarları görme yetkisi aranan ekranlarda verilir.
+ * islemler verilirse yalnız o işlemler listelenir.
  * tablo ve id geçmişe yazıldığı gibidir. Yetkisi olmayana ve geçmişi olmayan kayıtta hiçbir şey göstermez.
  */
-export async function KayitGecmisi({ tablo, id, className, degerler = false }: { tablo: string; id: number; className?: string; degerler?: boolean }) {
+export async function KayitGecmisi({ tablo, id, className, degerler = false, islemler }: { tablo: string; id: number; className?: string; degerler?: boolean; islemler?: string[] }) {
   const k = await mevcutKullanici();
   if (!k || !yetkiVar(k, "kayit.gecmis")) return null;
   // birlikte yapılan işlemlerde kayıt numaraları virgülle yazılır ("12,13")
   const l = await db.$queryRaw<{ id: number; zaman: Date; kullanici: string | null; islem: string; detay: unknown }[]>`
     SELECT id, zaman, kullanici, islem, detay FROM "DenetimKaydi"
     WHERE tablo = ${tablo} AND ("kayitId" = ${String(id)} OR ("kayitId" LIKE '%,%' AND ${String(id)} = ANY(string_to_array("kayitId", ','))))
+    AND (${!islemler} OR islem = ANY(${islemler ?? []}))
     ORDER BY id DESC LIMIT ${EN_COK}`;
   if (!l.length) return null;
   const adlar = new Map((await db.kullanici.findMany({ where: { kullaniciAdi: { in: l.flatMap((x) => (x.kullanici ? [x.kullanici] : [])) } }, select: { kullaniciAdi: true, adSoyad: true } })).map((x) => [x.kullaniciAdi, x.adSoyad]));

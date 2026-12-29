@@ -35,9 +35,12 @@ async function engelle<T>(is: (tx: Tx) => Promise<T>): Promise<{ hata: string } 
 const denetim = (tx: Tx, k: Kim, islem: string, kayitId: string, detay: Prisma.InputJsonObject) => tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem, tablo: "VerilenEvrak", kayitId, detay } });
 const evrakAdi = (ad: string, no: string | null) => (no ? `${ad} ${no}` : ad);
 
+/** Cari ekstrede evrakın açıklaması */
+export const evrakMetni = (metin: string, e: { vade: Date | null; aciklama: string | null }) => `${metin}${e.vade ? `, vade ${tarih(e.vade)}` : ""}${e.aciklama ? `: ${e.aciklama}` : ""}`;
+
 async function evrakYaz(tx: Tx, k: Kim, data: Prisma.VerilenEvrakUncheckedCreateInput, metin: string, d?: IslemDovizi | null) {
   const e = await tx.verilenEvrak.create({ data: { ...data, kaydeden: k.adSoyad } });
-  await tx.cariHareket.create({ data: { cariId: e.cariId, tarih: e.tarih, borc: e.tutar, aciklama: `${metin}${e.vade ? `, vade ${tarih(e.vade)}` : ""}${e.aciklama ? `: ${e.aciklama}` : ""}`, verilenEvrakId: e.id, ...(d ? dovizAlani(d, { borc: Number(e.tutar), dovizBorc: await odemeDovizi(tx, e.cariId, d, Number(e.tutar), 1) }) : {}) } });
+  await tx.cariHareket.create({ data: { cariId: e.cariId, tarih: e.tarih, borc: e.tutar, aciklama: evrakMetni(metin, e), verilenEvrakId: e.id, ...(d ? dovizAlani(d, { borc: Number(e.tutar), dovizBorc: await odemeDovizi(tx, e.cariId, d, Number(e.tutar), 1) }) : {}) } });
   return e.id;
 }
 

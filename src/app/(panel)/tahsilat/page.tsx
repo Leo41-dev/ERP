@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
+import { DuzeltBagi } from "@/components/DuzeltBagi";
 import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
 import { islemZamani, tarih, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, borcluCariler } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { duzeltilenler } from "@/lib/finansDuzelt";
 import { PORTFOYDE } from "@/lib/finans";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { belgeNoAra, dilimle, kes, tarihKosulu, type Suzgecler } from "@/lib/liste";
@@ -49,6 +51,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       include: { tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
     }),
   ]);
+  const duzelt = yetkiVar(k, "tahsilat.duzelt"), duzeltilmis = await duzeltilenler("Tahsilat", son.map((t) => t.id));
   const acikDilim = dilimle(acik.length, p.acik, 25), portfoyDilim = dilimle(portfoy.length, p.portfoy, 25), borcluDilim = dilimle(borclu.length, p.borclu, 25);
   const vadesiGecen = portfoy.filter((t) => t.vade && t.vade < bugun);
 
@@ -107,7 +110,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             <Hucre>{tl(t.tutar)}</Hucre>
             <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
             <Hucre className="max-w-48 truncate">{t.aciklama ?? "-"}</Hucre>
-            <Hucre>{yonet && <SenetTahsilButonu id={t.id} />}</Hucre>
+            <Hucre><span className="flex items-center gap-3">{yonet && <SenetTahsilButonu id={t.id} />}<DuzeltBagi href={duzelt ? `/tahsilat/${t.id}/duzelt` : null} /></span></Hucre>
           </tr>
         ))}
       </Tablo>
@@ -151,6 +154,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
               {!t.iptalZamani && (
                 <span className="flex gap-3">
                   <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>
+                  <DuzeltBagi duzeltildi={duzeltilmis.has(t.id)} href={duzelt ? `/tahsilat/${t.id}/duzelt` : null} />
                   {t.ciroTarihi ? <span className="text-xs text-zinc-500">Ciro edildi</span> : yonet && <TahsilatIptalButonu id={t.id} />}
                 </span>
               )}

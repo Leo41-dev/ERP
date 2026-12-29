@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
+import { DuzeltBagi } from "@/components/DuzeltBagi";
 import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, tl } from "@/lib/bicim";
@@ -20,7 +21,7 @@ const ILGI = { cari: { select: { id: true, unvan: true } }, tanim: { select: { a
 /** Tedarikçilere verdiğimiz çek ve senetler: ödenecekler, ödenenler, ciro edilenler. Müşteriden alınanlar Tahsilat sayfasındadır. */
 export default async function CekSenet({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("finans.gor");
-  const islem = yetkiVar(k, "finans.islem");
+  const islem = yetkiVar(k, "finans.islem"), duzelt = yetkiVar(k, "finans.duzelt");
   const bugunMetin = bugunTr(), bugun = new Date(bugunMetin);
   const p = await searchParams;
   const q = (p.q ?? "").trim();
@@ -80,6 +81,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
                 <div className="flex items-center gap-3">
                   {islem && <EvrakOdeButonu id={e.id} ad={`${e.cari.unvan} · ${[e.tanim.ad, e.evrakNo].filter(Boolean).join(" ")} · ${tl(e.tutar)}`} hesapId={e.hesapId} hesaplar={hesaplar} gun={gecti && e.vade! >= new Date(e.tarih.toISOString().slice(0, 10)) ? e.vade!.toISOString().slice(0, 10) : bugunMetin} bugun={bugunMetin} />}
                   {makbuz(e.id)}
+                  <DuzeltBagi href={duzelt ? `/cek-senet/${e.id}/duzelt` : null} />
                   {islem && <EvrakIptalButonu id={e.id} ciro={false} />}
                 </div>
               </Hucre>
@@ -108,7 +110,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
               <Hucre>{tarih(e.vade)}</Hucre>
               <Hucre>{e.tahsilat ? <>Alınan: {cariBag(e.tahsilat.cari)}</> : e.hesap?.ad ?? "-"}</Hucre>
               <Hucre className={`text-right tabular-nums ${e.iptalZamani ? "line-through" : ""}`}>{tl(e.tutar)}</Hucre>
-              <Hucre>{!e.iptalZamani && <div className="flex items-center gap-3">{makbuz(e.id)}{islem && (durum === "ODENDI" ? <OdemeGeriAlButonu id={e.id} /> : yetkiVar(k, "tahsilat.yonet") && <EvrakIptalButonu id={e.id} ciro />)}</div>}</Hucre>
+              <Hucre>{!e.iptalZamani && <div className="flex items-center gap-3">{makbuz(e.id)}<DuzeltBagi href={duzelt ? `/cek-senet/${e.id}/duzelt` : null} />{islem && (durum === "ODENDI" ? <OdemeGeriAlButonu id={e.id} /> : yetkiVar(k, "tahsilat.yonet") && <EvrakIptalButonu id={e.id} ciro />)}</div>}</Hucre>
             </tr>
           );
         })}

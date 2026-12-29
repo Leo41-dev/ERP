@@ -172,7 +172,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
         });
       }
     }
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hesapId), detay: { tutar, hedefId, cariId, kategoriId, ...(d ? { doviz: d.birim, kur: d.kur } : {}), ...(hedefTutar ? { hedefTutar } : {}), ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hareketId), detay: { hesapId, tutar, hedefId, cariId, kategoriId, ...(d ? { doviz: d.birim, kur: d.kur } : {}), ...(hedefTutar ? { hedefTutar } : {}), ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
     return hareketId;
   });
   revalidatePath("/kasa", "layout");
