@@ -10,6 +10,7 @@ import {
   KISISEL_ALANLAR, KISISEL_KAYIT_ALANLARI, SILINDI, gunBitis, kimlikAyikla, korunanAlanlar, saklamaDurumu, saklamaYili, silinenUnvan,
   type KisiselAlan, type SaklamaYillari, type SonTarihler,
 } from "./kisiselVeriHesap";
+import { SATISA_BAGLANABILIR } from "./irsaliye";
 import { anahtar, para } from "./normalize";
 import type { OturumKullanici } from "./oturum";
 import { trKunye } from "./panoHesap";
@@ -38,6 +39,7 @@ export async function sonTarihler(tx: Tx, id?: number): Promise<Map<number, SonT
   const l = await tx.$queryRaw<{ id: number; mali: Date | null; servis: Date | null; hareket: Date }[]>`
     WITH mali AS (
       SELECT "cariId" AS id, tarih FROM "Satis"
+      UNION ALL SELECT "cariId", sevk FROM "Irsaliye" WHERE "cariId" IS NOT NULL
       UNION ALL SELECT "cariId", tarih FROM "Tahsilat"
       UNION ALL SELECT "cariId", vade FROM "Tahsilat" WHERE vade IS NOT NULL
       UNION ALL SELECT "cariId", tarih FROM "CariHareket"
@@ -90,7 +92,7 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
   if (c.kisiselKapsam === "TAM") return [{ mesaj: "Bu müşterinin kişisel verileri zaten silinmiş." }];
   if (ortakKart(c)) return [{ mesaj: "Perakende müşteri ortak karttır, bir kişiye ait değildir." }];
   const bugun = trKunye(new Date()), cariId = c.id;
-  const [h, satis, servis, alinan, ciro, verilen, teklif, surec, eBelge, iade, randevu, siparis] = await Promise.all([
+  const [h, satis, servis, alinan, ciro, verilen, teklif, surec, eBelge, iade, randevu, siparis, irsaliye, eIrsaliye] = await Promise.all([
     tx.cariHareket.aggregate({ where: { cariId }, _sum: { borc: true, alacak: true } }),
     tx.satis.count({ where: { cariId, durum: { in: ["TASLAK", "KAYITLI"] } } }),
     tx.servisKaydi.count({ where: { cariId, durum: { notIn: ["TESLIM", "IPTAL"] } } }),
@@ -103,6 +105,8 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     tx.malKabul.count({ where: { tedarikciId: cariId, durum: "SAYILIYOR" } }),
     tx.servisRandevu.count({ where: { id: { in: randevular }, durum: "BEKLIYOR" } }),
     bekleyenSiparisler(tx).then((l) => tx.satinalmaSiparisi.count({ where: { tedarikciId: cariId, id: { in: l.map((x) => x.id) } } })),
+    tx.irsaliye.count({ where: { ...SATISA_BAGLANABILIR, cariId } }),
+    tx.eIrsaliye.count({ where: { irsaliye: { cariId }, durum: { in: ["GONDERILIYOR", "BELIRSIZ", "BEKLIYOR"] } } }),
   ]);
   const doviz = await dovizDurumlari({ cariId }, tx);
   const bakiye = para(Number(h._sum.borc ?? 0) - Number(h._sum.alacak ?? 0));
@@ -111,6 +115,8 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     doviz.some((x) => Math.abs(x.doviz) >= 0.01 || Math.abs(x.kurFarki) >= 0.01) && { mesaj: "Carinin döviz bakiyesi ya da yazılmamış kur farkı var. Önce kapatın.", href: `/musteriler/${cariId}` },
     satis > 0 && { mesaj: `Faturası ya da fişi kesilmemiş ${satis} satış var.`, href: "/satislar" },
     eBelge > 0 && { mesaj: "Sonucu beklenen e-fatura var.", href: "/efatura/giden" },
+    irsaliye > 0 && { mesaj: `Faturası kesilmemiş ${irsaliye} sevk irsaliyesi var.`, href: "/irsaliye?durum=bekleyen" },
+    eIrsaliye > 0 && { mesaj: "Sonucu beklenen e-irsaliye var.", href: "/irsaliye" },
     servis > 0 && { mesaj: `Teslim edilmemiş ${servis} servis kaydı var.`, href: "/servis" },
     randevu > 0 && { mesaj: `Bekleyen ${randevu} servis randevusu var. Önce sonucunu işaretleyin ya da iptal edin.`, href: "/servis/randevu" },
     alinan > 0 && { mesaj: `Tahsil edilmemiş ${alinan} senet ya da çek var.`, href: "/tahsilat" },
@@ -166,7 +172,7 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
     servisSil.length ? { ad: `Süresi dolan ${servisSil.length} servis kaydı`, ayrinti: "Plaka, teslim alan, şikâyet, notlar, fotoğraflar, fişteki imza ve gönderilen SMS'ler" } : null,
     randevuSil.length ? { ad: `${randevuSil.length} servis randevusu`, ayrinti: "Ad, telefon, plaka ve yazılan konu" } : null,
     izinGeri.length ? { ad: `${izinGeri.length} geçerli izin`, ayrinti: "Geri çekilmiş sayılır, artık ileti gönderilmez" } : null,
-    durum.tam && son.mali ? { ad: "Eski mali kayıtlar", ayrinti: "Satış notları, ödeme açıklamaları ve e-fatura alıcı bilgisi. Tutarlar kalır" } : null,
+    durum.tam && son.mali ? { ad: "Eski mali kayıtlar", ayrinti: "Satış notları, ödeme açıklamaları, irsaliyelerdeki adres ve notlar, e-fatura ve e-irsaliye alıcı bilgisi. Tutarlar kalır" } : null,
     aracSil.length ? { ad: `${aracSil.length} araç`, ayrinti: "Plaka ve ruhsat seri no" } : null,
   ].filter((x) => x !== null);
   const kalacak: Silinecek[] = [
@@ -252,6 +258,9 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.cariHareket.updateMany({ where: { cariId: id, satisId: null, acilisCariId: null }, data: { aciklama: "Ödeme ya da alış işlemi" } });
       await tx.eBelge.updateMany({ where: { satis: { cariId: id } }, data: { aliciUnvan: SILINDI, aliciNo: null, xml: "" } });
       await tx.kurFarki.updateMany({ where: { cariId: id, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
+      await tx.irsaliye.updateMany({ where: { cariId: id }, data: { teslimAdresi: SILINDI, teslimIlce: null, teslimPosta: null, not: null, plaka: null, soforAd: null, soforTckn: null } });
+      await tx.irsaliye.updateMany({ where: { cariId: id, kapanisNedeni: { not: null } }, data: { kapanisNedeni: SILINDI } });
+      await tx.eIrsaliye.updateMany({ where: { irsaliye: { cariId: id } }, data: { aliciUnvan: SILINDI, aliciNo: null, xml: "" } });
       await tx.malKabul.updateMany({ where: { tedarikciId: id }, data: { teslimEden: null } });
       await tx.satinalmaSiparisi.updateMany({ where: { tedarikciId: id }, data: { not: null } });
       await tx.satinalmaSiparisi.updateMany({ where: { tedarikciId: id, kapanisNedeni: { not: null } }, data: { kapanisNedeni: SILINDI } });
@@ -266,6 +275,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       OR (${tam} AND tablo = 'Satis' AND "kayitId" IN (SELECT id::text FROM "Satis" WHERE "cariId" = ${id}))
       OR (${tam} AND tablo = 'Iade' AND "kayitId" IN (SELECT i.id::text FROM "Iade" i JOIN "Satis" s ON s.id = i."satisId" WHERE s."cariId" = ${id}))
       OR (${tam} AND tablo = 'SatinalmaSiparisi' AND "kayitId" IN (SELECT id::text FROM "SatinalmaSiparisi" WHERE "tedarikciId" = ${id}))
+      OR (${tam} AND tablo = 'Irsaliye' AND "kayitId" IN (SELECT id::text FROM "Irsaliye" WHERE "cariId" = ${id}))
       OR (${tam} AND tablo = 'Tahsilat' AND "kayitId" IN (SELECT id::text FROM "Tahsilat" WHERE "cariId" = ${id})))`;
     // işlemin kendi kaydı en az üç yıl saklanır; silinen bilginin kendisi yazılmaz
     const d = await tx.denetimKaydi.create({

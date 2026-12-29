@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { db } from "../db";
+import { GECERLI_E_IRSALIYE, resmiNo } from "../irsaliye";
 import { efaturaAyarlari, saglayiciAc } from "./ayar";
 import type { MukellefBilgisi } from "./saglayici";
 import { alisIadesinden, satistanFatura, type AlisIadeKaynagi, type SatisKaynagi } from "./satistan";
@@ -12,7 +13,7 @@ export async function satisKaynagi(id: number): Promise<SatisKaynagi | null> {
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, firma: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: true, urun: { select: { kod: true } }, arac: { include: { model: { include: { marka: true } } } } } } },
+        include: { irsaliyeler: { where: { durum: "GECERLI" }, orderBy: { duzenleme: "asc" }, select: { matbuNo: true, duzenleme: true, eIrsaliyeler: GECERLI_E_IRSALIYE } }, cari: true, firma: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: true, urun: { select: { kod: true } }, arac: { include: { model: { include: { marka: true } } } } } } },
       })
     : null;
   if (!s || s.fisTarihi || (s.durum !== "KAYITLI" && s.durum !== "FATURALANDI")) return null; // KDV'li fişi verilmiş satışa ayrıca fatura kesilmez
@@ -24,6 +25,7 @@ export async function satisKaynagi(id: number): Promise<SatisKaynagi | null> {
     paraBirimi: s.paraBirimi,
     kur: n(s.kur),
     genelToplam: n(s.genelToplam),
+    irsaliyeler: s.irsaliyeler.flatMap((i) => { const no = resmiNo(i); return no ? [{ no, tarih: i.eIrsaliyeler[0]?.belgeNo ? i.eIrsaliyeler[0].gonderim : i.duzenleme }] : []; }),
     firma,
     cari: s.cari,
     kalemler: s.kalemler.map((k) => ({

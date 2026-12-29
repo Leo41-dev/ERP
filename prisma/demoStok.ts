@@ -101,6 +101,19 @@ async function aracIadeOrnegi(tx: Prisma.TransactionClient) {
   await tx.cariHareket.create({ data: { cariId: ted.id, tarih: gun(3), borc: dec(tutar), aciklama: `Araç iadesi ${iade.belgeNo} · ${x.sase}`, aracAlisIadeId: iade.id } });
 }
 
+/** Biri satıştan hazırlanmış, biri faturası beklenen iki sevk irsaliyesi */
+async function irsaliyeOrnekleri(tx: Prisma.TransactionClient) {
+  const [satis, urun] = await Promise.all([
+    tx.satis.findFirst({ where: { tur: "ARAC", durum: "FATURALANDI" }, orderBy: { tarih: "desc" }, include: { kalemler: { where: { aracId: { not: null } }, include: { arac: { select: { sase: true } } } } } }),
+    tx.urun.findFirst({ where: { kod: "YP-00003" }, select: { id: true, ad: true, birim: true } }),
+  ]);
+  if (!satis || !urun) return;
+  const ortak = { teslimAdresi: "ÖRNEK MAH. DENEME SK. NO:1", teslimIl: "KOCAELİ", teslimIlce: "İZMİT", teslimPosta: "41100", plaka: "41ORN41", soforAd: "ÖRNEK ŞOFÖR", hazirlayan: "Demo" };
+  await tx.irsaliye.create({ data: { ...ortak, belgeNo: "DEMO-IRS-1", tur: "SATIS", cariId: satis.cariId, firmaId: satis.firmaId, satisId: satis.id, satistan: true, duzenleme: satis.tarih, sevk: satis.tarih, kalemler: { create: satis.kalemler.map((x, i) => ({ sira: i + 1, aracId: x.aracId, satisKalemiId: x.id, aciklama: `${x.aciklama} ŞASE ${x.arac!.sase}`, miktar: x.miktar })) } } });
+  const i = await tx.irsaliye.create({ data: { ...ortak, belgeNo: "DEMO-IRS-2", tur: "SATIS", cariId: satis.cariId, firmaId: satis.firmaId, stokDusen: true, duzenleme: gunOnce(2), sevk: gunOnce(2), kalemler: { create: { sira: 1, urunId: urun.id, aciklama: urun.ad, miktar: 2, birim: urun.birim } } } });
+  await stokHareketYaz(tx, { urunId: urun.id, tur: "IRSALIYE", miktar: -2, irsaliyeId: i.id, tarih: gunOnce(2), aciklama: "Faturası kesilmemiş sevk", kaydeden: "Demo" });
+}
+
 async function main() {
   const db = new PrismaClient();
   try {
@@ -134,6 +147,7 @@ async function main() {
       for (const [kod, ad, fiyat] of HIZMETLER) await tx.urun.create({ data: { kod, ad, tur: "HIZMET", grupId: grupId.get("SERVİS"), birim: "Adet", satisFiyati: dec(fiyat), kdvDahil: true, kdvOrani: dec(0.2) } });
       await satinalmaOrnekleri(tx, ted.id, g.id);
       await aracIadeOrnegi(tx);
+      await irsaliyeOrnekleri(tx);
     }, { timeout: 60_000 });
     console.log(`Örnek stok yüklendi (${URUNLER.length} ürün, ${HIZMETLER.length} hizmet).`);
   } finally {

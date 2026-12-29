@@ -17,10 +17,10 @@ export const UYUMSOFT_ADRES = {
 } as const;
 
 const NS = "http://tempuri.org/";
-const kac = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const ayristirici = new XMLParser({ removeNSPrefix: true, ignoreAttributes: false, attributeNamePrefix: "@", parseTagValue: false, isArray: (ad) => ["Value", "ReceiverboxAliases", "Items"].includes(ad) });
-type D = Record<string, unknown>;
-const dizi = (x: unknown): D[] => (x === undefined || x === null ? [] : ((Array.isArray(x) ? x : [x]) as D[]));
+export const kac = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const ayristirici = new XMLParser({ removeNSPrefix: true, ignoreAttributes: false, attributeNamePrefix: "@", parseTagValue: false, isArray: (ad) => ["Value", "ReceiverboxAliases", "DespatchReceiverboxAliases", "Items"].includes(ad) });
+export type D = Record<string, unknown>;
+export const dizi = (x: unknown): D[] => (x === undefined || x === null ? [] : ((Array.isArray(x) ? x : [x]) as D[]));
 
 /** SOAP zarfı: WS-Security UsernameToken + zaman damgası (servis politikası bunu ister) */
 export function uyumsoftZarf(islem: string, govde: string, kullanici: string, sifre: string, simdi = new Date()) {
@@ -40,12 +40,13 @@ export function uyumsoftZarf(islem: string, govde: string, kullanici: string, si
  * Kendi ürettiğimiz faturayı SOAP gövdesine gömer: XML bildirimi atılır, kök eleman servisin ad alanına alınır
  * (servis kökü kendi ad alanında bekler; içerideki cac/cbc elemanları UBL ad alanında kalır).
  */
-export function faturaGom(xml: string, kokAdi = "Invoice") {
+export const faturaGom = (xml: string, kokAdi = "Invoice") => belgeGom(xml, "Invoice", kokAdi);
+export function belgeGom(xml: string, belge: "Invoice" | "DespatchAdvice", kokAdi: string = belge) {
   const govde = xml.replace(/^\s*<\?xml[^>]*\?>/, "").trim();
-  const ac = /^<Invoice\b([^>]*)>/.exec(govde);
-  if (!ac || !govde.endsWith("</Invoice>")) throw new Error("Fatura XML'i <Invoice> ile başlayıp bitmeli.");
+  const ac = new RegExp(`^<${belge}\\b([^>]*)>`).exec(govde), kapa = `</${belge}>`;
+  if (!ac || !govde.endsWith(kapa)) throw new Error(`Belge XML'i <${belge}> ile başlayıp bitmeli.`);
   const nitelikler = ac[1].replace(/\sxmlns="[^"]*"/, "");
-  return `<${kokAdi} xmlns="${NS}"${nitelikler}>${govde.slice(ac[0].length, -"</Invoice>".length)}</${kokAdi}>`;
+  return `<${kokAdi} xmlns="${NS}"${nitelikler}>${govde.slice(ac[0].length, -kapa.length)}</${kokAdi}>`;
 }
 
 /** Uyumsoft mesajlarındaki satır sonu kodlarını ve sunucu etiketini temizler */
@@ -75,13 +76,39 @@ function ulasmadiMi(e: unknown): boolean {
   if (n?.errors?.length) return n.errors.every((x) => ULASMADI.has(x.code ?? ""));
   return ULASMADI.has(n?.code ?? "");
 }
-const BOS = (ad: string) => `<${ad} xsi:nil="true" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"/>`;
+export const BOS = (ad: string) => `<${ad} xsi:nil="true" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"/>`;
 const durumCevir = (kod: unknown, mesaj: unknown): BelgeDurumu => ({ durum: DURUM[String(kod)] ?? "BEKLIYOR", aciklama: mesajTemizle(String(mesaj ?? "")) });
 
 const DURUM: Record<string, BelgeDurumu["durum"]> = {
   Draft: "BEKLIYOR", Queued: "BEKLIYOR", Processing: "BEKLIYOR", NotPrepared: "BEKLIYOR", NotSend: "BEKLIYOR", WaitingForAprovement: "ILETILDI",
   SentToGib: "ILETILDI", Approved: "KABUL", Declined: "RED", Return: "RED", Canceled: "IPTAL", EArchivedCanceled: "IPTAL", Error: "HATA",
 };
+
+/** Servise istek: yanıt alınamazsa BelirsizSonuc, bağlantı hiç kurulamadıysa düz hata */
+export async function uyumsoftCagir(o: { adres: string; arayuz: "IIntegration" | "IDespatchIntegration"; kullanici: string; sifre: string; fetch?: typeof fetch }, islem: string, govde = ""): Promise<UyumsoftYanit> {
+  if (denemeMi()) throw new Error("Deneme programında Uyumsoft'a bağlanılmaz.");
+  const f = o.fetch ?? fetch;
+  let yanit: Response;
+  try {
+    yanit = await f(o.adres, {
+      method: "POST",
+      headers: { "Content-Type": "text/xml; charset=utf-8", SOAPAction: `"${NS}${o.arayuz}/${islem}"` },
+      body: uyumsoftZarf(islem, govde, o.kullanici, o.sifre),
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (e) {
+    const m = `Uyumsoft'a bağlanılamadı: ${(e as Error).message}`;
+    throw ulasmadiMi(e) ? new Error(m) : new BelirsizSonuc(m);
+  }
+  let metin: string;
+  try {
+    metin = await yanit.text();
+  } catch (e) {
+    throw new BelirsizSonuc(`Uyumsoft yanıtı yarıda kesildi: ${(e as Error).message}`);
+  }
+  if (!metin.includes("Envelope")) throw new BelirsizSonuc(`Uyumsoft yanıtı okunamadı (HTTP ${yanit.status}).`);
+  return uyumsoftYanitOku(islem, metin);
+}
 
 export class UyumsoftSaglayici implements EBelgeSaglayici {
   readonly ad = "Uyumsoft";
@@ -93,29 +120,8 @@ export class UyumsoftSaglayici implements EBelgeSaglayici {
     if (!o.kullanici || !o.sifre) throw new Error("Uyumsoft web servis kullanıcı adı ve şifresi girilmemiş (Ayarlar → E-fatura).");
   }
 
-  private async cagir(islem: string, govde = ""): Promise<UyumsoftYanit> {
-    if (denemeMi()) throw new Error("Deneme programında Uyumsoft'a bağlanılmaz.");
-    const f = this.o.fetch ?? fetch;
-    let yanit: Response;
-    try {
-      yanit = await f(this.adres, {
-        method: "POST",
-        headers: { "Content-Type": "text/xml; charset=utf-8", SOAPAction: `"${NS}IIntegration/${islem}"` },
-        body: uyumsoftZarf(islem, govde, this.o.kullanici, this.o.sifre),
-        signal: AbortSignal.timeout(60_000),
-      });
-    } catch (e) {
-      const m = `Uyumsoft'a bağlanılamadı: ${(e as Error).message}`;
-      throw ulasmadiMi(e) ? new Error(m) : new BelirsizSonuc(m);
-    }
-    let metin: string;
-    try {
-      metin = await yanit.text();
-    } catch (e) {
-      throw new BelirsizSonuc(`Uyumsoft yanıtı yarıda kesildi: ${(e as Error).message}`);
-    }
-    if (!metin.includes("Envelope")) throw new BelirsizSonuc(`Uyumsoft yanıtı okunamadı (HTTP ${yanit.status}).`);
-    return uyumsoftYanitOku(islem, metin);
+  private cagir(islem: string, govde = "") {
+    return uyumsoftCagir({ ...this.o, adres: this.adres, arayuz: "IIntegration" }, islem, govde);
   }
 
   private async basarili(islem: string, govde = "") {

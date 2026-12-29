@@ -6,6 +6,8 @@ import { belgeNoGoster } from "./belgeSeriHesap";
 import { db } from "./db";
 import { kurYaz } from "./doviz/hesap";
 import { bagsizKayitlar, izinSuzgeci, ortakKart, saklamaYillari } from "./kisiselVeri";
+import { GECERLI_E_IRSALIYE, resmiNo } from "./irsaliye";
+import { IRSALIYE_DURUM } from "./irsaliyeHesap";
 import { KISISEL_ALANLAR } from "./kisiselVeriHesap";
 import { para } from "./normalize";
 import type { OturumKullanici } from "./oturum";
@@ -51,6 +53,10 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     db.satinalmaSiparisi.findMany({ where: { tedarikciId: id }, orderBy: { id: "asc" }, include: { satirlar: { orderBy: { sira: "asc" }, select: { id: true, ad: true, miktar: true } } } }),
   ]);
   const aracIadeleri = await db.aracAlisIade.findMany({ where: { tedarikciId: id }, orderBy: { tarih: "asc" } });
+  const [irsaliyeler, eIrsaliye] = await Promise.all([
+    db.irsaliye.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } }, eIrsaliyeler: GECERLI_E_IRSALIYE } }),
+    db.eIrsaliye.count({ where: { irsaliye: { cariId: id }, durum: { not: "GONDERILMEDI" } } }),
+  ]);
   const siparisGelen = await siparisGelenleri(db, siparisler.map((s) => s.id));
   const smsler = servisler.flatMap((s) => s.smsler.map((m) => ({ ...m, servis: belgeNoGoster(s.belgeNo, s.servisNo) })));
   const giden = smsler.filter((m) => m.durum === "GONDERILDI" || m.durum === "BELIRSIZ").length;
@@ -82,6 +88,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
       ad: "Kimlere aktarıldı", aciklama: "Programın kayıtlarına göre. Programın dışında yapılan paylaşımlar burada görünmez.", kolonlar: kolon(["alici", "Alıcı"], ["ne", "Aktarılan"], ["adet", "Kayıt", "adet"]),
       satirlar: [
         ...(eBelge ? [{ alici: "E-fatura entegratörü ve Gelir İdaresi Başkanlığı", ne: "Fatura: ad, kimlik numarası, adres, alınan ürün ve tutar", adet: eBelge }] : []),
+        ...(eIrsaliye ? [{ alici: "E-irsaliye entegratörü ve Gelir İdaresi Başkanlığı", ne: "Sevk irsaliyesi: ad, kimlik numarası, teslim adresi ve gönderilen mal", adet: eIrsaliye }] : []),
         ...(giden ? [{ alici: "SMS firması", ne: "Telefon numarası ve mesaj metni", adet: giden }] : []),
         ...(iys ? [{ alici: "İleti Yönetim Sistemi (İYS)", ne: "Telefon ya da e-posta ve ticari ileti izni", adet: iys }] : []),
       ],
@@ -89,6 +96,10 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     {
       ad: "Satışlar", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["urun", "Araç / ürün"], ["fatura", "Fatura no"], ["vade", "Vade", "tarih"], ["durum", "Durum"], ["not", "Not"], ["tutar", "Tutar", "tl"]),
       satirlar: satislar.map((s) => ({ no: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, urun: s.kalemler.map((k) => [k.aciklama, k.arac && `şase ${k.arac.sase}`, k.arac?.plaka].filter(Boolean).join(", ")).join(" · "), fatura: s.faturaNo, vade: s.vade, durum: satisDurumAd(s), not: s.not, tutar: n(s.genelToplam) })),
+    },
+    {
+      ad: "Sevk irsaliyeleri", kolonlar: kolon(["no", "Belge no"], ["tarih", "Sevk", "zaman"], ["urun", "Gönderilen"], ["adres", "Teslim adresi"], ["not", "Not"], ["durum", "Durum"]),
+      satirlar: irsaliyeler.map((i) => ({ no: resmiNo(i) ?? i.belgeNo, tarih: i.sevk, urun: i.kalemler.map((x) => x.aciklama).join(" · "), adres: [i.teslimAdresi, i.teslimPosta, i.teslimIlce, i.teslimIl].filter(Boolean).join(" "), not: [i.not, i.kapanisNedeni].filter(Boolean).join(" · ") || null, durum: IRSALIYE_DURUM[i.durum].ad })),
     },
     {
       ad: "İadeler", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["satis", "Satış"], ["neden", "Neden"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),

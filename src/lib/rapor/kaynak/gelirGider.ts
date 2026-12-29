@@ -4,6 +4,9 @@ import { STOK_HAREKET_AD, paraYaz } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { hesapYolu } from "../../hesapBolum";
+import { ayAdi } from "../../personelHesap";
+import { maasGiderAdi } from "../../personel";
+import { yetkiVar } from "../../yetki";
 import { para } from "../../normalize";
 import { servisKalemEsleri } from "../../servisHesap";
 import { gunAraligi } from "../donem";
@@ -15,10 +18,10 @@ import { satisKalemleri } from "./satis";
 /** Numaralar bölümlerin tabloda gelir tablosu sırasıyla dizilmesi içindir (adaGore) */
 const BOLUM = { brut: "1. Satıştan brüt kâr", gelir: "2. Diğer gelirler", gider: "3. Giderler", doviz: "4. Dövizli, toplama girmeyen" } as const;
 
-type Kayit = { yol: string; tarih: Date; bolum: string; kalem: string; belge?: string | null; cari?: string | null; aciklama?: string | null; gelir?: number | null; gider?: number | null; kdv?: number; toplam?: number };
+type Kayit = { yol?: string; tarih: Date; bolum: string; kalem: string; belge?: string | null; cari?: string | null; aciklama?: string | null; gelir?: number | null; gider?: number | null; kdv?: number; toplam?: number };
 const satir = (x: Kayit): Satir => {
   const gelir = x.gelir === undefined ? 0 : x.gelir, gider = x.gider === undefined ? 0 : x.gider;
-  return { _yol: x.yol, tarih: x.tarih, bolum: x.bolum, kalem: x.kalem, belge: x.belge ?? null, cari: x.cari ?? null, aciklama: x.aciklama ?? null, kdv: x.kdv ?? null, toplam: x.toplam ?? null, gelir, gider, net: gelir === null || gider === null ? null : para(gelir - gider) };
+  return { ...(x.yol ? { _yol: x.yol } : {}), tarih: x.tarih, bolum: x.bolum, kalem: x.kalem, belge: x.belge ?? null, cari: x.cari ?? null, aciklama: x.aciklama ?? null, kdv: x.kdv ?? null, toplam: x.toplam ?? null, gelir, gider, net: gelir === null || gider === null ? null : para(gelir - gider) };
 };
 
 /** Satışlar panodaki tutar ve araç kârıyla (aracKari), maliyetler aynı günle yazılır; iade satışın gününden düşer */
@@ -96,10 +99,27 @@ const kurFarklari = async (b: Baglam): Promise<Satir[]> =>
   (await kurFarkiKayitlari(b)).map(({ x, lehimize, tutar, kdv, matrah, ad }) =>
     satir({ yol: `/musteriler/${x.cariId}`, tarih: x.tarih, bolum: lehimize ? BOLUM.gelir : BOLUM.gider, kalem: lehimize ? "Kur farkı geliri" : "Kur farkı gideri", belge: x.belgeNo, cari: x.cari.unvan, aciklama: [ad, x.aciklama].filter(Boolean).join(" · "), ...(lehimize ? { gelir: matrah } : { gider: matrah }), kdv, toplam: tutar }));
 
+/**
+ * Personel gideri hak edişle yazılır (maaş, ek ödeme, eksi kesinti); avans ve ödeme kasada görünür ama burada sayılmaz.
+ * Kişi adı ve kişi başı tutar yazılmaz: raporu maaş görme yetkisi olmayan da açabilir.
+ */
+async function personelGideri(b: Baglam): Promise<Satir[]> {
+  const l = await db.personelHareket.findMany({ where: { iptalZamani: null, tur: { in: ["MAAS", "EK_ODEME", "KESINTI"] }, tarih: gunAraligi(b) }, orderBy: { tarih: "asc" }, select: { tarih: true, alacak: true, borc: true } });
+  if (!l.length) return [];
+  const kalem = await maasGiderAdi();
+  const aylar = new Map<string, { tarih: Date; tutar: number }>();
+  for (const x of l) {
+    const ay = x.tarih.toISOString().slice(0, 7);
+    aylar.set(ay, { tarih: x.tarih, tutar: (aylar.get(ay)?.tutar ?? 0) + s0(x.alacak) - s0(x.borc) });
+  }
+  const yol = yetkiVar(b.k, "personel.maas") ? "/raporlar/personel-hareketleri" : undefined;
+  return [...aylar].map(([ay, x]) => satir({ yol, tarih: x.tarih, bolum: BOLUM.gider, kalem, aciklama: `${ayAdi(ay)} maaş ve ek ödemeleri`, gider: para(x.tutar), toplam: para(x.tutar) }));
+}
+
 const gelirGider: Rapor = {
   a: "gelir-gider", modul: "finans", ad: "Gelir gider özeti", yetki: ["finans.gor", "satis.tumu", "maliyet"], donem: { ad: "Dönem", varsayilan: "ay" }, sirala: "-tarih", olcu: "gelir",
   aciklama:
-    "Dönemde ne kazanıldı, ne harcandı: satıştan kalan brüt kâr, diğer gelirler ve giderler. Tutarlar KDV hariçtir (araçta ÖTV satışın ve maliyetin içindedir; parça ve serviste bütün vergiler düşülür). Satış ve araç kârı panodakiyle aynıdır, iade satışın gününden düşer (KDV raporu iadeyi kendi gününde gösterir). Gider, kategori seçilerek girilen masraflardır; KDV'si yazılmamış masrafın tamamı gider sayılır. Tedarikçiye borç ödemek, mal ve araç almak gider değildir, maliyet satılınca yazılır. Hem aracın maliyetine hem kasaya masraf olarak yazılan tutar iki kez düşer. Maliyeti kayıtlı olmayan satış ayrı satırdadır, onda kâr yüksek görünür. Mali tablo ya da beyanname yerine geçmez.",
+    "Dönemde ne kazanıldı, ne harcandı: satıştan kalan brüt kâr, diğer gelirler ve giderler. Tutarlar KDV hariçtir (araçta ÖTV satışın ve maliyetin içindedir; parça ve serviste bütün vergiler düşülür). Satış ve araç kârı panodakiyle aynıdır, iade satışın gününden düşer (KDV raporu iadeyi kendi gününde gösterir). Gider, kategori seçilerek girilen masraflardır; KDV'si yazılmamış masrafın tamamı gider sayılır. Tedarikçiye borç ödemek, mal ve araç almak gider değildir, maliyet satılınca yazılır. Personel bölümünden yazılan maaş, ödendiği gün değil ait olduğu ayda giderdir; avans ve maaş ödemesi ayrıca sayılmaz. Hem aracın maliyetine hem kasaya masraf olarak yazılan tutar iki kez düşer. Maliyeti kayıtlı olmayan satış ayrı satırdadır, onda kâr yüksek görünür. Mali tablo ya da beyanname yerine geçmez.",
   kolonlar: [
     { a: "tarih", ad: "Tarih", tur: "tarih" },
     { a: "bolum", ad: "Bölüm", tur: "metin", suz: true, grup: true, adaGore: true },
@@ -122,7 +142,7 @@ const gelirGider: Rapor = {
     { ad: "Giderler, türüne göre", sorgu: `s_bolum=${BOLUM.gider}&g1=kalem&gor=ozet&sirala=-gider&kol=toplam,kdv,gider` },
     { ad: "Kayıt kayıt döküm", sorgu: "" },
   ],
-  veri: async (b) => (await Promise.all([satislar(b), garantiParcalari(b), stokKayiplari(b), hizmetAlislari(b), kasaBanka(b), kurFarklari(b)])).flat(),
+  veri: async (b) => (await Promise.all([satislar(b), garantiParcalari(b), stokKayiplari(b), hizmetAlislari(b), kasaBanka(b), kurFarklari(b), personelGideri(b)])).flat(),
 };
 
 export const GELIR_GIDER_RAPORLARI = [gelirGider];

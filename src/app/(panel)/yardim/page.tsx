@@ -117,6 +117,16 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Sevk irsaliyesi hazırlama", yetki: ["irsaliye"],
+    adimlar: [
+      <>Satışı girilmiş mal için satışı açıp <b>İrsaliye hazırla</b>&apos;ya basın. Mal parça parça gidecekse miktarı değiştirin, kalan için sonra yeni irsaliye hazırlayın.</>,
+      <>Faturası sonra kesilecek mal için <b>Satış → Sevk irsaliyeleri → Yeni irsaliye</b>. Mal stoktan hemen düşer.</>,
+      <>Teslim adresini, aracın plakasını ve şoförü ya da kargo firmasını yazıp <b>İrsaliyeyi kaydet</b>, sonra <b>Yazdır / PDF</b>&apos;e basın. Matbu irsaliye kullanıyorsanız üzerindeki numarayı da yazın.</>,
+      <>Faturası için irsaliyeyi açıp <b>Satışa çevir</b>&apos;e basın; stok ikinci kez düşmez. Fatura, mal teslim edildikten sonra en geç 7 gün içinde kesilir.</>,
+      <>Mal hiç gitmediyse <b>İptal et</b>, gidip döndüyse <b>Mal geri geldi</b>. Gönderilmiş e-irsaliye iptal edilemez.</>,
+    ],
+  },
+  {
     ad: "Tedarikçiye sipariş verme", yetki: ["stok.siparis"],
     adimlar: [
       <><b>Stok → Satın alma siparişi → Yeni sipariş</b>; tedarikçiyi ve ürünleri yazıp <b>Siparişi kaydet</b>&apos;e basın. Azalan ürünler için <b>Sipariş önerisi</b>&apos;nden başlayabilirsiniz.</>,
@@ -178,6 +188,25 @@ const KONULAR: Konu[] = [
       <>Sağ üstte adınızın altındaki <b>Menüyü düzenle</b>&apos;ye basın.</>,
       <>Sırayı değiştirmek için satırı sürükleyin ya da oklara basın. Az kullandığınızın işaretini kaldırın, <b>Kaydet</b>&apos;e basın.</>,
       <>Kaldırdıklarınız kaybolmaz, menünün sonundaki <b>Diğer</b>&apos;de durur. Eski haline getirmek için <b>Varsayılana dön</b>, sonra <b>Kaydet</b>.</>,
+    ],
+  },
+  {
+    ad: "Personel: kart açma ve izin", yetki: ["personel.duzenle"],
+    adimlar: [
+      <>Bölüm kapalı gelir; yönetici <b>Ayarlar → Personel</b>&apos;den <b>Bölümü aç</b>&apos;a basar.</>,
+      <><b>Personel → Yeni personel</b>&apos;e basın, ad ve işe giriş gününü yazın. Eskiden beri çalışıyorsa <b>Kalan izin</b>&apos;i ve hangi güne ait olduğunu da yazın.</>,
+      <>İzin için kartta <b>İzin gir</b>&apos;e basın. Hafta tatili ve resmî tatiller düşülerek gün önerilir. Kayıttan sonra <b>İzin formunu yazdır</b>.</>,
+      <>İşten ayrılanda <b>Düzenle</b>&apos;ye basıp son çalıştığı günü yazın; kart ayrılanlar listesine geçer, kayıtları durur.</>,
+    ],
+  },
+  {
+    ad: "Personel: maaş, avans ve ödeme", yetki: ["personel.maasIslem"],
+    adimlar: [
+      <>Avans verince kartta <b>Avans / ödeme gir</b>&apos;e basın. Para seçtiğiniz kasa ya da bankadan çıkar, sonraki maaştan kendiliğinden düşer.</>,
+      <>Ay bitince <b>Aylık maaş yaz</b>&apos;ı açın. Mali müşavirinizin verdiği net tutarı, varsa ek ödeme ve kesintiyi yazıp kaydedin. Gider bu anda yazılır.</>,
+      <><b>Maaş öde</b>&apos;de hesabı seçin, <b>Ödemeyi kaydet</b>&apos;e basın. Her kişiye makbuz çıkar.</>,
+      <>Maaşı Kasa ya da Banka&apos;dan elle masraf olarak girmeyin, yoksa gider iki kez sayılır.</>,
+      <>Yanlış yazılanı karttaki hareketin yanındaki <b>İptal</b> ile geri alın. Program bordro, vergi ve SGK hesabı yapmaz.</>,
     ],
   },
 ];

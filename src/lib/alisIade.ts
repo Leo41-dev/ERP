@@ -93,6 +93,8 @@ export async function alisIadeIptalEt(tx: Tx, id: number, neden: string, k: K) {
   if (await tx.eBelge.count({ where: { alisIadeId: id, kilit: { not: null } } })) throw new KabulHatasi("Bu iadenin e-faturası kesilmiş. Önce faturayı iptal edin.");
   const x = await tx.alisIade.findUniqueOrThrow({ where: { id }, include: { stokGiris: { select: { tedarikciId: true } }, hareketler: true } });
   if (x.iptalZamani) throw new KabulHatasi("Bu iade zaten iptal edilmiş.");
+  const irsaliye = await tx.irsaliye.findFirst({ where: { alisIadeId: id, durum: "GECERLI" }, select: { belgeNo: true } });
+  if (irsaliye) throw new KabulHatasi(`Bu iadenin geçerli irsaliyesi var (${irsaliye.belgeNo}). Önce irsaliyeyi iptal edin ya da "Mal geri geldi"ye basın.`);
   await tx.alisIade.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
   for (const h of x.hareketler) await stokHareketYaz(tx, { urunId: h.urunId, tur: "IPTAL", miktar: -Number(h.miktar), birimMaliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), depoId: h.depoId, alisIadeId: id, aciklama: `Tedarikçiye iade ${x.belgeNo} iptali`, kaydeden: k.adSoyad });
   if (x.stokGiris.tedarikciId && Number(x.genelToplam) > 0) await tx.cariHareket.create({ data: { cariId: x.stokGiris.tedarikciId, tarih: new Date(), alacak: x.genelToplam, aciklama: `Alış iadesi ${x.belgeNo} iptali: ${neden}`, alisIadeId: id, ...tersDoviz(await tx.cariHareket.findFirst({ where: { alisIadeId: id, doviz: { not: null } }, orderBy: { id: "asc" } })) } });

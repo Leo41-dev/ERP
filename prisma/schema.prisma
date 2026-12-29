@@ -86,6 +86,7 @@ enum StokHareketTur {
   IPTAL // iptal edilen belgenin ters hareketi (satışta stoğa dönüş, mal kabulde stoktan çıkış)
   SERVIS // teknik serviste kullanılan parça
   ALIS_IADE // tedarikçiye geri gönderilen mal
+  IRSALIYE // faturasından önce irsaliyeyle giden mal (-) ve satışa bağlanınca, iptalinde ya da dönüşünde geri alınması (+)
   TRANSFER // depolar arası: kaynak depodan çıkış ve hedef depoya giriş, iki satır; toplam değişmez
 }
 
@@ -162,6 +163,7 @@ enum HareketKaynak {
   VIRMAN
   ENTEGRASYON
   CEK_SENET // verdiğimiz çek / senedin vadesinde ödenmesi
+  PERSONEL // maaş, avans ödemesi ve avans iadesi (PersonelHareket)
 }
 
 enum KategoriTur {
@@ -195,6 +197,7 @@ model Firma {
   teklifler    Teklif[]
   hesaplar     FinansHesabi[]
   servisler    ServisKaydi[]
+  irsaliyeler  Irsaliye[]
   logo         FirmaLogo?
 }
 
@@ -233,6 +236,7 @@ model Kullanici {
   randevular     ServisRandevu[]
   surecler       Surec[]
   bildirimler    Bildirim[]
+  personel       Personel?
   depoId         Int? // formlarda seçili gelen depo; boşsa varsayılan depo. Kısıtlama değildir.
   depo           Depo?           @relation(fields: [depoId], references: [id], onDelete: SetNull)
 }
@@ -422,6 +426,7 @@ model Cari {
   izinler          IzinKaydi[]
   randevular       ServisRandevu[]
   servisler        ServisKaydi[]
+  irsaliyeler      Irsaliye[]
 
   @@index([tckn])
   @@index([vkn])
@@ -525,6 +530,7 @@ model Urun {
   servisKalemleri ServisKalemi[]
   kabulSatirlari  MalKabulSatiri[]
   siparisler      SiparisSatiri[]
+  irsaliyeler     IrsaliyeKalemi[]
   depoStoklari    DepoStok[]
   transferler     DepoTransferKalemi[]
 
@@ -608,6 +614,8 @@ model StokHareketi {
   malKabul       MalKabul?      @relation(fields: [malKabulId], references: [id])
   alisIadeId     Int?
   alisIade       AlisIade?      @relation(fields: [alisIadeId], references: [id])
+  irsaliyeId     Int?
+  irsaliye       Irsaliye?      @relation(fields: [irsaliyeId], references: [id])
   yuklemeId      Int? // toplu yüklemenin açılış stoğu; yükleme geri alınınca kartla birlikte silinir
   yukleme        TopluYukleme?  @relation(fields: [yuklemeId], references: [id])
   aciklama       String?
@@ -622,6 +630,7 @@ model StokHareketi {
   @@index([satisId])
   @@index([servisId])
   @@index([malKabulId])
+  @@index([irsaliyeId])
   @@index([yuklemeId])
   @@index([depoId, tarih])
   @@index([transferId])
@@ -694,6 +703,7 @@ model AlisIade {
   hareketler     StokHareketi[]
   cariHareketler CariHareket[]
   eBelgeler      EBelge[]
+  irsaliyeler    Irsaliye[]
 
   @@index([stokGirisId])
 }
@@ -896,6 +906,7 @@ model Arac {
   kalemler     SatisKalemi[]
   garanti      Garanti?
   servisler    ServisKaydi[]
+  irsaliyeler  IrsaliyeKalemi[]
   yuklemeId    Int?
   yukleme      TopluYukleme?    @relation(fields: [yuklemeId], references: [id], onDelete: SetNull) // Excel'den yüklendiyse
   alisKalemi   AracAlisKalemi? // boşsa tedarikçi borcu yazılmamıştır (açılış stoğu, eski kayıt)
@@ -1054,6 +1065,7 @@ model Satis {
   surecId         Int? // iş akışı süreci
   surec           Surec?         @relation(fields: [surecId], references: [id])
   servis          ServisKaydi?
+  irsaliyeler     Irsaliye[]
 
   @@index([surecId])
   @@index([tarih])
@@ -1080,6 +1092,7 @@ model SatisKalemi {
   tutar        Decimal            @db.Decimal(14, 2) // vergiler dahil satır toplamı
   iadeler      IadeKalemi[]
   vergiler     SatisKalemiVergi[]
+  irsaliyeler  IrsaliyeKalemi[]
 
   @@index([satisId])
   @@index([aracId])
@@ -1476,6 +1489,7 @@ model HesapHareketi {
   iptalEden      String?
   iptalNedeni    String?
   cariHareket    CariHareket?
+  personelHareket PersonelHareket?
 
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])
@@ -1654,6 +1668,8 @@ enum BelgeTur {
   SATINALMA_SIPARISI
   GIDER_PUSULASI
   KUR_FARKI
+  IRSALIYE
+  PERSONEL_ODEME // maaş, avans ve avans iadesi makbuzu
   DEPO_TRANSFER
 }
 
@@ -1958,6 +1974,231 @@ model SmsTaslagi {
   ad         String   @unique
   metin      String
   guncelleme DateTime @updatedAt
+}
+
+enum IrsaliyeTur {
+  SATIS
+  ALIS_IADE // tedarikçiye geri gönderilen mal
+  NAKIL // kendi işyerleri arasında; alıcı firmanın kendisi
+  DIGER // tamir, emanet, numune, sergi: fatura beklemez, stok değiştirmez
+}
+
+enum IrsaliyeDurum {
+  GECERLI
+  DONDU // mal teslim edilmeden ya da faturası kesilmeden geri geldi
+  IPTAL
+}
+
+/// Sevk irsaliyesi (lib/irsaliye.ts). Stoktan yalnız stokDusen olan irsaliye düşer: faturasız satış sevkinde irsaliye, satışa bağlanınca satışın kendisi.
+model Irsaliye {
+  id            Int              @id @default(autoincrement())
+  belgeNo       String           @unique
+  matbuNo       String? // kâğıt irsaliyenin üzerinde basılı seri ve sıra no
+  tur           IrsaliyeTur
+  durum         IrsaliyeDurum    @default(GECERLI)
+  firmaId       Int?
+  firma         Firma?           @relation(fields: [firmaId], references: [id])
+  cariId        Int? // işyerleri arası sevkte boş
+  cari          Cari?            @relation(fields: [cariId], references: [id])
+  satisId       Int?
+  satis         Satis?           @relation(fields: [satisId], references: [id])
+  satistan      Boolean          @default(false) // satış kaydından hazırlandı; değilse satisId sonradan bağlanmıştır
+  alisIadeId    Int?
+  alisIade      AlisIade?        @relation(fields: [alisIadeId], references: [id])
+  stokDusen     Boolean          @default(false) // malı stoktan şu an bu irsaliye düşüyor
+  duzenleme     DateTime
+  sevk          DateTime // fiili sevk zamanı
+  cikisAdresi   String? // boşsa firma adresi
+  teslimAdresi  String
+  teslimIl      String
+  teslimIlce    String?
+  teslimPosta   String? // posta kodu; e-irsaliyede zorunlu
+  plaka         String?
+  soforAd       String?
+  soforTckn     String?
+  tasiyiciUnvan String? // kargo ya da nakliye firması
+  tasiyiciVkn   String?
+  not           String?
+  hazirlayan    String
+  olusturma     DateTime         @default(now())
+  guncelleme    DateTime         @updatedAt
+  kapanisNedeni String? // iptal ya da geri dönüş nedeni
+  kapatan       String?
+  kapanisZamani DateTime?
+  kalemler      IrsaliyeKalemi[]
+  hareketler    StokHareketi[]
+  eIrsaliyeler  EIrsaliye[]
+
+  @@index([tur, durum])
+  @@index([duzenleme])
+  @@index([cariId])
+  @@index([satisId])
+  @@index([alisIadeId])
+}
+
+model IrsaliyeKalemi {
+  id            Int          @id @default(autoincrement())
+  irsaliyeId    Int
+  irsaliye      Irsaliye     @relation(fields: [irsaliyeId], references: [id], onDelete: Cascade)
+  sira          Int
+  urunId        Int?
+  urun          Urun?        @relation(fields: [urunId], references: [id])
+  aracId        Int?
+  arac          Arac?        @relation(fields: [aracId], references: [id])
+  satisKalemiId Int? // satıştan hazırlandıysa
+  satisKalemi   SatisKalemi? @relation(fields: [satisKalemiId], references: [id])
+  aciklama      String
+  miktar        Decimal      @db.Decimal(14, 3)
+  donen         Decimal      @default(0) @db.Decimal(14, 3) // gidenin satışa yazılmayan, geri gelen kısmı
+  birim         String       @default("Adet")
+
+  @@index([irsaliyeId])
+  @@index([urunId])
+  @@index([aracId])
+  @@index([satisKalemiId])
+}
+
+/// Entegratöre gönderilen e-irsaliye (lib/efatura/irsaliyeGonder.ts). EBelge ile aynı kurallar: uuid gönderimden önce yazılır, kilit ikinci gönderimi önler.
+model EIrsaliye {
+  id          Int         @id @default(autoincrement())
+  kilit       Int?        @unique // geçerli belgede irsaliyenin id'si; belge düşünce boşalır
+  irsaliyeId  Int
+  irsaliye    Irsaliye    @relation(fields: [irsaliyeId], references: [id], onDelete: Restrict)
+  saglayici   String
+  uuid        String      @unique
+  belgeNo     String?
+  aliciUnvan  String
+  aliciNo     String?
+  sanalAlici  Boolean     @default(false) // alıcı e-irsaliyeye kayıtlı değil: GİB sanal alıcısına gönderildi
+  xml         String
+  durum       EBelgeDurum @default(GONDERILIYOR)
+  aciklama    String?
+  gonderen    String
+  gonderim    DateTime    @default(now())
+  sonKontrol  DateTime?
+  iptalNedeni String?
+  iptalEden   String?
+  iptalZamani DateTime?
+
+  @@index([irsaliyeId])
+  @@index([durum])
+}
+
+// ---------------------------------------------------------------- personel
+
+/// Personel kartı. Programa giriş yapan kullanıcıyla ilişkisi isteğe bağlıdır. Bölüm Ayarlar → Personel'den açılır (src/lib/personel.ts).
+/// Yasal bordro, vergi ve SGK hesabı yapılmaz; maaş, mali müşavirin bildirdiği ya da anlaşılan net tutardır.
+model Personel {
+  id              Int               @id @default(autoincrement())
+  adSoyad         String
+  gorev           String?
+  bolum           String?
+  iseGiris        DateTime          @db.Date
+  istenCikis      DateTime?         @db.Date // son çalıştığı gün; doluysa ayrılmıştır
+  kullaniciId     Int?              @unique
+  kullanici       Kullanici?        @relation(fields: [kullaniciId], references: [id], onDelete: SetNull)
+  // yıllık izin: programdan önce birikip kalan gün; o günden sonraki yıl dönümleri kendiliğinden eklenir
+  izinDevir       Decimal?          @db.Decimal(5, 1)
+  izinDevirTarihi DateTime?         @db.Date
+  yillikIzin      Int? // yılda hak ettiği gün, yasal en azdan fazlaysa
+  // kişisel bilgiler: yalnız personel.ozel yetkisiyle görünür
+  tckn            String?           @unique
+  dogumTarihi     DateTime?         @db.Date
+  telefon         String?
+  eposta          String?
+  adres           String?
+  iban            String?
+  acilKisi        String?
+  acilTelefon     String?
+  cikisNedeni     String?
+  not             String?
+  kaydeden        String
+  olusturma       DateTime          @default(now())
+  guncelleme      DateTime          @updatedAt
+  ucretler        PersonelUcret[]
+  hareketler      PersonelHareket[]
+  izinler         PersonelIzin[]
+
+  @@index([istenCikis])
+}
+
+/// Aylık net maaş; geçerli olduğu ayın ilk günüyle. Zam yeni satırdır, eskisi durur.
+model PersonelUcret {
+  id         Int      @id @default(autoincrement())
+  personelId Int
+  personel   Personel @relation(fields: [personelId], references: [id], onDelete: Cascade)
+  gecerli    DateTime @db.Date
+  tutar      Decimal  @db.Decimal(14, 2)
+  aciklama   String?
+  kaydeden   String
+  olusturma  DateTime @default(now())
+
+  @@unique([personelId, gecerli])
+}
+
+enum PersonelHareketTur {
+  ACILIS // programa geçişte devreden alacak ya da avans; gider değildir
+  MAAS
+  EK_ODEME // prim, fazla mesai, yol, yemek
+  KESINTI
+  AVANS
+  ODEME
+  AVANS_IADE
+}
+
+/// Personelin hesabı: alacak = hak ettiği, borc = aldığı. Bakiye artıysa firma borçludur. Silinmez, iptal edilir.
+/// Gider hak edişle (MAAS, EK_ODEME, KESINTI) doğar; avans ve ödeme yalnız para hareketidir, gider sayılmaz.
+model PersonelHareket {
+  id              Int                @id @default(autoincrement())
+  personelId      Int
+  personel        Personel           @relation(fields: [personelId], references: [id])
+  tur             PersonelHareketTur
+  tarih           DateTime           @db.Date
+  donem           DateTime?          @db.Date // MAAS ve birlikte yazılan ek ödeme / kesintide ayın ilk günü
+  alacak          Decimal            @default(0) @db.Decimal(14, 2)
+  borc            Decimal            @default(0) @db.Decimal(14, 2)
+  aciklama        String?
+  belgeNo         String?            @unique // ödeme makbuzu numarası
+  hesapHareketiId Int?               @unique
+  hesapHareketi   HesapHareketi?     @relation(fields: [hesapHareketiId], references: [id])
+  grup            String? // aynı ayın maaşıyla birlikte yazılanlar; maaş iptal edilince birlikte iptal olur
+  kilit           String?            @unique // aynı aya ikinci maaş, ikinci açılış yazılamaz; iptalde boşalır
+  kaydeden        String
+  olusturma       DateTime           @default(now())
+  iptalZamani     DateTime?
+  iptalEden       String?
+  iptalNedeni     String?
+
+  @@index([personelId, tarih])
+  @@index([tarih])
+}
+
+enum PersonelIzinTur {
+  YILLIK
+  MAZERET
+  RAPOR
+  UCRETSIZ
+  DIGER
+}
+
+/// İzin kaydı; bitis son izinli gündür (dahil). Silinmez, iptal edilir.
+model PersonelIzin {
+  id          Int             @id @default(autoincrement())
+  personelId  Int
+  personel    Personel        @relation(fields: [personelId], references: [id])
+  tur         PersonelIzinTur
+  baslangic   DateTime        @db.Date
+  bitis       DateTime        @db.Date
+  gun         Decimal         @db.Decimal(5, 1) // izinden düşen gün; hafta tatili ve resmî tatil hariç önerilir
+  aciklama    String?
+  kaydeden    String
+  olusturma   DateTime        @default(now())
+  iptalZamani DateTime?
+  iptalEden   String?
+  iptalNedeni String?
+
+  @@index([personelId, baslangic])
+  @@index([baslangic])
 }
 
 /// Ürün stoğunun durduğu yer (src/lib/depo.ts). "Birden fazla depo" ayarı kapalıyken bütün stok varsayılan depodadır.

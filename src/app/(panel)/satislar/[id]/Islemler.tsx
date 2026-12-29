@@ -7,13 +7,13 @@ import { vadeKaydet, type SatisDurum } from "../eylem";
 
 type Eylem = (d: SatisDurum, f: FormData) => Promise<SatisDurum>;
 
-export function IptalFormu({ eylem, servisli }: { eylem: Eylem; servisli?: boolean }) {
+export function IptalFormu({ eylem, servisli, irsaliyeli }: { eylem: Eylem; servisli?: boolean; irsaliyeli?: boolean }) {
   const [d, gonder, bekliyor] = useActionState(eylem, undefined);
   return (
     <form action={gonder} className="space-y-2">
       <HataKutusu mesaj={d?.genel} />
       <Alan etiket="İptal nedeni"><Girdi name="neden" required /></Alan>
-      <Buton tur="tehlike" disabled={bekliyor} onClick={(e) => { if (!confirm(servisli ? "Satış iptal edilsin mi? Servis kaydı yeniden \"Teslime hazır\" olur; kullanılan parçalar kayıtta kalır." : "Satış iptal edilsin mi? Araç ve ürünler stoğa döner.")) e.preventDefault(); }}>Satışı iptal et</Buton>
+      <Buton tur="tehlike" disabled={bekliyor} onClick={(e) => { if (!confirm(servisli ? "Satış iptal edilsin mi? Servis kaydı yeniden \"Teslime hazır\" olur; kullanılan parçalar kayıtta kalır." : irsaliyeli ? "Satış iptal edilsin mi? İrsaliyeyle önceden giden mal müşteride sayılır, stoğa dönmez; geri geldiyse sonra irsaliyede \"Mal geri geldi\"ye basın." : "Satış iptal edilsin mi? Araç ve ürünler stoğa döner.")) e.preventDefault(); }}>Satışı iptal et</Buton>
     </form>
   );
 }

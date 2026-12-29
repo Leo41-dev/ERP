@@ -14,6 +14,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { PORTFOY, yontemleriBagla } from "@/lib/finans";
 import { hesapYolu } from "@/lib/hesapBolum";
 import { masrafKdvOku } from "@/lib/masrafKdv";
+import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "@/lib/personel";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -113,6 +114,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   } else if (!kategoriId && !cariId) h.kategoriId = "Kategori ya da cari seçilmeli.";
   if (kategoriId && !(await db.finansKategori.findFirst({ where: { id: kategoriId, tur: tur === "GIRIS" ? "GELIR" : "GIDER" } }))) h.kategoriId = "Kategori bu işleme uymuyor.";
   if (tanimId && !(await db.odemeTanimi.findFirst({ where: { id: tanimId, aktif: true, tur: { notIn: PORTFOY } } }))) h.tanimId = "Bu ödeme yöntemi kullanılamıyor, yeniden seçin.";
+  if (tur === "CIKIS" && kategoriId && !h.kategoriId && (await elleGirilmeyenKategori()) === kategoriId) h.kategoriId = MAAS_KATEGORI_UYARISI;
   const cari = cariId ? await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { id: true, unvan: true } }) : null;
   if (cariId && !cari) h.cariId = "Cari bulunamadı.";
   let d: IslemDovizi | null = null;
@@ -176,6 +178,7 @@ export async function hareketIptal(id: number, neden: string): Promise<{ hata?: 
   const x = await db.hesapHareketi.findUnique({ where: { id }, include: { cariHareket: true, hesap: { select: { ad: true } } } });
   if (!x || x.iptalZamani) return { hata: "Hareket bulunamadı ya da zaten iptal edilmiş." };
   if (x.kaynak === "CEK_SENET") return { hata: "Bu hareket verilen çek ya da senedin ödemesi; Çek ve senet ekranından geri alın." };
+  if (x.kaynak === "PERSONEL") return { hata: "Bu hareket maaş ya da avans ödemesi; Personel bölümünden, kişinin kartından iptal edin." };
   if (x.kaynak === "TAHSILAT" || x.kaynak === "GERI_ODEME") return { hata: "Bu hareket tahsilattan ya da iade ödemesinden geliyor; o kayıttan iptal edin." };
   const veri = { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden };
   const iptal = await db.$transaction(async (tx) => {

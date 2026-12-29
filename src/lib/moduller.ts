@@ -27,6 +27,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/satislar/yeni", ad: "Yeni satış", yetki: ["satis.arac", "satis.hizli"] },
       { href: "/satislar?durum=KAYITLI", ad: "Fatura kesilecekler", yetki: ["satis.fatura"] },
+      { href: "/irsaliye", ad: "Sevk irsaliyeleri", yetki: ["irsaliye"] },
       { href: "/raporlar?modul=satis", ad: "Raporlar", yetki: ["satis.gor"] },
     ],
   },
@@ -113,11 +114,24 @@ export const MODULLER: Modul[] = [
       { href: "/stok/kabul", ad: "Mal kabul", yetki: ["stok.kabul"] },
       { href: "/stok/giris/yeni", ad: "Stok girişi", yetki: ["stok.giris"] },
       { href: "/stok/alis-iade", ad: "Alış iadeleri", yetki: ["alis.iade"] },
+      { href: "/irsaliye", ad: "Sevk irsaliyeleri", yetki: ["irsaliye"] },
       { href: "/stok/yeni", ad: "Yeni ürün / hizmet", yetki: ["stok.kart"] },
       { href: "/stok/sayim", ad: "Sayım", yetki: ["stok.sayim"] },
       { href: "/stok/transfer", ad: "Depo transferi", yetki: ["stok.transfer"], cokluDepo: true },
       { href: "/stok/etiket", ad: "Etiket bas", yetki: ["stok.gor"] },
       { href: "/raporlar?modul=stok", ad: "Raporlar", yetki: ["stok.gor"] },
+    ],
+  },
+  {
+    ad: "Personel",
+    aciklama: "Personel kartları, izinler, maaş, avans ve ödemeler",
+    ana: { href: "/personel", ad: "Personel", yetki: ["personel.gor"] },
+    islemler: [
+      { href: "/personel/yeni", ad: "Yeni personel", yetki: ["personel.duzenle"] },
+      { href: "/personel/izinler", ad: "İzinler", yetki: ["personel.gor"] },
+      { href: "/personel/tahakkuk", ad: "Aylık maaş yazma", yetki: ["personel.maasIslem"] },
+      { href: "/personel/odeme", ad: "Maaş ödeme", yetki: ["personel.maasIslem"] },
+      { href: "/raporlar?modul=personel", ad: "Raporlar", yetki: ["personel.gor"] },
     ],
   },
   {
@@ -132,7 +146,7 @@ export const MODULLER: Modul[] = [
   {
     ad: "Raporlar",
     aciklama: "Her modülün ayrıntılı raporları, Excel ve yazdırma",
-    ana: { href: "/raporlar", ad: "Raporlar", yetki: ["akis", "izin.yonet", "satis.gor", "teklif", "servis.islem", "tahsilat.al", "cari.gor", "finans.gor", "arac.gor", "stok.gor", "kullanici.yonet"] },
+    ana: { href: "/raporlar", ad: "Raporlar", yetki: ["akis", "izin.yonet", "satis.gor", "teklif", "servis.islem", "tahsilat.al", "cari.gor", "finans.gor", "arac.gor", "stok.gor", "kullanici.yonet", "personel.gor"] },
     islemler: [],
   },
   {
@@ -156,7 +170,7 @@ export const MODULLER: Modul[] = [
   },
 ];
 
-type Kisi = Pick<Yetkili, "rol" | "yetkiler"> & { cokluDepo?: boolean };
+type Kisi = Pick<Yetkili, "rol" | "yetkiler" | "kapali"> & { cokluDepo?: boolean };
 export const gorur = (k: Kisi, b: Baglanti) => (!b.cokluDepo || !!k.cokluDepo) && (!b.yetki?.length || yetkiVar(k, ...b.yetki));
 
 /** Kişinin üst menü tercihi: modül adları. Yetkiyi etkilemez, yalnız sıra ve yer değiştirir. */

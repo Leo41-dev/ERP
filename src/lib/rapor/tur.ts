@@ -53,6 +53,7 @@ export const RAPOR_MODULLERI = {
   finans: "Banka, kasa ve vergi",
   arac: "Araçlar",
   stok: "Stok ve alış",
+  personel: "Personel",
   yonetim: "Yönetim",
 } as const;
 export type ModulAnahtari = keyof typeof RAPOR_MODULLERI;

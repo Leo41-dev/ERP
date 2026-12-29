@@ -13,7 +13,7 @@ import { alisIadeIptal, iadeFaturaNoYaz } from "../eylem";
 export default async function AlisIadeDetay({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("alis.iade");
   const id = Number((await params).id);
-  const x = Number.isInteger(id) ? await db.alisIade.findUnique({ where: { id }, include: { stokGiris: { include: { tedarikci: true } }, kalemler: { orderBy: { id: "asc" }, include: { girisKalemi: { include: { urun: true } } } } } }) : null;
+  const x = Number.isInteger(id) ? await db.alisIade.findUnique({ where: { id }, include: { irsaliyeler: { where: { durum: "GECERLI" }, select: { id: true, belgeNo: true } }, stokGiris: { include: { tedarikci: true } }, kalemler: { orderBy: { id: "asc" }, include: { girisKalemi: { include: { urun: true } } } } } }) : null;
   if (!x) notFound();
   const eFaturali = (await db.eBelge.count({ where: { alisIadeId: id, kilit: { not: null } } })) > 0;
   const numaraFormu = (
@@ -30,6 +30,9 @@ export default async function AlisIadeDetay({ params }: { params: Promise<{ id: 
         sag={
           <div className="flex items-center gap-3">
             {!x.iptalZamani && <NedenPenceresi baslik="İadeyi iptal et" aciklama="Geri gönderilen miktar stoğa döner, tedarikçi carisine ters kayıt yazılır." eylem={alisIadeIptal.bind(null, x.id)} bitti="Alış iadesi iptal edildi." dugme="İptal et" />}
+            {yetkiVar(k, "irsaliye") && !x.iptalZamani && (x.irsaliyeler.length
+              ? <Link href={`/irsaliye/${x.irsaliyeler[0].id}`} className="text-sm underline">İrsaliye {x.irsaliyeler[0].belgeNo}</Link>
+              : x.stokGiris.tedarikci && x.kalemler.some((y) => Number(y.stoktan) > 0) && <Link href={`/irsaliye/yeni?iade=${x.id}`} className="rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-zinc-50">İrsaliye hazırla</Link>)}
             <a href={`/yazdir/alis-iade/${x.id}`} target="_blank" className="rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-zinc-50">Yazdır</a>
           </div>
         }

@@ -56,7 +56,7 @@ async function main() {
     [banka.id, 25, "Kira", "Dükkân kirası", 45_000, 0.2],
     [banka.id, 12, "Elektrik, su, doğalgaz", "Elektrik faturası", 6_850, 0.2],
     [kasa.id, 6, "Kargo ve nakliye", "Parça kargosu", 740, 0.2],
-    [banka.id, 2, "Personel", "Maaş ödemeleri", 98_000],
+    [banka.id, 2, "Diğer gider", "Öğle yemeği firması", 18_500, 0.1],
   ];
   for (const [hesapId, g, k, aciklama, tutar, kdv] of masraflar) {
     await db.hesapHareketi.create({ data: { hesapId, tarih: gunOnce(g), cikis: dec(tutar), aciklama, kategoriId: await kat(k), kaydeden: "Demo", ...(kdv ? { kdvOrani: dec(kdv), kdvTutar: dec(Math.round((tutar * kdv * 100) / (1 + kdv)) / 100) } : {}) } });
