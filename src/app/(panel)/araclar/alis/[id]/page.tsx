@@ -13,8 +13,10 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
   const k = await yetkiIste("arac.yonet");
   const maliyet = maliyetGorur(k);
   const id = Number((await params).id);
-  const f = Number.isInteger(id) ? await db.aracAlisFaturasi.findUnique({ where: { id }, include: { tedarikci: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { durum: true } } } }, iadeler: { where: { iptalZamani: null }, orderBy: { id: "asc" }, select: { id: true, belgeNo: true, genelToplam: true } } } }) : null;
+  const f = Number.isInteger(id) ? await db.aracAlisFaturasi.findUnique({ where: { id }, include: { tedarikci: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { durum: true } } } }, iadeler: { where: { iptalZamani: null }, orderBy: { id: "asc" }, select: { id: true, belgeNo: true, genelToplam: true, kalemler: { select: { aracId: true, sase: true } } } } } }) : null;
   if (!f) notFound();
+  // iade edilip yeniden alınan araç bu faturadan ayrılır; kartı iade kaydından bulunur
+  const iadeli = new Map(f.iadeler.flatMap((x) => x.kalemler.map((y) => [y.sase, y.aracId])));
   const toplam = f.kalemler.reduce((t, x) => t + (x.silinme ? 0 : Number(x.tutar)), 0);
   return (
     <>
@@ -43,8 +45,8 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
       <Tablo basliklar={["Şase", "Durum", "KDV / ÖTV", ...(maliyet ? ["Tutar (vergiler dahil)"] : [])]}>
         {f.kalemler.map((x) => (
           <tr key={x.id}>
-            <Hucre className="font-mono text-xs">{x.aracId ? <Link href={`/araclar/${x.aracId}`} className="hover:underline">{x.sase}</Link> : x.sase}</Hucre>
-            <Hucre>{x.arac ? ARAC_DURUM_AD[x.arac.durum] : <Etiket renk="kirmizi">Silindi</Etiket>}</Hucre>
+            <Hucre className="font-mono text-xs">{x.aracId ?? iadeli.get(x.sase) ? <Link href={`/araclar/${x.aracId ?? iadeli.get(x.sase)}`} className="hover:underline">{x.sase}</Link> : x.sase}</Hucre>
+            <Hucre>{x.arac ? ARAC_DURUM_AD[x.arac.durum] : iadeli.has(x.sase) ? ARAC_DURUM_AD.IADE : <Etiket renk="kirmizi">Silindi</Etiket>}</Hucre>
             <Hucre>{yuzde(x.kdvOrani)} / {yuzde(x.otvOrani)}</Hucre>
             {maliyet && <Hucre className="text-right tabular-nums">{tl(x.tutar)}</Hucre>}
           </tr>
