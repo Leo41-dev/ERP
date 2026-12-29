@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { denetimAciklamasi, farkOku, yaziliFark } from "../src/lib/denetim";
+import { duzeltilenOrtalama } from "../src/lib/alisDuzeltHesap";
 import { evrakEngeli, hareketDuzeltYolu, hareketEngeli, tahsilatEngeli } from "../src/lib/duzeltmeKural";
 import { ROL_YETKILERI } from "../src/lib/yetki";
 
@@ -26,7 +27,7 @@ describe("kayıt düzeltme", () => {
   });
 
   it("para düzeltme yetkisi satışta, depoda ve serviste kapalı; yönetici ve muhasebede açık", () => {
-    for (const y of ["finans.duzelt", "tahsilat.duzelt"] as const) {
+    for (const y of ["finans.duzelt", "tahsilat.duzelt", "alis.duzelt"] as const) {
       for (const r of ["SATIS", "DEPO", "SERVIS"] as const) expect(ROL_YETKILERI[r]).not.toContain(y);
       for (const r of ["YONETICI", "MUHASEBE"] as const) expect(ROL_YETKILERI[r]).toContain(y);
     }
@@ -48,5 +49,17 @@ describe("kayıt düzeltme", () => {
     const e = { iptalZamani: null, odemeTarihi: null, tahsilatId: null };
     expect(evrakEngeli(e)).toBeNull();
     for (const x of [{ iptalZamani: new Date() }, { odemeTarihi: new Date() }, { tahsilatId: 1 }]) expect(evrakEngeli({ ...e, ...x })).not.toBeNull();
+  });
+
+  it("alış düzeltilince ortalama maliyet baştan doğru girilmiş gibi olur; satılmış malın payı değişmez", () => {
+    // 10 adet 100, sonra 10 adet 200 yerine 300: ortalama 150 yerine 200
+    expect(duzeltilenOrtalama(20, 150, { miktar: 10, fiyat: 200 }, { miktar: 10, fiyat: 300 })).toBe(200);
+    // tek alış: 10 yerine 6 adet
+    expect(duzeltilenOrtalama(10, 100, { miktar: 10, fiyat: 100 }, { miktar: 6, fiyat: 100 })).toBe(100);
+    // 10 alınıp 6 satıldı, kalan 4 yeni fiyata geçer
+    expect(duzeltilenOrtalama(4, 100, { miktar: 10, fiyat: 100 }, { miktar: 10, fiyat: 120 })).toBe(120);
+    // stok bitti: ortalama değişmez; eksideyken fazlası yeni fiyatla girer
+    expect(duzeltilenOrtalama(0, 100, { miktar: 10, fiyat: 100 }, { miktar: 10, fiyat: 120 })).toBe(100);
+    expect(duzeltilenOrtalama(0, 100, { miktar: 10, fiyat: 100 }, { miktar: 12, fiyat: 120 })).toBe(120);
   });
 });

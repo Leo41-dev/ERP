@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
+import { formIzi } from "@/lib/formIzi";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { personelKaydet } from "../../eylem";
@@ -13,13 +14,16 @@ const gun = (d: Date | null) => d?.toISOString().slice(0, 10) ?? "";
 
 export default async function PersonelDuzenle({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("personel.duzenle");
-  const x = await db.personel.findUnique({ where: { id: numara((await params).id) } });
+  const id = numara((await params).id);
+  const iz = await formIzi("Personel", id); // kayıttan önce okunur
+  const x = await db.personel.findUnique({ where: { id } });
   if (!x) notFound();
   const ozel = yetkiVar(k, "personel.ozel");
   return (
     <>
       <SayfaBaslik baslik={`${x.adSoyad}, düzenle`} />
       <PersonelFormu
+        iz={iz}
         eylem={personelKaydet.bind(null, x.id)}
         ozel={ozel}
         maasSor={false}

@@ -25,6 +25,7 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
         aciklama={`${tarih(f.tarih)} · ${{ XML: "e-fatura", EXCEL: "Excel'den yükleme" }[f.kaynak] ?? "elle"} · ${f.kaydeden}, ${tarihSaat(f.olusturma)}`}
         sag={!f.iptalZamani && (
           <div className="flex items-center gap-4">
+            {yetkiVar(k, "alis.duzelt") && <BaglantiButon href={`/araclar/alis/${f.id}/duzelt`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Düzelt</BaglantiButon>}
             {yetkiVar(k, "alis.iptal") && <>
             <NedenPenceresi baslik="Yalnız borcu geri al" dugme="Yalnız borcu geri al" aciklama="Tedarikçi borcu silinir, araçlar stokta kalır. Açılış stoğu yanlışlıkla yeni alış girildiyse bunu kullanın." eylem={aracAlisIptal.bind(null, f.id, true)} bitti="Tedarikçi borcu geri alındı." />
             <NedenPenceresi baslik="Alış faturasını iptal et" dugme="İptal et" aciklama="Tedarikçi borcu geri alınır ve bu faturanın araçları stoktan çıkarılır." eylem={aracAlisIptal.bind(null, f.id, false)} bitti="Alış faturası iptal edildi." />
@@ -52,7 +53,7 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
           </tr>
         ))}
       </Tablo>
-      <KayitGecmisi tablo="AracAlisFaturasi" id={f.id} className="mt-6" />
+      <KayitGecmisi tablo="AracAlisFaturasi" id={f.id} degerler={maliyet} className="mt-6" />
     </>
   );
 }

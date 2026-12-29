@@ -109,6 +109,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Yanlış girilen alış faturasını düzeltme", yetki: ["alis.duzelt"],
+    adimlar: [
+      <><b>Stok → Stok girişi</b>&apos;nden faturayı açın (araç için aracın sayfasındaki alış faturası) ve <b>Düzelt</b>&apos;e basın.</>,
+      <>Tedarikçiyi, fatura numarasını, tarihi, miktarı ya da fiyatı düzeltip kaydedin. Stok, ortalama maliyet ve tedarikçiye borcunuz birlikte değişir.</>,
+      <>Mal kabulden gelen faturada miktar ve fiyat değişmez: faturayı iptal edin, mal stokta kalır, doğru faturayı kabulden yeniden işleyin.</>,
+    ],
+  },
+  {
     ad: "Yanlış yazılan tanımı düzeltme", yetki: ["ayarlar"],
     adimlar: [
       <><b>Ayarlar</b>&apos;da ilgili sekmeyi açın: gelir ve gider kategorileri <b>Finans</b>&apos;ta, KDV ve ÖTV oranları <b>Satış</b>&apos;ta, konum, araç tipi, marka ve model <b>Araçlar</b>&apos;da.</>,

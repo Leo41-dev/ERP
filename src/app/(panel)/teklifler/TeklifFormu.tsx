@@ -23,7 +23,8 @@ const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits:
 const anahtarUret = () => Date.now() + Math.random();
 const bosKalem = (): Kalem => ({ anahtar: anahtarUret(), aciklama: "", modelId: null, urun: null, miktar: "1", fiyat: "", kdv: "0.2", otv: "0" });
 
-export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, oneriler, firmalar, baslangic, dugme, surecId }: {
+export function TeklifFormu({ iz, eylem, modeller, otvOranlari, kdvOranlari, oneriler, firmalar, baslangic, dugme, surecId }: {
+  iz?: string;
   kdvOranlari: string[];
   eylem: (d: TeklifDurumu, f: FormData) => Promise<TeklifDurumu>;
   modeller: ModelSecenek[];
@@ -80,6 +81,7 @@ export function TeklifFormu({ eylem, modeller, otvOranlari, kdvOranlari, onerile
 
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
+      {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={durum?.genel} />
       {surecId && <input type="hidden" name="surecId" value={surecId} />}
       <Kart baslik="Müşteri">

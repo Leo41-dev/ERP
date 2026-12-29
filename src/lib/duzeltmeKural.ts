@@ -33,6 +33,13 @@ export function evrakEngeli(e: { iptalZamani: Date | null; odemeTarihi: Date | n
   return null;
 }
 
+/** Alış faturası (ürün ya da araç) */
+export function alisEngeli(g: { iptalZamani: Date | null; iadeler: { belgeNo: string }[] }): DuzeltmeEngeli {
+  if (g.iptalZamani) return { neden: "Bu alış faturası iptal edilmiş; doğrusunu yeniden girin." };
+  if (g.iadeler.length) return { neden: `Bu faturadan tedarikçiye iade yapılmış (${g.iadeler.map((x) => x.belgeNo).join(", ")}). Önce iadeyi iptal edin, faturayı düzeltin, sonra iadeyi yeniden girin.` };
+  return null;
+}
+
 /** Dövizli cariye yazılmış kayıtta tutar, tarih ve cari birlikte kura bağlıdır; bunlar düzeltilmez, iptal edilip yeniden girilir */
 export const DOVIZLI_ENGEL = "Bu kayıt cariye dövizle de işlenmiş. Tutarı, tarihi, hesabı ve carisi kura bağlı olduğu için değiştirilemez; kaydı iptal edip yeniden girin. Diğer bilgileri düzeltebilirsiniz.";
 export const DOVIZLI_CARI = "Seçilen cari dövizle izleniyor; ona aktarmak için bu kaydı iptal edip o cariye yeniden girin.";

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
+import { formIzi } from "@/lib/formIzi";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { AracFormu, type AracVarsayilan } from "../../AracFormu";
 import { aracKaydet } from "../../eylem";
@@ -12,6 +13,7 @@ const str = (v: unknown) => (v === null || v === undefined ? undefined : String(
 export default async function AracDuzenle({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("arac.yonet");
   const id = Number((await params).id);
+  const iz = await formIzi("Arac", id, maliyetGorur(k)); // kayıttan önce okunur
   const a = Number.isInteger(id) ? await db.arac.findUnique({ where: { id }, include: { maliyetler: true } }) : null;
   if (!a) notFound();
   const v: AracVarsayilan = {
@@ -25,7 +27,7 @@ export default async function AracDuzenle({ params }: { params: Promise<{ id: st
   return (
     <>
       <SayfaBaslik baslik={`${a.sase} düzenle`} />
-      <AracFormu eylem={aracKaydet.bind(null, id)} listeler={await aracFormListeleri()} v={v} maliyetGoster={maliyetGorur(k)} />
+      <AracFormu iz={iz} eylem={aracKaydet.bind(null, id)} listeler={await aracFormListeleri()} v={v} maliyetGoster={maliyetGorur(k)} />
     </>
   );
 }

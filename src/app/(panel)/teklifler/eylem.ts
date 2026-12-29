@@ -2,6 +2,8 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { DuzeltmeHatasi } from "@/lib/duzeltme";
+import { formDenetle } from "@/lib/formIzi";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { teklifDogrula } from "@/lib/dogrulama/teklif";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
@@ -86,6 +88,7 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
   const id = await db.$transaction(async (tx) => {
     let id: number;
     if (teklifId) {
+      await formDenetle(tx, form, "Teklif", teklifId);
       await tx.teklifKalemi.deleteMany({ where: { teklifId } });
       id = (await tx.teklif.update({ where: { id: teklifId }, data: { ...veri, kalemler: { create: kalemler } } })).id;
     } else {
@@ -95,7 +98,11 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: teklifId ? "GUNCELLE" : "TEKLIF", tablo: "Teklif", kayitId: String(id), detay: { tutar: hs.genelToplam } } });
     return id;
+  }).catch((e) => {
+    if (e instanceof DuzeltmeHatasi) return e.message;
+    throw e;
   });
+  if (typeof id === "string") return { genel: id };
   revalidatePath("/teklifler");
   revalidatePath("/akis", "layout");
   return tamamla(form, `/teklifler/${id}`, {

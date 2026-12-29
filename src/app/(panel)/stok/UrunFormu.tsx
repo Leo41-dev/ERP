@@ -19,7 +19,8 @@ type Alanlar = "ad" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" 
 export type UrunVarsayilan = Partial<Record<Alanlar, string>> & { aktif?: boolean; hizmet?: boolean };
 
 
-export function UrunFormu({ id = null, eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [], depolar }: {
+export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [], depolar }: {
+  iz?: string;
   depolar?: DepoSecimi | null; // yeni kartta açılış stoğunun gireceği depo
   id?: number | null; // kayıtlı ürün
   eylem: Eylem;
@@ -46,6 +47,7 @@ export function UrunFormu({ id = null, eylem, v = {}, gruplar, markalar, yeni, m
   const h = durum?.hatalar ?? {};
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
+      {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={durum?.genel} />
       {yeni && <input type="hidden" name="yeni" value="1" />}
       {durum?.benzer && (

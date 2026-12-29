@@ -26,6 +26,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
         aciklama={`${tarih(g.tarih)} · ${g.kaynak === "XML" ? "e-fatura" : "elle"} · ${g.kaydeden}, ${tarihSaat(g.olusturma)}`}
         sag={
           <div className="flex items-center gap-3">
+            {!g.iptalZamani && yetkiVar(k, "alis.duzelt") && <BaglantiButon href={`/stok/giris/${g.id}/duzelt`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Düzelt</BaglantiButon>}
             {!g.iptalZamani && yetkiVar(k, "alis.iptal") && (
               <NedenPenceresi
                 baslik="Alış faturasını iptal et"
@@ -66,7 +67,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
           </tr>
         ))}
       </Tablo>
-      <KayitGecmisi tablo="StokGiris" id={g.id} className="mt-6" />
+      <KayitGecmisi tablo="StokGiris" id={g.id} degerler={maliyet} className="mt-6" />
     </>
   );
 }

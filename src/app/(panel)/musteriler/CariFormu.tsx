@@ -7,12 +7,13 @@ import type { CariDurum } from "./eylem";
 
 type Eylem = (d: CariDurum, f: FormData) => Promise<CariDurum>;
 
-export function CariFormu({ eylem, cari }: { eylem: Eylem; cari?: Omit<Cari, "riskLimiti"> }) {
+export function CariFormu({ eylem, cari, iz }: { eylem: Eylem; iz?: string; cari?: Omit<Cari, "riskLimiti"> }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const tarih = cari?.dogumTarihi ? cari.dogumTarihi.toISOString().slice(0, 10) : "";
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
+      {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={durum?.genel} />
       <div className="grid items-start gap-4 xl:grid-cols-2">
       <Kart baslik="Kimlik">

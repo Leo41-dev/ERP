@@ -12,7 +12,7 @@ type Tx = Prisma.TransactionClient;
 export type AlisSatiri = { aracId: number; sase: string; tutar: number; kdvOrani: number; otvOrani: number };
 
 const dec = (n: number) => new Prisma.Decimal(n);
-const faturaAdi = (f: { id: number; faturaNo: string | null }) => `Araç alış faturası ${f.faturaNo ?? `kayıt ${f.id}`}`;
+export const faturaAdi = (f: { id: number; faturaNo: string | null }) => `Araç alış faturası ${f.faturaNo ?? `kayıt ${f.id}`}`;
 
 /** Aynı tedarikçinin aynı numaralı faturası varsa araçlar ona eklenir (fatura birkaç seferde girilebilir). */
 export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML" | "EXCEL"; satirlar: AlisSatiri[]; doviz?: IslemDovizi | null }, kaydeden: string) {

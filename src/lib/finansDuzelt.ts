@@ -30,11 +30,11 @@ export const gunMetni = (d: Date | null) => (d ? gunTr(d) : "");
 /** Gün değişmediyse kaydın saati korunur; bugünse şimdi, geçmişse günün ortası */
 const zaman = (eski: Date, gun: string) => (gunTr(eski) === gun ? eski : gun === bugunTr() ? new Date() : new Date(`${gun}T12:00:00Z`));
 
-const denetim = (tx: Tx, k: Kim, tablo: string, id: number, fark: ReturnType<typeof yaziliFark>) =>
+export const duzeltmeDenetimi = (tx: Tx, k: Kim, tablo: string, id: number, fark: ReturnType<typeof yaziliFark>) =>
   fark.degisen ? tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "DUZELT", tablo, kayitId: String(id), detay: fark } }) : null;
 
 /** Yeni seçilen cari kullanılabilir ve TL olmalı */
-async function cariSec(tx: Tx, id: number | null) {
+export async function cariSec(tx: Tx, id: number | null) {
   if (!id) return null;
   const c = await tx.cari.findUnique({ where: { id, ...KULLANILABILIR }, select: { id: true, unvan: true } });
   if (!c) return dur("Cari bulunamadı ya da artık kullanılamıyor.");
@@ -138,7 +138,7 @@ async function tekHareket(tx: Tx, k: Kim, x: Okunan["x"], y: HareketBilgisi) {
     İşlem: Number(o.giris) > 0 ? "Giriş" : "Çıkış", Hesap: h.ad, Tutar: paraYaz(Number(o.giris) || Number(o.cikis), h.paraBirimi), Tarih: tarihYaz(o.tarih), Kategori: kat ?? "", "Ödeme yöntemi": tan ?? "",
     "Cari no": birCari ? String(birCari.id) : "", KDV: o.kdvTutar ? tl(o.kdvTutar) : "", "Belge no": o.belgeNo ?? "", Açıklama: o.aciklama ?? "",
   });
-  await denetim(tx, k, "HesapHareketi", x.id, yaziliFark(yazi(x.hesap, x, x.kategori?.ad, x.tanim?.ad, x.cari), yazi(hesap, yeni, kategori?.ad, tanim?.ad, cari), ["Açıklama"]));
+  await duzeltmeDenetimi(tx, k, "HesapHareketi", x.id, yaziliFark(yazi(x.hesap, x, x.kategori?.ad, x.tanim?.ad, x.cari), yazi(hesap, yeni, kategori?.ad, tanim?.ad, cari), ["Açıklama"]));
   return { hesap, cariler: [x.cariId, cari?.id].filter((n): n is number => !!n), tediye: !!cari && !giris };
 }
 
@@ -192,7 +192,7 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
     const yazi = (z: typeof yeni, tanim: string, hesapAd: string | undefined) => ({
       Tutar: tl(z.tutar), Tarih: tarihYaz(z.tarih), "Ödeme yöntemi": tanim, Hesap: hesapAd ?? "", Taksit: z.taksit ? String(z.taksit) : "", Vade: z.vade ? tarihYaz(z.vade) : "", "Müşteri no": String(z.cariId), Açıklama: z.aciklama ?? "",
     });
-    await denetim(tx, k, "Tahsilat", id, yaziliFark(yazi(t, t.tanim.ad, t.hesap?.ad), yazi(yeni, o.ad, hesap?.ad), ["Açıklama"]));
+    await duzeltmeDenetimi(tx, k, "Tahsilat", id, yaziliFark(yazi(t, t.tanim.ad, t.hesap?.ad), yazi(yeni, o.ad, hesap?.ad), ["Açıklama"]));
     return { cari, cariler: [t.cariId, cari.id], satisId: t.satisId };
   });
 }
@@ -223,7 +223,7 @@ export function evrakDuzelt(k: Kim, id: number, f: FormData, y: { tanimId: numbe
     const yeni = await tx.verilenEvrak.update({ where: { id }, data: { cariId: cari.id, tarih: t, yontem: tanim.tur, tanimId: tanim.id, tutar: dec(y.tutar), vade: y.vade, evrakNo: y.evrakNo, hesapId: hesap?.id ?? null, aciklama: y.aciklama } });
     if (ch) await tx.cariHareket.update({ where: { id: ch.id }, data: { cariId: cari.id, tarih: t, borc: dec(y.tutar), aciklama: evrakMetni(`${[tanim.ad, y.evrakNo].filter(Boolean).join(" ")} verildi`, yeni) } });
     const yazi = (z: typeof yeni, ta: string, h: string | undefined) => ({ Tür: ta, Tutar: tl(z.tutar), Vade: tarihYaz(z.vade), No: z.evrakNo ?? "", "Verildiği tarih": tarihYaz(z.tarih), Hesap: h ?? "", "Cari no": String(z.cariId), Açıklama: z.aciklama ?? "" });
-    await denetim(tx, k, "VerilenEvrak", id, yaziliFark(yazi(e, e.tanim.ad, e.hesap?.ad), yazi(yeni, tanim.ad, hesap?.ad), ["Açıklama"]));
+    await duzeltmeDenetimi(tx, k, "VerilenEvrak", id, yaziliFark(yazi(e, e.tanim.ad, e.hesap?.ad), yazi(yeni, tanim.ad, hesap?.ad), ["Açıklama"]));
     return { cari, cariler: [e.cariId, cari.id] };
   });
 }

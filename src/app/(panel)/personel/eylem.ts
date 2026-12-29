@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { tarih as tarihYaz, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { degisenler, yaziliFark } from "@/lib/denetim";
-import { kayitIzi } from "@/lib/duzeltme";
+import { DuzeltmeHatasi, kayitIzi } from "@/lib/duzeltme";
+import { formDenetle } from "@/lib/formIzi";
 import { ODEME_HESABI } from "@/lib/finans";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
@@ -71,6 +72,7 @@ export async function personelKaydet(id: number | null, _: PersonelDurum, f: For
   let yeniId = id;
   try {
     await db.$transaction(async (tx) => {
+      if (id) await formDenetle(tx, f, "Personel", id);
       if (id) await tx.personel.update({ where: { id }, data });
       else yeniId = (await tx.personel.create({ data: { ...(data as Prisma.PersonelUncheckedCreateInput), kaydeden: k.adSoyad } })).id;
       if (maas) await tx.personelUcret.create({ data: { personelId: yeniId!, gecerli: ayBasi(ayYaz(iseGiris!)), tutar: maas, aciklama: "Karta ilk yazılan maaş", kaydeden: k.adSoyad } });
@@ -78,6 +80,7 @@ export async function personelKaydet(id: number | null, _: PersonelDurum, f: For
       if (maas) await denetim(tx, k.kullaniciAdi, "PERSONEL_UCRET", "Personel", yeniId!);
     });
   } catch (e) {
+    if (e instanceof DuzeltmeHatasi) return { genel: e.message };
     if (cakisma(e)) {
       const alan = String((e as Prisma.PrismaClientKnownRequestError).meta?.target ?? "");
       return { hatalar: alan.includes("tckn") ? { tckn: "Bu kimlik numarasıyla bir personel kartı var." } : { kullaniciId: "Bu kullanıcı başka bir personel kartına bağlı." } };

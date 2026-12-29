@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { degisenler } from "@/lib/denetim";
+import { DuzeltmeHatasi } from "@/lib/duzeltme";
+import { formDenetle } from "@/lib/formIzi";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { urunDetayDogrula, urunDogrula } from "@/lib/dogrulama/urun";
 import { metin, sayi } from "@/lib/normalize";
@@ -127,6 +129,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   const depo = detay.acilis ? await formDepo(form.get("depoId"), k) : null;
   if (depo && "hata" in depo) return { genel: depo.hata };
   const u = await db.$transaction(async (tx) => {
+    if (id) await formDenetle(tx, form, "Urun", id, maliyetGorur(k));
     for (const [ad, tablo] of [[yeniGrup, "grup"], [yeniMarka, "marka"]] as const) {
       if (!ad) continue;
       const kayit = { where: { ad }, update: { aktif: true }, create: { ad } };
@@ -150,7 +153,11 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
     if (detay.acilis) await stokHareketYaz(tx, { urunId: u.id, tur: "ACILIS", miktar: detay.acilis.miktar, birimMaliyet: detay.acilis.maliyet, depoId: depo?.id, aciklama: "Açılış stoğu", kaydeden: k.adSoyad });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Urun", kayitId: String(u.id), detay: degisenler(eski, data, URUN_ALANLARI) } });
     return u;
+  }).catch((e) => {
+    if (e instanceof DuzeltmeHatasi) return e.message;
+    throw e;
   });
+  if (typeof u === "string") return { genel: u };
   revalidatePath("/stok");
   return tamamla(form, `/stok/${u.id}?kayit=1`, { mesaj: `${u.kod} · ${u.ad} kaydedildi.`, baglantilar: id ? undefined : [{ ad: "Ürün kartını aç", href: `/stok/${u.id}` }, { ad: "Benzerini ekle", href: `/stok/yeni?kopya=${u.id}` }] });
 }
