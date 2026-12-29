@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { Alan, Buton, Girdi, HataKutusu } from "@/components/ui";
 import { kurtarmaKoduYaz } from "./eylem";
 
-export function KurtarmaKodu({ var: varMi }: { var: boolean }) {
+export function KurtarmaKodu({ var: varMi, satici }: { var: boolean; satici: boolean }) {
   const [d, gonder, bekliyor] = useActionState(kurtarmaKoduYaz, undefined);
   return (
     <div className="space-y-3 text-sm">
@@ -12,6 +12,11 @@ export function KurtarmaKodu({ var: varMi }: { var: boolean }) {
           ? "Ana bilgisayarda \"Şifremi unuttum\" ile yönetici şifresi yenilenirken bu kod sorulur."
           : "Şu an ana bilgisayarın başındaki kişi, Windows izin verirse \"Şifremi unuttum\" ile yönetici şifresini yenileyebilir. Ana bilgisayarı başkaları da kullanıyorsa kod oluşturun; o zaman kod sorulur."}
       </p>
+      {satici && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-900">
+          <b>Dikkat:</b> Lisans anahtarı bu bilgisayarda. Müşterileriniz kodunu unutursa yanıtı siz buradan verirsiniz; siz kodu ve şifrenizi birlikte unutursanız yanıt üretemezsiniz, programa giremezsiniz. Kodu mutlaka kâğıda yazıp saklayın.
+        </p>
+      )}
       {d?.kod && (
         <div role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-950">
           <p className="select-all font-mono text-lg font-semibold tracking-wider">{d.kod}</p>
