@@ -500,7 +500,7 @@ function kurulumAc(ayarlardan = false) {
 function sifreAc() {
   if (ayarOku()?.mod !== "sunucu" || !pencere) return;
   if (sifrePenceresi) return sifrePenceresi.focus();
-  sifrePenceresi = new BrowserWindow({ width: 520, height: 620, title: "Şifremi unuttum", parent: pencere, modal: true, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
+  sifrePenceresi = new BrowserWindow({ width: 540, height: 700, title: "Şifremi unuttum", parent: pencere, modal: true, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
   sifrePenceresi.on("closed", () => { sifrePenceresi = null; });
   sifrePenceresi.loadFile(path.join(__dirname, "sifre.html"));
 }
@@ -512,24 +512,22 @@ function sifreBaglantisi(e) {
   return a.veritabani;
 }
 ipcMain.on("sifre:ac", (e) => { if (pencere && e.sender === pencere.webContents) sifreAc(); });
-ipcMain.handle("sifre:oku", async (e) => {
-  try { return { yoneticiler: await sifreYenile.yoneticiler(sifreBaglantisi(e)), windowsOnayi: WINDOWS_ONAYI }; } catch (h) { return { hata: vt.hataMetni(h) }; }
-});
-ipcMain.handle("sifre:yenile", async (e, { id, yeni }) => {
-  try {
-    const db = sifreBaglantisi(e);
-    const { sifreKurali, sifreOzetle } = require(path.join(SUNUCU, "sifre.cjs"));
-    const kural = sifreKurali(String(yeni ?? ""));
-    if (kural) return { hata: kural };
-    if (WINDOWS_ONAYI && !(await sifreYenile.windowsOnayi())) return { hata: "Windows izni verilmediği için şifre değişmedi. Yeniden deneyip çıkan pencerede Evet'e basın. Windows şifre soruyorsa bu bilgisayarın yönetici hesabının şifresi gerekir." };
-    const k = await sifreYenile.yenile(db, id, await sifreOzetle(yeni));
-    gunluk("Yönetici şifresi yenilendi");
-    return { kullaniciAdi: k.kullaniciAdi };
-  } catch (h) {
+const kurtarma = () => require(path.join(SUNUCU, "sifre.cjs")); // src/lib/kurtarma.ts
+const sifreIste = (is) => async (e, veri) => {
+  try { return await is(sifreBaglantisi(e), kurtarma(), veri); } catch (h) {
     gunluk("Şifre yenileme hatası:", h.message);
     return { hata: vt.hataMetni(h) };
   }
-});
+};
+ipcMain.handle("sifre:oku", sifreIste(async (db, k) => ({ ...(await sifreYenile.durum(db, k)), windowsOnayi: WINDOWS_ONAYI })));
+ipcMain.handle("sifre:talep", sifreIste((db, k) => sifreYenile.talep(db, k)));
+ipcMain.handle("sifre:yenile", sifreIste(async (db, k, { id, yeni, kanit }) => {
+  const kural = k.sifreKurali(String(yeni ?? ""));
+  if (kural) return { hata: kural };
+  const y = await sifreYenile.yenile(db, k, { id, sifreOzet: await k.sifreOzetle(yeni), kanit, onay: async () => !WINDOWS_ONAYI || sifreYenile.windowsOnayi() });
+  gunluk("Yönetici şifresi yenilendi");
+  return { kullaniciAdi: y.kullaniciAdi, kodKalkti: y.kodKalkti };
+}));
 
 // --- destek dosyası ---
 /** Pencere kapanınca biter */

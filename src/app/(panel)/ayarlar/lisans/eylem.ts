@@ -6,6 +6,7 @@ import { denemeMi } from "@/lib/deneme";
 import { ACIK_ANAHTARLAR } from "@/lib/lisans/acikAnahtar";
 import { gunMetni, gunMu } from "@/lib/lisans/hesap";
 import { acikKismi, anahtarTemizle, lisansImzala, lisansOku, ozelAnahtar } from "@/lib/lisans/imza";
+import { kodDuzelt, yanitImzala } from "@/lib/kurtarma";
 import { lisanssizYetkiIste } from "@/lib/oturum";
 import type { AyarDurum } from "../eylem";
 
@@ -48,4 +49,20 @@ export async function lisansVer(_: AyarDurum, f: FormData): Promise<AyarDurum> {
   ]);
   revalidatePath("/ayarlar/lisans");
   return { tamam: `${no} hazır. Aşağıdaki listeden kopyalayıp müşteriye gönderin.` };
+}
+
+export type YanitDurum = { hata?: string; yanit?: string } | undefined;
+
+/** Yönetici şifresini de kurtarma kodunu da unutan müşteriye, programının verdiği talep için tek kullanımlık yanıt (lib/kurtarma.ts) */
+export async function kurtarmaYaniti(_: YanitDurum, f: FormData): Promise<YanitDurum> {
+  const k = await lisanssizYetkiIste("ayarlar");
+  if (k.rol !== "YONETICI" || denemeMi()) return { hata: "Yanıtı yalnız yönetici, gerçek programda verebilir." };
+  const talep = kodDuzelt(yazi(f, "talep")), vkn = yazi(f, "vkn").replace(/\D/g, "");
+  if (talep.length !== 12) return { hata: "Talep kodu 12 harf ve rakamdan oluşur, müşteriden yeniden isteyin." };
+  if (!/^\d{10,11}$/.test(vkn)) return { hata: "VKN 10, TCKN 11 haneli olmalı." };
+  if (f.get("dogrulandi") !== "on") return { hata: "Önce müşteriyi kayıtlı telefonundan arayıp doğrulayın." };
+  const ozel = ozelAnahtar();
+  if (!ozel || !ACIK_ANAHTARLAR.includes(acikKismi(ozel))) return { hata: "Bu bilgisayarda programın tanıdığı imza anahtarı yok." };
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "KURTARMA_YANIT", tablo: "VerilenLisans", kayitId: vkn } });
+  return { yanit: yanitImzala(talep, vkn, ozel) };
 }

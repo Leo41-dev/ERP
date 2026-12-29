@@ -96,6 +96,12 @@ export async function cikisYap() {
   c.delete(CEREZ);
 }
 
+/** Önemli bir işlemden önce kişinin şifresi yeniden sorulur; doğruysa null, değilse hata metni */
+export async function sifremiSina(k: OturumKullanici, sifre: string): Promise<string | null> {
+  const s = await sifreSina(k.id, sifre);
+  return s.dogru ? null : s.kilit ? kilitMetni(s.kilit) : "Şifreniz hatalı.";
+}
+
 /** Kişinin kendi şifresi. Bu oturum açık kalır, diğer bilgisayarlardaki oturumlar kapanır. */
 export async function sifremiDegistir(k: OturumKullanici, eski: string, yeni: string, tekrar: string): Promise<{ hata: string } | { ok: true }> {
   const kural = sifreKurali(yeni);
