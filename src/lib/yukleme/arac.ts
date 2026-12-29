@@ -56,6 +56,8 @@ const modelAdi = (m: YeniModel) => [m.marka, m.model, m.altModel].filter(Boolean
 const yuzdeYaz = (n: number) => `%${(n * 100).toLocaleString("tr-TR")}`;
 const kimlikNo = (c: { vkn: string | null; tckn: string | null }) => c.vkn ?? c.tckn;
 
+const IADELI_UYARI = "Bu araç tedarikçiye iade edilmiş, Excel ile yeniden alınmaz. Yeniden aldıysanız araç giriş formundan ya da e-faturayla girin.";
+
 /** Listeyi kayıtlı araçlarla karşılaştırır; hiçbir şey yazmaz. Şasesi kayıtlı araca dokunulmaz. */
 export function araclariDenetle(satirlar: Satir[], e: Esleme, s: AracSecenek, m: AracMevcut, izin: { maliyet: boolean; cari: boolean }): AracSonucu {
   const saseler = new Map(m.araclar.map((a) => [a.sase, a]));
@@ -183,7 +185,7 @@ export function araclariDenetle(satirlar: Satir[], e: Esleme, s: AracSecenek, m:
     };
 
     const ayni = v.sase ? saseler.get(v.sase) : undefined;
-    if (ayni) { sonuc.push({ no, durum: "kayitli", veri, hatalar: [], uyarilar: [], eslesen: `${ayni.sase} · ${ARAC_DURUM_AD[ayni.durum] ?? ayni.durum}` }); continue; }
+    if (ayni) { sonuc.push({ no, durum: "kayitli", veri, hatalar: [], uyarilar: ayni.durum === "IADE" ? [IADELI_UYARI] : [], eslesen: `${ayni.sase} · ${ARAC_DURUM_AD[ayni.durum] ?? ayni.durum}` }); continue; }
     const once = dosyaSase.get(v.sase);
     if (v.sase && once) hatalar.push(`Dosyadaki ${once}. satırla aynı şase.`);
     else if (v.sase) dosyaSase.set(v.sase, no);

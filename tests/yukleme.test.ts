@@ -206,6 +206,14 @@ describe("araç listesi", () => {
     expect(r.satirlar[0].eslesen).toContain("Satıldı");
     expect(r.satirlar[1].veri).toMatchObject({ plaka: "41ABC41", tescilDurum: "TESCILLI" });
   });
+  it("tedarikçiye iade edilmiş şase atlanır, formdan yeniden girileceği söylenir", async () => {
+    const l = listeBul(await dosyaOku(metin("Şase no;Marka\nLCEVAR00000000001;\nLCEIADE0000000001;\n")), alanlari("ARAC", true))!;
+    const r = araclariDenetle(l.satirlar, l.oneri, { kdvOrani: 0.2, alisKdv: "haric", girisTuru: "YENI" }, { ...ARAC_MEVCUT, araclar: [...ARAC_MEVCUT.araclar, { sase: "LCEIADE0000000001", motorNo: null, plaka: null, durum: "IADE" }] }, { maliyet: true, cari: true });
+    expect(r.satirlar.map((x) => x.durum)).toEqual(["kayitli", "kayitli"]);
+    expect(r.satirlar[0].uyarilar).toEqual([]);
+    expect(r.satirlar[1].uyarilar.join()).toContain("iade edilmiş");
+    expect(r.satirlar[1].eslesen).toContain("Tedarikçiye iade");
+  });
   it("hatalı satırlar: konum, oran, tarih, kondisyon, model, plaka, belirsiz tedarikçi, bozuk sayı, KDV dahil alış", async () => {
     const r = await arac("Şase no;Marka;Model;Konum;ÖTV oranı;Geliş tarihi;Kondisyon;Tescil durumu;Tedarikçi;Alış fiyatı\nS00001;;;Ay;;;;;;\nS00002;;;;37;;;;;\nS00003;;;;;01.01.2027;;;;\nS00004;;;;;;az;;;\nS00005;Marka;;;;;;;;\nS00006;;;;;;;Tescilli;;\nS00007;;;;;;;;Ali Veli;\nS00008;;;;;;;;;bin\n");
     expect(r.satirlar.map((x) => [x.durum, x.hatalar.length])).toEqual(Array(8).fill(["hata", 1]));
