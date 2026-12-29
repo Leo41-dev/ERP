@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { depoMiktarlari, formDepo } from "@/lib/depo";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { irsaliyeSatirlari, serbestTur, sevkDogrula } from "@/lib/dogrulama/irsaliye";
 import { eIrsaliyeGonder, eIrsaliyeKapat, eIrsaliyeSonucSor, eIrsaliyeTazele, irsaliyeOzeti, type IrsaliyeOzeti, type IrsaliyeSonucu } from "@/lib/efatura/irsaliyeGonder";
@@ -44,19 +45,23 @@ export async function irsaliyeKaydet(kaynak: FormKaynagi, _: IrsaliyeDurumu, f: 
   if (engel) return { genel: engel };
 
   const stokDuser = !satisId && !alisIadeId && tur === "SATIS";
+  // yalnız stoktan düşen sevkte depo sorulur
+  const depo = stokDuser ? await formDepo(f.get("depoId"), k) : null;
+  if (depo && "hata" in depo) return { hatalar: { depo: depo.hata } };
   const onayli = f.get("eksiOnay") === "1" && yetkiVar(k, "stok.eksi");
   const yetmez = (liste: string): IrsaliyeDurumu => yetkiVar(k, "stok.eksi")
     ? { eksiUyari: `Stok yetersiz:\n${liste}\nOnaylarsanız bu ürünler eksi stoğa düşer. Onaylamak için tekrar Kaydet'e basın.`, eksiOnay: true }
     : { genel: `Stok yetersiz:\n${liste}\nÖnce stok girişi yapılmalı ya da yetkili birinin onaylaması gerekir.` };
   if (stokDuser && !onayli) {
     const urunler = await db.urun.findMany({ where: { id: { in: satirlar.satirlar.flatMap((x) => x.urunId ?? []) } }, select: { id: true, ad: true, miktar: true, birim: true, tur: true } });
-    const eksik = stokYetersiz(satirlar.satirlar.flatMap((x) => (x.urunId ? [{ urunId: x.urunId, miktar: x.miktar }] : [])), urunler.map((u) => ({ ...u, miktar: Number(u.miktar), hizmet: u.tur === "HIZMET" })));
-    if (eksik.length) return yetmez(eksik.map((x) => `${x.ad}: istenen ${x.istenen.toLocaleString("tr-TR")}, stokta ${x.mevcut.toLocaleString("tr-TR")} ${x.birim}`).join("\n"));
+    const depoda = depo?.coklu ? await depoMiktarlari(db, depo.id, urunler.map((u) => u.id)) : null;
+    const eksik = stokYetersiz(satirlar.satirlar.flatMap((x) => (x.urunId ? [{ urunId: x.urunId, miktar: x.miktar }] : [])), urunler.map((u) => ({ ...u, miktar: depoda ? (depoda.get(u.id) ?? 0) : Number(u.miktar), hizmet: u.tur === "HIZMET" })));
+    if (eksik.length) return yetmez(eksik.map((x) => `${x.ad}: istenen ${x.istenen.toLocaleString("tr-TR")}, ${depoda ? `${depo!.ad} deposunda` : "stokta"} ${x.mevcut.toLocaleString("tr-TR")} ${x.birim}`).join("\n"));
   }
   const nereden: IrsaliyeKaynagi = satisId ? { tur: "SATIS_KAYDI", satisId } : alisIadeId ? { tur: "ALIS_IADESI", alisIadeId } : { tur: "SERBEST", irsaliyeTur: tur!, cariId };
   let i;
   try {
-    i = await db.$transaction((tx) => irsaliyeOlustur(tx, k, nereden, v, satirlar.satirlar, { eksiyeDusme: !onayli }), { timeout: 30_000 });
+    i = await db.$transaction((tx) => irsaliyeOlustur(tx, k, nereden, v, satirlar.satirlar, { eksiyeDusme: !onayli, depoId: depo?.id }), { timeout: 30_000 });
   } catch (e) {
     if (e instanceof IrsaliyeHatasi) return { genel: e.message };
     if (e instanceof StokYetmedi) return yetmez(e.message);

@@ -109,7 +109,7 @@ export async function sevkEdilebilir(tx: Tx, satisId: number) {
 
 const aracAdi = (a: { sase: string; model: { model: string; altModel: string | null; marka: { ad: string } } | null }) => [a.model ? [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" ") : "ARAÇ", `ŞASE ${a.sase}`].join(" ");
 
-export async function irsaliyeOlustur(tx: Tx, k: K, kaynak: IrsaliyeKaynagi, v: SevkVeri, satirlar: IrsaliyeSatirVeri[], o: { eksiyeDusme: boolean }) {
+export async function irsaliyeOlustur(tx: Tx, k: K, kaynak: IrsaliyeKaynagi, v: SevkVeri, satirlar: IrsaliyeSatirVeri[], o: { eksiyeDusme: boolean; /** Stoktan düşen sevkte malın çıktığı depo */ depoId?: number }) {
   const varsayilanFirma = async () => (await tx.firma.findFirst({ where: { varsayilan: true, aktif: true }, select: { id: true } }))?.id ?? null;
   let ust: { tur: IrsaliyeTur; cariId: number | null; firmaId: number | null; satisId?: number; satistan?: boolean; alisIadeId?: number };
   let kalemler: { urunId: number | null; aracId: number | null; satisKalemiId?: number; aciklama: string; miktar: number; birim: string }[];
@@ -159,7 +159,7 @@ export async function irsaliyeOlustur(tx: Tx, k: K, kaynak: IrsaliyeKaynagi, v: 
     data: { ...ust, ...sevk, stokDusen, belgeNo: await belgeNoAl(tx, "IRSALIYE"), hazirlayan: k.adSoyad, kalemler: { create: kalemler.map((x, n) => ({ ...x, sira: n + 1, miktar: dec(x.miktar) })) } },
     include: KALEMLI,
   });
-  if (stokDusen) await stokDus(tx, i, cikislari(i), { tarih: i.duzenleme, aciklama: "Faturası kesilmemiş sevk", kaydeden: k.adSoyad, eksiyeDusme: o.eksiyeDusme });
+  if (stokDusen) await stokDus(tx, i, cikislari(i), { tarih: i.duzenleme, aciklama: "Faturası kesilmemiş sevk", kaydeden: k.adSoyad, eksiyeDusme: o.eksiyeDusme, depoId: o.depoId });
   await denetim(tx, k, "IRSALIYE", i.id, { belgeNo: i.belgeNo, tur: i.tur, satir: kalemler.length, ...(ust.satisId ? { satisId: ust.satisId } : {}) });
   return i;
 }

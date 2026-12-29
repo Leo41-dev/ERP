@@ -5,6 +5,7 @@ import { Hucre, SayfaBaslik, Tablo } from "@/components/ui";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { depoSecimi } from "@/lib/depo";
 import { sevkEdilebilir } from "@/lib/irsaliye";
 import { yetkiIste } from "@/lib/oturum";
 import { PERAKENDE, perakendeMi } from "@/lib/satis/perakende";
@@ -58,7 +59,7 @@ export default async function YeniIrsaliye({ searchParams }: { searchParams: Pro
   return (
     <>
       <SayfaBaslik baslik="Yeni irsaliye" aciklama="Satışı ya da faturası henüz yapılmamış mal için. Satışı girilmiş mal için aşağıdaki listeden satışı seçin." />
-      <IrsaliyeFormu eylem={irsaliyeKaydet.bind(null, {})} mod="yeni" alanlar={{}} gecmisGirer={gecmisGirer} araclar={araclar.map((a) => ({ id: a.id, sase: a.sase, ad: [a.model && [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" "), a.renk].filter(Boolean).join(" · ") || "Araç" }))} />
+      <IrsaliyeFormu eylem={irsaliyeKaydet.bind(null, {})} mod="yeni" depolar={await depoSecimi(k)} alanlar={{}} gecmisGirer={gecmisGirer} araclar={araclar.map((a) => ({ id: a.id, sase: a.sase, ad: [a.model && [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" "), a.renk].filter(Boolean).join(" · ") || "Araç" }))} />
       <h2 className="mb-2 mt-8 text-sm font-semibold">Satıştan hazırla: son 30 günün irsaliyesiz satışları</h2>
       <Tablo basliklar={["Satış", "Tarih", "Müşteri", "Mal", ""]} bos={!satislar.length}>
         {satislar.map((s) => (

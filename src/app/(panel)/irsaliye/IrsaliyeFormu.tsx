@@ -1,11 +1,14 @@
 "use client";
 import { useRef, useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
+import { DepoAlani } from "@/components/DepoAlani";
 import { sifirlamadan } from "@/components/form";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { miktar as miktarYaz } from "@/lib/bicim";
+import type { DepoSecimi } from "@/lib/depo";
+import { depodaki } from "@/lib/depoHesap";
 import { BIRIMLER } from "@/lib/dogrulama/urun";
 import { IRSALIYE_TUR_AD } from "@/lib/irsaliyeHesap";
 import { cariAdresi, type IrsaliyeDurumu } from "./eylem";
@@ -27,12 +30,13 @@ const TUR_NOT = {
 };
 
 /** mod: "yeni" tek başına, "hazir" satış ya da alış iadesinden, "duzelt" yalnız sevk bilgileri */
-export function IrsaliyeFormu({ eylem, mod, alanlar, hazir = [], araclar = [], kilitliMiktar = false, gecmisGirer }: {
-  eylem: (d: IrsaliyeDurumu, f: FormData) => Promise<IrsaliyeDurumu>; mod: "yeni" | "hazir" | "duzelt"; alanlar: SevkAlanlari; hazir?: HazirSatir[]; araclar?: Arac[]; kilitliMiktar?: boolean; gecmisGirer: boolean;
+export function IrsaliyeFormu({ eylem, mod, alanlar, hazir = [], araclar = [], kilitliMiktar = false, gecmisGirer, depolar = null }: {
+  depolar?: DepoSecimi | null;  eylem: (d: IrsaliyeDurumu, f: FormData) => Promise<IrsaliyeDurumu>; mod: "yeni" | "hazir" | "duzelt"; alanlar: SevkAlanlari; hazir?: HazirSatir[]; araclar?: Arac[]; kilitliMiktar?: boolean; gecmisGirer: boolean;
 }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const [tur, setTur] = useState<(typeof TURLER)[number]>("SATIS");
+  const [depoId, setDepoId] = useState(depolar?.secili);
   const [satirlar, setSatirlar] = useState<Satir[]>(() => [bos()]);
   const [hizmet, setHizmet] = useState<string | null>(null);
   const [adres, setAdres] = useState({ teslimAdresi: alanlar.teslimAdresi ?? "", teslimIl: alanlar.teslimIl ?? "", teslimIlce: alanlar.teslimIlce ?? "" });
@@ -69,6 +73,7 @@ export function IrsaliyeFormu({ eylem, mod, alanlar, hazir = [], araclar = [], k
               <Secim name="tur" value={tur} onChange={(e) => setTur(e.target.value as typeof tur)}>{TURLER.map((t) => <option key={t} value={t}>{IRSALIYE_TUR_AD[t]}</option>)}</Secim>
             </Alan>
             {tur !== "NAKIL" && <CariSecici etiket="Kime" hata={h.cariId} onSec={cariSec} />}
+            {tur === "SATIS" && <DepoAlani secim={depolar} etiket="Malın çıkacağı depo" deger={depoId} onDegis={setDepoId} hata={h.depo} />}
           </div>
           <p className="mt-2 text-xs text-zinc-500">{TUR_NOT[tur]}</p>
         </Kart>
@@ -103,9 +108,9 @@ export function IrsaliyeFormu({ eylem, mod, alanlar, hazir = [], araclar = [], k
                     <input type="hidden" name="s_urun" value={x.urun && !arac ? x.urun.id : ""} />
                     <input type="hidden" name="s_arac" value={arac ? x.urun!.id : ""} />
                     <input type="hidden" name="s_ad" value={x.urun ? "" : x.yazi} />
-                    <UrunSecici className="col-span-2 md:col-span-1" deger={x.yazi} secili={!!x.urun} yerelAra={aracAra} placeholder="Ürün ya da araç şasesi ara, barkod okut" autoFocus={i > 0 && i === satirlar.length - 1} onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null })} onSec={(u) => sec(x, u)} />
+                    <UrunSecici className="col-span-2 md:col-span-1" deger={x.yazi} secili={!!x.urun} yerelAra={aracAra} depoId={tur === "SATIS" ? depoId : undefined} placeholder="Ürün ya da araç şasesi ara, barkod okut" autoFocus={i > 0 && i === satirlar.length - 1} onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null })} onSec={(u) => sec(x, u)} />
                     <Girdi name="s_miktar" inputMode="decimal" value={x.miktar} readOnly={arac} onChange={(e) => guncelle(x.anahtar, { miktar: e.target.value })} aria-label="Miktar" />
-                    {x.urun ? <span className="self-center text-sm text-zinc-500"><input type="hidden" name="s_birim" value={x.birim} />{x.birim}{!arac && ` · stokta ${miktarYaz(x.urun.miktar)}`}</span> : <Secim name="s_birim" value={x.birim} onChange={(e) => guncelle(x.anahtar, { birim: e.target.value })} aria-label="Birim">{BIRIMLER.map((b) => <option key={b}>{b}</option>)}</Secim>}
+                    {x.urun ? <span className="self-center text-sm text-zinc-500"><input type="hidden" name="s_birim" value={x.birim} />{x.birim}{!arac && ` · ${tur === "SATIS" && depolar ? "depoda" : "stokta"} ${miktarYaz(depodaki(x.urun, tur === "SATIS" ? depoId : null))}`}</span> : <Secim name="s_birim" value={x.birim} onChange={(e) => guncelle(x.anahtar, { birim: e.target.value })} aria-label="Birim">{BIRIMLER.map((b) => <option key={b}>{b}</option>)}</Secim>}
                     <Buton type="button" tur="ikincil" disabled={satirlar.length === 1} onClick={() => setSatirlar((l) => l.filter((y) => y.anahtar !== x.anahtar))}>Sil</Buton>
                     {!x.urun && x.yazi.trim() && tur === "SATIS" && <p className="col-span-2 text-xs text-amber-700 md:col-span-4">Listeden seçilmedi: irsaliyeye yazılır, stoktan düşmez.</p>}
                   </div>
