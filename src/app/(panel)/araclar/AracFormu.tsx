@@ -15,7 +15,7 @@ export type AracVarsayilan = Partial<Record<string, string>>;
 
 const yuzdeYaz = (o: number) => `%${(o * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
 
-export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni }: { eylem: Eylem; yeni?: boolean; listeler: AracFormListeleri; v?: AracVarsayilan; maliyetGoster: boolean }) {
+export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni, iz }: { eylem: Eylem; iz?: string; yeni?: boolean; listeler: AracFormListeleri; v?: AracVarsayilan; maliyetGoster: boolean }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const [otv, setOtv] = useState(v.otvOrani ?? "");
   const [tescil, setTescil] = useState(v.tescilDurum ?? "TESCILSIZ");
@@ -33,6 +33,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni }: { ey
 
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
+      {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={durum?.genel} />
       <div className="grid items-start gap-4 xl:grid-cols-2">
       <Kart baslik="Araç">

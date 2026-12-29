@@ -5,6 +5,8 @@ import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { DovizHatasi, cariDovizi, dovizAlani, dovizSecimiOku, islemDovizi, type IslemDovizi } from "@/lib/doviz";
 import { degisenler } from "@/lib/denetim";
+import { DuzeltmeHatasi } from "@/lib/duzeltme";
+import { formDenetle } from "@/lib/formIzi";
 import { KISISEL_ALANLAR } from "@/lib/kisiselVeriHesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { para, sayi } from "@/lib/normalize";
@@ -27,7 +29,16 @@ export async function cariKaydet(id: number | null, _: CariDurum, form: FormData
   }
   const eski = id ? await db.cari.findUnique({ where: { id } }) : null;
   if (eski?.kisiselKapsam === "TAM") return { genel: "Bu müşterinin kişisel verileri silindi, kart yeniden doldurulamaz. Yeni müşteri açın." };
-  const kayit = id ? await db.cari.update({ where: { id }, data: veri }) : await db.cari.create({ data: veri });
+  let kayit;
+  try {
+    kayit = id ? await db.$transaction(async (tx) => {
+      await formDenetle(tx, form, "Cari", id);
+      return tx.cari.update({ where: { id }, data: veri });
+    }) : await db.cari.create({ data: veri });
+  } catch (e) {
+    if (e instanceof DuzeltmeHatasi) return { genel: e.message };
+    throw e;
+  }
   await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Cari", kayitId: String(kayit.id), detay: degisenler(eski, veri, { ...KISISEL_ALANLAR, tip: "Bireysel / kurumsal", rol: "Rol", eTebligat: "E-tebligat", kvkkOnay: "KVKK aydınlatması" }) } });
   revalidatePath("/musteriler");
   return tamamla(form, `/musteriler/${kayit.id}`, {

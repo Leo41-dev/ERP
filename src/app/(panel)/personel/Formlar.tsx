@@ -20,12 +20,13 @@ export type PersonelVerisi = {
 };
 
 /** ozel: kişisel alanlar gösterilsin mi. maasSor: yeni kartta ilk maaş da yazılsın mı. */
-export function PersonelFormu({ eylem, p, ozel, maasSor, kullanicilar, bolumler }: { eylem: Eylem; p?: PersonelVerisi; ozel: boolean; maasSor: boolean; kullanicilar: { id: number; adSoyad: string }[]; bolumler: string[] }) {
+export function PersonelFormu({ eylem, p, ozel, maasSor, kullanicilar, bolumler, iz }: { eylem: Eylem; iz?: string; p?: PersonelVerisi; ozel: boolean; maasSor: boolean; kullanicilar: { id: number; adSoyad: string }[]; bolumler: string[] }) {
   const [d, gonder, bekliyor] = useFormEylemi(eylem);
   const h = d?.hatalar ?? {};
   const o = p?.ozel;
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
+      {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={d?.genel} />
       <div className={`grid gap-4 ${ozel ? "lg:grid-cols-2" : ""}`}>
         <Kart baslik="İş bilgileri">

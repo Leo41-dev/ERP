@@ -25,7 +25,7 @@ export async function kartAc(tx: Tx, x: YeniKart): Promise<number> {
 }
 
 /** Son alış fiyatını yazar, öncekini döndürür; kâr oranıyla fiyatlanan üründe satış fiyatını da günceller */
-async function alisFiyatiYaz(tx: Tx, urunId: number, fiyat: number): Promise<Prisma.Decimal | null> {
+export async function alisFiyatiYaz(tx: Tx, urunId: number, fiyat: number): Promise<Prisma.Decimal | null> {
   const u = await tx.urun.findUnique({ where: { id: urunId }, select: { alisFiyati: true, fiyatTipi: true, karOrani: true, kdvOrani: true, otvOrani: true, ...URUN_VERGILERI } });
   const satis = u?.fiyatTipi === "MARJ" && u.karOrani !== null ? { satisFiyati: dec(marjliFiyat(fiyat, Number(u.karOrani), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi))) } : {};
   await tx.urun.update({ where: { id: urunId }, data: { alisFiyati: dec(fiyat), ...satis } });

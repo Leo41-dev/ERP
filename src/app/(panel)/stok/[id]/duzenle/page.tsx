@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
+import { formIzi } from "@/lib/formIzi";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { urunTanimlari } from "@/lib/stokTanim";
@@ -13,6 +14,7 @@ export const metadata = { title: "Ürünü düzenle" };
 export default async function UrunDuzenle({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("stok.kart");
   const id = Number((await params).id);
+  const iz = await formIzi("Urun", id, maliyetGorur(k)); // kayıttan önce okunur
   const u = Number.isInteger(id) ? await db.urun.findUnique({ where: { id }, include: URUN_FORM_ALANLARI }) : null;
   if (!u || u.tur === "ARAC") notFound();
   // formun verisi tarayıcıya gider: maliyeti göremeyene alış fiyatı, kâr oranı ve ortalama maliyet hiç gönderilmez
@@ -24,6 +26,7 @@ export default async function UrunDuzenle({ params }: { params: Promise<{ id: st
       <SayfaBaslik baslik={`${u.kod} · düzenle`} />
       <UrunFormu
         id={u.id}
+        iz={iz}
         eylem={urunKaydet.bind(null, u.id)}
         {...tanim}
         yonetici={yetkiVar(k, "ayarlar")}

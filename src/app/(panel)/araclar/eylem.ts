@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { degisenler } from "@/lib/denetim";
+import { DuzeltmeHatasi } from "@/lib/duzeltme";
+import { formDenetle } from "@/lib/formIzi";
 import { aracAlisYaz } from "@/lib/aracAlis";
 import { AracIadeHatasi, iadeliAraciYenidenAl } from "@/lib/aracAlisIade";
 import { alisBorcuOku, aracDogrula } from "@/lib/dogrulama/arac";
@@ -38,7 +40,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
 
   const borclu = id ? await db.aracAlisKalemi.findFirst({ where: { aracId: id, fatura: { iptalZamani: null } }, include: { fatura: true } }) : null;
   if (borclu && (borclu.fatura.tedarikciId !== veri.tedarikciId || (borclu.fatura.faturaNo ?? null) !== veri.alisFaturaNo)) {
-    return { genel: "Bu aracın alış faturası tedarikçi borcuna yazılmış. Tedarikçiyi ya da fatura numarasını değiştirmek için önce alış faturasını iptal edin." };
+    return { genel: "Bu aracın alış faturası tedarikçi borcuna yazılmış. Tedarikçiyi ve fatura numarasını buradan değil, alış faturasının sayfasındaki Düzelt ile değiştirin." };
   }
 
   let doviz: IslemDovizi | null = null;
@@ -55,6 +57,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
     arac = await db.$transaction(async (tx) => {
       let a, eski = null;
       if (id) {
+        await formDenetle(tx, form, "Arac", id, maliyetYaz);
         eski = await tx.arac.findUniqueOrThrow({ where: { id } });
         a = await tx.arac.update({ where: { id }, data });
         if (borclu && borclu.sase !== a.sase) await tx.aracAlisKalemi.update({ where: { id: borclu.id }, data: { sase: a.sase } });
@@ -75,7 +78,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
       return a;
     });
   } catch (e) {
-    if (e instanceof AracIadeHatasi) return { genel: e.message };
+    if (e instanceof AracIadeHatasi || e instanceof DuzeltmeHatasi) return { genel: e.message };
     throw e;
   }
   revalidatePath("/", "layout");
