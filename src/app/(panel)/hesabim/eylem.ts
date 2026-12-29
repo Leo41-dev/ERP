@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { digerOturumlariKapat, mevcutKullanici, sifremiDegistir, yetkiIste } from "@/lib/oturum";
+import { digerOturumlariKapat, lisanssizYetkiIste, mevcutKullanici, sifremiDegistir } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type SifreDurum = { bitti?: Bitti; hata?: string } | undefined;
@@ -15,5 +15,5 @@ export async function sifreDegistir(_: SifreDurum, f: FormData): Promise<SifreDu
 }
 
 export async function oturumlariKapat(): Promise<{ kapanan: number }> {
-  return { kapanan: await digerOturumlariKapat(await yetkiIste()) };
+  return { kapanan: await digerOturumlariKapat(await lisanssizYetkiIste()) };
 }

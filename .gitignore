@@ -42,3 +42,6 @@ next-env.d.ts
 
 !.env.example
 /dist-masaustu
+
+# lisans imza anahtarı hiçbir zaman depoya girmez
+*.anahtar

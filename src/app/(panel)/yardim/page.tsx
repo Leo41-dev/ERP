@@ -156,6 +156,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Lisans anahtarı girme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Lisans</b>&apos;ta satıcınızın gönderdiği anahtarın tamamını yapıştırıp <b>Kaydet</b>&apos;e basın. İnternet gerekmez.</>,
+      <>Anahtar vergi numaranıza bağlıdır; <b>Ayarlar → Genel</b>&apos;deki numara doğru olmalı.</>,
+      <>Süre dolarsa kayıtlarınız durur: görebilir, yazdırabilir, dışa aktarabilir, yedek alabilirsiniz. Yeni kayıt için anahtar gerekir.</>,
+    ],
+  },
+  {
     ad: "Üst menüyü kendinize göre düzenleme", yetki: [],
     adimlar: [
       <>Sağ üstte adınızın altındaki <b>Menüyü düzenle</b>&apos;ye basın.</>,
