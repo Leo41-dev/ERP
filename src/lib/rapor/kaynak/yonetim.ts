@@ -10,6 +10,7 @@ export const ISLEM_AD: Record<string, string> = {
   SERVIS_KABUL: "Servis kabul", SERVIS_TESLIM: "Servis teslimi", SERVIS_IPTAL: "Servis iptali", SERVIS_KALEM_SIL: "Servis kalemi silme", SERVIS_DUZELT: "Servis kabul bilgisi düzeltme", SERVIS_RANDEVU: "Servis randevusu", SERVIS_FOTO_SIL: "Servis fotoğrafı silme", SERVIS_IMZA: "Servis fişi imzası", HESAP_GIRIS: "Hesaba giriş", HESAP_CIKIS: "Hesaptan çıkış", HESAP_VIRMAN: "Virman", EVRAK_VER: "Çek / senet verme", EVRAK_CIRO: "Çek / senet cirosu", EVRAK_ODE: "Verilen çek / senet ödemesi", EVRAK_ODEME_GERI: "Çek / senet ödemesini geri alma", CARI_ACILIS: "Cari açılış bakiyesi", VADE: "Vade değişikliği", EFATURA_TEST: "E-fatura testi", RAPOR_AKTAR: "Rapor aktarma", TOPLU_YUKLE: "Excel'den toplu yükleme", TOPLU_GERI_AL: "Toplu yüklemeyi geri alma",
   ARAC_IADE: "Tedarikçiye araç iadesi", ARAC_IADE_IPTAL: "Tedarikçiye araç iadesi iptali",
   IRSALIYE: "Sevk irsaliyesi", IRSALIYE_IPTAL: "İrsaliye iptali", IRSALIYE_DONDU: "Sevk edilen mal geri geldi", IRSALIYE_BAGLA: "İrsaliyeyi satışa bağlama", IRSALIYE_AYIR: "İrsaliyeyi satıştan ayırma", EIRSALIYE: "E-irsaliye gönderimi", EIRSALIYE_GONDERILMEDI: "E-irsaliye gönderilmedi işareti", EIRSALIYE_KAPAT: "E-irsaliyeyi geçersiz sayma",
+  ARAC_YENIDEN_ALIS: "İade edilen aracı yeniden alma",
   CARI_LIMIT: "Risk limiti değişikliği",
   SAYIM_IPTAL: "Sayım iptali",
   LISANS_GIR: "Lisans anahtarı girme", LISANS_VER: "Lisans verme",

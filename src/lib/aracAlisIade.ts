@@ -90,6 +90,24 @@ export async function aracIadeYaz(tx: Tx, v: { aracIdler: number[]; tarih: Date;
   return { id: iade.id, belgeNo: iade.belgeNo, cari: toplam.gt(0) };
 }
 
+/**
+ * İade edilen araç yeni bir alış faturasıyla yeniden alınır. Şase tek olduğu için aynı araç kartı stoğa döner; eski iade,
+ * eski fatura ve cari hareketleri olduğu gibi kalır (eski alış satırı karttan ayrılır, yenisi bağlanabilsin).
+ * Yeni borcu çağıran aracAlisYaz ile yazar.
+ */
+export async function iadeliAraciYenidenAl(tx: Tx, sase: string, veri: Omit<Prisma.AracUncheckedUpdateInput, "durum"> & { tedarikciId: number | null; alisFaturaNo: string | null; gelisTarihi: Date | null }, k: K) {
+  await tx.$queryRaw`SELECT 1 FROM "Arac" WHERE "sase" = ${sase} FOR UPDATE`;
+  const a = await tx.arac.findUnique({ where: { sase }, select: { id: true, durum: true, alisIadeleri: { where: { iade: { iptalZamani: null } }, orderBy: { iadeId: "desc" }, take: 1, select: { iade: true } } } });
+  const iade = a?.alisIadeleri[0]?.iade;
+  if (a?.durum !== "IADE" || !iade) throw new AracIadeHatasi(`${sase} zaten kayıtlı.`);
+  if (iade.alisFaturaNo && iade.alisFaturaNo === veri.alisFaturaNo && iade.tedarikciId === veri.tedarikciId) throw new AracIadeHatasi(`${sase} aynı alış faturasından iade edilmiş (${iade.belgeNo}). Araç geri geldiyse yeniden girmek yerine iadeyi iptal edin.`);
+  if (veri.gelisTarihi && veri.gelisTarihi < iade.tarih) throw new AracIadeHatasi(`${sase}: yeni geliş tarihi iade tarihinden (${iade.tarih.toLocaleDateString("tr-TR", { timeZone: "UTC" })}) önce olamaz.`);
+  await tx.aracAlisKalemi.updateMany({ where: { aracId: a.id }, data: { aracId: null } });
+  await tx.aracMaliyet.deleteMany({ where: { aracId: a.id } }); // önceki alışın maliyeti yeni alışa karışmasın
+  await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "ARAC_YENIDEN_ALIS", tablo: "Arac", kayitId: String(a.id), detay: { iadeNo: iade.belgeNo } } });
+  return tx.arac.update({ where: { id: a.id }, data: { ...veri, durum: "STOKTA" } });
+}
+
 /** İadeyi geri alır: araçlar stoğa döner, tedarikçi carisine ters kayıt yazılır */
 export async function aracIadeIptalEt(tx: Tx, id: number, neden: string, k: K) {
   await tx.$queryRaw`SELECT 1 FROM "AracAlisIade" WHERE "id" = ${id} FOR UPDATE`;
@@ -97,8 +115,10 @@ export async function aracIadeIptalEt(tx: Tx, id: number, neden: string, k: K) {
   if (!x) throw new AracIadeHatasi("İade bulunamadı.");
   if (x.iptalZamani) throw new AracIadeHatasi("Bu iade zaten iptal edilmiş.");
   const idler = x.kalemler.map((y) => y.aracId);
+  const sonraki = await tx.aracAlisIadeKalemi.findFirst({ where: { aracId: { in: idler }, iadeId: { gt: id }, iade: { iptalZamani: null } }, select: { sase: true, iade: { select: { belgeNo: true } } } });
+  if (sonraki) throw new AracIadeHatasi(`${sonraki.sase} sonradan yeniden alınıp tekrar iade edilmiş (${sonraki.iade.belgeNo}), bu iade iptal edilemez.`);
   const r = await tx.arac.updateMany({ where: { id: { in: idler }, durum: "IADE" }, data: { durum: "STOKTA" } });
-  if (r.count !== idler.length) throw new AracIadeHatasi("Araçlardan birinin durumu değişmiş, iade iptal edilemez.");
+  if (r.count !== idler.length) throw new AracIadeHatasi("Araçlardan biri iadeden sonra yeniden alınmış, bu iade iptal edilemez.");
   await tx.aracAlisIade.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
   if (x.genelToplam.gt(0)) await tx.cariHareket.create({ data: { cariId: x.tedarikciId, tarih: new Date(), alacak: x.genelToplam, aciklama: `Araç iadesi ${x.belgeNo} iptali: ${neden}`, aracAlisIadeId: id } });
   await gecmis(tx, k, "ARAC_IADE_IPTAL", x, idler, neden);
