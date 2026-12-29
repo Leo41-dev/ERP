@@ -109,6 +109,23 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Yanlış girilen masraf, ödeme ya da virmanı düzeltme", yetki: ["finans.duzelt"],
+    adimlar: [
+      <><b>Kasa</b> ya da <b>Banka</b>&apos;da hareketin satırındaki <b>Düzelt</b>&apos;e basın. Verdiğiniz çek ve senet için <b>Çek ve senet</b> ekranında aynısını yapın.</>,
+      <>Tutar, tarih, hesap, kategori, cari ya da açıklamayı düzeltip kaydedin. Hesabın bakiyesi ve cari hesap kendiliğinden düzelir; virmanda iki hesap birlikte değişir.</>,
+      <>Düzeltilemeyen kayıtta program nedenini ve ne yapmanız gerektiğini yazar.</>,
+    ],
+  },
+  {
+    ad: "Yanlış girilen tahsilatı düzeltme", yetki: ["tahsilat.duzelt"],
+    adimlar: [
+      <><b>Tahsilat</b> listesinde ya da satışın sayfasında, tahsilatın satırındaki <b>Düzelt</b>&apos;e basın.</>,
+      <>Tutarı, tarihi, ödeme yöntemini ya da hesabı düzeltip kaydedin. Müşterinin borcu, satışın kalanı ve kasa ya da banka birlikte değişir.</>,
+      <>Makbuz numarası aynı kalır. Müşteriye makbuz verdiyseniz <b>Makbuzu yazdır</b> ile yenisini verin.</>,
+      <>Satışa bağlı tahsilatın müşterisi değişmez: tahsilatı iptal edip doğru satıştan girin.</>,
+    ],
+  },
+  {
     ad: "Masraf girme", yetki: ["finans.islem"],
     adimlar: [
       <><b>Kasa</b> ya da <b>Banka</b>&apos;da paranın çıktığı hesabı açıp para çıkışı girin, <b>kategori</b> seçin (kira, elektrik gibi).</>,

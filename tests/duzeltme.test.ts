@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { denetimAciklamasi, farkOku, yaziliFark } from "../src/lib/denetim";
+import { evrakEngeli, hareketDuzeltYolu, hareketEngeli, tahsilatEngeli } from "../src/lib/duzeltmeKural";
 import { ROL_YETKILERI } from "../src/lib/yetki";
 
 vi.mock("server-only", () => ({}));
@@ -25,9 +26,27 @@ describe("kayıt düzeltme", () => {
   });
 
   it("para düzeltme yetkisi satışta, depoda ve serviste kapalı; yönetici ve muhasebede açık", () => {
-    for (const y of ["finans.duzelt"] as const) {
+    for (const y of ["finans.duzelt", "tahsilat.duzelt"] as const) {
       for (const r of ["SATIS", "DEPO", "SERVIS"] as const) expect(ROL_YETKILERI[r]).not.toContain(y);
       for (const r of ["YONETICI", "MUHASEBE"] as const) expect(ROL_YETKILERI[r]).toContain(y);
     }
+  });
+
+  it("başka ekrandan doğan hareket orada düzeltilir; iptal edilen, ciro edilen ve ödenen kayıt düzeltilmez", () => {
+    const h = { id: 5, kaynak: "MANUEL", iptalZamani: null, tahsilatId: null };
+    expect(hareketEngeli(h)).toBeNull();
+    expect(hareketEngeli({ ...h, kaynak: "VIRMAN" })).toBeNull();
+    expect(hareketEngeli({ ...h, iptalZamani: new Date() })?.neden).toContain("iptal");
+    expect(hareketEngeli({ ...h, kaynak: "TAHSILAT", tahsilatId: 9 })?.yol).toBe("/tahsilat/9/duzelt");
+    expect(hareketEngeli({ ...h, kaynak: "GERI_ODEME", geriOdeme: { iade: { satisId: 3 } } })?.yol).toBe("/satislar/3");
+    for (const kaynak of ["CEK_SENET", "PERSONEL", "BANKA"]) expect(hareketEngeli({ ...h, kaynak })).not.toBeNull();
+    expect(hareketDuzeltYolu({ ...h, kaynak: "TAHSILAT", tahsilatId: 9 })).toBe("/tahsilat/9/duzelt");
+    expect(hareketDuzeltYolu(h)).toBe("/finans/hareket/5");
+    const t = { iptalZamani: null, ciroTarihi: null, satis: { durum: "FATURALANDI" } };
+    expect(tahsilatEngeli(t)).toBeNull();
+    for (const x of [{ iptalZamani: new Date() }, { ciroTarihi: new Date() }, { satis: { durum: "IPTAL" } }]) expect(tahsilatEngeli({ ...t, ...x })).not.toBeNull();
+    const e = { iptalZamani: null, odemeTarihi: null, tahsilatId: null };
+    expect(evrakEngeli(e)).toBeNull();
+    for (const x of [{ iptalZamani: new Date() }, { odemeTarihi: new Date() }, { tahsilatId: 1 }]) expect(evrakEngeli({ ...e, ...x })).not.toBeNull();
   });
 });

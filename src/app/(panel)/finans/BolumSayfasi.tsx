@@ -1,11 +1,14 @@
 import Link from "next/link";
 import type { HesapTur } from "@prisma/client";
+import { DuzeltBagi } from "@/components/DuzeltBagi";
 import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { paraYaz, tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { hareketDuzeltYolu } from "@/lib/duzeltmeKural";
+import { duzeltilenler } from "@/lib/finansDuzelt";
 import { bolumHareketleri, hesapBakiyeleri } from "@/lib/finans";
 import { HESAP_TUR_AD, bolumRaporu, bolumTurleri, hesapYolu, type HesapBolumu } from "@/lib/hesapBolum";
 import type { Suzgecler } from "@/lib/liste";
@@ -27,6 +30,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
   const islem = yetkiVar(k, "finans.islem"), duzelt = yetkiVar(k, "finans.duzelt"), kurlar = yetkiVar(k, "doviz.islem") && (await dovizAcik());
   const [hesaplar, hareketler, firmalar] = await Promise.all([hesapBakiyeleri(bolum), bolumHareketleri(bolum, p), db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } })]);
   const { d, toplamlar, liste } = hareketler;
+  const duzeltilmis = await duzeltilenler("HesapHareketi", liste.map((x) => x.id)), tahsilatDuzelt = yetkiVar(k, "tahsilat.duzelt");
   const suzgecli = !!(p.q || p.bas || p.bit);
   const yol = `/${bolum}`;
   const m = METIN[bolum];
@@ -85,7 +89,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
           </div>
           <SuzgecFormu yol={yol} p={p} suz={["q"]} tarih="Tarih" capa="hareketler" className="mb-2"><Girdi name="q" defaultValue={p.q} placeholder="Açıklama, cari, kategori ya da belge no" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
           <ListeOzeti d={d} birim="hareket" toplamlar={toplamlar.map(([birim, t]) => `Giriş ${paraYaz(t.giris, birim)}, çıkış ${paraYaz(t.cikis, birim)}`)} />
-          <Tablo basliklar={["Tarih", "Hesap", "Açıklama", "Kategori / cari", "Giriş", "Çıkış"]} sagaYasli={["Giriş", "Çıkış"]} bos={!liste.length}>
+          <Tablo basliklar={["Tarih", "Hesap", "Açıklama", "Kategori / cari", "Giriş", "Çıkış", ...(duzelt ? [""] : [])]} sagaYasli={["Giriş", "Çıkış"]} bos={!liste.length}>
             {liste.map((x) => (
               <tr key={x.id}>
                 <Hucre>{tarih(x.tarih)}</Hucre>
@@ -94,6 +98,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
                 <Hucre className="max-w-64 truncate"><HareketIlgisi x={x} /></Hucre>
                 <Hucre className="text-right tabular-nums text-green-700">{x.giris ? paraYaz(x.giris, x.hesap.paraBirimi) : ""}</Hucre>
                 <Hucre className="text-right tabular-nums text-red-700">{x.cikis ? paraYaz(x.cikis, x.hesap.paraBirimi) : ""}</Hucre>
+                {duzelt && <Hucre><div className="flex items-center justify-end gap-2"><DuzeltBagi duzeltildi={duzeltilmis.has(x.id)} href={x.kaynak !== "TAHSILAT" || tahsilatDuzelt ? hareketDuzeltYolu(x) : null} /></div></Hucre>}
               </tr>
             ))}
           </Tablo>

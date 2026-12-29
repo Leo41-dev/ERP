@@ -4,6 +4,7 @@ import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
+import { DuzeltBagi } from "@/components/DuzeltBagi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { satisDurumAd, tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
@@ -45,6 +46,10 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   const limitDegisir = yetkiVar(k, "cari.limit") && c.rol !== "TEDARIKCI";
   const aralik = tarihKosulu(p);
   const ekstreSatirlari = [...(ekstre?.satirlar ?? [])].reverse().filter((h) => (!aralik?.gte || h.tarih >= aralik.gte) && (!aralik?.lt || h.tarih < aralik.lt));
+  // iptalin karşı satırında tahsilat ya da hareket bağı yoktur; iptal edilmişin kendi satırında bağlantı açılınca nedeni yazılır
+  const tahsilatDuzelt = yetkiVar(k, "tahsilat.duzelt"), finansDuzelt = yetkiVar(k, "finans.duzelt"), duzeltir = tahsilatDuzelt || finansDuzelt;
+  const duzeltYolu = (h: (typeof ekstreSatirlari)[number]) =>
+    h.tahsilatId && !h.tahsilat?.iptalZamani ? (tahsilatDuzelt ? `/tahsilat/${h.tahsilatId}/duzelt` : null) : finansDuzelt && h.hesapHareketiId ? `/finans/hareket/${h.hesapHareketiId}` : finansDuzelt && h.verilenEvrakId ? `/cek-senet/${h.verilenEvrakId}/duzelt` : null;
   const ekstreDilim = dilimle(ekstreSatirlari.length, p.sayfa);
   const kendi = { cariId: c.id, ...yalnizKendi(k) }, surecKosulu = { cariId: c.id, ...surecSuzgeci(k) };
   const satisGorur = yetkiVar(k, "satis.gor"), teklifGorur = yetkiVar(k, "teklif"), akisGorur = yetkiVar(k, "akis");
@@ -180,7 +185,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
         </div>
       </div>
       <ListeOzeti d={ekstreDilim} birim="hareket" />
-      <Tablo basliklar={["Tarih", "Açıklama", "Borç", "Alacak", "Bakiye"]} bos={!ekstreSatirlari.length}>
+      <Tablo basliklar={["Tarih", "Açıklama", "Borç", "Alacak", "Bakiye", ...(duzeltir ? [""] : [])]} bos={!ekstreSatirlari.length}>
         {kes(ekstreSatirlari, ekstreDilim).map((h) => (
           <tr key={h.id}>
             <Hucre>{tarih(h.tarih)}</Hucre>
@@ -188,6 +193,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
             <Hucre>{h.borc ? tl(h.borc) : ""}</Hucre>
             <Hucre>{h.alacak ? tl(h.alacak) : ""}</Hucre>
             <Hucre>{tl(h.bakiye)}</Hucre>
+            {duzeltir && <Hucre><DuzeltBagi href={duzeltYolu(h)} /></Hucre>}
           </tr>
         ))}
       </Tablo>
