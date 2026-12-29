@@ -56,7 +56,7 @@
 </div>
 <script>
   const $ = (x) => document.getElementById(x);
-  const soyle = (m, bilgi) => { $("mesaj").textContent = m; $("mesaj").className = bilgi ? "bilgi" : ""; $("mesaj").hidden = !m; };
+  const soyle = (m, bilgi) => { $("mesaj").textContent = m; $("mesaj").className = bilgi ? "bilgi" : ""; $("mesaj").hidden = !m; if (m) $("mesaj").scrollIntoView(); };
   let windowsOnayi = false, kanitTuru = "";
   function kanitSec(tur) {
     kanitTuru = tur;
