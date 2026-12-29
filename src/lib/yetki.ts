@@ -82,6 +82,17 @@ export const YETKI_GRUPLARI = [
     },
   },
   {
+    ad: "Personel (bölüm Ayarlar → Personel'den açılır)",
+    yetkiler: {
+      "personel.gor": { ad: "Personel listesini ve izinli günleri görme", aciklama: "Ad, görev, işe giriş; kişisel bilgi, izin nedeni ve maaş görünmez" },
+      "personel.ozel": { ad: "Personelin kişisel bilgilerini görme", aciklama: "Kimlik no, doğum tarihi, telefon, adres, IBAN, izin türü (rapor dahil)", gerek: ["personel.gor"] },
+      "personel.duzenle": { ad: "Personel kartı açma ve düzenleme", aciklama: "Kişisel alanları yalnız kişisel bilgileri görebilen yazar", gerek: ["personel.gor"] },
+      "personel.izin": { ad: "Personel izni girme ve iptal etme", aciklama: "İzin türünü (yıllık, rapor, ücretsiz) görür", gerek: ["personel.gor"] },
+      "personel.maas": { ad: "Maaş, avans ve personel bakiyesini görme", finansal: true, gerek: ["personel.gor"] },
+      "personel.maasIslem": { ad: "Maaş tahakkuku, avans ve ödeme girme", aciklama: "Maaşı belirler, ödemeyi kasa ya da bankaya işler, iptal eder", finansal: true, gerek: ["personel.gor", "personel.maas"] },
+    },
+  },
+  {
     ad: "Maliyet, rapor ve analiz",
     yetkiler: {
       maliyet: { ad: "Alış fiyatı, maliyet ve kâr görme", finansal: true },
@@ -107,7 +118,7 @@ export const YETKILER = Object.assign({}, ...YETKI_GRUPLARI.map((g) => g.yetkile
 export const TUM_YETKILER = Object.keys(YETKILER) as Yetki[];
 
 /** Kontrol için gereken en az kullanıcı bilgisi */
-export type Yetkili = { id: number; rol: Rol; yetkiler: readonly Yetki[] };
+export type Yetkili = { id: number; rol: Rol; yetkiler: readonly Yetki[]; kapali?: readonly Yetki[] /* kapatılmış bölümün yetkileri; yöneticide de geçersizdir (lib/modulAyar.ts) */ };
 
 /** Bilinmeyen anahtarları ve gerekleri eksik kalan yetkileri düşürür (yetki kendiliğinden eklenmez, yalnız eksilir) */
 export function yetkiTemizle(liste: readonly string[]): Yetki[] {
@@ -133,7 +144,7 @@ export function gerekliler(y: Yetki): Yetki[] {
 export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
   SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "servis.islem", "servis.ucret", "servis.teslim", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor"]),
-  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil"].includes(y)),
+  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil"].includes(y) && !y.startsWith("personel.")), // maaş ve personel bilgisi yalnız yöneticide
   DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim"]),
   SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "servis.islem", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };
@@ -144,7 +155,7 @@ export function gecerliYetkiler(k: { rol: Rol; ozelYetki: boolean; yetkiler: rea
   return k.ozelYetki ? yetkiTemizle(k.yetkiler) : ROL_YETKILERI[k.rol];
 }
 
-export const yetkiVar = (k: Pick<Yetkili, "rol" | "yetkiler">, ...herhangi: Yetki[]) => k.rol === "YONETICI" || herhangi.some((y) => k.yetkiler.includes(y));
+export const yetkiVar = (k: Pick<Yetkili, "rol" | "yetkiler" | "kapali">, ...herhangi: Yetki[]) => herhangi.some((y) => !k.kapali?.includes(y) && (k.rol === "YONETICI" || k.yetkiler.includes(y)));
 
 /** Satış ve teklif sorgularına eklenir: tümünü görme yetkisi yoksa yalnız kendi kayıtları */
 export const yalnizKendi = (k: Yetkili): { saticiId?: number } => (yetkiVar(k, "satis.tumu") ? {} : { saticiId: k.id });

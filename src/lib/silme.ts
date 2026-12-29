@@ -58,6 +58,7 @@ export const SILINEBILIR = {
     liste: "/servis/randevu",
     engel: async (id) => ((await db.servisRandevu.count({ where: { id, servisId: { not: null } } })) ? "Servise alınmış randevu silinemez." : null),
   },
+  personel: { model: "Personel", ad: "personel kartı", yetki: "personel.duzenle", liste: "/personel" },
   siparis: { model: "SatinalmaSiparisi", ad: "satın alma siparişi", yetki: "stok.siparis", liste: "/stok/siparis" },
   akisAsama: { model: "AkisAsama", ad: "aşama", yetki: "ayarlar" },
   akisAdimi: { model: "AkisAdimi", ad: "adım", yetki: "ayarlar" },
@@ -143,6 +144,8 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   SatisHedefi: "satış hedefi",
   AracAlisFaturasi: "araç alış faturası",
   HesapHareketi: "hesap hareketi",
+  PersonelHareket: "maaş ve ödeme hareketi",
+  PersonelIzin: "personel izni",
   GeriOdeme: "iade ödemesi",
   VerilenEvrak: "verilen çek / senet",
   OdemeTanimi: "ödeme yönteminin varsayılan hesabı",
@@ -151,6 +154,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
 /** Denetim kaydına yazılmayan kişisel alanlar */
 const KISISEL: Partial<Record<Prisma.ModelName, readonly string[]>> = {
   Cari: Object.keys(KISISEL_ALANLAR),
+  Personel: ["adSoyad", "tckn", "dogumTarihi", "telefon", "eposta", "adres", "iban", "acilKisi", "acilTelefon", "cikisNedeni", "not"],
   Teklif: KISISEL_KAYIT_ALANLARI,
   Surec: KISISEL_KAYIT_ALANLARI,
   ServisRandevu: [...KISISEL_KAYIT_ALANLARI, "plaka", "seriNo", "konu", "iptalNedeni"],

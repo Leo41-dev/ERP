@@ -12,11 +12,12 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "postinstall": "node betikler/reactYamasi.mjs && prisma generate",
-    "demo": "prisma migrate deploy && tsx prisma/demo.ts --demo && tsx prisma/demoStok.ts && tsx prisma/demoFinans.ts && tsx prisma/demoServis.ts && tsx prisma/demoAkis.ts",
+    "demo": "prisma migrate deploy && tsx prisma/demo.ts --demo && tsx prisma/demoStok.ts && tsx prisma/demoFinans.ts && tsx prisma/demoServis.ts && tsx prisma/demoAkis.ts && tsx prisma/demoPersonel.ts",
     "demo:stok": "tsx prisma/demoStok.ts",
     "demo:finans": "tsx prisma/demoFinans.ts",
     "demo:servis": "tsx prisma/demoServis.ts",
     "demo:akis": "tsx prisma/demoAkis.ts",
+    "demo:personel": "tsx prisma/demoPersonel.ts",
     "masaustu:derle": "npm --prefix masaustu install --omit=dev --no-audit --no-fund && node masaustu/hazirla.cjs",
     "masaustu": "electron masaustu",
     "masaustu:paket": "npm run masaustu:derle && electron-builder --projectDir masaustu --config electron-builder.json --win"

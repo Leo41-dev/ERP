@@ -10,7 +10,7 @@ import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
 import { GECERLI, KALEM_VERGI, evet, kalemVergisi, s0, satisBelgeNo, satisBelgesi, topla } from "./ortak";
 
-const KAYNAK_AD = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi" } as const;
+const KAYNAK_AD = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi", PERSONEL: "Personel" } as const;
 
 const hareketler: Rapor = {
   a: "hesap-hareketleri", modul: "finans", ad: "Kasa ve banka hareketleri", yetki: ["finans.gor"], donem: { ad: "Tarih", varsayilan: "ay" }, sirala: "-tarih", olcu: "giris", paraBirimi: "para",
@@ -37,7 +37,7 @@ const hareketler: Rapor = {
     { ad: "Yalnız kasa", sorgu: "s_hesapTuru=Kasa" },
     { ad: "Yalnız banka", sorgu: "s_hesapTuru=Banka hesabı&s_hesapTuru=POS&s_hesapTuru=Kredi kartı" },
     { ad: "Masraflar, türüne göre", sorgu: "s_kaynak=Elle girilen&s_yon=Çıkış&g1=kategori&gor=ozet&sirala=-cikis" },
-    { ad: "Aylık nakit akışı (12 ay)", sorgu: "donem=365&s_kaynak=Elle girilen&s_kaynak=Tahsilat&s_kaynak=İade ödemesi&s_kaynak=Banka entegrasyonu&s_kaynak=Çek / senet ödemesi&g1=tarih@ay&gor=ozet" },
+    { ad: "Aylık nakit akışı (12 ay)", sorgu: "donem=365&s_kaynak=Elle girilen&s_kaynak=Tahsilat&s_kaynak=İade ödemesi&s_kaynak=Banka entegrasyonu&s_kaynak=Çek / senet ödemesi&s_kaynak=Personel&g1=tarih@ay&gor=ozet" },
     { ad: "Hesap ve güne göre", sorgu: "g1=hesap&g2=tarih@gun&gor=ozet" },
     { ad: "Aya ve gider türüne göre", sorgu: "donem=365&s_kaynak=Elle girilen&g1=tarih@ay&g2=kategori&gor=ozet" },
   ],
