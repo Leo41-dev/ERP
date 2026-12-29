@@ -114,7 +114,6 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
           </Alan>
           <Alan etiket="Fatura / irsaliye no"><Girdi name="faturaNo" defaultValue={baslik.faturaNo} className="uppercase" /></Alan>
           <Alan etiket="Tarih" hata={h.tarih}><Girdi type="date" name="tarih" defaultValue={baslik.tarih} max={bugun} /></Alan>
-          <DepoAlani secim={depolar} etiket="Malın gireceği depo" />
         </div>
         {kabul ? null : tedarikciId === "yeni" ? (
           <div className="mt-3 grid gap-3 rounded-md bg-zinc-50 p-3 md:grid-cols-[1fr_12rem_auto]">
@@ -125,6 +124,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
         ) : (
           <button type="button" onClick={() => setTedarikciId("yeni")} className="mt-2 text-xs text-zinc-600 hover:underline">Listede yok, yeni tedarikçi ekle</button>
         )}
+        <DepoAlani secim={depolar} etiket="Malın gireceği depo" className="mt-3 max-w-60" />
       </Kart>
 
       </div>

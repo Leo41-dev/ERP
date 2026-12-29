@@ -59,7 +59,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
     if (h.sayim && !yetkiVar(k, "stok.sayim")) return `Sayım ${h.sayim.sayimNo}`;
     if (h.sayim) return <Link href={`/stok/sayim/${h.sayim.id}`} className="hover:underline">Sayım {h.sayim.sayimNo}</Link>;
     if (h.transfer) {
-      const yazi = `Transfer ${h.transfer.belgeNo} · ${h.transfer.kaynak.ad} → ${h.transfer.hedef.ad}`;
+      const yazi = `Transfer ${h.transfer.belgeNo}${k.cokluDepo ? "" : ` · ${h.transfer.kaynak.ad} → ${h.transfer.hedef.ad}`}`; // depo sütunu varken yön zaten görünür
       return yetkiVar(k, "stok.transfer") ? <Link href={`/stok/transfer/${h.transfer.id}`} className="hover:underline">{yazi}</Link> : yazi;
     }
     return h.aciklama ?? "-";
@@ -138,7 +138,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         <SuzgecFormu yol={`/stok/${u.id}`} p={p} suz={[]} tarih="Tarih" capa="hareketler" className="" />
       </div>
       <ListeOzeti d={sayfa} birim="hareket" />
-      <Tablo sagaYasli={["Giriş", "Çıkış", "Kalan", "Kalan (toplam)", "Birim maliyet"]} basliklar={["Tarih", "İşlem", ...(k.cokluDepo ? ["Depo"] : []), "Belge / açıklama", "Giriş", "Çıkış", k.cokluDepo ? "Kalan (toplam)" : "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
+      <Tablo sagaYasli={["Giriş", "Çıkış", "Kalan", "Toplam", "Birim maliyet"]} basliklar={["Tarih", "İşlem", ...(k.cokluDepo ? ["Depo"] : []), "Belge / açıklama", "Giriş", "Çıkış", k.cokluDepo ? "Toplam" : "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
         {hareketler.map((h) => {
           const x = Number(h.miktar);
           return (
