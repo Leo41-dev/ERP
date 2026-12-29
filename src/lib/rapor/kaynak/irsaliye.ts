@@ -9,7 +9,7 @@ import { evet, s0 } from "./ortak";
 
 const irsaliyeler: Rapor = {
   a: "irsaliyeler", modul: "stok", ad: "Sevk irsaliyeleri", yetki: ["irsaliye"], donem: { ad: "Düzenleme", varsayilan: "30" }, sirala: "-tarih",
-  aciklama: "Gönderilen malın satır dökümü: ne, kime, hangi irsaliyeyle gitti, faturası kesildi mi. Tutar yazılmaz.",
+  aciklama: "Gönderilen malın satır dökümü: ne, kime, hangi irsaliyeyle gitti, faturası kesildi mi. İptal edilen irsaliyenin miktarı sayılmaz. Tutar yazılmaz.",
   kolonlar: [
     { a: "belge", ad: "İrsaliye", tur: "metin", grup: true },
     { a: "resmi", ad: "Resmî no", tur: "metin" },
@@ -40,7 +40,7 @@ const irsaliyeler: Rapor = {
     })).map((x): Satir => {
       const i = x.irsaliye, e = i.eIrsaliyeler[0], bekler = i.tur === "SATIS" && i.durum === "GECERLI" && i.satis?.durum !== "FATURALANDI";
       return {
-        _yol: `/irsaliye/${i.id}`, belge: i.belgeNo, resmi: resmiNo(i), tarih: i.duzenleme, sevk: i.sevk, tur: IRSALIYE_TUR_AD[i.tur], kime: i.cari?.unvan ?? "Kendi işyerimiz", il: i.teslimIl, mal: x.aciklama, miktar: s0(x.miktar), donen: s0(x.donen), birim: x.birim,
+        _yol: `/irsaliye/${i.id}`, belge: i.belgeNo, resmi: resmiNo(i), tarih: i.duzenleme, sevk: i.sevk, tur: IRSALIYE_TUR_AD[i.tur], kime: i.cari?.unvan ?? "Kendi işyerimiz", il: i.teslimIl, mal: x.aciklama, miktar: i.durum === "IPTAL" ? 0 : s0(x.miktar), donen: s0(x.donen), birim: x.birim,
         satis: i.satis && belgeNoGoster(i.satis.belgeNo, i.satis.formNo), fatura: i.satis?.faturaNo ?? null, beklenen: evet(bekler), kalan: bekler ? faturayaKalan(i.sevk) : null,
         eDurum: e ? EBELGE_DURUM_AD[e.durum] : "Yok", tasiyan: i.plaka ?? i.tasiyiciUnvan, durum: IRSALIYE_DURUM[i.durum].ad, neden: i.kapanisNedeni, hazirlayan: i.hazirlayan,
       };

@@ -165,6 +165,8 @@ export async function irsaliyeDuzelt(tx: Tx, k: K, id: number, v: SevkVeri) {
   if (i.durum !== "GECERLI") throw new IrsaliyeHatasi("Kapanmış irsaliye değiştirilemez.");
   if (await eIrsaliyeli(tx, id)) throw new IrsaliyeHatasi("E-irsaliyesi gönderilmiş; bilgileri değiştirilemez.");
   const { gecmis: _g, duzenleme: _d, ...yeni } = v;
+  // kutu saniyeyi taşımaz: aynı dakika değişiklik sayılmaz
+  if (Math.floor(yeni.sevk.getTime() / 60_000) === Math.floor(i.sevk.getTime() / 60_000)) yeni.sevk = i.sevk;
   const degisen = Object.entries(yeni).filter(([a, d]) => { const e = i[a as keyof typeof yeni]; return e instanceof Date && d instanceof Date ? e.getTime() !== d.getTime() : e !== d; }).map(([a]) => ALAN_AD[a] ?? a);
   if (!degisen.length) return i;
   await tx.irsaliye.update({ where: { id }, data: yeni });

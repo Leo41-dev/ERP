@@ -7,7 +7,7 @@ import { tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { sevkEdilebilir } from "@/lib/irsaliye";
 import { yetkiIste } from "@/lib/oturum";
-import { perakendeMi } from "@/lib/satis/perakende";
+import { PERAKENDE, perakendeMi } from "@/lib/satis/perakende";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { irsaliyeKaydet } from "../eylem";
 import { IrsaliyeFormu, type HazirSatir, type SevkAlanlari } from "../IrsaliyeFormu";
@@ -53,7 +53,7 @@ export default async function YeniIrsaliye({ searchParams }: { searchParams: Pro
   const [araclar, satislar] = await Promise.all([
     db.arac.findMany({ where: { durum: "STOKTA" }, orderBy: { sase: "asc" }, select: { id: true, sase: true, renk: true, model: { select: { model: true, altModel: true, marka: { select: { ad: true } } } } } }),
     // son satışlar: malı henüz bir irsaliyeyle gitmemiş olanlar
-    db.satis.findMany({ where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tur: { not: "SERVIS" }, irsaliyeler: { none: { durum: "GECERLI" } }, cari: { OR: [{ tckn: { not: null } }, { vkn: { not: null } }] }, tarih: { gte: new Date(Date.now() - 30 * 86_400_000) }, ...satisSuz }, orderBy: { tarih: "desc" }, take: 15, select: { id: true, belgeNo: true, formNo: true, tarih: true, cari: { select: { unvan: true } }, kalemler: { orderBy: { id: "asc" }, select: { aciklama: true } } } }),
+    db.satis.findMany({ where: { durum: { in: ["KAYITLI", "FATURALANDI"] }, tur: { not: "SERVIS" }, irsaliyeler: { none: { durum: "GECERLI" } }, NOT: { cari: { unvan: PERAKENDE, tckn: null, vkn: null } }, tarih: { gte: new Date(Date.now() - 30 * 86_400_000) }, ...satisSuz }, orderBy: { tarih: "desc" }, take: 15, select: { id: true, belgeNo: true, formNo: true, tarih: true, cari: { select: { unvan: true } }, kalemler: { orderBy: { id: "asc" }, select: { aciklama: true } } } }),
   ]);
   return (
     <>

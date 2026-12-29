@@ -80,4 +80,4 @@ export function irsaliyeSatirlari(f: FormData, satistan: boolean): { satirlar: I
 }
 
 /** Tek başına hazırlanan irsaliyenin türü; alış iadesi yalnız iadenin kendisinden hazırlanır */
-export const serbestTur = (s: unknown): Exclude<IrsaliyeTur, "ALIS_IADE"> | null => (typeof s === "string" && s !== "ALIS_IADE" && s in IRSALIYE_TUR_AD ? (s as Exclude<IrsaliyeTur, "ALIS_IADE">) : null);
+export const serbestTur = (s: unknown): Exclude<IrsaliyeTur, "ALIS_IADE"> | null => (typeof s === "string" && s !== "ALIS_IADE" && Object.hasOwn(IRSALIYE_TUR_AD, s) ? (s as Exclude<IrsaliyeTur, "ALIS_IADE">) : null);
