@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SilButonu } from "@/components/SilButonu";
-import { AcilirPencere } from "@/components/Pencere";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
@@ -9,13 +8,13 @@ import { paraYaz, tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { hesapDokumu } from "@/lib/finans";
-import { HESAP_TUR_AD, bolumTurleri, hesapBolumu, hesapYolu, type HesapBolumu } from "@/lib/hesapBolum";
+import { HESAP_TUR_AD, hesapBolumu, hesapYolu, type HesapBolumu } from "@/lib/hesapBolum";
 import { gunler, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { HareketIlgisi } from "./BolumSayfasi";
-import { hesapKaydet } from "./eylem";
-import { HareketIptalButonu, HesapFormu } from "./Formlar";
+import { HareketIptalButonu } from "./Formlar";
+import { HesapDuzelt } from "./HesapDuzelt";
 
 const KAYNAK_AD = { MANUEL: "Elle", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi", PERSONEL: "Personel" } as const;
 
@@ -23,7 +22,8 @@ export type HesapKartiProps = { params: Promise<{ id: string }>; searchParams: P
 
 /** Kasa ya da banka hesabının dökümü; adres öbür bölümünkiyse doğru bölüme gider */
 export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProps & { bolum: HesapBolumu }) {
-  const islem = yetkiVar(await yetkiIste("finans.gor"), "finans.islem");
+  const k = await yetkiIste("finans.gor");
+  const islem = yetkiVar(k, "finans.islem"), duzelt = yetkiVar(k, "finans.duzelt");
   const id = Number((await params).id);
   const p = await searchParams;
   const bugun = bugunTr();
@@ -44,15 +44,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
         aciklama={`${HESAP_TUR_AD[h.tur]}${h.banka ? ` · ${h.banka}` : ""}${h.iban ? ` · ${h.iban}` : ""}${h.aktif ? "" : " · pasif"}`}
         sag={islem &&
           <div className="flex gap-2">
-            <AcilirPencere dugme="Düzenle" tur="ikincil" baslik="Hesap bilgileri">
-              <HesapFormu
-                eylem={hesapKaydet.bind(null, h.id)}
-                turler={[...bolumTurleri("kasa"), ...bolumTurleri("banka")]}
-                firmalar={firmalar}
-                bugun={bugun}
-                hesap={{ ...h, acilisBakiye: Number(h.acilisBakiye), acilisTarihi: h.acilisTarihi.toISOString().slice(0, 10) }}
-              />
-            </AcilirPencere>
+            {duzelt && <HesapDuzelt h={h} firmalar={firmalar} bugun={bugun} />}
             <SilButonu tur="finansHesabi" id={h.id} ad={h.ad} />
             {h.aktif && <BaglantiButon href={`/finans/hareket?bolum=${bolum}&hesap=${h.id}`}>Hareket gir</BaglantiButon>}
           </div>
@@ -96,7 +88,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
         })}
       </Tablo>
       <Sayfalar yol={hesapYolu(h)} p={p} d={d.dilim} />
-      <KayitGecmisi tablo="FinansHesabi" id={h.id} className="mt-6" />
+      <KayitGecmisi tablo="FinansHesabi" id={h.id} degerler className="mt-6" />
     </>
   );
 }

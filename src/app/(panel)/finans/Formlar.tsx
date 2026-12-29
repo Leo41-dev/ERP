@@ -14,6 +14,7 @@ import type { HesapTur, ParaBirimi } from "@prisma/client";
 import { hareketIptal, hareketKaydet, type FinansDurum } from "./eylem";
 
 export type HesapVerisi = {
+  iz: string; // form açıldığındaki hali (lib/duzeltme.ts)
   ad: string; tur: string; firmaId: number | null; banka: string | null; sube: string | null; hesapNo: string | null; iban: string | null;
   paraBirimi: string; acilisBakiye: number; acilisTarihi: string; aciklama: string | null; aktif: boolean;
 };
@@ -26,6 +27,7 @@ export function HesapFormu({ eylem, hesap, turler, firmalar, bugun }: { eylem: (
   return (
     <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-3">
       <HataKutusu mesaj={d?.genel} />
+      {hesap && <input type="hidden" name="iz" value={hesap.iz} />}
       <Alan etiket={banka ? "Hesap adı" : "Kasa adı"} hata={h.ad}><Girdi name="ad" defaultValue={hesap?.ad} placeholder={banka ? "Ör. Ziraat TL" : "Ör. Merkez kasa"} required /></Alan>
       {turler.length > 1 ? (
         <Alan etiket="Tür" hata={h.tur}>
@@ -55,6 +57,7 @@ export function HesapFormu({ eylem, hesap, turler, firmalar, bugun }: { eylem: (
       )}
       <Alan etiket="Açılış bakiyesi" hata={h.acilisBakiye}><Girdi name="acilisBakiye" inputMode="decimal" defaultValue={hesap ? String(hesap.acilisBakiye).replace(".", ",") : ""} placeholder="0" /></Alan>
       <Alan etiket="Açılış tarihi"><Girdi name="acilisTarihi" type="date" defaultValue={hesap?.acilisTarihi ?? bugun} /></Alan>
+      {hesap && <p className="text-xs text-zinc-500 md:col-span-3">Açılış bakiyesi değişirse hesabın bütün bakiyesi aynı fark kadar değişir. Eski ve yeni değer hesabın geçmişinde kalır.</p>}
       <Alan etiket="Not" className="md:col-span-3"><MetinAlani name="aciklama" rows={2} defaultValue={hesap?.aciklama ?? ""} /></Alan>
       {hesap && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="aktif" defaultChecked={hesap.aktif} /> Aktif (pasif hesap ödeme ekranlarında görünmez)</label>}
       <div className="md:col-span-3">

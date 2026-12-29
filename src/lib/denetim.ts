@@ -1,7 +1,8 @@
 /**
  * İşlem geçmişinde (DenetimKaydi.detay) "ne değişti" bilgisi. Saf modüldür.
  * Kişisel ya da finansal kayıtlarda yalnız değişen alanların adı (`degisen`) yazılır; ayar ve metinlerde
- * eski ve yeni değer de (`degerler`) saklanır.
+ * eski ve yeni değer de (`degerler`) saklanır. Kasa, banka ve tahsilat düzeltmesinde eski ve yeni değer `fark` içinde,
+ * ekranda okunacağı gibi yazılır; onu yalnız tutarları görebilenin açtığı ekran gösterir (KayitGecmisi `degerler`).
  */
 type Alanlar = Readonly<Record<string, string>>; // alan → ekranda görünen ad
 type Kayit = Readonly<Record<string, unknown>>;
@@ -31,6 +32,20 @@ export const degerliFark = (eski: Kayit | null | undefined, yeni: Kayit, alanlar
   const l = farkliAlanlar(eski, yeni, alanlar);
   return l.length ? { degisen: l.map((a) => alanlar[a]), degerler: Object.fromEntries(l.map((a) => [a, { once: sade(eski[a]), sonra: sade(yeni[a]) }])) } : {};
 };
+
+export type YaziliFark = { alan: string; once: string; sonra: string };
+/** Alan adı → ekranda okunan hali. Değişenlerin adı, eskisi ve yenisi. gizli: kişisel bilgi içerebilen alanlar, yalnız adı yazılır. */
+export function yaziliFark(eski: Readonly<Record<string, string>>, yeni: Readonly<Record<string, string>>, gizli: readonly string[] = []): { degisen?: string[]; fark?: YaziliFark[] } {
+  const l = Object.keys(yeni).filter((a) => (eski[a] ?? "") !== yeni[a]);
+  if (!l.length) return {};
+  return { degisen: l, fark: l.filter((a) => !gizli.includes(a)).map((alan) => ({ alan, once: eski[alan] || "boş", sonra: yeni[alan] || "boş" })) };
+}
+
+/** Kayıttaki eski ve yeni değerler (yaziliFark ile yazılmışsa) */
+export function farkOku(detay: unknown): YaziliFark[] {
+  const l = detay && typeof detay === "object" && !Array.isArray(detay) ? (detay as { fark?: unknown }).fark : null;
+  return Array.isArray(l) ? l.filter((x): x is YaziliFark => !!x && typeof x === "object" && ["alan", "once", "sonra"].every((a) => typeof (x as Record<string, unknown>)[a] === "string")) : [];
+}
 
 /** Geçmiş satırında gösterilen kısa açıklama: değişen alanlar ve yazılan neden. Değerler ve tutarlar gösterilmez. */
 export function denetimAciklamasi(detay: unknown): string {

@@ -1,18 +1,19 @@
 "use server";
 import { randomUUID } from "node:crypto";
-import { Prisma, type HesapTur, type ParaBirimi } from "@prisma/client";
+import { Prisma, type FinansHesabi, type HesapTur, type ParaBirimi } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { paraYaz } from "@/lib/bicim";
+import { paraYaz, tarih as tarihYaz } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { DovizHatasi, dovizAcik, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, tersDoviz, type IslemDovizi } from "@/lib/doviz";
-import { degisenler } from "@/lib/denetim";
+import { yaziliFark } from "@/lib/denetim";
+import { DuzeltmeHatasi, degismisUyarisi } from "@/lib/duzeltme";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { PORTFOY, yontemleriBagla } from "@/lib/finans";
-import { hesapYolu } from "@/lib/hesapBolum";
+import { HESAP_TUR_AD, hesapYolu } from "@/lib/hesapBolum";
 import { masrafKdvOku } from "@/lib/masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "@/lib/personel";
 import { belgeNoAl } from "@/lib/belgeSeri";
@@ -26,9 +27,15 @@ const TURLER: HesapTur[] = ["KASA", "BANKA", "POS", "KREDI_KARTI"];
 const PARALAR: ParaBirimi[] = ["TRY", "EUR", "USD"];
 const gun = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null);
 
-/** Kasa, banka hesabı, POS ya da kredi kartı tanımı */
+type HesapBilgisi = Pick<FinansHesabi, "ad" | "tur" | "paraBirimi" | "firmaId" | "banka" | "sube" | "hesapNo" | "iban" | "acilisBakiye" | "acilisTarihi" | "aciklama" | "aktif">;
+const hesapYazisi = (h: HesapBilgisi, firmalar: Map<number, string>) => ({
+  Ad: h.ad, Tür: HESAP_TUR_AD[h.tur], "Para birimi": h.paraBirimi === "TRY" ? "TL" : h.paraBirimi === "EUR" ? "Euro" : "Dolar", Firma: h.firmaId ? (firmalar.get(h.firmaId) ?? "") : "Ortak",
+  Banka: h.banka ?? "", Şube: h.sube ?? "", "Hesap no": h.hesapNo ?? "", IBAN: h.iban ?? "", "Açılış bakiyesi": paraYaz(h.acilisBakiye, h.paraBirimi), "Açılış tarihi": tarihYaz(h.acilisTarihi), Not: h.aciklama ?? "", Durum: h.aktif ? "Aktif" : "Pasif",
+});
+
+/** Kasa, banka hesabı, POS ya da kredi kartı tanımı; id verilirse kayıtlı hesap düzeltilir */
 export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData): Promise<FinansDurum> {
-  const k = await yetkiIste("finans.islem");
+  const k = await yetkiIste(id ? "finans.duzelt" : "finans.islem");
   const h: Hatalar = {};
   const ad = metin(f, "ad");
   const tur = TURLER.find((x) => x === metin(f, "tur"));
@@ -41,39 +48,49 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
   if (!tur) h.tur = "Hesap türü seçilmeli.";
   if (acilis === null) h.acilisBakiye = "Açılış bakiyesi geçersiz.";
   if (iban && !/^TR\d{24}$/.test(iban) && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) h.iban = "IBAN geçersiz (TR ile başlayan 26 karakter).";
-  if (id && (await db.finansHesabi.findUnique({ where: { id }, select: { paraBirimi: true } }))?.paraBirimi !== paraBirimi && (await db.hesapHareketi.count({ where: { hesapId: id } }))) {
-    return { genel: "Hareketi olan hesabın para birimi değiştirilemez; yeni hesap açın." };
-  }
   if (Object.keys(h).length) return { hatalar: h };
   const data = {
     ad, tur: tur!, paraBirimi, firmaId,
     banka: metin(f, "banka") || null, sube: metin(f, "sube") || null, hesapNo: metin(f, "hesapNo") || null, iban: iban || null,
     acilisBakiye: dec(acilis ?? 0), acilisTarihi, aciklama: metin(f, "aciklama") || null,
-    ...(id ? { aktif: f.get("aktif") === "on" } : {}),
+    aktif: !id || f.get("aktif") === "on",
   };
-  const eski = id ? await db.finansHesabi.findUnique({ where: { id } }) : null;
   let yeniId = id;
   let baglanan: string[] = [];
   try {
-    if (id) await db.finansHesabi.update({ where: { id }, data });
-    else {
+    if (id) {
+      await db.$transaction(async (tx) => {
+        // tam kilit: bu sırada yazılan hareket bekler, para birimi hareketli hesapta değişemez
+        await tx.$queryRaw`SELECT 1 FROM "FinansHesabi" WHERE "id" = ${id} FOR UPDATE`;
+        const eski = await tx.finansHesabi.findUnique({ where: { id } });
+        if (!eski) throw new DuzeltmeHatasi("Hesap bulunamadı, sayfayı yenileyin.");
+        const uyari = await degismisUyarisi(tx, f, eski, "FinansHesabi", id);
+        if (uyari) throw new DuzeltmeHatasi(uyari);
+        if (eski.paraBirimi !== paraBirimi && (await tx.hesapHareketi.count({ where: { hesapId: id } }))) throw new DuzeltmeHatasi("Hareketi olan hesabın para birimi değiştirilemez; yeni hesap açın, bunu pasif yapın.");
+        const yeni = await tx.finansHesabi.update({ where: { id }, data });
+        const firmalar = new Map((await tx.firma.findMany({ select: { id: true, unvan: true } })).map((x) => [x.id, x.unvan]));
+        const fark = yaziliFark(hesapYazisi(eski, firmalar), hesapYazisi(yeni, firmalar));
+        if (fark.degisen) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "DUZELT", tablo: "FinansHesabi", kayitId: String(id), detay: fark } });
+      });
+    } else {
       const y = await db.$transaction(async (tx) => {
         const x = await tx.finansHesabi.create({ data });
+        await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "EKLE", tablo: "FinansHesabi", kayitId: String(x.id) } });
         return { id: x.id, baglanan: await yontemleriBagla(tx, x) };
       });
       yeniId = y.id;
       baglanan = y.baglanan;
     }
   } catch (e) {
+    if (e instanceof DuzeltmeHatasi) return { genel: e.message };
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { hatalar: { ad: "Bu adla bir hesap var." } };
     throw e;
   }
-  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "FinansHesabi", kayitId: String(yeniId), detay: degisenler(eski, data, { ad: "Ad", tur: "Tür", paraBirimi: "Para birimi", firmaId: "Firma", banka: "Banka", sube: "Şube", hesapNo: "Hesap no", iban: "IBAN", acilisBakiye: "Açılış bakiyesi", acilisTarihi: "Açılış tarihi", aciklama: "Açıklama", aktif: "Aktiflik" }) } });
   revalidatePath("/kasa", "layout");
   revalidatePath("/banka", "layout");
   const yol = hesapYolu({ id: yeniId!, tur: tur! });
   if (!id) return tamamla(f, yol, { mesaj: `${ad} açıldı.${baglanan.length ? ` ${baglanan.join(", ")} ödemeleri buraya işlenecek; Ayarlar → Finans'tan değiştirilebilir.` : ""}`, baglantilar: [{ ad: "Hesabı aç", href: yol }] });
-  return f.get("pencere") === "1" ? { bitti: { mesaj: `${ad} kaydedildi.` } } : { tamam: "Kaydedildi." };
+  return f.get("pencere") === "1" ? { bitti: { mesaj: `${ad} düzeltildi.` } } : { tamam: "Kaydedildi." };
 }
 
 /**

@@ -101,6 +101,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Yanlış açılan kasa ya da banka hesabını düzeltme", yetki: ["finans.duzelt"],
+    adimlar: [
+      <><b>Kasa</b> ya da <b>Banka</b>&apos;yı açın; hesabın satırında sağdaki <b>Düzelt</b>&apos;e basın.</>,
+      <>Ad, tür, IBAN, açılış bakiyesi gibi yanlış olanı değiştirip <b>Kaydet</b>&apos;e basın. Eski ve yeni bilgi hesabın sayfasında, <b>Kim, ne zaman değiştirdi</b> bölümünde kalır.</>,
+      <>Hareketi olan hesabın para birimi değişmez: yeni hesap açın, eskisini pasif yapın.</>,
+    ],
+  },
+  {
     ad: "Masraf girme", yetki: ["finans.islem"],
     adimlar: [
       <><b>Kasa</b> ya da <b>Banka</b>&apos;da paranın çıktığı hesabı açıp para çıkışı girin, <b>kategori</b> seçin (kira, elektrik gibi).</>,
