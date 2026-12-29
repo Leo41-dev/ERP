@@ -17,6 +17,8 @@ import { gunBasi } from "./randevuHesap";
 import { servisAyarlari } from "./servis";
 import { ACIK_DURUMLAR, isGunuEkle, sureDurumu } from "./servisHesap";
 import { olayGecerli, smsAdi } from "./sms/metin";
+import { maasBekleyenler } from "./personel";
+import { ayAdi } from "./personelHesap";
 import { bekleyenSiparisler, siparisOnerileri } from "./siparis";
 import { kritikStoklar } from "./stok";
 import { yalnizKendi, yetkiVar, type Yetkili } from "./yetki";
@@ -203,18 +205,28 @@ async function iys(k: Kisi, simdi: Date): Gruplar {
   })];
 }
 
+/** Biten ayın yazılmamış maaşları ve ödenmemiş hak edişler */
+async function personel(k: Kisi, simdi: Date): Gruplar {
+  if (!yetkiVar(k, "personel.maasIslem")) return [];
+  const { ay, yazilmayan, odenecek } = await maasBekleyenler(trKunye(simdi));
+  return [
+    isGrubu({ kod: "maasYaz", modul: "Personel", ad: "Aylık maaşı yazılacak", href: "/personel/tahakkuk", isler: yazilmayan.map((p) => ({ id: p.id, ad: p.adSoyad, href: `/personel/tahakkuk?ay=${ay}`, not: ayAdi(ay) })) }),
+    isGrubu({ kod: "maasOde", modul: "Personel", ad: "Maaşı ödenecek", href: "/personel/odeme", isler: odenecek.map((p) => ({ id: p.id, ad: p.adSoyad, href: `/personel/hareket?personel=${p.id}&tur=ODEME` })) }),
+  ];
+}
+
 const dolu = (l: (IsGrubu | null)[]) => l.filter((g): g is IsGrubu => g !== null);
 
 /** Kullanıcının yapacağı işler, başkasından bekledikleri ve okumadığı haberler */
 export async function isleriBul(k: Kisi): Promise<IsVerisi> {
   const simdi = new Date();
-  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, beklenen, sevk, haberler] = await Promise.all([
-    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi),
+  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, haberler] = await Promise.all([
+    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi),
     db.bildirim.findMany({ where: { kullaniciId: k.id, okundu: null }, orderBy: { id: "desc" }, take: 20, select: { id: true, mesaj: true, href: true, zaman: true } }),
   ]);
   return {
     // satışla ilgisi olmayan servis personelinde servis işleri başta durur
-    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...musteri, ...arac]), ...para, ...evrak, ...teklif, ...sevk, ...mal, ...izin]),
+    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...musteri, ...arac]), ...para, ...evrak, ...calisan, ...teklif, ...sevk, ...mal, ...izin]),
     bekleyenler: dolu([...beklenen, srv.bekleyen]),
     haberler: haberler.map((h) => ({ ...h, zaman: h.zaman.toISOString() })),
   };

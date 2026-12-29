@@ -12,6 +12,7 @@ export const BELGE_TUR_AD: Record<BelgeTur, string> = {
   SATINALMA_SIPARISI: "Satın alma siparişi",
   GIDER_PUSULASI: "Gider pusulası",
   IRSALIYE: "Sevk irsaliyesi",
+  PERSONEL_ODEME: "Personel ödeme makbuzu",
   DEPO_TRANSFER: "Depo transferi",
 };
 

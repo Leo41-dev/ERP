@@ -41,6 +41,11 @@ export const BELGE_AYARLARI = {
   "belge.kvkkMaliYil": { ad: "Satış, fatura, ödeme ve cari kayıtları (yıl; en az 5, Türk Ticaret Kanunu 10 yıl ister)", varsayilan: "10", cokSatir: false },
   "belge.kvkkServisYil": { ad: "Servis kayıtları (yıl; yönetmelik gereği en az 3)", varsayilan: "3", cokSatir: false },
   "belge.kvkkHareketsizYil": { ad: "Hiç işlem yapılmayan müşteri kaç yıl sonra silinecekler raporuna düşsün", varsayilan: "3", cokSatir: false },
+  // personel
+  "belge.personelIzinGunleri": { ad: "Yıllık izin günleri: 1-5 yıl, 5-15 yıl, 15 yıl ve üstü (virgülle; yasal en azın altı yazılırsa en az uygulanır)", varsayilan: "14, 20, 26", cokSatir: false },
+  "belge.personelHaftaTatili": { ad: "Hafta tatili günleri (virgülle); izin gününden sayılmaz", varsayilan: "Pazar", cokSatir: false },
+  "belge.personelIzinBaslik": { ad: "İzin formu başlığı", varsayilan: "PERSONEL İZİN FORMU", cokSatir: false },
+  "belge.personelOdemeNotu": { ad: "Maaş ve avans makbuzu alt metni", varsayilan: "Bu belge ödeme makbuzudur, ücret bordrosu yerine geçmez.", cokSatir: true },
   // teknik servis
   "belge.servisAzamiGun": { ad: "Azami tamir süresi (iş günü, yasal üst sınır 20)", varsayilan: "20", cokSatir: false },
   "belge.servisUyariGun": { ad: "Süre dolmadan kaç iş günü önce uyarılsın", varsayilan: "3", cokSatir: false },

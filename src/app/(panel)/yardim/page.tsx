@@ -190,6 +190,25 @@ const KONULAR: Konu[] = [
       <>Kaldırdıklarınız kaybolmaz, menünün sonundaki <b>Diğer</b>&apos;de durur. Eski haline getirmek için <b>Varsayılana dön</b>, sonra <b>Kaydet</b>.</>,
     ],
   },
+  {
+    ad: "Personel: kart açma ve izin", yetki: ["personel.duzenle"],
+    adimlar: [
+      <>Bölüm kapalı gelir; yönetici <b>Ayarlar → Personel</b>&apos;den <b>Bölümü aç</b>&apos;a basar.</>,
+      <><b>Personel → Yeni personel</b>&apos;e basın, ad ve işe giriş gününü yazın. Eskiden beri çalışıyorsa <b>Kalan izin</b>&apos;i ve hangi güne ait olduğunu da yazın.</>,
+      <>İzin için kartta <b>İzin gir</b>&apos;e basın. Hafta tatili ve resmî tatiller düşülerek gün önerilir. Kayıttan sonra <b>İzin formunu yazdır</b>.</>,
+      <>İşten ayrılanda <b>Düzenle</b>&apos;ye basıp son çalıştığı günü yazın; kart ayrılanlar listesine geçer, kayıtları durur.</>,
+    ],
+  },
+  {
+    ad: "Personel: maaş, avans ve ödeme", yetki: ["personel.maasIslem"],
+    adimlar: [
+      <>Avans verince kartta <b>Avans / ödeme gir</b>&apos;e basın. Para seçtiğiniz kasa ya da bankadan çıkar, sonraki maaştan kendiliğinden düşer.</>,
+      <>Ay bitince <b>Aylık maaş yaz</b>&apos;ı açın. Mali müşavirinizin verdiği net tutarı, varsa ek ödeme ve kesintiyi yazıp kaydedin. Gider bu anda yazılır.</>,
+      <><b>Maaş öde</b>&apos;de hesabı seçin, <b>Ödemeyi kaydet</b>&apos;e basın. Her kişiye makbuz çıkar.</>,
+      <>Maaşı Kasa ya da Banka&apos;dan elle masraf olarak girmeyin, yoksa gider iki kez sayılır.</>,
+      <>Yanlış yazılanı karttaki hareketin yanındaki <b>İptal</b> ile geri alın. Program bordro, vergi ve SGK hesabı yapmaz.</>,
+    ],
+  },
 ];
 
 const Tuslar = ({ liste }: { liste: readonly { tus: string; ad: string }[] }) => (

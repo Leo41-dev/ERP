@@ -163,6 +163,7 @@ enum HareketKaynak {
   VIRMAN
   ENTEGRASYON
   CEK_SENET // verdiğimiz çek / senedin vadesinde ödenmesi
+  PERSONEL // maaş, avans ödemesi ve avans iadesi (PersonelHareket)
 }
 
 enum KategoriTur {
@@ -235,6 +236,7 @@ model Kullanici {
   randevular     ServisRandevu[]
   surecler       Surec[]
   bildirimler    Bildirim[]
+  personel       Personel?
   depoId         Int? // formlarda seçili gelen depo; boşsa varsayılan depo. Kısıtlama değildir.
   depo           Depo?           @relation(fields: [depoId], references: [id], onDelete: SetNull)
 }
@@ -1447,6 +1449,7 @@ model HesapHareketi {
   iptalEden      String?
   iptalNedeni    String?
   cariHareket    CariHareket?
+  personelHareket PersonelHareket?
 
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])
@@ -1625,6 +1628,7 @@ enum BelgeTur {
   SATINALMA_SIPARISI
   GIDER_PUSULASI
   IRSALIYE
+  PERSONEL_ODEME // maaş, avans ve avans iadesi makbuzu
   DEPO_TRANSFER
 }
 
@@ -2037,6 +2041,123 @@ model EIrsaliye {
 
   @@index([irsaliyeId])
   @@index([durum])
+}
+
+// ---------------------------------------------------------------- personel
+
+/// Personel kartı. Programa giriş yapan kullanıcıyla ilişkisi isteğe bağlıdır. Bölüm Ayarlar → Personel'den açılır (src/lib/personel.ts).
+/// Yasal bordro, vergi ve SGK hesabı yapılmaz; maaş, mali müşavirin bildirdiği ya da anlaşılan net tutardır.
+model Personel {
+  id              Int               @id @default(autoincrement())
+  adSoyad         String
+  gorev           String?
+  bolum           String?
+  iseGiris        DateTime          @db.Date
+  istenCikis      DateTime?         @db.Date // son çalıştığı gün; doluysa ayrılmıştır
+  kullaniciId     Int?              @unique
+  kullanici       Kullanici?        @relation(fields: [kullaniciId], references: [id], onDelete: SetNull)
+  // yıllık izin: programdan önce birikip kalan gün; o günden sonraki yıl dönümleri kendiliğinden eklenir
+  izinDevir       Decimal?          @db.Decimal(5, 1)
+  izinDevirTarihi DateTime?         @db.Date
+  yillikIzin      Int? // yılda hak ettiği gün, yasal en azdan fazlaysa
+  // kişisel bilgiler: yalnız personel.ozel yetkisiyle görünür
+  tckn            String?           @unique
+  dogumTarihi     DateTime?         @db.Date
+  telefon         String?
+  eposta          String?
+  adres           String?
+  iban            String?
+  acilKisi        String?
+  acilTelefon     String?
+  cikisNedeni     String?
+  not             String?
+  kaydeden        String
+  olusturma       DateTime          @default(now())
+  guncelleme      DateTime          @updatedAt
+  ucretler        PersonelUcret[]
+  hareketler      PersonelHareket[]
+  izinler         PersonelIzin[]
+
+  @@index([istenCikis])
+}
+
+/// Aylık net maaş; geçerli olduğu ayın ilk günüyle. Zam yeni satırdır, eskisi durur.
+model PersonelUcret {
+  id         Int      @id @default(autoincrement())
+  personelId Int
+  personel   Personel @relation(fields: [personelId], references: [id], onDelete: Cascade)
+  gecerli    DateTime @db.Date
+  tutar      Decimal  @db.Decimal(14, 2)
+  aciklama   String?
+  kaydeden   String
+  olusturma  DateTime @default(now())
+
+  @@unique([personelId, gecerli])
+}
+
+enum PersonelHareketTur {
+  ACILIS // programa geçişte devreden alacak ya da avans; gider değildir
+  MAAS
+  EK_ODEME // prim, fazla mesai, yol, yemek
+  KESINTI
+  AVANS
+  ODEME
+  AVANS_IADE
+}
+
+/// Personelin hesabı: alacak = hak ettiği, borc = aldığı. Bakiye artıysa firma borçludur. Silinmez, iptal edilir.
+/// Gider hak edişle (MAAS, EK_ODEME, KESINTI) doğar; avans ve ödeme yalnız para hareketidir, gider sayılmaz.
+model PersonelHareket {
+  id              Int                @id @default(autoincrement())
+  personelId      Int
+  personel        Personel           @relation(fields: [personelId], references: [id])
+  tur             PersonelHareketTur
+  tarih           DateTime           @db.Date
+  donem           DateTime?          @db.Date // MAAS ve birlikte yazılan ek ödeme / kesintide ayın ilk günü
+  alacak          Decimal            @default(0) @db.Decimal(14, 2)
+  borc            Decimal            @default(0) @db.Decimal(14, 2)
+  aciklama        String?
+  belgeNo         String?            @unique // ödeme makbuzu numarası
+  hesapHareketiId Int?               @unique
+  hesapHareketi   HesapHareketi?     @relation(fields: [hesapHareketiId], references: [id])
+  grup            String? // aynı ayın maaşıyla birlikte yazılanlar; maaş iptal edilince birlikte iptal olur
+  kilit           String?            @unique // aynı aya ikinci maaş, ikinci açılış yazılamaz; iptalde boşalır
+  kaydeden        String
+  olusturma       DateTime           @default(now())
+  iptalZamani     DateTime?
+  iptalEden       String?
+  iptalNedeni     String?
+
+  @@index([personelId, tarih])
+  @@index([tarih])
+}
+
+enum PersonelIzinTur {
+  YILLIK
+  MAZERET
+  RAPOR
+  UCRETSIZ
+  DIGER
+}
+
+/// İzin kaydı; bitis son izinli gündür (dahil). Silinmez, iptal edilir.
+model PersonelIzin {
+  id          Int             @id @default(autoincrement())
+  personelId  Int
+  personel    Personel        @relation(fields: [personelId], references: [id])
+  tur         PersonelIzinTur
+  baslangic   DateTime        @db.Date
+  bitis       DateTime        @db.Date
+  gun         Decimal         @db.Decimal(5, 1) // izinden düşen gün; hafta tatili ve resmî tatil hariç önerilir
+  aciklama    String?
+  kaydeden    String
+  olusturma   DateTime        @default(now())
+  iptalZamani DateTime?
+  iptalEden   String?
+  iptalNedeni String?
+
+  @@index([personelId, baslangic])
+  @@index([baslangic])
 }
 
 /// Ürün stoğunun durduğu yer (src/lib/depo.ts). "Birden fazla depo" ayarı kapalıyken bütün stok varsayılan depodadır.

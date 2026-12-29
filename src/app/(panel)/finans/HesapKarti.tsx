@@ -17,7 +17,7 @@ import { HareketIlgisi } from "./BolumSayfasi";
 import { hesapKaydet } from "./eylem";
 import { HareketIptalButonu, HesapFormu } from "./Formlar";
 
-const KAYNAK_AD = { MANUEL: "Elle", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi" } as const;
+const KAYNAK_AD = { MANUEL: "Elle", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi", PERSONEL: "Personel" } as const;
 
 export type HesapKartiProps = { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> };
 
