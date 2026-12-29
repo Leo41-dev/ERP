@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { alisFaturasiYaz, kartAc, tedarikciKilitle } from "./alisFaturasi";
 import { db } from "./db";
+import { DovizHatasi, otomatikDoviz } from "./doviz";
 import { depoYetmezse } from "./depo";
 import type { GirisSatiri } from "./dogrulama/stokGiris";
 import { faturaFarklari, kabulSatirDurumu, maliyetDuzelt, ortalamadanCikar } from "./kabulHesap";
@@ -81,7 +82,11 @@ export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not
     if (once) throw new KabulHatasi(once);
     const kalemler = satirlar.filter((x) => x.beklenen !== null);
     if (kalemler.some((x) => x.birimFiyat === null)) throw new KabulHatasi("Faturada fiyatı olmayan satır var; kabulü faturasız tamamlayıp faturayı ayrıca işleyin.");
+    const doviz = await otomatikDoviz(tx, kabul.tedarikciId, kabul.faturaTarihi ?? kabul.tarih).catch((e) => {
+      throw e instanceof DovizHatasi ? new KabulHatasi(e.message) : e;
+    });
     const f = await alisFaturasiYaz(tx, {
+      doviz,
       tedarikciId: kabul.tedarikciId, faturaNo: kabul.faturaNo, tarih: kabul.faturaTarihi ?? kabul.tarih, kaynak: "XML", not: `Mal kabul ${kabul.belgeNo}`,
       satirlar: kalemler.map((x): GirisSatiri => ({
         urunId: x.urunId, yeniAd: x.belgeAdi ?? "", birim: x.birim, barkod: x.barkod, faturaAdi: x.belgeAdi, anahtar: x.anahtar,

@@ -8,6 +8,7 @@ import { AracIadeHatasi, iadeliAraciYenidenAl } from "@/lib/aracAlisIade";
 import { alisBorcuOku, aracDogrula } from "@/lib/dogrulama/arac";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { DovizHatasi, dovizSecimiOku, islemDovizi, type IslemDovizi } from "@/lib/doviz";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -40,6 +41,13 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
     return { genel: "Bu aracın alış faturası tedarikçi borcuna yazılmış. Tedarikçiyi ya da fatura numarasını değiştirmek için önce alış faturasını iptal edin." };
   }
 
+  let doviz: IslemDovizi | null = null;
+  try {
+    if (alis?.tutar && veri.tedarikciId) doviz = await islemDovizi(db, k, dovizSecimiOku(form), veri.tedarikciId, veri.gelisTarihi ?? new Date(bugunTr()));
+  } catch (e) {
+    if (e instanceof DovizHatasi) return { genel: e.message };
+    throw e;
+  }
   const data = { ...veri, kdvOrani: dec(veri.kdvOrani), otvOrani: dec(veri.otvOrani) };
   const maliyetYaz = maliyetGorur(k);
   let arac;
@@ -57,7 +65,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
       } else {
         a = yeniden ? await iadeliAraciYenidenAl(tx, veri.sase, data, k) : await tx.arac.create({ data });
         if (alis?.tutar && veri.tedarikciId) {
-          await aracAlisYaz(tx, { tedarikciId: veri.tedarikciId, faturaNo: veri.alisFaturaNo, tarih: veri.gelisTarihi ?? new Date(bugunTr()), kaynak: "ELLE", satirlar: [{ aracId: a.id, sase: a.sase, tutar: alis.tutar, kdvOrani: veri.kdvOrani ?? 0, otvOrani: veri.otvOrani ?? 0 }] }, k.adSoyad);
+          await aracAlisYaz(tx, { tedarikciId: veri.tedarikciId, faturaNo: veri.alisFaturaNo, tarih: veri.gelisTarihi ?? new Date(bugunTr()), kaynak: "ELLE", doviz, satirlar: [{ aracId: a.id, sase: a.sase, tutar: alis.tutar, kdvOrani: veri.kdvOrani ?? 0, otvOrani: veri.otvOrani ?? 0 }] }, k.adSoyad);
         }
       }
       if (maliyetYaz && maliyetler.length) {

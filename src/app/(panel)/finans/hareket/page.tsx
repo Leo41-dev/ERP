@@ -2,6 +2,7 @@ import { CariOzet } from "@/components/CariOzet";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { cariDovizi, dovizAcik } from "@/lib/doviz";
 import { ODEME_HESABI, PORTFOY, odemeYontemleri } from "@/lib/finans";
 import { HESAP_BOLUMLERI, bolumOku, hesapBolumu } from "@/lib/hesapBolum";
 import { yetkiIste } from "@/lib/oturum";
@@ -15,9 +16,10 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
   const p = await searchParams;
   const bolum = bolumOku(p.bolum);
   const cariId = Number(p.cari) || 0;
+  const [doviz, birim] = await Promise.all([dovizAcik(), cariDovizi(db, cariId)]);
   const [hesaplar, yontemler, kategoriler, oranlar, cari] = await Promise.all([
-    // masraf, gelir ve virman dövizli hesapta da olur; cariye bağlı hareket yalnız TL hesaptan
-    db.finansHesabi.findMany({ where: cariId ? ODEME_HESABI : { aktif: true }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
+    // masraf, gelir ve virman dövizli hesapta da olur; cariye bağlı hareket yalnız TL hesaptan, dövizli caride kendi dövizinin hesabından da
+    db.finansHesabi.findMany({ where: birim ? { aktif: true, paraBirimi: { in: ["TRY", birim] } } : cariId ? ODEME_HESABI : { aktif: true }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true, paraBirimi: true } }),
     odemeYontemleri(),
     db.finansKategori.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true, tur: true } }),
     db.kdvOrani.findMany({ where: { aktif: true, oran: { gt: 0 } }, orderBy: { oran: "desc" }, select: { oran: true } }),
@@ -33,7 +35,7 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
       {cari && p.tur === "CIKIS" && <OdemeSekmeleri secili="para" cariId={cari.id} tutar={tutar} />}
       <Kart>
         {hesaplar.some((x) => !bolum || hesapBolumu(x.tur) === bolum) ? (
-          <HareketFormu bolum={bolum} hesaplar={hesaplar} yontemler={yontemler.filter((y) => !PORTFOY.includes(y.tur))} kategoriler={kategoriler} kdvOranlari={oranlar.map((x) => Number(x.oran))} hesapId={Number(p.hesap) || undefined} tur={p.tur} cari={cari} tutar={tutar} bugun={bugunTr()} />
+          <HareketFormu doviz={doviz} bolum={bolum} hesaplar={hesaplar} yontemler={yontemler.filter((y) => !PORTFOY.includes(y.tur))} kategoriler={kategoriler} kdvOranlari={oranlar.map((x) => Number(x.oran))} hesapId={Number(p.hesap) || undefined} tur={p.tur} cari={cari} tutar={tutar} bugun={bugunTr()} />
         ) : (
           <p className="text-sm text-zinc-600">Önce {bolum ? HESAP_BOLUMLERI[bolum].ad : "Kasa ya da Banka"} sayfasından bir hesap açın.</p>
         )}

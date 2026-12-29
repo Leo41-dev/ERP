@@ -2,6 +2,7 @@
 import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { DovizHatasi, dovizSecimiOku, islemDovizi } from "@/lib/doviz";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { girisDogrula } from "@/lib/dogrulama/stokGiris";
 import { bugunTr } from "@/lib/dogrulama/teklif";
@@ -120,14 +121,14 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
         const once = await tx.stokGiris.findFirst({ where: { tedarikciId, faturaNo: v.faturaNo, iptalZamani: null }, select: { girisNo: true } });
         if (once) throw new KabulHatasi(`${v.faturaNo} numaralı fatura bu sırada ${once.girisNo} numaralı girişle kaydedildi; yeniden kaydetmeyin.`);
       }
-      const g = await alisFaturasiYaz(tx, { ...v, tedarikciId }, k.adSoyad);
+      const g = await alisFaturasiYaz(tx, { ...v, tedarikciId, doviz: await islemDovizi(tx, k, dovizSecimiOku(form), tedarikciId, v.tarih) }, k.adSoyad);
       if (kabuller) await faturayiKabullereBagla(tx, kabulIdler, g);
       else for (const x of g.kalemler) await stokHareketYaz(tx, { urunId: x.urunId, tur: "ALIS", miktar: x.miktar, birimMaliyet: x.birimFiyat, stokGirisId: g.id, depoId: depo.id, kaydeden: k.adSoyad });
       await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "STOK_GIRIS", tablo: "StokGiris", kayitId: String(g.id), detay: { girisNo: g.girisNo, satir: v.satirlar.length, tutar: g.tutar, ...(kabuller ? { malKabul: kabuller.kabuller.map((x) => x.belgeNo) } : {}) } } });
       return g.id;
     }, { timeout: 60_000 });
   } catch (e) {
-    if (e instanceof KabulHatasi) return { genel: e.message };
+    if (e instanceof KabulHatasi || e instanceof DovizHatasi) return { genel: e.message };
     throw e;
   }
   revalidatePath("/stok", "layout");

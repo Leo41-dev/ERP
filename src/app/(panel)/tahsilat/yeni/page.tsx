@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { CariOzet } from "@/components/CariOzet";
-import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
 import { acikSatislar } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { cariDovizi, satisDovizi } from "@/lib/doviz";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { yetkiIste } from "@/lib/oturum";
 import { yalnizKendi } from "@/lib/yetki";
@@ -50,9 +51,11 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
 
   const acik = await acikSatislar({ cariId: cari.id, ...yalnizKendi(k) });
   const kalemler = await db.satisKalemi.findMany({ where: { satisId: { in: acik.map((s) => s.id) } }, select: { satisId: true, aciklama: true } });
+  const birim = await cariDovizi(db, cari.id);
+  const dovizler = new Map(birim ? await Promise.all(acik.map(async (s) => [s.id, await satisDovizi(db, s.id)] as const)) : []);
   return (
     <>
-      <SayfaBaslik baslik="Tahsilat al" aciklama={cari.unvan} />
+      <SayfaBaslik baslik="Tahsilat al" aciklama={cari.unvan} sag={birim && <BaglantiButon replace scroll={false} href={`/doviz/tahsilat?cari=${cari.id}${satisId ? `&satis=${satisId}` : ""}`}>Döviz al ({birim === "EUR" ? "€" : "$"})</BaglantiButon>} />
       <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
         <CariOzet cariId={cari.id} satisId={satisId} sag={<Link replace scroll={false} href="/tahsilat/yeni" className="shrink-0 text-xs text-blue-700 hover:underline">Değiştir</Link>} />
         <div className="space-y-4">
@@ -62,7 +65,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
             cariId={cari.id}
             secili={satisId}
             bugun={bugunTr()}
-            satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, kalan: s.kalan, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
+            satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, kalan: s.kalan, doviz: dovizler.get(s.id) ? { kur: dovizler.get(s.id)!.kur, acik: dovizler.get(s.id)!.acikDoviz } : null, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
           />
         </div>
       </div>

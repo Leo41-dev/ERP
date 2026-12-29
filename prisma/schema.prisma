@@ -360,6 +360,8 @@ model DovizKuru {
   paraBirimi ParaBirimi
   tarih      DateTime   @db.Date
   kur        Decimal    @db.Decimal(14, 4)
+  kaynak     String? // ELLE ya da TCMB
+  kaydeden   String?
 
   @@unique([paraBirimi, tarih])
 }
@@ -399,6 +401,7 @@ model Cari {
   kvkkOnay         Boolean            @default(false)
   not              String?
   riskLimiti       Decimal?           @db.Decimal(14, 2) // açık hesap limiti; boş: sınır yok, 0: açık hesap verilmez
+  dovizBirimi      ParaBirimi? // dövizli cari hesap; boş: yalnız TL (src/lib/doviz)
   olusturma        DateTime           @default(now())
   yuklemeId        Int? // Excel'den toplu yüklendiyse
   yukleme          TopluYukleme?      @relation(fields: [yuklemeId], references: [id])
@@ -408,6 +411,7 @@ model Cari {
   teklifler        Teklif[]
   tahsilatlar      Tahsilat[]
   verilenEvraklar  VerilenEvrak[]
+  kurFarklari      KurFarki[]
   hareketler       CariHareket[]
   garantiler       Garanti[]
   tedarikEdilen    Arac[]             @relation("Tedarikci")
@@ -460,6 +464,14 @@ model CariHareket {
   alisIade        AlisIade?         @relation(fields: [alisIadeId], references: [id])
   aracAlisIadeId  Int? // tedarikçiye araç iadesi (borç); iptalinde ters kayıt (alacak)
   aracAlisIade    AracAlisIade?     @relation(fields: [aracAlisIadeId], references: [id])
+  // dövizli cari: borc/alacak hep TL karşılığıdır, aşağıdakiler aynı hareketin dövizi (src/lib/doviz)
+  doviz           ParaBirimi?
+  kur             Decimal?          @db.Decimal(14, 4)
+  dovizBorc       Decimal           @default(0) @db.Decimal(14, 2)
+  dovizAlacak     Decimal           @default(0) @db.Decimal(14, 2)
+  dovizTers       Boolean           @default(false) // önceki bir hareketi geri alan kayıt (iptal, iade)
+  kurFarkiId      Int?
+  kurFarki        KurFarki?         @relation(fields: [kurFarkiId], references: [id])
 
   @@index([cariId, tarih])
   @@index([satisId])
@@ -1181,6 +1193,30 @@ model GeriOdeme {
   @@index([iadeId])
 }
 
+/// Dövizli caride ödeme ile fatura arasındaki kur farkı. tutar TL ve vergiler dahil: artı cariyi borçlandırır (biz fatura keseriz), eksi alacaklandırır.
+model KurFarki {
+  id          Int           @id @default(autoincrement())
+  belgeNo     String        @unique
+  cariId      Int
+  cari        Cari          @relation(fields: [cariId], references: [id])
+  doviz       ParaBirimi
+  tarih       DateTime
+  tutar       Decimal       @db.Decimal(14, 2)
+  kdvOrani    Decimal?      @db.Decimal(6, 4)
+  kdvTutar    Decimal?      @db.Decimal(14, 2) // tutarın içindeki KDV
+  faturaNo    String?
+  aciklama    String?
+  kaydeden    String?
+  olusturma   DateTime      @default(now())
+  iptalZamani DateTime?
+  iptalEden   String?
+  iptalNedeni String?
+  hareketler  CariHareket[]
+
+  @@index([cariId])
+  @@index([tarih])
+}
+
 model Tahsilat {
   id            Int            @id @default(autoincrement())
   belgeNo       String?        @unique // makbuz numarası
@@ -1193,6 +1229,10 @@ model Tahsilat {
   tanimId       Int
   tanim         OdemeTanimi    @relation(fields: [tanimId], references: [id])
   tutar         Decimal        @db.Decimal(14, 2)
+  doviz         ParaBirimi? // dövizli cariden: tutar TL karşılığı, dovizTutar cariden düşen döviz
+  kur           Decimal?       @db.Decimal(14, 4)
+  dovizTutar    Decimal?       @db.Decimal(14, 2)
+  kurFarki      Decimal        @default(0) @db.Decimal(14, 2) // tutarın satış kuruna göre fazlası; satışın kalanından düşülmez
   taksit        Int?
   vade          DateTime?      @db.Date // senet / çek vadesi
   tahsilTarihi  DateTime?      @db.Date // senet / çek tahsil edildiğinde
@@ -1627,6 +1667,7 @@ enum BelgeTur {
   ALIS_IADE
   SATINALMA_SIPARISI
   GIDER_PUSULASI
+  KUR_FARKI
   IRSALIYE
   PERSONEL_ODEME // maaş, avans ve avans iadesi makbuzu
   DEPO_TRANSFER

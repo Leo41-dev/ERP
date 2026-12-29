@@ -1,4 +1,5 @@
 "use client";
+import { DovizSecimi } from "@/components/DovizSecimi";
 import { DosyaSec } from "@/components/DosyaSec";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { useEffect, useState, useTransition } from "react";
@@ -124,6 +125,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
         ) : (
           <button type="button" onClick={() => setTedarikciId("yeni")} className="mt-2 text-xs text-zinc-600 hover:underline">Listede yok, yeni tedarikçi ekle</button>
         )}
+        <DovizSecimi cariId={kabul ? kabul.tedarikci.id : tedarikciId === "yeni" ? null : tedarikciId} tutar={ara + kdv || null} className="mt-3" />
         <DepoAlani secim={depolar} etiket="Malın gireceği depo" className="mt-3 max-w-60" />
       </Kart>
 

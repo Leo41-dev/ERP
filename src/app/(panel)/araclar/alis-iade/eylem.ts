@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { AracIadeHatasi, aracIadeIptalEt, aracIadeYaz } from "@/lib/aracAlisIade";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { DovizHatasi } from "@/lib/doviz";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -22,7 +23,7 @@ export async function aracIadeKaydet(_: AracIadeDurum, f: FormData): Promise<Ara
   try {
     r = await db.$transaction((tx) => aracIadeYaz(tx, { aracIdler, tarih: new Date(`${tarih}T00:00:00.000Z`), faturaNo: faturaNoOku(f), neden, tutar: tutar === null ? null : para(tutar) }, k), { timeout: 60_000 });
   } catch (e) {
-    if (e instanceof AracIadeHatasi) return { genel: e.message };
+    if (e instanceof AracIadeHatasi || e instanceof DovizHatasi) return { genel: e.message };
     throw e;
   }
   revalidatePath("/", "layout");

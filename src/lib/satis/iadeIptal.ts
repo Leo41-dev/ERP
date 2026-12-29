@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { stoktanCikar } from "../alisIade";
+import { tersDovizGruplari } from "../doviz";
 import { KabulHatasi } from "../malKabul";
 import { GONDERIM_SURUYOR, satisKilitle } from "./fatura";
 import { para } from "../normalize";
@@ -48,7 +49,8 @@ export async function satisIadeIptalEt(tx: Tx, id: number, neden: string, k: { k
   await tx.iade.update({ where: { id }, data: { ...iptal, iptalNedeni: neden } });
   await tx.hesapHareketi.updateMany({ where: { geriOdemeId: { in: x.geriOdemeler.map((g) => g.id) }, iptalZamani: null }, data: { ...iptal, iptalNedeni } });
   const geri = x.geriOdemeler.reduce((t, g) => t + Number(g.tutar), 0);
-  await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iptal.iptalZamani, borc: dec(para(Number(x.tutar) - Number(x.kesintiToplam))), alacak: dec(geri), aciklama: `İade ${no} iptali (satış ${s.belgeNo ?? s.formNo}): ${neden}`, satisId, iadeId: id } });
+  const ters = tersDovizGruplari(await tx.cariHareket.findMany({ where: { iadeId: id, doviz: { not: null } } }))[0];
+  await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iptal.iptalZamani, ...ters, borc: dec(para(Number(x.tutar) - Number(x.kesintiToplam))), alacak: dec(geri), aciklama: `İade ${no} iptali (satış ${s.belgeNo ?? s.formNo}): ${neden}`, satisId, iadeId: id } });
   if (durum !== s.durum) await tx.satis.update({ where: { id: satisId }, data: { durum } });
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IADE_IPTAL", tablo: "Satis", kayitId: String(satisId), detay: { iadeNo: no, tutar: Number(x.tutar), geriOdeme: geri, neden } } });
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { dovizAlani, kaynakDoviz, tersDoviz } from "./doviz";
 import { alisFiyatiGeriAl } from "./alisFaturasi";
 import { iadeSinirlari } from "./alisIadeHesap";
 import { belgeNoAl } from "./belgeSeri";
@@ -77,7 +78,7 @@ export async function alisIadeYaz(tx: Tx, girisId: number, v: { depoId?: number;
     if (x.stoktan > 0) await stoktanCikar(tx, { urunId: x.kalem.urunId, miktar: x.stoktan, maliyet: Number(x.kalem.birimFiyat), tur: "ALIS_IADE", depoId: v.depoId, alisIadeId: iade.id, aciklama: `Tedarikçiye iade ${iade.belgeNo}`, kaydeden: k.adSoyad });
   }
   if (g.tedarikciId && t.genelToplam > 0) {
-    await tx.cariHareket.create({ data: { cariId: g.tedarikciId, tarih: v.tarih, borc: dec(t.genelToplam), aciklama: `Alış iadesi ${iade.belgeNo}${v.faturaNo ? ` · fatura ${v.faturaNo}` : ""}`, alisIadeId: iade.id } });
+    await tx.cariHareket.create({ data: { cariId: g.tedarikciId, tarih: v.tarih, borc: dec(t.genelToplam), aciklama: `Alış iadesi ${iade.belgeNo}${v.faturaNo ? ` · fatura ${v.faturaNo}` : ""}`, alisIadeId: iade.id, ...dovizAlani(await kaynakDoviz(tx, { stokGirisId: girisId }), { borc: t.genelToplam, ters: true }) } });
   }
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "ALIS_IADE", tablo: "AlisIade", kayitId: String(iade.id), detay: { belgeNo: iade.belgeNo, girisNo: g.girisNo, tutar: t.genelToplam } } });
   return { id: iade.id, belgeNo: iade.belgeNo };
@@ -96,7 +97,7 @@ export async function alisIadeIptalEt(tx: Tx, id: number, neden: string, k: K) {
   if (irsaliye) throw new KabulHatasi(`Bu iadenin geçerli irsaliyesi var (${irsaliye.belgeNo}). Önce irsaliyeyi iptal edin ya da "Mal geri geldi"ye basın.`);
   await tx.alisIade.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
   for (const h of x.hareketler) await stokHareketYaz(tx, { urunId: h.urunId, tur: "IPTAL", miktar: -Number(h.miktar), birimMaliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), depoId: h.depoId, alisIadeId: id, aciklama: `Tedarikçiye iade ${x.belgeNo} iptali`, kaydeden: k.adSoyad });
-  if (x.stokGiris.tedarikciId && Number(x.genelToplam) > 0) await tx.cariHareket.create({ data: { cariId: x.stokGiris.tedarikciId, tarih: new Date(), alacak: x.genelToplam, aciklama: `Alış iadesi ${x.belgeNo} iptali: ${neden}`, alisIadeId: id } });
+  if (x.stokGiris.tedarikciId && Number(x.genelToplam) > 0) await tx.cariHareket.create({ data: { cariId: x.stokGiris.tedarikciId, tarih: new Date(), alacak: x.genelToplam, aciklama: `Alış iadesi ${x.belgeNo} iptali: ${neden}`, alisIadeId: id, ...tersDoviz(await tx.cariHareket.findFirst({ where: { alisIadeId: id, doviz: { not: null } }, orderBy: { id: "asc" } })) } });
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "ALIS_IADE_IPTAL", tablo: "AlisIade", kayitId: String(id), detay: { belgeNo: x.belgeNo, neden } } });
 }
 
@@ -121,6 +122,6 @@ export async function alisFaturasiIptalEt(tx: Tx, id: number, neden: string, k: 
   if (!g.malKabuller.length) {
     for (const u of await tx.urun.findMany({ where: { id: { in: g.kalemler.map((x) => x.urunId) }, miktar: { lte: 0 }, ortMaliyet: { not: null }, alisFiyati: { not: null } }, select: { id: true, alisFiyati: true } })) await tx.urun.update({ where: { id: u.id }, data: { ortMaliyet: u.alisFiyati } });
   }
-  if (g.tedarikciId && Number(g.genelToplam) > 0) await tx.cariHareket.create({ data: { cariId: g.tedarikciId, tarih: new Date(), borc: g.genelToplam, aciklama: `Alış faturası ${g.faturaNo ?? `giriş ${g.girisNo}`} iptali: ${neden}`, stokGirisId: id } });
+  if (g.tedarikciId && Number(g.genelToplam) > 0) await tx.cariHareket.create({ data: { cariId: g.tedarikciId, tarih: new Date(), borc: g.genelToplam, aciklama: `Alış faturası ${g.faturaNo ?? `giriş ${g.girisNo}`} iptali: ${neden}`, stokGirisId: id, ...tersDoviz(await tx.cariHareket.findFirst({ where: { stokGirisId: id, doviz: { not: null } }, orderBy: { id: "asc" } })) } });
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "ALIS_FATURA_IPTAL", tablo: "StokGiris", kayitId: String(id), detay: { girisNo: g.girisNo, faturaNo: g.faturaNo, neden } } });
 }

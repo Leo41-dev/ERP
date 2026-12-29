@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SayfaBaslik } from "@/components/ui";
+import { dovizAcik } from "@/lib/doviz";
 import { yetkiIste } from "@/lib/oturum";
 import { raporlari } from "@/lib/rapor";
 import { RAPOR_MODULLERI, type ModulAnahtari } from "@/lib/rapor/tur";
@@ -10,7 +11,8 @@ export const metadata = { title: "Raporlar" };
 /** Rapor merkezi: kullanıcının açabildiği raporlar modül modül; her raporun hazır görünümleri tek tıkla açılır */
 export default async function Raporlar({ searchParams }: { searchParams: Promise<{ modul?: string }> }) {
   const k = await yetkiIste();
-  const l = raporlari(k);
+  const doviz = await dovizAcik();
+  const l = raporlari(k).filter((r) => doviz || !r.a.startsWith("doviz-"));
   const moduller = (Object.keys(RAPOR_MODULLERI) as ModulAnahtari[]).filter((m) => l.some((r) => r.modul === m));
   const p = (await searchParams).modul;
   const secili = moduller.find((m) => m === p);

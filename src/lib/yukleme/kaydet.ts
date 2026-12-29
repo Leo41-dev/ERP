@@ -5,6 +5,7 @@ import { db } from "../db";
 import { aracAlisYaz, araclarinBorcunuGeriAl } from "../aracAlis";
 import type { CariVeri } from "../dogrulama/cari";
 import { bugunTr } from "../dogrulama/teklif";
+import { DovizHatasi, otomatikDoviz } from "../doviz";
 import { anahtar } from "../normalize";
 import type { OturumKullanici } from "../oturum";
 import { SILINEBILIR, topluKullanimlar } from "../silme";
@@ -131,7 +132,12 @@ async function araclariYaz(tx: Tx, satirlar: AracSatiri[], girisTuru: GirisTuru,
   }
   if (girisTuru === "YENI") {
     const borclu = kayitlar.flatMap((x) => (x.borc && x.tedarikciId ? [{ aracId: no.get(x.sase)!, sase: x.sase, tutar: x.borc, kdvOrani: x.kdvOrani ?? 0, otvOrani: x.otvOrani ?? 0, tedarikciId: x.tedarikciId, faturaNo: x.alisFaturaNo, tarih: x.gelisTarihi ?? new Date(bugunTr()) }] : []));
-    for (const g of alisGruplari(borclu)) await aracAlisYaz(tx, { ...g, kaynak: "EXCEL" }, kaydeden);
+    for (const g of alisGruplari(borclu)) {
+      const doviz = await otomatikDoviz(tx, g.tedarikciId, g.tarih).catch((e) => {
+        throw e instanceof DovizHatasi ? new YuklemeHatasi(e.message) : e;
+      });
+      await aracAlisYaz(tx, { ...g, kaynak: "EXCEL", doviz }, kaydeden);
+    }
   }
   await tx.topluYukleme.update({ where: { id: yuklemeId }, data: { yeniModeller: [...modelNo.values()], yeniAracMarkalari: acilanMarka, yeniTedarikciler: [...tedNo.values()] } });
 }

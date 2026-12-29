@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { aracIadeEngeli } from "./aracAlisIadeHesap";
 import { belgeNoAl } from "./belgeSeri";
+import { dovizAlani, kaynakDoviz, otomatikDoviz, tersDoviz } from "./doviz";
 
 /**
  * Aracın tedarikçiye iadesi. Araç kaydı silinmez, durumu IADE olur; tedarikçi borcu aracın alış faturasındaki vergiler
@@ -85,7 +86,7 @@ export async function aracIadeYaz(tx: Tx, v: { aracIdler: number[]; tarih: Date;
     data: { belgeNo: await belgeNoAl(tx, "ALIS_IADE"), tedarikciId: tedarikci.id, faturaId: fatura?.id ?? null, alisFaturaNo: fatura ? fatura.faturaNo : ilk.alisFaturaNo, tarih: v.tarih, faturaNo: v.faturaNo, neden: v.neden, genelToplam: toplam, kaydeden: k.adSoyad, kalemler: { create: satirlar } },
   });
   await tx.arac.updateMany({ where: { id: { in: idler } }, data: { durum: "IADE" } });
-  if (toplam.gt(0)) await tx.cariHareket.create({ data: { cariId: tedarikci.id, tarih: v.tarih, borc: toplam, aciklama: `Araç iadesi ${iade.belgeNo} · ${satirlar.length === 1 ? satirlar[0].sase : `${satirlar.length} araç`}${v.faturaNo ? ` · fatura ${v.faturaNo}` : ""}`, aracAlisIadeId: iade.id } });
+  if (toplam.gt(0)) await tx.cariHareket.create({ data: { cariId: tedarikci.id, tarih: v.tarih, borc: toplam, aciklama: `Araç iadesi ${iade.belgeNo} · ${satirlar.length === 1 ? satirlar[0].sase : `${satirlar.length} araç`}${v.faturaNo ? ` · fatura ${v.faturaNo}` : ""}`, aracAlisIadeId: iade.id, ...dovizAlani(fatura ? await kaynakDoviz(tx, { aracAlisId: fatura.id }) : await otomatikDoviz(tx, tedarikci.id, v.tarih), { borc: Number(toplam), ters: true }) } });
   await gecmis(tx, k, "ARAC_IADE", iade, idler, v.neden);
   return { id: iade.id, belgeNo: iade.belgeNo, cari: toplam.gt(0) };
 }
@@ -120,7 +121,7 @@ export async function aracIadeIptalEt(tx: Tx, id: number, neden: string, k: K) {
   const r = await tx.arac.updateMany({ where: { id: { in: idler }, durum: "IADE" }, data: { durum: "STOKTA" } });
   if (r.count !== idler.length) throw new AracIadeHatasi("Araçlardan biri iadeden sonra yeniden alınmış, bu iade iptal edilemez.");
   await tx.aracAlisIade.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
-  if (x.genelToplam.gt(0)) await tx.cariHareket.create({ data: { cariId: x.tedarikciId, tarih: new Date(), alacak: x.genelToplam, aciklama: `Araç iadesi ${x.belgeNo} iptali: ${neden}`, aracAlisIadeId: id } });
+  if (x.genelToplam.gt(0)) await tx.cariHareket.create({ data: { cariId: x.tedarikciId, tarih: new Date(), alacak: x.genelToplam, aciklama: `Araç iadesi ${x.belgeNo} iptali: ${neden}`, aracAlisIadeId: id, ...tersDoviz(await tx.cariHareket.findFirst({ where: { aracAlisIadeId: id, doviz: { not: null } }, orderBy: { id: "asc" } })) } });
   await gecmis(tx, k, "ARAC_IADE_IPTAL", x, idler, neden);
 }
 

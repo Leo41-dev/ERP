@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { islemZamani, tarih, kimlikTelefon, tl } from "@/lib/bicim";
+import { islemZamani, tarih, kimlikTelefon, paraYaz, tl } from "@/lib/bicim";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { kurYaz } from "@/lib/doviz/hesap";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { tutarYazi } from "@/lib/sayiYazi";
@@ -60,7 +61,7 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
           {liste.map((t) => (
             <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
               <td className={kenar}>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}{t.vade ? ` · vade ${tarih(t.vade)}` : ""}</td>
-              <td className={kenar}>{t.aciklama ?? ""}</td>
+              <td className={kenar}>{t.aciklama ?? ""}{t.doviz && t.kur && <span className="block">{paraYaz(t.dovizTutar, t.doviz)} · kur {kurYaz(Number(t.kur))}</span>}</td>
               <td className={`${kenar} text-right`}>{tl(t.tutar)}</td>
             </tr>
           ))}

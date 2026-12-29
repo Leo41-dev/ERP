@@ -12,6 +12,7 @@ export const ISLEM_AD: Record<string, string> = {
   IRSALIYE: "Sevk irsaliyesi", IRSALIYE_IPTAL: "İrsaliye iptali", IRSALIYE_DONDU: "Sevk edilen mal geri geldi", IRSALIYE_BAGLA: "İrsaliyeyi satışa bağlama", IRSALIYE_AYIR: "İrsaliyeyi satıştan ayırma", EIRSALIYE: "E-irsaliye gönderimi", EIRSALIYE_GONDERILMEDI: "E-irsaliye gönderilmedi işareti", EIRSALIYE_KAPAT: "E-irsaliyeyi geçersiz sayma",
   ARAC_YENIDEN_ALIS: "İade edilen aracı yeniden alma",
   CARI_LIMIT: "Risk limiti değişikliği",
+  DOVIZ_CARI: "Cari dövizi değişikliği", DOVIZ_KUR: "Döviz kuru girişi", DOVIZ_AYAR: "Dövizli cari ayarı", KUR_FARKI: "Kur farkı kaydı", KUR_FARKI_IPTAL: "Kur farkı iptali",
   SAYIM_IPTAL: "Sayım iptali",
   PERSONEL_MAAS: "Aylık maaş yazma", PERSONEL_UCRET: "Maaş belirleme", PERSONEL_UCRET_SIL: "Maaş satırı silme", PERSONEL_HAREKET: "Personel avans / ödeme", PERSONEL_ODE: "Maaş ödeme", PERSONEL_IZIN: "Personel izni", PERSONEL_AC: "Personel bölümünü açma", PERSONEL_KAPAT: "Personel bölümünü kapatma",
   DEPO_TRANSFER: "Depo transferi", DEPO_TRANSFER_IPTAL: "Depo transferi iptali", DEPO_VARSAYILAN: "Varsayılan depo değişikliği",
@@ -27,6 +28,7 @@ const TABLO_AD: Record<string, string> = {
   Personel: "Personel", PersonelHareket: "Personel hareketi", PersonelIzin: "Personel izni",
   Depo: "Depo", DepoTransfer: "Depo transferi",
   LisansDurumu: "Lisans", VerilenLisans: "Verilen lisans",
+  DovizKuru: "Döviz kuru", KurFarki: "Kur farkı",
   konum: "Konum", otvOrani: "ÖTV oranı", kdvOrani: "KDV oranı", vergiTanimi: "Vergi tanımı", kontrolMaddesi: "Kontrol maddesi", urunGrubu: "Ürün grubu", urunMarkasi: "Ürün markası",
 };
 

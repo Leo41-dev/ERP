@@ -1,10 +1,11 @@
-import type { Cari } from "@prisma/client";
+import type { Cari, ParaBirimi } from "@prisma/client";
 import { notFound } from "next/navigation";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { YazdirButon } from "@/components/YazdirButon";
-import { tarih, tarihSaat, kimlikTelefon, tl } from "@/lib/bicim";
+import { tarih, tarihSaat, kimlikTelefon, paraYaz, tl } from "@/lib/bicim";
 import { cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { kurYaz } from "@/lib/doviz/hesap";
 import { para } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { tutarYazi } from "@/lib/sayiYazi";
@@ -13,7 +14,7 @@ export const metadata = { title: "Tediye makbuzu" };
 
 const kenar = "border border-zinc-800 px-2 py-1";
 
-type Belge = { no: string; tarih: Date; tutar: number; odeme: string; aciklama: string | null; kaydeden: string | null; iptal: boolean; cari: Cari; evraklar: { ad: string; no: string | null; vade: Date | null; tutar: number }[] };
+type Belge = { no: string; tarih: Date; tutar: number; odeme: string; aciklama: string | null; kaydeden: string | null; iptal: boolean; birim?: ParaBirimi; karsilik?: string | null; cari: Cari; evraklar: { ad: string; no: string | null; vade: Date | null; tutar: number }[] };
 
 /** Birlikte verilen çek ve senetler tek makbuzda (evrak=1,2,3); hepsi aynı makbuz numarasını taşır */
 async function evrakMakbuzu(idler: number[]): Promise<Belge | null> {
@@ -27,10 +28,11 @@ async function evrakMakbuzu(idler: number[]): Promise<Belge | null> {
 }
 
 async function hareketMakbuzu(id: number): Promise<Belge | null> {
-  const x = await db.hesapHareketi.findUnique({ where: { id }, include: { tanim: { select: { ad: true } }, cari: true, hesap: true, kategori: true } });
+  const x = await db.hesapHareketi.findUnique({ where: { id }, include: { tanim: { select: { ad: true } }, cari: true, hesap: true, kategori: true, cariHareket: true } });
   // çek / senet ödemesinin makbuzu evrak verilirken kesilir
   if (!x || !x.cari || Number(x.cikis) <= 0 || x.verilenEvrakId) return null;
-  return { no: x.belgeSeriNo ?? `T-${x.id}`, tarih: x.tarih, tutar: Number(x.cikis), odeme: `${[x.tanim?.ad, x.hesap.ad].filter(Boolean).join(" · ")}${x.belgeNo ? ` · belge ${x.belgeNo}` : ""}`, aciklama: [x.kategori?.ad, x.aciklama].filter(Boolean).join(" · ") || null, kaydeden: x.kaydeden, iptal: !!x.iptalZamani, cari: x.cari, evraklar: [] };
+  const d = x.cariHareket?.doviz ? x.cariHareket : null;
+  return { birim: x.hesap.paraBirimi, karsilik: d && `${paraYaz(d.dovizBorc, d.doviz!)} · kur ${kurYaz(Number(d.kur))} · ${tl(d.borc)}`, no: x.belgeSeriNo ?? `T-${x.id}`, tarih: x.tarih, tutar: Number(x.cikis), odeme: `${[x.tanim?.ad, x.hesap.ad].filter(Boolean).join(" · ")}${x.belgeNo ? ` · belge ${x.belgeNo}` : ""}`, aciklama: [x.kategori?.ad, x.aciklama].filter(Boolean).join(" · ") || null, kaydeden: x.kaydeden, iptal: !!x.iptalZamani, cari: x.cari, evraklar: [] };
 }
 
 /** Kasadan / bankadan cariye yapılan ödemenin belgesi (tedarikçiye ödeme, müşteriye para iadesi dışı ödemeler) */
@@ -67,8 +69,9 @@ export default async function Tediye({ searchParams }: { searchParams: Promise<{
           {x.evraklar.map((e, i) => (
             <tr key={i}><td className={kenar}>{e.ad}</td><td className={kenar}>{[e.no && `No ${e.no}`, e.vade && `vade ${tarih(e.vade)}`].filter(Boolean).join(" · ") || "-"}</td><td className={`${kenar} text-right`}>{tl(e.tutar)}</td></tr>
           ))}
-          <tr className="font-bold"><td className={kenar}>TUTAR</td><td className={`${kenar} text-right text-[13px]`} colSpan={2}>{tl(tutar)}</td></tr>
-          <tr><td className={`${kenar} italic`} colSpan={3}>{tutarYazi(tutar)}</td></tr>
+          <tr className="font-bold"><td className={kenar}>TUTAR</td><td className={`${kenar} text-right text-[13px]`} colSpan={2}>{paraYaz(tutar, x.birim ?? "TRY")}</td></tr>
+          {(x.birim ?? "TRY") === "TRY" && <tr><td className={`${kenar} italic`} colSpan={3}>{tutarYazi(tutar)}</td></tr>}
+          {x.karsilik && <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>KUR</td><td className={kenar} colSpan={2}>{x.karsilik}</td></tr>}
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>GÜNCEL CARİ BAKİYE</td><td className={kenar} colSpan={2}>{tl(Math.abs(bakiye.bakiye))} {bakiye.bakiye > 0.004 ? "(bize borçlu)" : bakiye.bakiye < -0.004 ? "(bizim borcumuz)" : ""}</td></tr>
         </tbody>
       </table>

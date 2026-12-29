@@ -22,7 +22,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
   const [ayar, kimlik] = await Promise.all([belgeAyarlari(), belgeKimligi(s.firmaId)]);
   const firma = kimlik.firma;
-  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar), 0) >= 0.01;
+  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0) >= 0.01;
   const perakende = !s.cari.tckn && !s.cari.vkn && !s.cari.telefon;
 
   // KDV oranına göre özet

@@ -30,6 +30,7 @@ export default async function VirmanFisi({ searchParams }: { searchParams: Promi
           {satir("BELGE NO", cikan.belgeNo ?? "-")}
           {satir("AÇIKLAMA", cikan.aciklama ?? "-")}
           <tr className="font-bold"><td className={kenar}>TUTAR</td><td className={`${kenar} text-right text-[13px]`}>{paraYaz(tutar, cikan.hesap.paraBirimi)}</td></tr>
+          {giren.hesap.paraBirimi !== cikan.hesap.paraBirimi && <tr className="font-bold"><td className={kenar}>GİREN TUTAR</td><td className={`${kenar} text-right text-[13px]`}>{paraYaz(giren.giris, giren.hesap.paraBirimi)}</td></tr>}
           {cikan.hesap.paraBirimi === "TRY" && <tr><td className={`${kenar} italic`} colSpan={2}>{tutarYazi(tutar)}</td></tr>}
         </tbody>
       </table>

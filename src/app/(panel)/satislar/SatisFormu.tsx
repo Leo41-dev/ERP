@@ -1,4 +1,5 @@
 "use client";
+import { DovizSecimi } from "@/components/DovizSecimi";
 import { useActionState, useRef, useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
@@ -42,6 +43,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
   const [odemeler, setOdemeler] = useState<Odeme[]>(() => [yeniOdeme(hesaplar, ilkKalemler.some((k) => k.tur === "ARAC") ? "HAVALE" : "KART")]);
   const [tutarElle, setTutarElle] = useState(false);
   const [satisGunu, setSatisGunu] = useState("");
+  const [dovizli, setDovizli] = useState(false);
   const [depoId, setDepoId] = useState(depolar?.secili);
 
   /* ---- müşteri ---- */
@@ -272,6 +274,8 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
             {hesap.genelToplam > 0 && kalan >= 0.01 && (
               <Alan etiket={`Borca kalan ${tl(kalan)} için vade`} hata={h.vade} className="mt-3 max-w-60"><Girdi name="vade" type="date" min={satisGunu || bugun} /></Alan>
             )}
+            <DovizSecimi cariId={musteri?.id} tutar={beklenen || null} className="mt-3" onDegis={(d) => setDovizli(!!d)} />
+            {dovizli && aracli && <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Taşıt satış bedelinin dövizle kararlaştırılması kambiyo mevzuatında sınırlıdır. Fatura TL kesilir; sözleşmeyi dövizle yapmadan önce mali müşavirinize sorun.</p>}
             {hesap.genelToplam > 0 && <div className="mt-3"><SatisBelgesi engel={fisEngel} /></div>}
           </Kart>
 
