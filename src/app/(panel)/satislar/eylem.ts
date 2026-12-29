@@ -26,8 +26,9 @@ import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { akisAyarlari, satisiSureceBagla, surecNotu } from "@/lib/akis";
+import { depoMiktarlari, formDepo } from "@/lib/depo";
 import { belgeNoAl } from "@/lib/belgeSeri";
-import { IrsaliyeHatasi, irsaliyeSatisaYaz, irsaliyeStoguBirak, SATISA_BAGLANABILIR, satisIptalEngeli, satistanAyir } from "@/lib/irsaliye";
+import { irsaliyeDepolari, IrsaliyeHatasi, irsaliyeSatisaYaz, irsaliyeStoguBirak, SATISA_BAGLANABILIR, satisIptalEngeli, satistanAyir } from "@/lib/irsaliye";
 import { urunToplami } from "@/lib/irsaliyeHesap";
 
 export type SatisDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean; eksiUyari?: string; eksiOnay?: boolean; limitOnay?: string; fisEngel?: string } | undefined;
@@ -99,7 +100,6 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
   const irsaliyeler = irsaliyeIdler.length ? await db.irsaliye.findMany({ where: { id: { in: irsaliyeIdler }, ...SATISA_BAGLANABILIR }, include: { kalemler: true } }) : [];
   if (irsaliyeler.length !== irsaliyeIdler.length) return { genel: "İrsaliye bu sırada satışa bağlanmış ya da kapatılmış; sayfayı yenileyin." };
   if (irsaliyeler.some((i) => i.cariId !== cariId)) return { genel: "Satışın müşterisi irsaliyedekiyle aynı olmalı." };
-  const donecek = urunToplami(irsaliyeler.filter((i) => i.stokDusen).flatMap((i) => i.kalemler.map((x) => ({ urunId: x.urunId, miktar: Number(x.miktar) - Number(x.donen) }))));
 
   const urunIds = [...new Set(v.kalemler.flatMap((x) => x.urunId ?? []))];
   const urunler = await db.urun.findMany({ where: { id: { in: urunIds }, tur: { not: "ARAC" } }, select: { id: true, ad: true, miktar: true, birim: true, tur: true, otvOrani: true, ...URUN_VERGILERI } });
@@ -122,10 +122,16 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
     const tutar = tl(Math.abs(fark));
     return { uyari: `${!v.odemeler.length ? `Ödeme girilmedi; ${tutar} müşterinin borcuna yazılacak.${vade.vade ? ` Vade ${tarihYaz(vade.vade)}.` : ""}` : fark > 0 ? `Ödemeler toplamdan ${tutar} eksik; kalan müşterinin borcuna yazılacak.${vade.vade ? ` Vade ${tarihYaz(vade.vade)}.` : ""}` : `Ödemeler toplamdan ${tutar} fazla.`} Yine de kaydetmek için tekrar Kaydet'e basın.`, onayIste: true, eksiOnay: onay.eksiOnay };
   }
+  const depo = await formDepo(form.get("depoId"), k);
+  if ("hata" in depo) return { genel: depo.hata };
+  // irsaliyenin malı çıktığı depoya döner: başka depodan satışta eldekine sayılmaz
+  const cikisDepo = depo.coklu ? await irsaliyeDepolari(db, irsaliyeIdler) : null;
+  const donecek = urunToplami(irsaliyeler.filter((i) => i.stokDusen && (!cikisDepo || cikisDepo.get(i.id) === depo.id)).flatMap((i) => i.kalemler.map((x) => ({ urunId: x.urunId, miktar: Number(x.miktar) - Number(x.donen) }))));
+  const depoda = depo.coklu ? await depoMiktarlari(db, depo.id, urunIds) : null;
   // yetmeyen stok yalnızca yetkilinin onayıyla eksiye düşer
   const yetmeyen = stokYetersiz(
     v.kalemler.flatMap((x) => (x.urunId ? [{ urunId: x.urunId, miktar: x.miktar }] : [])),
-    urunler.map((u) => ({ id: u.id, ad: u.ad, miktar: Number(u.miktar) + (donecek.get(u.id) ?? 0), birim: u.birim, hizmet: u.tur === "HIZMET" })),
+    urunler.map((u) => ({ id: u.id, ad: u.ad, miktar: (depoda ? (depoda.get(u.id) ?? 0) : Number(u.miktar)) + (donecek.get(u.id) ?? 0), birim: u.birim, hizmet: u.tur === "HIZMET" })),
   );
   const stokYanit = (liste: string): SatisDurum | null => {
     if (!yetkiVar(k, "stok.eksi")) return { genel: `Stok yetersiz:\n${liste}\nÖnce stok girişi yapılmalı ya da yetkili birinin onaylaması gerekir.` };
@@ -133,13 +139,13 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
     return null;
   };
   if (yetmeyen.length) {
-    const yanit = stokYanit(yetmeyen.map((x) => `${x.ad}: istenen ${x.istenen.toLocaleString("tr-TR")}, stokta ${x.mevcut.toLocaleString("tr-TR")} ${x.birim}`).join("\n"));
+    const yanit = stokYanit(yetmeyen.map((x) => `${x.ad}: istenen ${x.istenen.toLocaleString("tr-TR")}, ${depoda ? `${depo.ad} deposunda` : "stokta"} ${x.mevcut.toLocaleString("tr-TR")} ${x.birim}`).join("\n"));
     if (yanit) return yanit;
   }
 
   let id: number;
   try {
-    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, irsaliyeIdler, fisli: fisSecimi(form), islem, vade: fark > 0.005 ? vade.vade : null, limitOnay: String(form.get("limitOnay") ?? ""), eksiyeDusme: !(onay.eksiOnay && yetkiVar(k, "stok.eksi")) });
+    id = await satisOlustur(k, { v, h, urunler, musteri, cariId, teklifId, surecId, irsaliyeIdler, fisli: fisSecimi(form), depoId: depo.id, islem, vade: fark > 0.005 ? vade.vade : null, limitOnay: String(form.get("limitOnay") ?? ""), eksiyeDusme: !(onay.eksiOnay && yetkiVar(k, "stok.eksi")) });
   } catch (e) {
     if (e instanceof StokYetmedi) return stokYanit(e.message) ?? { genel: `Stok yetersiz:\n${e.message}` };
     if (e instanceof FisHatasi) return { genel: `Satış kaydedilmedi: bu satışa fatura şart. ${e.message} Yeniden kaydedin.`, fisEngel: e.message };
@@ -154,7 +160,7 @@ export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisD
 
 type Kayit = {
   v: SatisVeri; h: ReturnType<typeof kalemHesapla<SatisKalemVeri & KalemGirdisi>>; urunler: { id: number; tur: string }[];
-  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null; irsaliyeIdler: number[]; fisli: boolean;
+  musteri: SatisMusterisi; cariId: number | null; teklifId: number | null; surecId: number | null; irsaliyeIdler: number[]; fisli: boolean; depoId: number;
   islem: { tarih: Date; gecmis: boolean }; vade: Date | null; limitOnay: string; eksiyeDusme: boolean;
 };
 
@@ -173,7 +179,7 @@ async function satisCarisi(tx: Prisma.TransactionClient, { veri: m }: SatisMuste
   return c.id;
 }
 
-async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId, irsaliyeIdler, fisli, islem, vade, limitOnay, eksiyeDusme }: Kayit) {
+async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId: secilen, teklifId, surecId, irsaliyeIdler, fisli, depoId, islem, vade, limitOnay, eksiyeDusme }: Kayit) {
   const gunu = gun(gunTr(islem.tarih));
   const [{ otomatik }, sinir] = await Promise.all([akisAyarlari(), fisSiniri()]);
   return db.$transaction(async (tx) => {
@@ -230,7 +236,7 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
     // ürünler hep aynı sırayla kilitlenir; aynı parçaları satan iki kişi birbirini beklerken kilitlenmez
     for (const x of [...s.kalemler].sort((a, b) => (a.urunId ?? 0) - (b.urunId ?? 0))) {
       const u = urunler.find((y) => y.id === x.urunId);
-      if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, tarih: s.tarih, kaydeden: k.adSoyad, eksiyeDusme });
+      if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, depoId, tarih: s.tarih, kaydeden: k.adSoyad, eksiyeDusme });
     }
     if (irsaliyeler.length) await irsaliyeSatisaYaz(tx, k, irsaliyeler, s.id);
     await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(h.tahsilEdilecek), aciklama: `Satış ${no}`, satisId: s.id } });

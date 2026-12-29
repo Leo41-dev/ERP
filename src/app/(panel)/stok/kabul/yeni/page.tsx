@@ -2,6 +2,7 @@ import { SayfaBaslik } from "@/components/ui";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { depoSecimi } from "@/lib/depo";
 import { korSayimMi } from "@/lib/malKabul";
 import { yetkiIste } from "@/lib/oturum";
 import { kabulBekleyenSiparisler } from "@/lib/siparis";
@@ -22,7 +23,7 @@ export default async function YeniKabul({ searchParams }: { searchParams: Promis
     <>
       <SayfaBaslik baslik="Yeni mal kabul" aciklama="Mal kapıya geldi: kimden ve hangi belgeyle geldiğini yazın, sonraki ekranda sayın. Sayım bitene kadar stok değişmez." />
       {p.siparis && !siparis && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Bu siparişten yeni kabul açılamıyor: kalanı yok, kapatılmış ya da sayımı süren bir kabulü var.</p>}
-      <KabulAcFormu tedarikciler={tedarikciler} bugun={bugunTr()} efatura={p.efatura} kor={kor} siparisId={siparis?.id}
+      <KabulAcFormu depolar={await depoSecimi(k)} tedarikciler={tedarikciler} bugun={bugunTr()} efatura={p.efatura} kor={kor} siparisId={siparis?.id}
         siparisler={kor ? siparisler.map((x) => ({ ...x, satirlar: [] })) : siparisler} />
     </>
   );

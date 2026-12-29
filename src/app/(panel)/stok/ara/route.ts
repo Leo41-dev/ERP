@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { depoluUrunler } from "@/lib/depo";
 import { okutulanKod } from "@/lib/okutma";
 import { buyukHarfler } from "@/lib/stokTanim";
 import { kodAnahtari } from "@/lib/urunDetay";
@@ -9,6 +10,7 @@ import type { EkVergi } from "@/lib/vergiHesap";
 
 export type UrunBulunan = {
   id: number; kod: string; ad: string; birim: string; tur: string; miktar: number; satisFiyati: number | null; kdvOrani: number; otvOrani: number; barkod: string | null; alisFiyati?: number | null; sonAlis?: number | null /* son alış fiyatı, siparişte önerilir */; ureticiKodu?: string | null;
+  depolar?: Record<number, number>; // depo id → miktar; yalnız birden fazla depo açıkken
   ekVergiler?: EkVergi[]; // satış önizlemesi için; kayıtta sunucu ürün kartından yeniden okur
 };
 
@@ -44,5 +46,5 @@ export async function GET(istek: Request) {
     .slice(0, 15);
   // yalnız irsaliye hazırlayan kişi fiyat görmez
   const fiyat = yetkiVar(k, "stok.gor", "satis.hizli", "teklif", "servis.islem");
-  return Response.json(fiyat ? sonuc : sonuc.map((u) => ({ ...u, satisFiyati: null })));
+  return Response.json(await depoluUrunler(fiyat ? sonuc : sonuc.map((u) => ({ ...u, satisFiyati: null }))));
 }

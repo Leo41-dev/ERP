@@ -5,6 +5,8 @@ import { useEffect, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
+import { DepoAlani } from "@/components/DepoAlani";
+import type { DepoSecimi } from "@/lib/depo";
 import { BIRIMLER } from "@/lib/dogrulama/urun";
 import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
 import { sayi } from "@/lib/normalize";
@@ -23,7 +25,7 @@ const ESLESME: Record<string, string> = { kayitli: "önceki eşleme", barkod: "b
 /** Faturası işlenecek mal kabuller: tedarikçi sabittir, satırlar kabul edilen miktarlarla dolu gelir */
 export type KabulFaturasi = { idler: number[]; belgeler: string; tedarikci: { id: number; unvan: string }; faturaNo: string; satirlar: { urun: UrunBulunan; miktar: number; fiyat: number | null }[] };
 
-export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[]; efatura?: string; kabul?: KabulFaturasi }) {
+export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, depolar }: { depolar?: DepoSecimi | null; tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[]; efatura?: string; kabul?: KabulFaturasi }) {
   const [durum, gonder, bekliyor] = useFormEylemi(girisKaydet);
   const [okunuyor, baslat] = useTransition();
   const [xmlHata, setXmlHata] = useState<string | null>(null);
@@ -122,6 +124,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul }:
         ) : (
           <button type="button" onClick={() => setTedarikciId("yeni")} className="mt-2 text-xs text-zinc-600 hover:underline">Listede yok, yeni tedarikçi ekle</button>
         )}
+        <DepoAlani secim={depolar} etiket="Malın gireceği depo" className="mt-3 max-w-60" />
       </Kart>
 
       </div>

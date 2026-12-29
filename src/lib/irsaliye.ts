@@ -41,7 +41,7 @@ type Cikis = { id: number; urunId: number | null; aracId: number | null; aciklam
 const cikislari = (i: Kalemli): Cikis[] => i.kalemler.map((x) => ({ id: x.id, urunId: x.urunId, aracId: x.aracId, aciklama: x.aciklama, miktar: miktarYuvarla(Number(x.miktar) - Number(x.donen)) })).filter((x) => x.miktar > 0);
 
 /** Malı stoktan çıkarır, aracı ayırır */
-async function stokDus(tx: Tx, i: Pick<Irsaliye, "id" | "belgeNo">, satirlar: Cikis[], o: { tarih?: Date; aciklama: string; kaydeden: string; eksiyeDusme: boolean }) {
+async function stokDus(tx: Tx, i: Pick<Irsaliye, "id" | "belgeNo">, satirlar: Cikis[], o: { tarih?: Date; aciklama: string; kaydeden: string; eksiyeDusme: boolean; depoId?: number }) {
   for (const x of satirlar) {
     if (!x.aracId) continue;
     const r = await tx.arac.updateMany({ where: { id: x.aracId, durum: "STOKTA" }, data: { durum: "REZERVE" } });
@@ -49,20 +49,26 @@ async function stokDus(tx: Tx, i: Pick<Irsaliye, "id" | "belgeNo">, satirlar: Ci
   }
   // ürünler hep aynı sırayla kilitlenir, aynı anda iki işlem birbirini beklemez
   for (const x of satirlar.filter((y) => y.urunId).sort((a, b) => a.urunId! - b.urunId!))
-    await stokHareketYaz(tx, { urunId: x.urunId!, tur: "IRSALIYE", miktar: -x.miktar, irsaliyeId: i.id, tarih: o.tarih, aciklama: o.aciklama, kaydeden: o.kaydeden, eksiyeDusme: o.eksiyeDusme });
+    await stokHareketYaz(tx, { urunId: x.urunId!, tur: "IRSALIYE", miktar: -x.miktar, irsaliyeId: i.id, tarih: o.tarih, aciklama: o.aciklama, kaydeden: o.kaydeden, eksiyeDusme: o.eksiyeDusme, depoId: o.depoId });
 }
 
-/** İrsaliyenin şu an stoktan düşmüş malını geri alır; maliyet çıkıştaki maliyettir */
+/** Stoktan düşen irsaliyelerin malı hangi depodan çıktı; satışa çevrilince mal oraya döner */
+export async function irsaliyeDepolari(tx: Tx, idler: number[]): Promise<Map<number, number>> {
+  const l = await tx.stokHareketi.findMany({ where: { irsaliyeId: { in: idler }, tur: "IRSALIYE", miktar: { lt: 0 } }, orderBy: { id: "asc" }, select: { irsaliyeId: true, depoId: true } });
+  return new Map(l.map((x) => [x.irsaliyeId!, x.depoId]));
+}
+
+/** İrsaliyenin şu an stoktan düşmüş malını çıktığı depoya geri alır; maliyet çıkıştaki maliyettir */
 async function stokGeriAl(tx: Tx, i: Kalemli, o: { tarih?: Date; aciklama: string; kaydeden: string }) {
-  const net = new Map<number, { miktar: number; maliyet: number | null }>();
+  const net = new Map<string, { urunId: number; depoId: number; miktar: number; maliyet: number | null }>();
   for (const h of await tx.stokHareketi.findMany({ where: { irsaliyeId: i.id }, orderBy: { id: "asc" } })) {
-    const x = net.get(h.urunId) ?? { miktar: 0, maliyet: null };
+    const a = `${h.urunId}:${h.depoId}`, x = net.get(a) ?? { urunId: h.urunId, depoId: h.depoId, miktar: 0, maliyet: null };
     x.miktar = miktarYuvarla(x.miktar + Number(h.miktar));
     if (Number(h.miktar) < 0 && h.birimMaliyet !== null) x.maliyet = Number(h.birimMaliyet);
-    net.set(h.urunId, x);
+    net.set(a, x);
   }
-  for (const [urunId, x] of [...net].sort((a, b) => a[0] - b[0]))
-    if (x.miktar < 0) await stokHareketYaz(tx, { urunId, tur: "IRSALIYE", miktar: -x.miktar, birimMaliyet: x.maliyet, irsaliyeId: i.id, tarih: o.tarih, aciklama: o.aciklama, kaydeden: o.kaydeden });
+  for (const x of [...net.values()].sort((a, b) => a.urunId - b.urunId))
+    if (x.miktar < 0) await stokHareketYaz(tx, { urunId: x.urunId, depoId: x.depoId, tur: "IRSALIYE", miktar: -x.miktar, birimMaliyet: x.maliyet, irsaliyeId: i.id, tarih: o.tarih, aciklama: o.aciklama, kaydeden: o.kaydeden });
   await tx.arac.updateMany({ where: { id: { in: cikislari(i).flatMap((x) => x.aracId ?? []) }, durum: "REZERVE" }, data: { durum: "STOKTA" } });
 }
 
@@ -232,9 +238,11 @@ export async function satisIptalEngeli(tx: Tx, satisId: number): Promise<string 
 /** İptal edilen satışın önceden sevk edilmiş malı müşteridedir: irsaliyeler yeniden fatura bekler ve malı stoktan kendileri düşer */
 export async function satistanAyir(tx: Tx, k: K, satisId: number): Promise<string[]> {
   const idler = (await tx.irsaliye.findMany({ where: { satisId, satistan: false, durum: "GECERLI" }, select: { id: true } })).map((x) => x.id);
+  // satış iptalinde mal satışın deposuna döndü; irsaliye oradan yeniden düşer
+  const depoId = idler.length ? (await tx.stokHareketi.findFirst({ where: { satisId, tur: "SATIS" }, orderBy: { id: "desc" }, select: { depoId: true } }))?.depoId : undefined;
   for (const i of await kilitle(tx, idler)) {
     await tx.irsaliye.update({ where: { id: i.id }, data: { satisId: null, stokDusen: true } });
-    await stokDus(tx, i, cikislari(i), { aciklama: "Satışı iptal edildi, mal müşteride", kaydeden: k.adSoyad, eksiyeDusme: false });
+    await stokDus(tx, i, cikislari(i), { aciklama: "Satışı iptal edildi, mal müşteride", kaydeden: k.adSoyad, eksiyeDusme: false, depoId });
     await denetim(tx, k, "IRSALIYE_AYIR", i.id, { belgeNo: i.belgeNo, satisId });
   }
   return idler.map(String);

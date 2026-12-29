@@ -6,7 +6,7 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarih, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
-import { SATISA_BAGLANABILIR } from "@/lib/irsaliye";
+import { irsaliyeDepolari, SATISA_BAGLANABILIR } from "@/lib/irsaliye";
 import { urunToplami } from "@/lib/irsaliyeHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { kdvOranlari, otvOranlariYazi } from "@/lib/vergi";
@@ -14,6 +14,7 @@ import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
 import { perakendeMi } from "@/lib/satis/perakende";
 import { fisSiniri } from "@/lib/satis/fatura";
 import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
+import { depoluUrunler, depoSecimi } from "@/lib/depo";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { FaturaFormu } from "../[id]/Islemler";
 import { faturaIsle, musteriBul } from "../eylem";
@@ -78,6 +79,18 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     : secili
       ? [{ tur: "ARAC", aracId: String(secili.id), kdv: secili.kdv, otv: secili.otv }]
       : [];
+  const [depolar, ilkUrunler] = await Promise.all([urunSatar ? depoSecimi(k) : null, depoluUrunler(ilkKalemler.flatMap((x) => x.urun ?? []))]);
+  // birden fazla depoda satış, malın irsaliyeyle çıktığı depoyla açılır; dönecek mal o depoya sayılır
+  if (depolar && giden.length) {
+    const cikis = await irsaliyeDepolari(db, irsaliyeler.map((x) => x.id));
+    for (const x of giden) {
+      const d = cikis.get(x.irsaliyeId), u = ilkUrunler.find((y) => y.id === x.urunId);
+      if (d && u?.depolar) u.depolar[d] = (u.depolar[d] ?? 0) + x.miktar;
+    }
+    const ilk = [...cikis.values()].find((d) => depolar.depolar.some((y) => y.id === d));
+    if (ilk) depolar.secili = ilk;
+  }
+  for (const x of ilkKalemler) if (x.urun) x.urun = ilkUrunler.find((u) => u.id === x.urun!.id) ?? x.urun;
   const teklifNo = t && belgeNoGoster(t.belgeNo, t.teklifNo);
   const kaynak = t ?? s;
   const ilkCariId = giden.length ? irsaliyeler[0].cariId : kaynak?.cariId;
@@ -128,7 +141,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             key={[kayitId, teklifId, surecId, aracId, ...irsaliyeIdler].join("-")}
             araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
             otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
-            gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
+            depolar={depolar} gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
             ilkKalemler={ilkKalemler} ilkMusteri={ilkMusteri} ilkAlanlar={ilkAlanlar}
             teklif={t ? { id: t.id, no: teklifNo! } : undefined}
             irsaliyeler={giden.length ? irsaliyeler.map((x) => ({ id: x.id, no: x.belgeNo })) : undefined}

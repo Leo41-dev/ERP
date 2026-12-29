@@ -26,6 +26,9 @@ function sahteTx(miktar: number) {
   const tx = {
     $queryRaw: async () => [{ ad: "YAĞ", birim: "Adet", miktar, ortMaliyet: 100 }],
     urun: { update: async () => ({}) },
+    ayar: { findUnique: async () => null },
+    depo: { findFirst: async () => ({ id: 1 }) },
+    depoStok: { findUnique: async () => ({ miktar }), upsert: async () => ({}) },
     stokHareketi: { create: async (g: unknown) => (yazilan.push(g), g) },
   } as unknown as Prisma.TransactionClient;
   return { tx, yazilan };

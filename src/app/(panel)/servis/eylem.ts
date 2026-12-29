@@ -11,6 +11,7 @@ import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { SERVIS_FOTO_SINIR, fotolariOku, kabulDuzeltDogrula, servisImzaOku, servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/lib/dogrulama/servis";
 import { odemeYontemleri, tahsilatHesabaYaz } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
+import { depoMiktarlari, formDepo } from "@/lib/depo";
 import { yetkiVar } from "@/lib/yetki";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { tarih as tarihYaz } from "@/lib/bicim";
@@ -273,7 +274,10 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
     if (!yetkiVar(k, "stok.eksi")) return { genel: `Stok yetersiz. ${mesaj} Önce stok girişi yapılmalı ya da eksi stok onayı olan biri eklemeli.` };
     return { uyari: `Stok yetersiz. ${mesaj} Onaylarsanız eksi stoğa düşer; tekrar Ekle'ye basın.`, onayIste: true };
   };
-  if (stoklu && Number(urun.miktar) < v.miktar && !eksiOnayli) return stokYanit(`${urun.ad}: istenen ${v.miktar.toLocaleString("tr-TR")}, stokta ${Number(urun.miktar).toLocaleString("tr-TR")} ${urun.birim}.`);
+  const depo = await formDepo(f.get("depoId"), k);
+  if ("hata" in depo) return { genel: depo.hata };
+  const eldeki = !urun ? 0 : depo.coklu ? ((await depoMiktarlari(db, depo.id, [urun.id])).get(urun.id) ?? 0) : Number(urun.miktar);
+  if (stoklu && eldeki < v.miktar && !eksiOnayli) return stokYanit(`${urun.ad}: istenen ${v.miktar.toLocaleString("tr-TR")}, ${depo.coklu ? `${depo.ad} deposunda` : "stokta"} ${eldeki.toLocaleString("tr-TR")} ${urun.birim}.`);
   const tutar = Math.round(v.miktar * v.birimFiyat * 100) / 100;
   let hata: string | null | undefined;
   try {
@@ -283,7 +287,7 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
       const kalem = await tx.servisKalemi.create({
         data: { servisId: id, urunId: urun?.id ?? null, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), garanti: v.garanti, tutar: dec(tutar), ekleyen: k.adSoyad },
       });
-      if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !eksiOnayli });
+      if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, depoId: depo.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !eksiOnayli });
       return null;
     });
   } catch (e) {

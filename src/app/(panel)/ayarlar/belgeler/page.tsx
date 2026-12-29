@@ -8,13 +8,13 @@ import { AyarFormu } from "../Formlar";
 
 export const metadata = { title: "Ayarlar · Belge serileri" };
 
-const VARSAYILAN: Record<BelgeTur, string> = { SATIS: "SAT", TEKLIF: "TKL", TAHSILAT: "THS", IADE: "IAD", SERVIS: "SRV", TEDIYE: "TDY", MAL_KABUL: "MKB", ALIS_IADE: "AIA", GIDER_PUSULASI: "GP", SATINALMA_SIPARISI: "SIP", IRSALIYE: "IRS" };
+const VARSAYILAN: Record<BelgeTur, string> = { SATIS: "SAT", TEKLIF: "TKL", TAHSILAT: "THS", IADE: "IAD", SERVIS: "SRV", TEDIYE: "TDY", MAL_KABUL: "MKB", ALIS_IADE: "AIA", GIDER_PUSULASI: "GP", SATINALMA_SIPARISI: "SIP", DEPO_TRANSFER: "TRF", IRSALIYE: "IRS" };
 
 export default async function BelgeSerileri() {
-  await yetkiIste("ayarlar");
+  const k = await yetkiIste("ayarlar");
   const kayitlar = await db.belgeSerisi.findMany();
   const yil = new Date().getFullYear();
-  const turler = Object.keys(BELGE_TUR_AD) as BelgeTur[];
+  const turler = (Object.keys(BELGE_TUR_AD) as BelgeTur[]).filter((t) => t !== "DEPO_TRANSFER" || k.cokluDepo);
   return (
     <>
       <p className="mb-4 text-sm text-zinc-500">

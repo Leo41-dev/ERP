@@ -17,6 +17,7 @@ export type Kolon = {
   adaGore?: true; // grupları ölçüye göre değil adına göre dizilir (bölümleri numaralı tablolar)
   biriken?: readonly [tutar: string, tarih: string]; // yürüyen toplam: süzülen satırlarda tarih sırasıyla (tarihsizler sonda); toplamı son değeridir
   yetki?: Yetki;
+  cokluDepo?: true; // yalnız "Birden fazla depo" ayarı açıkken
   gizli?: true; // baştan kapalı gelir, "Sütunlar"dan açılır
 };
 
@@ -32,6 +33,7 @@ export type Rapor = {
   ad: string;
   aciklama: string;
   yetki: readonly Yetki[]; // hepsi gerekir
+  cokluDepo?: true; // yalnız "Birden fazla depo" ayarı açıkken görünür
   donem?: { ad: string; varsayilan: RaporDonem }; // yoksa rapor bugünkü durumu gösterir
   kolonlar: readonly Kolon[];
   sirala: string; // varsayılan sıra; başında - varsa azalan

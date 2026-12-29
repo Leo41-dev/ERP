@@ -10,6 +10,7 @@ import { secenekli } from "@/lib/vergi";
 import { vergiDegerYaz, vergiDegerYazi, vergiDegerOku, type EkVergi } from "@/lib/vergiHesap";
 import { sayi } from "@/lib/normalize";
 import { tl, yuzde } from "@/lib/bicim";
+import type { DepoSecimi } from "@/lib/depo";
 import { AcilisStogu, Fotograflar, OzellikSatirlari, TanimSecimi, UyumluModeller } from "./UrunDetayAlanlari";
 import { barkodOlustur, type UrunDurum } from "./eylem";
 
@@ -18,7 +19,8 @@ type Alanlar = "ad" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" 
 export type UrunVarsayilan = Partial<Record<Alanlar, string>> & { aktif?: boolean; hizmet?: boolean };
 
 
-export function UrunFormu({ id = null, eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [] }: {
+export function UrunFormu({ id = null, eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [], depolar }: {
+  depolar?: DepoSecimi | null; // yeni kartta açılış stoğunun gireceği depo
   id?: number | null; // kayıtlı ürün
   eylem: Eylem;
   v?: UrunVarsayilan;
@@ -86,7 +88,7 @@ export function UrunFormu({ id = null, eylem, v = {}, gruplar, markalar, yeni, m
       <Kart baslik="Fiyat ve vergiler">
         <FiyatAlanlari v={v} h={h} maliyetGoster={maliyetGoster} bazMaliyet={bazMaliyet} kdvOranlari={kdvOranlari} otvOranlari={otvOranlari} vergiTanimlari={vergiTanimlari} seciliVergiler={seciliVergiler} />
       </Kart>
-      {yeni && !hizmet && <Kart baslik="Açılış stoğu"><AcilisStogu hatalar={h} alisVar={maliyetGoster} /></Kart>}
+      {yeni && !hizmet && <Kart baslik="Açılış stoğu"><AcilisStogu depolar={depolar} hatalar={h} alisVar={maliyetGoster} /></Kart>}
       {!hizmet && <Kart baslik="Uyumlu araçlar"><UyumluModeller modeller={modeller} ilk={uyumlar} hata={h.uyum} /></Kart>}
       <Kart baslik="Tedarik ve garanti">
         <div className="grid gap-4 md:grid-cols-3">
