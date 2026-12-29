@@ -30,10 +30,10 @@ const yeniKalem = (x: Partial<IlkKalem> = {}): Kalem => ({
 });
 const SUTUNLAR = "md:grid-cols-[minmax(0,1fr)_4.5rem_8.5rem_6rem_5.5rem_7.5rem_3.5rem]";
 
-export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun, depolar }: {
+export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun, depolar, irsaliyeler }: {
   depolar?: DepoSecimi | null; // birden fazla depo açıksa malın çıkacağı depo
   araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; fisSiniri: number | null;
-  ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string; gecmisGirer: boolean; bugun: string;
+  ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string; gecmisGirer: boolean; bugun: string; irsaliyeler?: { id: number; no: string }[];
 }) {
   const [durum, gonder, bekliyor] = useActionState(satisKaydet, undefined);
   const h = durum?.hatalar ?? {};
@@ -139,6 +139,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
     >
       <HataKutusu mesaj={durum?.genel} />
       {teklif && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900"><input type="hidden" name="teklifId" value={teklif.id} />{teklif.no} numaralı teklif satışa dönüştürülüyor; müşteri, kalemler ve fiyatlar aktarıldı.</p>}
+      {irsaliyeler && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">{irsaliyeler.map((x) => <input key={x.id} type="hidden" name="irsaliyeId" value={x.id} />)}{irsaliyeler.map((x) => x.no).join(", ")} numaralı irsaliye satışa çevriliyor. Mal irsaliyede stoktan düştü, yeniden düşmez. Miktarı azaltır ya da satırı silerseniz o mal geri gelmiş sayılır ve stoğa girer.</p>}
       {surec && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900"><input type="hidden" name="surecId" value={surec.id} />{surec.ad} ile yürüyen iş akışından. Satış kaydedilince süreç kendiliğinden ilerler.</p>}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_27rem]">

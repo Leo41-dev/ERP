@@ -39,7 +39,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       orderBy: { id: "desc" },
       skip: sayfa.skip,
       take: sayfa.take,
-      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, iade: { select: { iadeNo: true, belgeNo: true } }, depo: { select: { ad: true } }, transfer: { select: { id: true, belgeNo: true, kaynak: { select: { ad: true } }, hedef: { select: { ad: true } } } } },
+      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, irsaliye: { select: { id: true, belgeNo: true, cari: { select: { unvan: true } } } }, iade: { select: { iadeNo: true, belgeNo: true } }, depo: { select: { ad: true } }, transfer: { select: { id: true, belgeNo: true, kaynak: { select: { ad: true } }, hedef: { select: { ad: true } } } } },
     }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
     yoldakiler(db, id),
@@ -54,6 +54,8 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
     // satışı göremeyen kullanıcıya yalnız belge numarası yazılır, müşteri adı ve bağlantı verilmez
     if (h.satis && (!yetkiVar(k, "satis.gor") || kendiDisi(k, h.satis.saticiId))) return `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}`;
     if (h.satis) return <Link href={`/satislar/${h.satis.id}`} className="hover:underline">Satış {belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}{h.iade ? ` · iade ${belgeNoGoster(h.iade.belgeNo, h.iade.iadeNo)}` : ""} · {h.satis.cari.unvan}</Link>;
+    if (h.irsaliye && !yetkiVar(k, "irsaliye")) return `İrsaliye ${h.irsaliye.belgeNo}`;
+    if (h.irsaliye) return <Link href={`/irsaliye/${h.irsaliye.id}`} className="hover:underline">İrsaliye {h.irsaliye.belgeNo}{h.irsaliye.cari ? ` · ${h.irsaliye.cari.unvan}` : ""} · {h.aciklama}</Link>;
     if (h.stokGiris && !yetkiVar(k, "stok.giris")) return `Giriş ${h.stokGiris.girisNo}`;
     if (h.stokGiris) return <Link href={`/stok/giris/${h.stokGiris.id}`} className="hover:underline">Giriş {h.stokGiris.girisNo}{h.stokGiris.faturaNo ? ` · fatura ${h.stokGiris.faturaNo}` : ""}{h.stokGiris.tedarikci ? ` · ${h.stokGiris.tedarikci.unvan}` : ""}</Link>;
     if (h.sayim && !yetkiVar(k, "stok.sayim")) return `Sayım ${h.sayim.sayimNo}`;

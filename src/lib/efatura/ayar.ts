@@ -1,8 +1,9 @@
 import "server-only";
 import { db } from "../db";
 import { coz } from "../gizli";
-import type { EBelgeSaglayici } from "./saglayici";
+import type { EBelgeSaglayici, EIrsaliyeSaglayici } from "./saglayici";
 import { UYUMSOFT_TEST_KULLANICI, UyumsoftSaglayici } from "./uyumsoft";
+import { UyumsoftIrsaliye } from "./uyumsoftIrsaliye";
 import { EFATURA_AYAR_VARSAYILAN, type EfaturaAyarlari } from "./satistan";
 
 /**
@@ -24,6 +25,8 @@ export type Baglanti = {
   sifre: string;
   /** Gerçek fatura gönderimi: yalnız yöneticinin bilerek açmasıyla true olur, bağlantı değişince kapanır */
   gonderimAcik: boolean;
+  /** Gerçek e-irsaliye gönderimi: faturadan ayrı açılır, aynı kurallarla kapanır */
+  irsaliyeAcik: boolean;
 };
 
 export const AYAR_ANAHTARLARI = Object.keys(EFATURA_AYAR_VARSAYILAN) as (keyof EfaturaAyarlari)[];
@@ -41,6 +44,7 @@ export async function efaturaAyarlari(): Promise<{ ayar: EfaturaAyarlari; baglan
     kullanici: m.get("kullanici") ?? "",
     sifre: coz(m.get("sifre") ?? ""),
     gonderimAcik: m.get("ortam") === "CANLI" && m.get("gonderimAcik") === "EVET",
+    irsaliyeAcik: m.get("ortam") === "CANLI" && m.get("irsaliyeAcik") === "EVET",
   };
   return { ayar, baglanti };
 }
@@ -48,9 +52,19 @@ export async function efaturaAyarlari(): Promise<{ ayar: EfaturaAyarlari; baglan
 /** Gerçek fatura kesilebilir mi */
 export const gonderimAcikMi = (b: Baglanti) => b.saglayici !== "YOK" && b.ortam === "CANLI" && b.gonderimAcik;
 
+/** Gerçek e-irsaliye gönderilebilir mi */
+export const irsaliyeGonderimiAcikMi = (b: Baglanti) => b.saglayici !== "YOK" && b.ortam === "CANLI" && b.irsaliyeAcik;
+
 /** Ayarlardaki entegratör; bağlı değilse null. Yeni entegratör SAGLAYICILAR'a ve buraya eklenir. */
 export function saglayiciAc(b: Baglanti): EBelgeSaglayici | null {
+  return uyumsoftAc(b, (o) => new UyumsoftSaglayici(o));
+}
+/** Aynı hesabın e-irsaliye servisi */
+export function irsaliyeSaglayiciAc(b: Baglanti): EIrsaliyeSaglayici | null {
+  return uyumsoftAc(b, (o) => new UyumsoftIrsaliye(o));
+}
+function uyumsoftAc<T>(b: Baglanti, ac: (o: { ortam: Ortam; kullanici: string; sifre: string }) => T): T | null {
   if (b.saglayici === "YOK") return null;
   const acik = b.ortam === "TEST" && !b.kullanici ? UYUMSOFT_TEST_KULLANICI : { kullanici: b.kullanici, sifre: b.sifre };
-  return new UyumsoftSaglayici({ ortam: b.ortam, ...acik });
+  return ac({ ortam: b.ortam, ...acik });
 }

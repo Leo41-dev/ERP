@@ -137,6 +137,8 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   SiparisSatiri: "sipariş satırı",
   MalKabulSatiri: "mal kabul satırı",
   Satis: "satış",
+  Irsaliye: "sevk irsaliyesi",
+  IrsaliyeKalemi: "irsaliye satırı",
   SatisKalemi: "satış kalemi",
   Teklif: "teklif",
   TeklifKalemi: "teklif kalemi",

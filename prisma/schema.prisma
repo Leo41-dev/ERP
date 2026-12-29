@@ -86,6 +86,7 @@ enum StokHareketTur {
   IPTAL // iptal edilen belgenin ters hareketi (satışta stoğa dönüş, mal kabulde stoktan çıkış)
   SERVIS // teknik serviste kullanılan parça
   ALIS_IADE // tedarikçiye geri gönderilen mal
+  IRSALIYE // faturasından önce irsaliyeyle giden mal (-) ve satışa bağlanınca, iptalinde ya da dönüşünde geri alınması (+)
   TRANSFER // depolar arası: kaynak depodan çıkış ve hedef depoya giriş, iki satır; toplam değişmez
 }
 
@@ -196,6 +197,7 @@ model Firma {
   teklifler    Teklif[]
   hesaplar     FinansHesabi[]
   servisler    ServisKaydi[]
+  irsaliyeler  Irsaliye[]
   logo         FirmaLogo?
 }
 
@@ -420,6 +422,7 @@ model Cari {
   izinler          IzinKaydi[]
   randevular       ServisRandevu[]
   servisler        ServisKaydi[]
+  irsaliyeler      Irsaliye[]
 
   @@index([tckn])
   @@index([vkn])
@@ -515,6 +518,7 @@ model Urun {
   servisKalemleri ServisKalemi[]
   kabulSatirlari  MalKabulSatiri[]
   siparisler      SiparisSatiri[]
+  irsaliyeler     IrsaliyeKalemi[]
   depoStoklari    DepoStok[]
   transferler     DepoTransferKalemi[]
 
@@ -598,6 +602,8 @@ model StokHareketi {
   malKabul       MalKabul?      @relation(fields: [malKabulId], references: [id])
   alisIadeId     Int?
   alisIade       AlisIade?      @relation(fields: [alisIadeId], references: [id])
+  irsaliyeId     Int?
+  irsaliye       Irsaliye?      @relation(fields: [irsaliyeId], references: [id])
   yuklemeId      Int? // toplu yüklemenin açılış stoğu; yükleme geri alınınca kartla birlikte silinir
   yukleme        TopluYukleme?  @relation(fields: [yuklemeId], references: [id])
   aciklama       String?
@@ -612,6 +618,7 @@ model StokHareketi {
   @@index([satisId])
   @@index([servisId])
   @@index([malKabulId])
+  @@index([irsaliyeId])
   @@index([yuklemeId])
   @@index([depoId, tarih])
   @@index([transferId])
@@ -684,6 +691,7 @@ model AlisIade {
   hareketler     StokHareketi[]
   cariHareketler CariHareket[]
   eBelgeler      EBelge[]
+  irsaliyeler    Irsaliye[]
 
   @@index([stokGirisId])
 }
@@ -886,6 +894,7 @@ model Arac {
   kalemler     SatisKalemi[]
   garanti      Garanti?
   servisler    ServisKaydi[]
+  irsaliyeler  IrsaliyeKalemi[]
   yuklemeId    Int?
   yukleme      TopluYukleme?    @relation(fields: [yuklemeId], references: [id], onDelete: SetNull) // Excel'den yüklendiyse
   alisKalemi   AracAlisKalemi? // boşsa tedarikçi borcu yazılmamıştır (açılış stoğu, eski kayıt)
@@ -1044,6 +1053,7 @@ model Satis {
   surecId         Int? // iş akışı süreci
   surec           Surec?         @relation(fields: [surecId], references: [id])
   servis          ServisKaydi?
+  irsaliyeler     Irsaliye[]
 
   @@index([surecId])
   @@index([tarih])
@@ -1070,6 +1080,7 @@ model SatisKalemi {
   tutar        Decimal            @db.Decimal(14, 2) // vergiler dahil satır toplamı
   iadeler      IadeKalemi[]
   vergiler     SatisKalemiVergi[]
+  irsaliyeler  IrsaliyeKalemi[]
 
   @@index([satisId])
   @@index([aracId])
@@ -1616,6 +1627,7 @@ enum BelgeTur {
   ALIS_IADE
   SATINALMA_SIPARISI
   GIDER_PUSULASI
+  IRSALIYE
   PERSONEL_ODEME // maaş, avans ve avans iadesi makbuzu
   DEPO_TRANSFER
 }
@@ -1921,6 +1933,114 @@ model SmsTaslagi {
   ad         String   @unique
   metin      String
   guncelleme DateTime @updatedAt
+}
+
+enum IrsaliyeTur {
+  SATIS
+  ALIS_IADE // tedarikçiye geri gönderilen mal
+  NAKIL // kendi işyerleri arasında; alıcı firmanın kendisi
+  DIGER // tamir, emanet, numune, sergi: fatura beklemez, stok değiştirmez
+}
+
+enum IrsaliyeDurum {
+  GECERLI
+  DONDU // mal teslim edilmeden ya da faturası kesilmeden geri geldi
+  IPTAL
+}
+
+/// Sevk irsaliyesi (lib/irsaliye.ts). Stoktan yalnız stokDusen olan irsaliye düşer: faturasız satış sevkinde irsaliye, satışa bağlanınca satışın kendisi.
+model Irsaliye {
+  id            Int              @id @default(autoincrement())
+  belgeNo       String           @unique
+  matbuNo       String? // kâğıt irsaliyenin üzerinde basılı seri ve sıra no
+  tur           IrsaliyeTur
+  durum         IrsaliyeDurum    @default(GECERLI)
+  firmaId       Int?
+  firma         Firma?           @relation(fields: [firmaId], references: [id])
+  cariId        Int? // işyerleri arası sevkte boş
+  cari          Cari?            @relation(fields: [cariId], references: [id])
+  satisId       Int?
+  satis         Satis?           @relation(fields: [satisId], references: [id])
+  satistan      Boolean          @default(false) // satış kaydından hazırlandı; değilse satisId sonradan bağlanmıştır
+  alisIadeId    Int?
+  alisIade      AlisIade?        @relation(fields: [alisIadeId], references: [id])
+  stokDusen     Boolean          @default(false) // malı stoktan şu an bu irsaliye düşüyor
+  duzenleme     DateTime
+  sevk          DateTime // fiili sevk zamanı
+  cikisAdresi   String? // boşsa firma adresi
+  teslimAdresi  String
+  teslimIl      String
+  teslimIlce    String?
+  teslimPosta   String? // posta kodu; e-irsaliyede zorunlu
+  plaka         String?
+  soforAd       String?
+  soforTckn     String?
+  tasiyiciUnvan String? // kargo ya da nakliye firması
+  tasiyiciVkn   String?
+  not           String?
+  hazirlayan    String
+  olusturma     DateTime         @default(now())
+  guncelleme    DateTime         @updatedAt
+  kapanisNedeni String? // iptal ya da geri dönüş nedeni
+  kapatan       String?
+  kapanisZamani DateTime?
+  kalemler      IrsaliyeKalemi[]
+  hareketler    StokHareketi[]
+  eIrsaliyeler  EIrsaliye[]
+
+  @@index([tur, durum])
+  @@index([duzenleme])
+  @@index([cariId])
+  @@index([satisId])
+  @@index([alisIadeId])
+}
+
+model IrsaliyeKalemi {
+  id            Int          @id @default(autoincrement())
+  irsaliyeId    Int
+  irsaliye      Irsaliye     @relation(fields: [irsaliyeId], references: [id], onDelete: Cascade)
+  sira          Int
+  urunId        Int?
+  urun          Urun?        @relation(fields: [urunId], references: [id])
+  aracId        Int?
+  arac          Arac?        @relation(fields: [aracId], references: [id])
+  satisKalemiId Int? // satıştan hazırlandıysa
+  satisKalemi   SatisKalemi? @relation(fields: [satisKalemiId], references: [id])
+  aciklama      String
+  miktar        Decimal      @db.Decimal(14, 3)
+  donen         Decimal      @default(0) @db.Decimal(14, 3) // gidenin satışa yazılmayan, geri gelen kısmı
+  birim         String       @default("Adet")
+
+  @@index([irsaliyeId])
+  @@index([urunId])
+  @@index([aracId])
+  @@index([satisKalemiId])
+}
+
+/// Entegratöre gönderilen e-irsaliye (lib/efatura/irsaliyeGonder.ts). EBelge ile aynı kurallar: uuid gönderimden önce yazılır, kilit ikinci gönderimi önler.
+model EIrsaliye {
+  id          Int         @id @default(autoincrement())
+  kilit       Int?        @unique // geçerli belgede irsaliyenin id'si; belge düşünce boşalır
+  irsaliyeId  Int
+  irsaliye    Irsaliye    @relation(fields: [irsaliyeId], references: [id], onDelete: Restrict)
+  saglayici   String
+  uuid        String      @unique
+  belgeNo     String?
+  aliciUnvan  String
+  aliciNo     String?
+  sanalAlici  Boolean     @default(false) // alıcı e-irsaliyeye kayıtlı değil: GİB sanal alıcısına gönderildi
+  xml         String
+  durum       EBelgeDurum @default(GONDERILIYOR)
+  aciklama    String?
+  gonderen    String
+  gonderim    DateTime    @default(now())
+  sonKontrol  DateTime?
+  iptalNedeni String?
+  iptalEden   String?
+  iptalZamani DateTime?
+
+  @@index([irsaliyeId])
+  @@index([durum])
 }
 
 // ---------------------------------------------------------------- personel

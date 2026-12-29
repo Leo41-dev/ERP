@@ -39,6 +39,7 @@ export type SatisKaynagi = {
   paraBirimi: string;
   kur: number;
   genelToplam: number;
+  irsaliyeler?: { no: string; tarih: Date }[]; // resmî numaralı, geçerli irsaliyeler
   firma: { unvan: string; vkn: string; vergiDairesi: string | null; adres: string | null; telefon: string | null; eposta: string | null } | null;
   cari: { unvan: string; tckn: string | null; vkn: string | null; vergiDairesi: string | null; il: string | null; ilce: string | null; acikAdres: string | null; telefon: string | null; eposta: string | null };
   kalemler: {
@@ -58,7 +59,7 @@ type Cari = SatisKaynagi["cari"];
 /** uyarilar varsa fatura kesilemez; dikkat, kesen kişinin onayıyla geçilir */
 export type FaturaHazirlik = { girdi: FaturaGirdisi; uyarilar: string[]; dikkat: string[] };
 
-const saticiTaraf = (f: Firma, ayar: EfaturaAyarlari): Taraf => ({
+export const saticiTaraf = (f: Firma, ayar: EfaturaAyarlari): Taraf => ({
   unvan: f?.unvan ?? "",
   vkn: f && f.vkn.length === 10 ? f.vkn : null,
   tckn: f && f.vkn.length === 11 ? f.vkn : null,
@@ -73,7 +74,7 @@ const saticiTaraf = (f: Firma, ayar: EfaturaAyarlari): Taraf => ({
   mersisNo: ayar.mersisNo,
   ticaretSicilNo: ayar.ticaretSicilNo,
 });
-const aliciTaraf = (c: Cari): Taraf => ({
+export const aliciTaraf = (c: Cari): Taraf => ({
   unvan: c.unvan,
   vkn: c.vkn,
   tckn: c.tckn,
@@ -143,6 +144,7 @@ export function satistanFatura(s: SatisKaynagi, ayar: EfaturaAyarlari, o: { uuid
     satici: saticiTaraf(s.firma, ayar),
     alici: aliciTaraf(s.cari),
     satirlar,
+    irsaliyeler: s.irsaliyeler,
     // fatura görüntüsünde satır notu çıkmadığı için şase ve motor no belge notuna da yazılır
     notlar: [...satirlar.filter((x) => x.sase).map((x) => `${x.aciklama} - Şase No: ${x.sase}${x.motorNo ? ` - Motor No: ${x.motorNo}` : ""}`), s.belgeNo ? `Satış belgesi: ${s.belgeNo}` : "", ayar.faturaNotu].filter(Boolean),
   };

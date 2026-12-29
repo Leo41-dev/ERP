@@ -20,6 +20,7 @@ export type HareketGirdisi = {
   servisKalemiId?: number;
   malKabulId?: number;
   alisIadeId?: number;
+  irsaliyeId?: number;
   /** Verilmezse varsayılan depo. Geri alma hareketlerinde asıl hareketin deposu verilir. */
   depoId?: number;
   transferId?: number;
@@ -72,6 +73,7 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
       servisKalemiId: h.servisKalemiId,
       malKabulId: h.malKabulId,
       alisIadeId: h.alisIadeId,
+      irsaliyeId: h.irsaliyeId,
       depoId,
       depoBakiye: dec(depoBakiye),
       transferId: h.transferId,

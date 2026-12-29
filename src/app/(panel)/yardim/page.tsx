@@ -117,6 +117,16 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Sevk irsaliyesi hazırlama", yetki: ["irsaliye"],
+    adimlar: [
+      <>Satışı girilmiş mal için satışı açıp <b>İrsaliye hazırla</b>&apos;ya basın. Mal parça parça gidecekse miktarı değiştirin, kalan için sonra yeni irsaliye hazırlayın.</>,
+      <>Faturası sonra kesilecek mal için <b>Satış → Sevk irsaliyeleri → Yeni irsaliye</b>. Mal stoktan hemen düşer.</>,
+      <>Teslim adresini, aracın plakasını ve şoförü ya da kargo firmasını yazıp <b>İrsaliyeyi kaydet</b>, sonra <b>Yazdır / PDF</b>&apos;e basın. Matbu irsaliye kullanıyorsanız üzerindeki numarayı da yazın.</>,
+      <>Faturası için irsaliyeyi açıp <b>Satışa çevir</b>&apos;e basın; stok ikinci kez düşmez. Fatura, mal teslim edildikten sonra en geç 7 gün içinde kesilir.</>,
+      <>Mal hiç gitmediyse <b>İptal et</b>, gidip döndüyse <b>Mal geri geldi</b>. Gönderilmiş e-irsaliye iptal edilemez.</>,
+    ],
+  },
+  {
     ad: "Tedarikçiye sipariş verme", yetki: ["stok.siparis"],
     adimlar: [
       <><b>Stok → Satın alma siparişi → Yeni sipariş</b>; tedarikçiyi ve ürünleri yazıp <b>Siparişi kaydet</b>&apos;e basın. Azalan ürünler için <b>Sipariş önerisi</b>&apos;nden başlayabilirsiniz.</>,
