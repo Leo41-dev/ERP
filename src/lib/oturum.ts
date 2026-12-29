@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { Rol } from "@prisma/client";
 import { db } from "./db";
 import { cokluDepoAcik } from "./depo";
+import { yazmaEngelliMi } from "./lisans";
 import { ADRES_LIMIT, HESAP_LIMIT, HataSayaci, kilitMetni, kullaniciAdiDuzelt, sonrakiSayac } from "./girisSiniri";
 import type { MenuTercihi } from "./moduller";
 import { sifreDogrula, sifreKurali, sifreOzetle } from "./sifre";
@@ -120,8 +121,21 @@ export async function mevcutKullanici(): Promise<OturumKullanici | null> {
   return { id, adSoyad, kullaniciAdi, rol, yetkiler: gecerliYetkiler(o.kullanici), menu: { sira: menuSira, gizli: menuGizli }, sifreDegismeli, depoId, cokluDepo: await cokluDepoAcik() };
 }
 
-/** Giriş yoksa giriş sayfasına, şifresini yenilemesi gerekiyorsa o ekrana, verilen yetkilerden hiçbiri yoksa ana sayfaya yönlendirir. Yetki verilmezse yalnız giriş yeterlidir. */
+/**
+ * Giriş yoksa giriş sayfasına, şifresini yenilemesi gerekiyorsa o ekrana, verilen yetkilerden hiçbiri yoksa ana sayfaya yönlendirir. Yetki verilmezse yalnız giriş yeterlidir.
+ * Sunucu işleminde lisansı da denetler: süre dolduysa işlem yapılmaz (lib/lisans). Sayfa ve rotalar etkilenmez.
+ */
 export async function yetkiIste(...herhangi: Yetki[]): Promise<OturumKullanici> {
+  const k = await lisanssizYetkiIste(...herhangi);
+  if (await yazmaEngelliMi()) redirect("/?lisans=1");
+  return k;
+}
+
+/**
+ * Lisans süresi dolsa da çalışması gereken sunucu işlemleri: ekran açılınca kendiliğinden çağrılanlar, yalnız okuyanlar,
+ * hesap güvenliği, kişisel veri hakları, lisansın kendisi. Diğer bütün işlemler yetkiIste kullanır.
+ */
+export async function lisanssizYetkiIste(...herhangi: Yetki[]): Promise<OturumKullanici> {
   const k = await mevcutKullanici();
   if (!k) redirect("/giris");
   if (k.sifreDegismeli) redirect("/giris/sifre");

@@ -7,7 +7,7 @@ import { yetkiVar, type Yetki } from "@/lib/yetki";
 
 export const metadata = { title: "Yardım" };
 
-type Konu = { ad: string; yetki: Yetki[]; adimlar: ReactNode[] };
+type Konu = { ad: string; yetki: Yetki[]; cokluDepo?: true; adimlar: ReactNode[] };
 
 /** Ekrandaki düğme adları kalın yazılır; bir ekran değişince buradaki adımı da güncelleyin. */
 const KONULAR: Konu[] = [
@@ -132,6 +132,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Malı başka depoya taşıma", yetki: ["stok.transfer"], cokluDepo: true,
+    adimlar: [
+      <><b>Stok → Depo transferi → Yeni transfer</b>; malın çıkacağı ve gireceği depoyu seçin.</>,
+      <>Ürünleri barkod okutarak ya da arayarak ekleyin, miktarları yazıp <b>Transferi kaydet</b>&apos;e basın. Stok hemen yer değiştirir.</>,
+      <><b>Fişi yazdır</b> ile iki deponun imzalayacağı fişi alın. Mal yola çıkıyorsa sevk irsaliyesi ayrıca düzenlenir.</>,
+      <>Yanlış olduysa transferi açıp <b>İptal et</b>&apos;e basın, mal geri döner.</>,
+    ],
+  },
+  {
     ad: "Müşteri kişisel verisini isterse ya da sildirmek isterse", yetki: ["kvkk.dokum"],
     adimlar: [
       <>Müşterinin kartında <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
@@ -153,6 +162,14 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Ayarlar → Genel</b>&apos;de firmanın altındaki <b>Logo seç</b>&apos;e basıp dosyayı seçin. Boş kenarlar kendiliğinden kırpılır.</>,
       <>Logo satış formu, teklif, servis fişi, makbuz, ekstre ve raporlarda çıkar. E-fatura görselinde ve barkod etiketinde çıkmaz.</>,
+    ],
+  },
+  {
+    ad: "Lisans anahtarı girme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Lisans</b>&apos;ta satıcınızın gönderdiği anahtarın tamamını yapıştırıp <b>Kaydet</b>&apos;e basın. İnternet gerekmez.</>,
+      <>Anahtar vergi numaranıza bağlıdır; <b>Ayarlar → Genel</b>&apos;deki numara doğru olmalı.</>,
+      <>Süre dolarsa kayıtlarınız durur: görebilir, yazdırabilir, dışa aktarabilir, yedek alabilirsiniz. Yeni kayıt için anahtar gerekir.</>,
     ],
   },
   {
@@ -198,7 +215,7 @@ export default async function Yardim() {
               <p className="mt-2 text-sm">Bir sorun olursa pencerenin üstündeki <b>Yardım → Destek dosyası oluştur</b>&apos;a basın, içeriğine bakıp kaydedin ve destek aldığınız kişiye gönderin. Dosyada müşteri kaydı, şifre ve bağlantı bilgisi olmaz.</p>
             </Kart>
           )}
-          {KONULAR.filter((x) => !x.yetki.length || yetkiVar(k, ...x.yetki)).map((x) => (
+          {KONULAR.filter((x) => (!x.cokluDepo || k.cokluDepo) && (!x.yetki.length || yetkiVar(k, ...x.yetki))).map((x) => (
             <Kart key={x.ad} baslik={x.ad}>
               <ol className="list-decimal space-y-1.5 pl-5 text-sm">{x.adimlar.map((a, i) => <li key={i}>{a}</li>)}</ol>
             </Kart>
