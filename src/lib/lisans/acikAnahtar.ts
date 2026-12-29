@@ -5,4 +5,5 @@
  * silinirse onunla verilmiş lisanslar geçersiz olur.
  */
 export const ACIK_ANAHTARLAR: readonly string[] = [
+  "MCowBQYDK2VwAyEAAoIuhe9yq4Wb7V88AuTdSuu+prbj0KHrZeUPDeeXquA=",
 ];
