@@ -14,6 +14,10 @@
   .alan { display: block; margin-bottom: 12px; }
   .alan span { display: block; font-size: 13px; margin-bottom: 3px; }
   .alan input { width: 100%; box-sizing: border-box; border: 1px solid #d4d4d8; border-radius: 6px; padding: 8px 10px; font-size: 14px; }
+  textarea { width: 100%; box-sizing: border-box; border: 1px solid #d4d4d8; border-radius: 6px; padding: 8px 10px; font: 13px Consolas, monospace; resize: none; }
+  a { color: #3f3f46; font-size: 13px; }
+  .kanit { margin-bottom: 14px; }
+  .kanit .alan { margin-bottom: 6px; }
   .goster { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
   button { border-radius: 6px; padding: 9px 14px; font-size: 14px; cursor: pointer; border: 1px solid #d4d4d8; background: #fff; }
   button.ana { background: #18181b; color: #fff; border-color: #18181b; }
@@ -28,6 +32,16 @@
   <h1>Şifremi unuttum</h1>
   <p>Yönetici hesabınızı seçip yeni bir şifre belirleyin. Kayıtlarınız olduğu gibi kalır.</p>
   <fieldset><legend>Yönetici hesabı</legend><div id="liste">Yükleniyor...</div></fieldset>
+  <div id="kodAlani" class="kanit" hidden>
+    <label class="alan"><span>Kurtarma kodu</span><input id="kod" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
+    <a href="#" id="kodYok">Kurtarma kodunu bulamıyorum</a>
+  </div>
+  <div id="yanitAlani" class="kanit" hidden>
+    <p>Aşağıdaki talebi programı aldığınız firmaya gönderin. Sizi doğruladıktan sonra bir yanıt gönderirler. Talep 3 gün geçerlidir, bu pencereyi kapatabilirsiniz.</p>
+    <label class="alan"><span>Göndereceğiniz talep</span><textarea id="talep" rows="3" readonly></textarea></label>
+    <label class="alan"><span>Size gelen yanıt</span><textarea id="yanit" rows="3" spellcheck="false" placeholder="ERPK1..."></textarea></label>
+    <a href="#" id="kodVar">Kurtarma kodunu buldum</a>
+  </div>
   <label class="alan"><span>Yeni şifre (en az 8 karakter, harf ve rakam)</span><input id="yeni" type="password" autocomplete="new-password" maxlength="128" required /></label>
   <label class="alan"><span>Yeni şifre (tekrar)</span><input id="tekrar" type="password" autocomplete="new-password" maxlength="128" required /></label>
   <label class="goster"><input id="goster" type="checkbox" />Yazdığımı göster</label>
@@ -37,15 +51,32 @@
 <div id="bitti" hidden>
   <h1>Şifreniz yenilendi</h1>
   <p>Giriş ekranında kullanıcı adınıza <b id="ad"></b> yazın ve yeni şifrenizle girin.</p>
+  <p id="kodKalkti" hidden>Unutulan kurtarma kodu kaldırıldı. Girince <b>Ayarlar → Kullanıcılar</b>'dan yenisini oluşturun.</p>
   <button class="ana kapat">Giriş ekranına dön</button>
 </div>
 <script>
   const $ = (x) => document.getElementById(x);
-  const soyle = (m, bilgi) => { $("mesaj").textContent = m; $("mesaj").className = bilgi ? "bilgi" : ""; $("mesaj").hidden = !m; };
-  let windowsOnayi = false;
+  const soyle = (m, bilgi) => { $("mesaj").textContent = m; $("mesaj").className = bilgi ? "bilgi" : ""; $("mesaj").hidden = !m; if (m) $("mesaj").scrollIntoView(); };
+  let windowsOnayi = false, kanitTuru = "";
+  function kanitSec(tur) {
+    kanitTuru = tur;
+    $("kodAlani").hidden = tur !== "kod"; $("kod").required = tur === "kod";
+    $("yanitAlani").hidden = tur !== "yanit"; $("yanit").required = tur === "yanit";
+    soyle("");
+  }
+  $("kodVar").addEventListener("click", (e) => { e.preventDefault(); kanitSec("kod"); });
+  $("kodYok").addEventListener("click", async (e) => {
+    e.preventDefault();
+    const t = await window.sifre.talep();
+    if (t.hata) return soyle(t.hata);
+    $("talep").value = `${t.unvan}\nVergi no: ${t.vkn}\nTalep kodu: ${t.talep}`;
+    kanitSec("yanit");
+    $("talep").select();
+  });
   window.sifre.oku().then((r) => {
     if (r.hata) { $("liste").textContent = "Hesaplar okunamadı."; return soyle(r.hata); }
-    windowsOnayi = r.windowsOnayi;
+    windowsOnayi = r.windowsOnayi && !r.kod;
+    if (r.kod) kanitSec("kod");
     $("liste").replaceChildren(...r.yoneticiler.map((y, i) => {
       const l = document.createElement("label"), g = Object.assign(document.createElement("input"), { type: "radio", name: "hesap", value: y.id, checked: i === 0 }), b = document.createElement("b");
       b.textContent = y.kullaniciAdi;
@@ -53,7 +84,7 @@
       return l;
     }));
     $("kaydet").disabled = false;
-    $("yeni").focus();
+    $(r.kod ? "kod" : "yeni").focus();
   });
   $("goster").addEventListener("change", (e) => { for (const x of ["yeni", "tekrar"]) $(x).type = e.target.checked ? "text" : "password"; });
   $("form").addEventListener("submit", async (e) => {
@@ -61,11 +92,12 @@
     if ($("yeni").value !== $("tekrar").value) return soyle("Yeni şifre iki yerde aynı yazılmadı.");
     $("kaydet").disabled = true;
     soyle(windowsOnayi ? "Windows izin isteyecek, Evet'e basın. Pencere görünmüyorsa görev çubuğunda yanıp sönen simgeye basın." : "Yenileniyor...", true);
-    const r = await window.sifre.yenile({ id: Number(document.querySelector("[name=hesap]:checked").value), yeni: $("yeni").value });
+    const r = await window.sifre.yenile({ id: Number(document.querySelector("[name=hesap]:checked").value), yeni: $("yeni").value, kanit: kanitTuru ? { [kanitTuru]: $(kanitTuru).value } : {} });
     $("kaydet").disabled = false;
     if (r.hata) return soyle(r.hata);
     $("form").reset();
     $("ad").textContent = r.kullaniciAdi;
+    $("kodKalkti").hidden = !r.kodKalkti;
     $("form").hidden = true;
     $("bitti").hidden = false;
   });

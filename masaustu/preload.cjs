@@ -8,6 +8,6 @@ contextBridge.exposeInMainWorld("kurulum", {
   ilerleme: (is) => ipcRenderer.on("ilerleme", (_e, m) => is(m)),
 });
 // "Şifremi unuttum" penceresi (sifre.html)
-contextBridge.exposeInMainWorld("sifre", { oku: () => ipcRenderer.invoke("sifre:oku"), yenile: (a) => ipcRenderer.invoke("sifre:yenile", a) });
+contextBridge.exposeInMainWorld("sifre", { oku: () => ipcRenderer.invoke("sifre:oku"), talep: () => ipcRenderer.invoke("sifre:talep"), yenile: (a) => ipcRenderer.invoke("sifre:yenile", a) });
 // Destek dosyası penceresi (destek.html)
 contextBridge.exposeInMainWorld("destek", { oku: () => ipcRenderer.invoke("destek:oku"), kaydet: () => ipcRenderer.invoke("destek:kaydet") });

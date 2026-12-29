@@ -1,12 +1,21 @@
+import { existsSync } from "node:fs";
 import Link from "next/link";
-import { BaglantiButon, Etiket, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
+import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ROL_AD, tarihSaat } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { denemeMi } from "@/lib/deneme";
+import { ozelAnahtarDosyasi } from "@/lib/lisans/imza";
 import { yetkiIste } from "@/lib/oturum";
+import { KOD_AYARI } from "@/lib/kurtarma";
 import { YETKILER, gecerliYetkiler } from "@/lib/yetki";
+import { KurtarmaKodu } from "./KurtarmaKodu";
+
+/** Lisans imza anahtarı bu bilgisayarda mı: kodunu unutan müşterilere yanıt buradan verilir */
+const saticiMi = () => existsSync(ozelAnahtarDosyasi());
 
 export default async function Kullanicilar() {
-  await yetkiIste("kullanici.yonet");
+  const k = await yetkiIste("kullanici.yonet");
+  const kod = k.rol === "YONETICI" && !denemeMi() ? await db.ayar.findUnique({ where: { anahtar: KOD_AYARI } }) : null;
   const liste = await db.kullanici.findMany({ orderBy: [{ aktif: "desc" }, { adSoyad: "asc" }] });
   return (
     <>
@@ -32,6 +41,11 @@ export default async function Kullanicilar() {
           </tr>
         ))}
       </Tablo>
+      {k.rol === "YONETICI" && !denemeMi() && process.env.ERP_MASAUSTU === "1" && (
+        <Kart baslik="Kurtarma kodu" className="mt-4 max-w-2xl" sag={<Etiket renk={kod ? "yesil" : "gri"}>{kod ? `${tarihSaat(kod.guncelleme)} tarihinden beri var` : "Yok"}</Etiket>}>
+          <KurtarmaKodu var={!!kod} satici={saticiMi()} />
+        </Kart>
+      )}
     </>
   );
 }

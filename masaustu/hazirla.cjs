@@ -30,7 +30,7 @@ kopyala(path.join(kok, "prisma", "migrations"), path.join(hedef, "migrations"));
 kopyala(path.join(kok, "node_modules", ".prisma", "client"), path.join(hedef, "node_modules", ".prisma", "client"));
 calistir(`npx esbuild prisma/seed.ts --bundle --platform=node --format=cjs --external:@prisma/client --outfile=${JSON.stringify(path.join(hedef, "kurulum-seed.cjs"))}`);
 // "Şifremi unuttum" (sifreYenile.cjs) şifreyi giriş ekranıyla aynı kural ve biçimle yazar
-calistir(`npx esbuild src/lib/sifre.ts --bundle --platform=node --format=cjs --outfile=${JSON.stringify(path.join(hedef, "sifre.cjs"))}`);
+calistir(`npx esbuild src/lib/kurtarma.ts --bundle --platform=node --format=cjs --outfile=${JSON.stringify(path.join(hedef, "sifre.cjs"))}`);
 // örnek veri betikleri: her birinin ilk işi bağlandığı veritabanının adını denetlemektir (denemeAdi.cjs)
 const { BETIKLER } = require("./deneme.cjs");
 fs.mkdirSync(path.join(hedef, "deneme"), { recursive: true });

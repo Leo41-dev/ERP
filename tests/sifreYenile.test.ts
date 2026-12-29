@@ -2,6 +2,9 @@ import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import sifreYenile from "../masaustu/sifreYenile.cjs";
+import { generateKeyPairSync } from "node:crypto";
+import { kodDuzelt, kodUret, talepUret, yanitGecerli, yanitImzala } from "../src/lib/kurtarma";
+import { acikKismi } from "../src/lib/lisans/imza";
 import { HataSayaci } from "../src/lib/girisSiniri";
 
 const sahte = (olay: string, deger: unknown) => (() => { const s = new EventEmitter(); setImmediate(() => s.emit(olay, deger)); return s; }) as never;
@@ -23,5 +26,19 @@ describe("şifremi unuttum", () => {
     s.hata("a", 0);
     s.sil("a");
     expect(s.engel("a", 1)).toBeNull();
+  });
+  it("kurtarma kodu küçük harf ve boşlukla da tanınır", () => {
+    const kod = kodUret();
+    expect(kod).toMatch(/^([A-HJ-NP-Z2-9]{4}-){3}[A-HJ-NP-Z2-9]{4}$/);
+    expect(kodDuzelt(` ${kod.toLowerCase().replaceAll("-", " ")} `)).toBe(kod.replaceAll("-", ""));
+  });
+  it("satıcının yanıtı yalnız o talepte, o firmada ve satıcının anahtarıyla geçer", () => {
+    const { privateKey } = generateKeyPairSync("ed25519"), acik = [acikKismi(privateKey)], t = talepUret();
+    const y = yanitImzala(t.toLowerCase(), "1234567890", privateKey);
+    expect(yanitGecerli(`${y.slice(0, 30)}\n ${y.slice(30)}`, t, "1234567890", acik)).toBe(true);
+    expect(yanitGecerli(y, talepUret(), "1234567890", acik)).toBe(false);
+    expect(yanitGecerli(y, t, "1234567891", acik)).toBe(false);
+    expect(yanitGecerli(y, t, "1234567890")).toBe(false); // programdaki gerçek anahtar
+    for (const x of ["", "ERPK1.", "ERPL1.a.b", y + ".x"]) expect(yanitGecerli(x, t, "1234567890", acik)).toBe(false);
   });
 });

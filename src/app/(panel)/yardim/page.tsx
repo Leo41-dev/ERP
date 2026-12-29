@@ -192,7 +192,15 @@ const KONULAR: Konu[] = [
       <>Şu anki şifrenizi, sonra yeni şifrenizi iki kez yazıp <b>Şifreyi değiştir</b>&apos;e basın. En az 8 karakter olmalı, harf ve rakam içermeli.</>,
       <>Bu bilgisayarda açık kalırsınız; başka bilgisayarda açık bıraktıysanız orası kapanır.</>,
       <>Şifrenizi unuttuysanız yöneticiniz <b>Ayarlar → Kullanıcılar</b>&apos;dan yeni şifre verir; ilk girişte kendi şifrenizi belirlersiniz.</>,
-      <>Yönetici kendi şifresini unuttuysa <b>ana bilgisayarda</b> giriş ekranındaki <b>Şifremi unuttum</b>&apos;a basar (ya da pencerenin üstünden <b>Yardım → Şifremi unuttum</b>), hesabını seçip yeni şifresini yazar. Windows izin isterse <b>Evet</b>&apos;e basın. Bu işlem işlem geçmişine yazılır, diğer yöneticilere haber gider.</>,
+      <>Yönetici kendi şifresini unuttuysa <b>ana bilgisayarda</b> giriş ekranındaki <b>Şifremi unuttum</b>&apos;a basar (ya da pencerenin üstünden <b>Yardım → Şifremi unuttum</b>), hesabını seçip yeni şifresini yazar. Windows izin isterse <b>Evet</b>&apos;e basın; kurtarma kodu belirlendiyse kod sorulur. Bu işlem işlem geçmişine yazılır, diğer yöneticilere haber gider.</>,
+    ],
+  },
+  {
+    ad: "Yönetici şifresi için kurtarma kodu", yetki: ["kullanici.yonet"],
+    adimlar: [
+      <>Ana bilgisayarı başkaları da kullanıyorsa yönetici <b>Ayarlar → Kullanıcılar</b>&apos;ın altındaki <b>Kurtarma kodu</b>&apos;nda şifresini yazıp <b>Kod oluştur</b>&apos;a basar.</>,
+      <>Kodu kâğıda yazıp önemli evraklarla saklayın; bir daha gösterilmez. Bundan sonra <b>Şifremi unuttum</b> bu kodu sorar.</>,
+      <>Kod da kaybolduysa <b>Şifremi unuttum</b> penceresinde <b>Kurtarma kodunu bulamıyorum</b>&apos;a basın, çıkan talebi programı aldığınız firmaya gönderin. Sizi doğrulayıp gönderdikleri yanıtla yeni şifre belirlersiniz.</>,
     ],
   },
   {

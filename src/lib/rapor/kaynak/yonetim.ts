@@ -18,7 +18,7 @@ export const ISLEM_AD: Record<string, string> = {
   DEPO_TRANSFER: "Depo transferi", DEPO_TRANSFER_IPTAL: "Depo transferi iptali", DEPO_VARSAYILAN: "Varsayılan depo değişikliği",
   LISANS_GIR: "Lisans anahtarı girme", LISANS_VER: "Lisans verme",
   IZIN_AL: "İzin alma", IZIN_GERI: "İzin geri çekme", IYS_ISLENDI: "İYS işareti", DEVIR: "Süreç devri",
-  SIFRE: "Şifre değiştirme", SIFRE_SIFIRLA: "Unutulan şifreyi yenileme", GIRIS_KILIT: "Hatalı girişle kilitlenme", EFATURA: "E-fatura gönderimi", EFATURA_GONDERILMEDI: "E-fatura gönderilmedi işareti", EFATURA_IPTAL: "E-fatura iptali", PASIF: "Pasif yapma", AKTIF: "Aktif yapma", TEKLIF: "Teklif verme", YENIDEN_AC: "Yeniden açma", FIS: "Fiş verildi işareti", FIS_GERI: "Fiş işaretini geri alma", TESLIM_KONTROL: "Teslim kontrol listesi", KONUM: "Konum değişikliği", SAYIM_BASLA: "Sayım başlatma",
+  SIFRE: "Şifre değiştirme", SIFRE_SIFIRLA: "Unutulan şifreyi yenileme", KURTARMA_KODU: "Kurtarma kodu oluşturma", KURTARMA_KALDIR: "Kurtarma kodunu kaldırma", KURTARMA_YANIT: "Müşteriye şifre kurtarma yanıtı verme", GIRIS_KILIT: "Hatalı girişle kilitlenme", EFATURA: "E-fatura gönderimi", EFATURA_GONDERILMEDI: "E-fatura gönderilmedi işareti", EFATURA_IPTAL: "E-fatura iptali", PASIF: "Pasif yapma", AKTIF: "Aktif yapma", TEKLIF: "Teklif verme", YENIDEN_AC: "Yeniden açma", FIS: "Fiş verildi işareti", FIS_GERI: "Fiş işaretini geri alma", TESLIM_KONTROL: "Teslim kontrol listesi", KONUM: "Konum değişikliği", SAYIM_BASLA: "Sayım başlatma",
   SERVIS_SMS: "Servis SMS'i", SERVIS_SMS_VAZGEC: "Servis SMS'inden vazgeçme", SMS_DENEME: "Deneme SMS'i", KVKK_DOKUM: "Kişisel veri dökümü", KVKK_SIL: "Kişisel verileri silme",
 };
 const TABLO_AD: Record<string, string> = {

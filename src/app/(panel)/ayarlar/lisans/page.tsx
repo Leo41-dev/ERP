@@ -10,6 +10,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { AyarFormu } from "../Formlar";
 import { lisansGir, lisansVer } from "./eylem";
 import { Kopyala } from "./Kopyala";
+import { KurtarmaYaniti } from "./KurtarmaYaniti";
 
 export const metadata = { title: "Ayarlar · Lisans" };
 
@@ -76,6 +77,11 @@ export default async function LisansAyarlari() {
               ))}
             </Tablo>
           </div>
+        </Kart>
+      )}
+      {satici && (
+        <Kart baslik="Kurtarma kodunu unutan müşteriye yanıt ver" className="lg:col-span-2" sag={<span className="text-xs text-zinc-500">Yalnız bu bilgisayarda görünür</span>}>
+          <KurtarmaYaniti />
         </Kart>
       )}
     </div>
