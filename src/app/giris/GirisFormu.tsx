@@ -1,7 +1,18 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useSyncExternalStore } from "react";
 import { Alan, Buton, Girdi, HataKutusu } from "@/components/ui";
 import { girisEylemi } from "./eylem";
+
+/** Yalnız ana bilgisayardaki masaüstü penceresinde bulunur (masaustu/onay.cjs) */
+type Masaustu = { sifremiUnuttum?: () => void };
+const masaustu = () => (window as unknown as { masaustu?: Masaustu }).masaustu;
+const izleme = () => () => {};
+
+function SifremiUnuttum() {
+  const acilir = useSyncExternalStore(izleme, () => !!masaustu()?.sifremiUnuttum, () => false);
+  if (acilir) return <button type="button" onClick={() => masaustu()?.sifremiUnuttum?.()} className="text-sm text-zinc-600 underline hover:text-zinc-900">Şifremi unuttum</button>;
+  return <p className="text-xs text-zinc-500">Şifrenizi unuttuysanız yöneticiniz size yeni şifre verir. Yönetici kendi şifresini ana bilgisayardaki programdan yeniler.</p>;
+}
 
 export function GirisFormu({ ad, deneme }: { ad: string; deneme: boolean }) {
   const [durum, eylem, bekliyor] = useActionState(girisEylemi, undefined);
@@ -29,6 +40,7 @@ export function GirisFormu({ ad, deneme }: { ad: string; deneme: boolean }) {
         <Buton type="submit" disabled={bekliyor} className="w-full">
           {bekliyor ? "Giriş yapılıyor..." : "Giriş yap"}
         </Buton>
+        {!deneme && <SifremiUnuttum />}
       </form>
     </main>
   );

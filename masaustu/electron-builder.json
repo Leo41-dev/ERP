@@ -19,6 +19,8 @@
     "kurulum.html",
     "destek.cjs",
     "destek.html",
+    "sifreYenile.cjs",
+    "sifre.html",
     "package.json",
     "node_modules/**"
   ],

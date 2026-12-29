@@ -184,6 +184,7 @@ const KONULAR: Konu[] = [
       <>Şu anki şifrenizi, sonra yeni şifrenizi iki kez yazıp <b>Şifreyi değiştir</b>&apos;e basın. En az 8 karakter olmalı, harf ve rakam içermeli.</>,
       <>Bu bilgisayarda açık kalırsınız; başka bilgisayarda açık bıraktıysanız orası kapanır.</>,
       <>Şifrenizi unuttuysanız yöneticiniz <b>Ayarlar → Kullanıcılar</b>&apos;dan yeni şifre verir; ilk girişte kendi şifrenizi belirlersiniz.</>,
+      <>Yönetici kendi şifresini unuttuysa <b>ana bilgisayarda</b> giriş ekranındaki <b>Şifremi unuttum</b>&apos;a basar (ya da pencerenin üstünden <b>Yardım → Şifremi unuttum</b>), hesabını seçip yeni şifresini yazar. Windows izin isterse <b>Evet</b>&apos;e basın. Bu işlem işlem geçmişine yazılır, diğer yöneticilere haber gider.</>,
     ],
   },
   {

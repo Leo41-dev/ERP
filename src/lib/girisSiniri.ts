@@ -30,6 +30,8 @@ export class HataSayaci {
     return x && x.bitis > simdi && x.adet >= this.limit ? new Date(x.bitis) : null;
   }
 
+  sil(anahtar: string) { this.kayit.delete(anahtar); }
+
   hata(anahtar: string, simdi = Date.now()) {
     const x = this.kayit.get(anahtar);
     if (x && x.bitis > simdi) { x.adet++; return; }
