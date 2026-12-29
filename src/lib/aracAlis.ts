@@ -1,5 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { dovizAlani, kaynakDoviz, type IslemDovizi } from "./doviz";
+import { acigaYuvarla, dovizeCevir } from "./doviz/hesap";
 
 /**
  * Araç alış faturası: tedarikçi carisine alacak yazmanın ve geri almanın tek yeri (ürün karşılığı lib/alisFaturasi.ts).
@@ -13,18 +15,28 @@ const dec = (n: number) => new Prisma.Decimal(n);
 const faturaAdi = (f: { id: number; faturaNo: string | null }) => `Araç alış faturası ${f.faturaNo ?? `kayıt ${f.id}`}`;
 
 /** Aynı tedarikçinin aynı numaralı faturası varsa araçlar ona eklenir (fatura birkaç seferde girilebilir). */
-export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML" | "EXCEL"; satirlar: AlisSatiri[] }, kaydeden: string) {
+export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML" | "EXCEL"; satirlar: AlisSatiri[]; doviz?: IslemDovizi | null }, kaydeden: string) {
   const satirlar = v.satirlar.filter((x) => x.tutar > 0);
   if (!satirlar.length) return null;
   await tx.$queryRaw`SELECT 1 FROM "Cari" WHERE "id" = ${v.tedarikciId} FOR UPDATE`; // aynı fatura iki kez açılmasın
   await tx.cari.updateMany({ where: { id: v.tedarikciId, rol: "MUSTERI" }, data: { rol: "MUSTERI_TEDARIKCI" } });
-  const f =
-    (v.faturaNo && (await tx.aracAlisFaturasi.findFirst({ where: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, iptalZamani: null } }))) ||
-    (await tx.aracAlisFaturasi.create({ data: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, tarih: v.tarih, kaynak: v.kaynak, kaydeden } }));
+  const varOlan =
+    v.faturaNo ? await tx.aracAlisFaturasi.findFirst({ where: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, iptalZamani: null } }) : null;
+  // aynı faturaya sonradan eklenen araç da ilk kurla yazılır
+  const d = varOlan ? await kaynakDoviz(tx, { aracAlisId: varOlan.id }) : v.doviz;
+  const f = varOlan ?? (await tx.aracAlisFaturasi.create({ data: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, tarih: v.tarih, kaynak: v.kaynak, kaydeden } }));
   await tx.aracAlisKalemi.createMany({ data: satirlar.map((x) => ({ faturaId: f.id, aracId: x.aracId, sase: x.sase, tutar: dec(x.tutar), kdvOrani: dec(x.kdvOrani), otvOrani: dec(x.otvOrani) })) });
   const toplam = satirlar.reduce((t, x) => t.add(dec(x.tutar)), dec(0));
-  await tx.cariHareket.create({ data: { cariId: v.tedarikciId, tarih: f.tarih, alacak: toplam, aciklama: `${faturaAdi(f)} · ${satirlar.length === 1 ? satirlar[0].sase : `${satirlar.length} araç`}`, aracAlisId: f.id } });
+  await tx.cariHareket.create({ data: { cariId: v.tedarikciId, tarih: f.tarih, alacak: toplam, aciklama: `${faturaAdi(f)} · ${satirlar.length === 1 ? satirlar[0].sase : `${satirlar.length} araç`}`, aracAlisId: f.id, ...dovizAlani(d, { alacak: Number(toplam) }) } });
   return f.id;
+}
+
+/** Faturadan düşen payın dövizi, faturanın kuruyla */
+async function tersPay(tx: Tx, faturaId: number, borc: number) {
+  const d = await kaynakDoviz(tx, { aracAlisId: faturaId });
+  if (!d) return {};
+  const t = await tx.cariHareket.aggregate({ where: { aracAlisId: faturaId, doviz: d.birim }, _sum: { dovizBorc: true, dovizAlacak: true } });
+  return dovizAlani(d, { borc, dovizBorc: acigaYuvarla(dovizeCevir(borc, d.kur), Number(t._sum.dovizAlacak ?? 0) - Number(t._sum.dovizBorc ?? 0)), ters: true });
 }
 
 async function kilitle(tx: Tx, faturaId: number) {
@@ -41,7 +53,8 @@ export async function araclarinBorcunuGeriAl(tx: Tx, aracIdler: number[]) {
     const kalemler = f.kalemler.filter((x) => x.aracId && aracIdler.includes(x.aracId));
     if (!kalemler.length) continue;
     await tx.aracAlisKalemi.updateMany({ where: { id: { in: kalemler.map((x) => x.id) } }, data: { silinme: new Date() } });
-    await tx.cariHareket.create({ data: { cariId: f.tedarikciId, tarih: new Date(), borc: kalemler.reduce((t, x) => t.add(x.tutar), dec(0)), aciklama: `${faturaAdi(f)} iptali: ${kalemler.length === 1 ? kalemler[0].sase : `${kalemler.length} araç`} silindi`, aracAlisId: f.id } });
+    const borc = kalemler.reduce((t, x) => t.add(x.tutar), dec(0));
+    await tx.cariHareket.create({ data: { cariId: f.tedarikciId, tarih: new Date(), borc, ...(await tersPay(tx, f.id, Number(borc))), aciklama: `${faturaAdi(f)} iptali: ${kalemler.length === 1 ? kalemler[0].sase : `${kalemler.length} araç`} silindi`, aracAlisId: f.id } });
   }
 }
 export const aracBorcunuGeriAl = (tx: Tx, aracId: number) => araclarinBorcunuGeriAl(tx, [aracId]);
@@ -52,7 +65,7 @@ export async function aracAlisIptalYaz(tx: Tx, id: number, neden: string, k: { k
   if (f.iptalZamani) return { hata: "Bu alış faturası iptal edilmiş." };
   const toplam = f.kalemler.reduce((t, x) => t.add(x.tutar), dec(0));
   await tx.aracAlisFaturasi.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
-  if (toplam.gt(0)) await tx.cariHareket.create({ data: { cariId: f.tedarikciId, tarih: new Date(), borc: toplam, aciklama: `${faturaAdi(f)} iptali: ${neden}`, aracAlisId: id } });
+  if (toplam.gt(0)) await tx.cariHareket.create({ data: { cariId: f.tedarikciId, tarih: new Date(), borc: toplam, aciklama: `${faturaAdi(f)} iptali: ${neden}`, aracAlisId: id, ...(await tersPay(tx, id, Number(toplam))) } });
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "ARAC_ALIS_IPTAL", tablo: "AracAlisFaturasi", kayitId: String(id), detay: { faturaNo: f.faturaNo, neden } } });
   return { araclar: f.kalemler.flatMap((x) => (x.aracId ? [{ id: x.aracId, sase: x.sase }] : [])) };
 }

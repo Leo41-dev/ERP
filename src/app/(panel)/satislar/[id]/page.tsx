@@ -69,7 +69,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       </>
     );
   }
-  const tahsil = s.tahsilatlar.filter((x) => !x.iptalZamani).reduce((t, x) => t + Number(x.tutar), 0);
+  const tahsil = s.tahsilatlar.filter((x) => !x.iptalZamani).reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0);
   const iadeler = s.iadeler.filter((x) => !x.iptalZamani);
   const iadeToplam = iadeler.reduce((t, x) => t + Number(x.tutar), 0);
   const iadeKesinti = iadeler.reduce((t, x) => t + Number(x.kesintiToplam), 0);

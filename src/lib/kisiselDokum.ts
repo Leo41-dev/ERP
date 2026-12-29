@@ -1,8 +1,10 @@
 import "server-only";
+import type { ParaBirimi } from "@prisma/client";
 import { izinYazisi, KANAL_AD, SUREC_DURUM_AD } from "./akisHesap";
-import { ARAC_DURUM_AD, satisDurumAd, telefonGoster, teklifDurum, tl } from "./bicim";
+import { ARAC_DURUM_AD, paraYaz, satisDurumAd, telefonGoster, teklifDurum, tl } from "./bicim";
 import { belgeNoGoster } from "./belgeSeriHesap";
 import { db } from "./db";
+import { kurYaz } from "./doviz/hesap";
 import { bagsizKayitlar, izinSuzgeci, ortakKart, saklamaYillari } from "./kisiselVeri";
 import { KISISEL_ALANLAR } from "./kisiselVeriHesap";
 import { para } from "./normalize";
@@ -23,6 +25,7 @@ export type Dokum = { unvan: string; bolumler: DokumBolumu[] };
 
 const kolon = (...l: [a: string, ad: string, tur?: KolonTur][]): Kolon[] => l.map(([a, ad, tur = "metin"]) => ({ a, ad, tur }));
 const n = (x: { toString(): string } | null) => (x === null ? null : Number(x));
+const dovizYazi = (t: number, birim: ParaBirimi, kur: number) => `${t < 0 ? "-" : ""}${paraYaz(Math.abs(t), birim)}${kur ? `, kur ${kurYaz(kur)}` : ""}`;
 const evet = (b: boolean) => (b ? "Evet" : "Hayır");
 
 export async function kisiselDokum(id: number): Promise<Dokum | null> {
@@ -99,8 +102,8 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
       satirlar: evraklar.map((e) => ({ no: e.belgeNo, tarih: e.tarih, yontem: e.tanim.ad, evrak: e.evrakNo, vade: e.vade, aciklama: e.aciklama, durum: e.iptalZamani ? "İptal" : e.odemeTarihi ? "Ödendi" : e.tahsilatId ? "Ciro" : "Bekliyor", tutar: n(e.tutar) })),
     },
     {
-      ad: "Cari hesap hareketleri", kolonlar: kolon(["tarih", "Tarih", "tarih"], ["aciklama", "Açıklama"], ["borc", "Borç", "tl"], ["alacak", "Alacak", "tl"]),
-      satirlar: hareketler.map((h) => ({ tarih: h.tarih, aciklama: h.aciklama, borc: n(h.borc) || null, alacak: n(h.alacak) || null })),
+      ad: "Cari hesap hareketleri", kolonlar: kolon(["tarih", "Tarih", "tarih"], ["aciklama", "Açıklama"], ["borc", "Borç", "tl"], ["alacak", "Alacak", "tl"], ...(hareketler.some((h) => h.doviz) ? [["doviz", "Döviz"] as [string, string]] : [])),
+      satirlar: hareketler.map((h) => ({ tarih: h.tarih, aciklama: h.aciklama, borc: n(h.borc) || null, alacak: n(h.alacak) || null, ...(h.doviz ? { doviz: dovizYazi(Number(h.dovizBorc) - Number(h.dovizAlacak), h.doviz, Number(h.kur)) } : {}) })),
     },
     {
       ad: "Sizden alışlarımız", kolonlar: kolon(["tur", "Tür"], ["tarih", "Tarih", "tarih"], ["fatura", "Fatura no"], ["tutar", "Tutar", "tl"]),

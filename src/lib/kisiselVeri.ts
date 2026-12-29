@@ -4,6 +4,7 @@ import { Prisma, type Cari } from "@prisma/client";
 import { istegeBagli } from "./akisHesap";
 import { belgeAyarlari } from "./belgeAyarlari";
 import { db } from "./db";
+import { dovizDurumlari } from "./doviz";
 import { PORTFOYDE } from "./finans";
 import {
   KISISEL_ALANLAR, KISISEL_KAYIT_ALANLARI, SILINDI, gunBitis, kimlikAyikla, korunanAlanlar, saklamaDurumu, saklamaYili, silinenUnvan,
@@ -102,9 +103,11 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     tx.servisRandevu.count({ where: { id: { in: randevular }, durum: "BEKLIYOR" } }),
     bekleyenSiparisler(tx).then((l) => tx.satinalmaSiparisi.count({ where: { tedarikciId: cariId, id: { in: l.map((x) => x.id) } } })),
   ]);
+  const doviz = await dovizDurumlari({ cariId }, tx);
   const bakiye = para(Number(h._sum.borc ?? 0) - Number(h._sum.alacak ?? 0));
   const l: (SilmeEngeli | false)[] = [
     Math.abs(bakiye) >= 0.01 && { mesaj: bakiye > 0 ? "Müşterinin ödenmemiş borcu var. Önce tahsil edin." : "Müşteriye ödenmemiş borcunuz var. Önce ödeyin.", href: `/tahsilat/cariler` },
+    doviz.some((x) => Math.abs(x.doviz) >= 0.01 || Math.abs(x.kurFarki) >= 0.01) && { mesaj: "Carinin döviz bakiyesi ya da yazılmamış kur farkı var. Önce kapatın.", href: `/musteriler/${cariId}` },
     satis > 0 && { mesaj: `Faturası ya da fişi kesilmemiş ${satis} satış var.`, href: "/satislar" },
     eBelge > 0 && { mesaj: "Sonucu beklenen e-fatura var.", href: "/efatura/giden" },
     servis > 0 && { mesaj: `Teslim edilmemiş ${servis} servis kaydı var.`, href: "/servis" },
@@ -247,6 +250,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.cariHareket.updateMany({ where: { cariId: id, satisId: { not: null } }, data: { aciklama: "Satış işlemi" } });
       await tx.cariHareket.updateMany({ where: { cariId: id, satisId: null, acilisCariId: null }, data: { aciklama: "Ödeme ya da alış işlemi" } });
       await tx.eBelge.updateMany({ where: { satis: { cariId: id } }, data: { aliciUnvan: SILINDI, aliciNo: null, xml: "" } });
+      await tx.kurFarki.updateMany({ where: { cariId: id, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
       await tx.malKabul.updateMany({ where: { tedarikciId: id }, data: { teslimEden: null } });
       await tx.satinalmaSiparisi.updateMany({ where: { tedarikciId: id }, data: { not: null } });
       await tx.satinalmaSiparisi.updateMany({ where: { tedarikciId: id, kapanisNedeni: { not: null } }, data: { kapanisNedeni: SILINDI } });

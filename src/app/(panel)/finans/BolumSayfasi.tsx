@@ -11,6 +11,7 @@ import { HESAP_TUR_AD, bolumRaporu, bolumTurleri, hesapYolu, type HesapBolumu } 
 import type { Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
+import { dovizAcik } from "@/lib/doviz";
 import { hesapKaydet } from "./eylem";
 import { HesapFormu } from "./Formlar";
 
@@ -21,7 +22,8 @@ const METIN = {
 
 /** Kasa ve Banka ana sayfaları: yalnız kendi hesapları, toplamları ve hareketleri */
 export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgecler }) {
-  const islem = yetkiVar(await yetkiIste("finans.gor"), "finans.islem");
+  const k = await yetkiIste("finans.gor");
+  const islem = yetkiVar(k, "finans.islem"), kurlar = yetkiVar(k, "doviz.islem") && (await dovizAcik());
   const [hesaplar, hareketler, firmalar] = await Promise.all([hesapBakiyeleri(bolum), bolumHareketleri(bolum, p), db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } })]);
   const { d, toplamlar, liste } = hareketler;
   const suzgecli = !!(p.q || p.bas || p.bit);
@@ -42,6 +44,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
         aciklama={m.aciklama}
         sag={islem &&
           <div className="flex gap-2">
+            {kurlar && <BaglantiButon href="/doviz" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Döviz kurları</BaglantiButon>}
             <AcilirPencere dugme={m.yeni} tur="ikincil" baslik={m.yeni}>
               <HesapFormu eylem={hesapKaydet.bind(null, null)} turler={bolumTurleri(bolum)} firmalar={firmalar} bugun={bugunTr()} />
             </AcilirPencere>

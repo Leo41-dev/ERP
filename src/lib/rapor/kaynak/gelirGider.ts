@@ -9,6 +9,7 @@ import { servisKalemEsleri } from "../../servisHesap";
 import { gunAraligi } from "../donem";
 import type { Baglam, Rapor, Satir } from "../tur";
 import { GECERLI, kalemMaliyetleri, modelYaz, s0 } from "./ortak";
+import { kurFarkiKayitlari } from "./doviz";
 import { satisKalemleri } from "./satis";
 
 /** Numaralar bölümlerin tabloda gelir tablosu sırasıyla dizilmesi içindir (adaGore) */
@@ -90,6 +91,11 @@ async function kasaBanka(b: Baglam): Promise<Satir[]> {
   });
 }
 
+/** Cariye yazılan kur farkı, KDV hariç */
+const kurFarklari = async (b: Baglam): Promise<Satir[]> =>
+  (await kurFarkiKayitlari(b)).map(({ x, lehimize, tutar, kdv, matrah, ad }) =>
+    satir({ yol: `/musteriler/${x.cariId}`, tarih: x.tarih, bolum: lehimize ? BOLUM.gelir : BOLUM.gider, kalem: lehimize ? "Kur farkı geliri" : "Kur farkı gideri", belge: x.belgeNo, cari: x.cari.unvan, aciklama: [ad, x.aciklama].filter(Boolean).join(" · "), ...(lehimize ? { gelir: matrah } : { gider: matrah }), kdv, toplam: tutar }));
+
 const gelirGider: Rapor = {
   a: "gelir-gider", modul: "finans", ad: "Gelir gider özeti", yetki: ["finans.gor", "satis.tumu", "maliyet"], donem: { ad: "Dönem", varsayilan: "ay" }, sirala: "-tarih", olcu: "gelir",
   aciklama:
@@ -116,7 +122,7 @@ const gelirGider: Rapor = {
     { ad: "Giderler, türüne göre", sorgu: `s_bolum=${BOLUM.gider}&g1=kalem&gor=ozet&sirala=-gider&kol=toplam,kdv,gider` },
     { ad: "Kayıt kayıt döküm", sorgu: "" },
   ],
-  veri: async (b) => (await Promise.all([satislar(b), garantiParcalari(b), stokKayiplari(b), hizmetAlislari(b), kasaBanka(b)])).flat(),
+  veri: async (b) => (await Promise.all([satislar(b), garantiParcalari(b), stokKayiplari(b), hizmetAlislari(b), kasaBanka(b), kurFarklari(b)])).flat(),
 };
 
 export const GELIR_GIDER_RAPORLARI = [gelirGider];

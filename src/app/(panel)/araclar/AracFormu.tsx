@@ -1,4 +1,5 @@
 "use client";
+import { DovizSecimi } from "@/components/DovizSecimi";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { sifirlamadan } from "@/components/form";
 import { useState } from "react";
@@ -97,6 +98,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni }: { ey
             {girisTuru === "YENI" && !!tedarikci && kondisyon !== "KONSINYE" && (
               <Alan etiket="Fatura tutarı (vergiler dahil ₺)" hata={h.alisTutari}><Girdi name="alisTutari" inputMode="decimal" required /></Alan>
             )}
+            {girisTuru === "YENI" && kondisyon !== "KONSINYE" && <DovizSecimi cariId={tedarikci || null} tarihAlani="gelisTarihi" className="md:col-span-3" />}
           </div>
         )}
       </Kart>

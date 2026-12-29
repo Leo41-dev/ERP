@@ -10,6 +10,9 @@ import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { BelgeAyarKarti, Liste } from "../ortak";
 import { OdemeTanimiFormu } from "./OdemeTanimiFormu";
 import { yetkiIste } from "@/lib/oturum";
+import Link from "next/link";
+import { dovizAcik } from "@/lib/doviz";
+import { dovizAyariKaydet } from "../../doviz/eylem";
 
 export const metadata = { title: "Ayarlar · Finans" };
 
@@ -20,6 +23,7 @@ export default async function FinansAyarlari() {
     db.odemeTanimi.findMany({ orderBy: [{ aktif: "desc" }, { sira: "asc" }, { id: "asc" }], include: { hesap: { select: { id: true, ad: true, aktif: true } }, _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true } } } }),
     db.finansKategori.findMany({ orderBy: { ad: "asc" } }),
   ]);
+  const doviz = await dovizAcik();
   const aktifHesaplar = hesaplar.map((h) => ({ id: h.id, ad: `${h.ad} (${HESAP_TUR_AD[h.tur]})` }));
   return (
     <>
@@ -56,6 +60,13 @@ export default async function FinansAyarlari() {
             <AyarFormu eylem={finansKategoriEkle.bind(null, tur)}><Girdi name="ad" placeholder={tur === "GIDER" ? "Yeni gider (ör. Yakıt)" : "Yeni gelir (ör. Kira geliri)"} className="w-auto flex-1" required /></AyarFormu>
           </Kart>
         ))}
+        <Kart baslik="Dövizli cari hesap" sag={doviz && <Link href="/doviz" className="text-sm text-zinc-600 hover:underline">Döviz kurları</Link>}>
+          <AyarFormu eylem={dovizAyariKaydet} buton="Kaydet" className="grid justify-items-start gap-3">
+            <label className="flex items-start gap-2 text-sm"><input key={String(doviz)} type="checkbox" name="acik" defaultChecked={doviz} className="mt-0.5" /> Seçilen müşteri ve tedarikçiler dolar ya da euro ile de izlensin</label>
+          </AyarFormu>
+          <p className="mt-3 text-xs text-zinc-500">Açılınca cari kartından carinin dövizi seçilir; işlemler günün kuruyla dövize de yazılır, ödemede doğan kur farkı kartta görünür. TL bakiye, raporlar ve faturalar TL kalır. Kapalıyken program bugünkü gibi çalışır.</p>
+          <p className="mt-2 text-xs text-zinc-500">Mali müşavirinize sorun: araç satışında dövizle fiyat, kur farkı faturasının KDV oranı, araçtaki ÖTV&apos;nin kur farkı ve yıl sonu değerlemesi.</p>
+        </Kart>
         <BelgeAyarKarti baslik="Mutabakat mektubu" anahtarlar={["belge.mutabakatBaslik", "belge.mutabakatMetni"]} />
       </div>
     </>

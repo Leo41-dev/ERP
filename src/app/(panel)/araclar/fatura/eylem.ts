@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { aracAlisYaz, type AlisSatiri } from "@/lib/aracAlis";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { DovizHatasi, otomatikDoviz } from "@/lib/doviz";
 import { esle, eslemeAnahtari, type EslemeSonucu, type ModelSatiri } from "@/lib/fatura/esle";
 import { faturaOku, type FaturaArac } from "@/lib/fatura/oku";
 import { metin } from "@/lib/normalize";
@@ -164,12 +165,13 @@ export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
             await tx.faturaEsleme.upsert({ where: { anahtar }, update: { modelId: model.id }, create: { anahtar, modelId: model.id } });
           }
         }
-        if (girisTuru === "YENI" && tedarikciId) await aracAlisYaz(tx, { tedarikciId, faturaNo: s.faturaNo || null, tarih, kaynak: "XML", satirlar: alis }, k.adSoyad);
+        if (girisTuru === "YENI" && tedarikciId) await aracAlisYaz(tx, { tedarikciId, faturaNo: s.faturaNo || null, tarih, kaynak: "XML", satirlar: alis, doviz: alis.some((x) => x.tutar > 0) ? await otomatikDoviz(tx, tedarikciId, tarih) : null }, k.adSoyad);
       }
       await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FATURA_GIRIS", tablo: "Arac", kayitId: eklenen.map((x) => x.id).join(",").slice(0, 190) || "-", detay: { girisTuru } } });
     });
   } catch (e) {
     const m = (e as Error).message;
+    if (e instanceof DovizHatasi) return { hata: m };
     if (m.startsWith("HATA:")) return { hata: m.slice(5) };
     throw e;
   }

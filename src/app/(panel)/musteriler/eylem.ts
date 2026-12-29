@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { DovizHatasi, cariDovizi, dovizAlani, dovizSecimiOku, islemDovizi, type IslemDovizi } from "@/lib/doviz";
 import { degisenler } from "@/lib/denetim";
 import { KISISEL_ALANLAR } from "@/lib/kisiselVeriHesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
@@ -53,13 +54,24 @@ export async function acilisBakiyesiKaydet(cariId: number, _: CariDurum, form: F
   if (Object.keys(h).length) return { hatalar: h };
   const cari = await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { unvan: true } });
   if (!cari) return { genel: "Müşteri bulunamadı." };
+  // dövizli caride açılış dövizle de yazılabilir; TL karşılığı o günün kuruyla
+  const dovizle = form.get("birim") === "DOVIZ" && !!(await cariDovizi(db, cariId));
+  let d: IslemDovizi | null = null;
+  try {
+    if (dovizle && tutar) d = await islemDovizi(db, k, { ...dovizSecimiOku(form), tl: false }, cariId, new Date(`${gun}T12:00:00Z`));
+  } catch (e) {
+    if (e instanceof DovizHatasi) return { genel: e.message };
+    throw e;
+  }
+  const tl = d ? para(tutar! * d.kur) : tutar;
+  const TL_ALANLARI = { doviz: null, kur: null, dovizBorc: 0, dovizAlacak: 0 };
   await db.$transaction(async (tx) => {
     const eski = await tx.cariHareket.findUnique({ where: { acilisCariId: cariId }, select: { borc: true, alacak: true, tarih: true } });
     if (tutar) {
-      const veri = { tarih: new Date(`${gun}T00:00:00+03:00`), borc: new Prisma.Decimal(yon === "BORC" ? tutar : 0), alacak: new Prisma.Decimal(yon === "ALACAK" ? tutar : 0), aciklama: "Açılış bakiyesi" };
+      const veri = { tarih: new Date(`${gun}T00:00:00+03:00`), borc: new Prisma.Decimal(yon === "BORC" ? tl! : 0), alacak: new Prisma.Decimal(yon === "ALACAK" ? tl! : 0), ...TL_ALANLARI, ...dovizAlani(d, yon === "BORC" ? { dovizBorc: tutar } : { dovizAlacak: tutar }), aciklama: "Açılış bakiyesi" };
       await tx.cariHareket.upsert({ where: { acilisCariId: cariId }, update: veri, create: { ...veri, cariId, acilisCariId: cariId } });
     } else await tx.cariHareket.deleteMany({ where: { acilisCariId: cariId } });
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "CARI_ACILIS", tablo: "Cari", kayitId: String(cariId), detay: { yon, tutar, tarih: gun, onceki: eski && { borc: Number(eski.borc), alacak: Number(eski.alacak), tarih: eski.tarih.toISOString() } } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "CARI_ACILIS", tablo: "Cari", kayitId: String(cariId), detay: { yon, tutar: tl, ...(d ? { doviz: d.birim, dovizTutar: tutar, kur: d.kur } : {}), tarih: gun, onceki: eski && { borc: Number(eski.borc), alacak: Number(eski.alacak), tarih: eski.tarih.toISOString() } } } });
   });
   revalidatePath("/musteriler", "layout");
   revalidatePath("/tahsilat", "layout");

@@ -2,14 +2,15 @@
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { useState } from "react";
 import { sifirlamadan } from "@/components/form";
+import { DovizSecimi } from "@/components/DovizSecimi";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
-import { sayi } from "@/lib/normalize";
+import { para, sayi } from "@/lib/normalize";
 import { tahsilatKaydet } from "../eylem";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string };
+type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string; doviz?: { kur: number; acik: number } | null };
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
 export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { hesaplar: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
@@ -19,7 +20,16 @@ export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { h
   const [satisId, setSatisId] = useState(ilk ? String(ilk.id) : "");
   const [odemeler, setOdemeler] = useState<Odeme[]>([yeniOdeme(hesaplar, "NAKIT", ilk ? String(ilk.kalan).replace(".", ",") : "")]);
   const toplam = odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
-  const kalan = satislar.find((s) => String(s.id) === satisId)?.kalan;
+  const secilen = satislar.find((s) => String(s.id) === satisId);
+  // dövizli satışın kalanı bugünün kuruyla değişir
+  const [kur, setKur] = useState<number | null>(null);
+  const kalan = secilen && (kur && secilen.doviz && kur !== secilen.doviz.kur ? para(secilen.doviz.acik * kur) : secilen.kalan);
+  const kurDegisti = (k: number | null) => {
+    setKur(k);
+    const s = secilen?.doviz;
+    // öneri olarak gelen tutar, elle değiştirilmediyse yeni kurla yenilenir
+    if (s && k && odemeler.length === 1 && [secilen.kalan, ...(kur ? [para(s.acik * kur)] : [])].includes(sayi(odemeler[0].tutar) ?? -1)) setOdemeler([{ ...odemeler[0], tutar: String(k === s.kur ? secilen.kalan : para(s.acik * k)).replace(".", ",") }]);
+  };
 
   const satisSec = (id: string) => {
     setSatisId(id);
@@ -41,6 +51,7 @@ export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { h
             </Secim>
           </Alan>
           <Alan etiket="Tahsilat tarihi"><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
+          <DovizSecimi cariId={cariId} satisId={satisId || null} tutar={toplam || null} className="md:col-span-3" onDegis={(d) => kurDegisti(d?.kur ?? null)} />
         </div>
       </Kart>
       <Kart baslik="Ödeme" sag={<span className={`text-sm ${kalan !== undefined && toplam - kalan >= 0.01 ? "text-amber-600" : "text-zinc-600"}`}>{tl(toplam)}{kalan !== undefined ? ` / kalan ${tl(kalan)}` : ""}</span>}>

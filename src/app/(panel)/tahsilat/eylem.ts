@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { tl } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { DovizHatasi, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, satisDovizi, tersDoviz, type IslemDovizi } from "@/lib/doviz";
+import { satisOdemesi } from "@/lib/doviz/hesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
@@ -37,14 +39,26 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   const tarih = /^\d{4}-\d{2}-\d{2}$/.test(tarihHam) && tarihHam !== bugunTr() ? new Date(`${tarihHam}T12:00:00Z`) : new Date();
   if (tarihHam > bugunTr()) return { genel: "İleri tarihli tahsilat girilemez; senet ve çek için vade kullanın." };
 
+  const satisD = satis && (await satisDovizi(db, satis.id));
+  let d: IslemDovizi | null = null;
+  try {
+    // TL kaydedilmiş satışın ödemesi de TL kalır
+    if (!satis || satisD) d = await islemDovizi(db, k, dovizSecimiOku(f), cariId, tarih);
+  } catch (e) {
+    if (e instanceof DovizHatasi) return { genel: e.message };
+    throw e;
+  }
   const idler = await db.$transaction(async (tx) => {
     const idler: number[] = [];
     for (const o of odemeler) {
+      // dövizli cari: ödeme günün kuruyla dövize çevrilir; satışın kuruna göre fazlası kur farkıdır, satışın kalanından düşmez
+      const sd = d && satis ? await satisDovizi(tx, satis.id) : null;
+      const od = !d ? null : sd?.birim === d.birim ? satisOdemesi({ tutar: o.tutar, kur: d.kur, satisKuru: sd.kur, acikDoviz: sd.acikDoviz, acikTl: sd.acikTl }) : { dovizTutar: await odemeDovizi(tx, cariId, d, o.tutar, -1), kurFarki: 0 };
       const t = await tx.tahsilat.create({
-        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad, ...(d && od ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(od.dovizTutar), kurFarki: dec(od.kurFarki) } : {}) },
       });
       const metin = `Tahsilat (${o.ad})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
-      await tx.cariHareket.create({ data: { cariId, tarih, alacak: dec(o.tutar), aciklama: metin, satisId: satis?.id ?? null, tahsilatId: t.id } });
+      await tx.cariHareket.create({ data: { cariId, tarih, alacak: dec(o.tutar), aciklama: metin, satisId: satis?.id ?? null, tahsilatId: t.id, ...dovizAlani(d, { alacak: o.tutar, dovizAlacak: od?.dovizTutar }) } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `${metin} · ${cari.unvan}`);
       idler.push(t.id);
     }
@@ -66,7 +80,7 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
   const k = await yetkiIste("tahsilat.yonet");
   neden = neden.trim();
   if (!neden) return { hata: "İptal nedeni yazılmalı." };
-  const t = await db.tahsilat.findUnique({ where: { id }, include: { tanim: { select: { ad: true } }, satis: { select: { durum: true } } } });
+  const t = await db.tahsilat.findUnique({ where: { id }, include: { tanim: { select: { ad: true } }, satis: { select: { durum: true } }, cariHareket: true } });
   if (!t) return { hata: "Tahsilat bulunamadı." };
   if (t.iptalZamani) return { hata: "Bu tahsilat zaten iptal edilmiş." };
   // iptal edilen satışın cari kayıtları satış iptalinde zaten ters çevrildi
@@ -76,7 +90,7 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
     const g = await tx.tahsilat.updateMany({ where: { id, iptalZamani: null, ciroTarihi: null }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
     if (g.count !== 1) return false; // henüz bir şey yazılmadı
     await tahsilatHareketleriniIptalEt(tx, [id], k.adSoyad, neden);
-    await tx.cariHareket.create({ data: { cariId: t.cariId, tarih: new Date(), borc: t.tutar, aciklama: `Tahsilat iptali (${t.tanim.ad}): ${neden}`, satisId: t.satisId } });
+    await tx.cariHareket.create({ data: { cariId: t.cariId, tarih: new Date(), borc: t.tutar, aciklama: `Tahsilat iptali (${t.tanim.ad}): ${neden}`, satisId: t.satisId, ...tersDoviz(t.cariHareket) } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Tahsilat", kayitId: String(id), detay: { neden } } });
     return true;
   });

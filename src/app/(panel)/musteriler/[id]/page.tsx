@@ -19,6 +19,8 @@ import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
 import { cariRiski } from "@/lib/satis/risk";
 import { limitDurumu } from "@/lib/satis/riskHesap";
 import { AcilisBakiyesi } from "./AcilisBakiyesi";
+import { DovizEkstresi, DovizKarti } from "./DovizHesabi";
+import { cariDovizi } from "@/lib/doviz";
 import { RiskLimiti } from "./RiskLimiti";
 
 export default async function MusteriDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> }) {
@@ -100,6 +102,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
           )}
         </Kart>
       </div>}
+      {ekstre && <DovizKarti k={k} cari={c} kapali={kapali} />}
       <Kart baslik="Bilgiler">
         <dl className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
           {bilgi.map(([k, v]) => (
@@ -169,8 +172,8 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
         <div className="flex flex-wrap items-center gap-4">
           <SuzgecFormu yol={yol} p={p} suz={[]} tarih="Tarih" capa="ekstre" className="" />
           {!kapali && yetkiVar(k, "finans.islem") && (
-            <AcilisBakiyesi cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
-              kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih) } : null} />
+            <AcilisBakiyesi doviz={await cariDovizi(db, c.id)} cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
+              kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.doviz ? Number(acilis.dovizBorc) || Number(acilis.dovizAlacak) : acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih), dovizle: !!acilis.doviz } : null} />
           )}
           <Link href={`/yazdir/mutabakat?id=${c.id}`} target="_blank" className="text-sm text-zinc-600 hover:underline">Mutabakat mektubu</Link>
           <Link href={listeAdresi(`/yazdir/ekstre/${c.id}`, { basla: gunler(p).bas, bitis: gunler(p).bit })} target="_blank" className="text-sm text-zinc-600 hover:underline">Ekstreyi yazdır</Link>
@@ -189,6 +192,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
         ))}
       </Tablo>
       <Sayfalar yol={yol} p={p} d={ekstreDilim} capa="ekstre" />
+      <DovizEkstresi k={k} cariId={c.id} />
       </>}
       <KayitGecmisi tablo="Cari" id={c.id} className="mt-6" />
       </div>

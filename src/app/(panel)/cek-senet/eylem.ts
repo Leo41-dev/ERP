@@ -5,6 +5,7 @@ import { evrakCiroEt, evrakIptal, evrakOdendi, evrakVer, odemeGeriAl } from "@/l
 import { evrakSatirlari } from "@/lib/cekSenetHesap";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { DovizHatasi, dovizSecimiOku, islemDovizi, type IslemDovizi } from "@/lib/doviz";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { ODEME_HESABI, PORTFOY } from "@/lib/finans";
@@ -38,7 +39,15 @@ export async function evrakKaydet(_: EvrakDurum, f: FormData): Promise<EvrakDuru
   const cariId = Number(f.get("cariId"));
   const cari = Number.isInteger(cariId) && cariId > 0 ? await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { id: true, unvan: true } }) : null;
   if (!cari) return { genel: "Cari bulunamadı." };
-  const ortak = { cari, tarih: gunOku(f, h).an, aciklama: metin(f, "aciklama") || null };
+  const tarih = gunOku(f, h).an;
+  let doviz: IslemDovizi | null = null;
+  try {
+    doviz = await islemDovizi(db, k, dovizSecimiOku(f), cari.id, tarih);
+  } catch (e) {
+    if (e instanceof DovizHatasi) return { genel: e.message };
+    throw e;
+  }
+  const ortak = { cari, tarih, aciklama: metin(f, "aciklama") || null, doviz };
 
   let r: Awaited<ReturnType<typeof evrakVer>>;
   if (ciro) {

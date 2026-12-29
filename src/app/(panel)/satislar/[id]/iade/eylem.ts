@@ -18,6 +18,8 @@ import { servisKalemEsleri } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz, odemeYontemleri } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
+import { dovizAlani, satisDovizi } from "@/lib/doviz";
+import { acigaYuvarla, dovizeCevir } from "@/lib/doviz/hesap";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type IadeDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
@@ -89,10 +91,14 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
         kalemler: { create: kalem.satirlar.map((x) => ({ satisKalemiId: x.satisKalemiId, miktar: dec(x.miktar), tutar: dec(x.tutar), oncekiKondisyon: eskiler?.get(s.kalemler.find((y) => y.id === x.satisKalemiId)?.aracId ?? 0) })) },
       },
     });
-    await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, alacak: dec(para(tutar - kesinti)), aciklama: `İade ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id } });
+    // dövizli satışın iadesi ve geri ödemesi satışın kuruyla yazılır
+    const d = await satisDovizi(tx, satisId);
+    const cariIade = para(tutar - kesinti);
+    const iadeDovizi = d ? acigaYuvarla(dovizeCevir(cariIade, d.kur), d.acikDoviz) : 0;
+    await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, alacak: dec(cariIade), ...dovizAlani(d, { alacak: cariIade, dovizAlacak: iadeDovizi, ters: true }), aciklama: `İade ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id } });
     for (const g of geriOdemeler) {
       const go = await tx.geriOdeme.create({ data: { iadeId: iade.id, yontem: g.yontem, tanimId: g.tanimId, tutar: dec(g.tutar), aciklama: g.aciklama } });
-      await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, borc: dec(g.tutar), aciklama: `İade ödemesi ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id, geriOdemeId: go.id } });
+      await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iade.tarih, borc: dec(g.tutar), ...dovizAlani(d, { borc: g.tutar, dovizBorc: d ? acigaYuvarla(dovizeCevir(g.tutar, d.kur), -(await satisDovizi(tx, satisId))!.acikDoviz) : 0, ters: true }), aciklama: `İade ödemesi ${iade.belgeNo ?? iade.iadeNo} (satış ${s.belgeNo ?? s.formNo})`, satisId, iadeId: iade.id, geriOdemeId: go.id } });
       await geriOdemeHesabaYaz(tx, { ...go, tutar: g.tutar, cariId: s.cariId, tarih: iade.tarih }, g.hesapId, k.adSoyad, `İade ödemesi ${iade.belgeNo ?? iade.iadeNo}, satış ${s.belgeNo ?? s.formNo}`);
     }
     // iade edilen araç stoğa döner; tescilli/kullanılmış araç 2. el olarak alınabilir

@@ -4,6 +4,7 @@ import { belgeNoAl } from "./belgeSeri";
 import { tarih } from "./bicim";
 import type { EvrakSatiri } from "./cekSenetHesap";
 import { db } from "./db";
+import { dovizAlani, odemeDovizi, tersDoviz, type IslemDovizi } from "./doviz";
 import { gunTr } from "./dogrulama/teklif";
 import { ODEME_HESABI, PORTFOYDE } from "./finans";
 
@@ -16,7 +17,7 @@ import { ODEME_HESABI, PORTFOYDE } from "./finans";
  */
 type Tx = Prisma.TransactionClient;
 type Kim = { adSoyad: string; kullaniciAdi: string };
-type Ortak = { cari: { id: number; unvan: string }; tarih: Date; aciklama: string | null };
+type Ortak = { cari: { id: number; unvan: string }; tarih: Date; aciklama: string | null; doviz?: IslemDovizi | null };
 /** İşlemi geri aldıran, kullanıcıya gösterilecek engel */
 class Engel extends Error {}
 const dec = (n: number) => new Prisma.Decimal(n);
@@ -34,9 +35,9 @@ async function engelle<T>(is: (tx: Tx) => Promise<T>): Promise<{ hata: string } 
 const denetim = (tx: Tx, k: Kim, islem: string, kayitId: string, detay: Prisma.InputJsonObject) => tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem, tablo: "VerilenEvrak", kayitId, detay } });
 const evrakAdi = (ad: string, no: string | null) => (no ? `${ad} ${no}` : ad);
 
-async function evrakYaz(tx: Tx, k: Kim, data: Prisma.VerilenEvrakUncheckedCreateInput, metin: string) {
+async function evrakYaz(tx: Tx, k: Kim, data: Prisma.VerilenEvrakUncheckedCreateInput, metin: string, d?: IslemDovizi | null) {
   const e = await tx.verilenEvrak.create({ data: { ...data, kaydeden: k.adSoyad } });
-  await tx.cariHareket.create({ data: { cariId: e.cariId, tarih: e.tarih, borc: e.tutar, aciklama: `${metin}${e.vade ? `, vade ${tarih(e.vade)}` : ""}${e.aciklama ? `: ${e.aciklama}` : ""}`, verilenEvrakId: e.id } });
+  await tx.cariHareket.create({ data: { cariId: e.cariId, tarih: e.tarih, borc: e.tutar, aciklama: `${metin}${e.vade ? `, vade ${tarih(e.vade)}` : ""}${e.aciklama ? `: ${e.aciklama}` : ""}`, verilenEvrakId: e.id, ...(d ? dovizAlani(d, { borc: Number(e.tutar), dovizBorc: await odemeDovizi(tx, e.cariId, d, Number(e.tutar), 1) }) : {}) } });
   return e.id;
 }
 
@@ -50,7 +51,7 @@ export function evrakVer(k: Kim, o: Ortak & { tanim: { id: number; ad: string; t
     if (ayni) throw new Engel(`${ayni.evrakNo} numaralı ${o.tanim.ad.toLocaleLowerCase("tr-TR")} daha önce verilmiş (${ayni.cari.unvan}).`);
     const idler: number[] = [];
     for (const e of o.evraklar) {
-      idler.push(await evrakYaz(tx, k, { belgeNo, cariId: o.cari.id, tarih: o.tarih, yontem: o.tanim.tur, tanimId: o.tanim.id, tutar: dec(e.tutar), vade: e.vade, evrakNo: e.evrakNo, hesapId: o.hesapId, aciklama: o.aciklama }, `${evrakAdi(o.tanim.ad, e.evrakNo)} verildi`));
+      idler.push(await evrakYaz(tx, k, { belgeNo, cariId: o.cari.id, tarih: o.tarih, yontem: o.tanim.tur, tanimId: o.tanim.id, tutar: dec(e.tutar), vade: e.vade, evrakNo: e.evrakNo, hesapId: o.hesapId, aciklama: o.aciklama }, `${evrakAdi(o.tanim.ad, e.evrakNo)} verildi`, o.doviz));
     }
     await denetim(tx, k, "EVRAK_VER", idler.join(","), { cariId: o.cari.id, belgeNo, toplam: o.evraklar.reduce((t, e) => t + e.tutar, 0) });
     return idler;
@@ -69,7 +70,7 @@ export function evrakCiroEt(k: Kim, o: Ortak & { tahsilatIdler: number[] }) {
     for (const t of evraklar) {
       if (gunTr(t.tarih) > gunTr(o.tarih)) throw new Engel(`${t.cari.unvan} evrakı ${tarih(t.tarih)} tarihinde alınmış; daha önceki bir tarihle ciro edilemez.`);
       const aciklama = [t.aciklama, o.aciklama].filter(Boolean).join(" · ") || null;
-      yazilan.push(await evrakYaz(tx, k, { belgeNo, cariId: o.cari.id, tarih: o.tarih, yontem: t.yontem, tanimId: t.tanimId, tutar: t.tutar, vade: t.vade, tahsilatId: t.id, aciklama }, `${t.tanim.ad} cirosu (${t.cari.unvan})`));
+      yazilan.push(await evrakYaz(tx, k, { belgeNo, cariId: o.cari.id, tarih: o.tarih, yontem: t.yontem, tanimId: t.tanimId, tutar: t.tutar, vade: t.vade, tahsilatId: t.id, aciklama }, `${t.tanim.ad} cirosu (${t.cari.unvan})`, o.doviz));
     }
     await denetim(tx, k, "EVRAK_CIRO", yazilan.join(","), { cariId: o.cari.id, belgeNo, tahsilatlar: idler });
     return yazilan;
@@ -108,7 +109,7 @@ export function evrakIptal(k: Kim, id: number, neden: string) {
     if (g.count !== 1) throw new Engel("Ödenmiş ya da iptal edilmiş çek / senet iptal edilemez. Ödendiyse önce ödemeyi geri alın.");
     const e = await tx.verilenEvrak.findUniqueOrThrow({ where: { id }, include: { tanim: { select: { ad: true } } } });
     if (e.tahsilatId) await tx.tahsilat.update({ where: { id: e.tahsilatId }, data: { ciroTarihi: null } });
-    await tx.cariHareket.create({ data: { cariId: e.cariId, tarih: new Date(), alacak: e.tutar, aciklama: `${evrakAdi(e.tanim.ad, e.evrakNo)}${e.tahsilatId ? " cirosu" : ""} iptali: ${neden}`, verilenEvrakId: id } });
+    await tx.cariHareket.create({ data: { cariId: e.cariId, tarih: new Date(), alacak: e.tutar, aciklama: `${evrakAdi(e.tanim.ad, e.evrakNo)}${e.tahsilatId ? " cirosu" : ""} iptali: ${neden}`, verilenEvrakId: id, ...tersDoviz(await tx.cariHareket.findFirst({ where: { verilenEvrakId: id, doviz: { not: null } }, orderBy: { id: "asc" } })) } });
     await denetim(tx, k, "IPTAL", String(id), { neden });
     return e.cariId;
   });

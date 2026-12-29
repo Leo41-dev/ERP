@@ -59,6 +59,8 @@ export const YETKI_GRUPLARI = [
       "tahsilat.yonet": { ad: "Tahsilat iptali, senet ve çek portföyü", finansal: true, gerek: ["tahsilat.al", "satis.gor", "satis.tumu"] },
       "finans.gor": { ad: "Banka ve kasa hesaplarını görme", finansal: true },
       "finans.islem": { ad: "Masraf, ödeme ve virman girme", finansal: true, gerek: ["finans.gor"] },
+      "doviz.islem": { ad: "Dövizli cari açma ve kur yazma", aciklama: "Ayarlar → Finans'ta dövizli cari açıksa: carinin dövizini seçer, kurları girer, işlemde kuru değiştirir. Yetkisi olmayanın işlemi kayıtlı kurla yazılır", finansal: true, gerek: ["cari.gor", "cari.bakiye"] },
+      "doviz.kurFarki": { ad: "Kur farkı kaydetme ve iptal etme", finansal: true, gerek: ["cari.gor", "cari.bakiye", "doviz.islem"] },
     },
   },
   {

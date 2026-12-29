@@ -5,10 +5,11 @@ import { revalidatePath } from "next/cache";
 import { paraYaz } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
+import { DovizHatasi, dovizAcik, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, tersDoviz, type IslemDovizi } from "@/lib/doviz";
 import { degisenler } from "@/lib/denetim";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
-import { sayi } from "@/lib/normalize";
+import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { PORTFOY, yontemleriBagla } from "@/lib/finans";
 import { hesapYolu } from "@/lib/hesapBolum";
@@ -98,16 +99,32 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   else if (tarih.getTime() > Date.parse(bugunTr())) h.tarih = "İleri tarihli hareket girilemez.";
   const hesap = await db.finansHesabi.findFirst({ where: { id: hesapId, aktif: true } });
   if (!hesap) h.hesapId = "Hesap seçilmeli.";
+  let hedefTutar: number | null = null; // döviz bozdurma / alma: giren hesabın para birimiyle
   if (tur === "VIRMAN") {
     const hedef = hedefId ? await db.finansHesabi.findFirst({ where: { id: hedefId, aktif: true } }) : null;
     if (!hedef || hedefId === hesapId) h.hedefId = "Paranın gideceği farklı bir hesap seçilmeli.";
-    else if (hesap && hedef.paraBirimi !== hesap.paraBirimi) h.hedefId = "Farklı para birimli hesaplar arasında virman henüz yapılamaz.";
+    else if (hesap && hedef.paraBirimi !== hesap.paraBirimi) {
+      if (!(await dovizAcik())) h.hedefId = "Farklı para birimli hesaplar arasında virman henüz yapılamaz.";
+      else {
+        hedefTutar = sayi(f.get("hedefTutar"));
+        if (!hedefTutar || hedefTutar <= 0) h.hedefTutar = `Giren hesaba geçen tutarı (${hedef.paraBirimi === "TRY" ? "₺" : hedef.paraBirimi === "EUR" ? "€" : "$"}) yazın.`;
+      }
+    }
   } else if (!kategoriId && !cariId) h.kategoriId = "Kategori ya da cari seçilmeli.";
   if (kategoriId && !(await db.finansKategori.findFirst({ where: { id: kategoriId, tur: tur === "GIRIS" ? "GELIR" : "GIDER" } }))) h.kategoriId = "Kategori bu işleme uymuyor.";
   if (tanimId && !(await db.odemeTanimi.findFirst({ where: { id: tanimId, aktif: true, tur: { notIn: PORTFOY } } }))) h.tanimId = "Bu ödeme yöntemi kullanılamıyor, yeniden seçin.";
   const cari = cariId ? await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { id: true, unvan: true } }) : null;
   if (cariId && !cari) h.cariId = "Cari bulunamadı.";
-  else if (cari && hesap && hesap.paraBirimi !== "TRY") h.hesapId = "Cari hesap TL tutuluyor; cariye ödeme ve cariden giriş için TL hesap seçin.";
+  let d: IslemDovizi | null = null;
+  if (cari && hesap && tarih) {
+    try {
+      d = await islemDovizi(db, k, dovizSecimiOku(f), cari.id, tarih);
+    } catch (e) {
+      if (!(e instanceof DovizHatasi)) throw e;
+      return { genel: e.message };
+    }
+    if (hesap.paraBirimi !== "TRY" && hesap.paraBirimi !== d?.birim) h.hesapId = d ? "Bu carinin dövizi hesabın para biriminden farklı." : "Cari hesap TL tutuluyor; cariye ödeme ve cariden giriş için TL hesap seçin.";
+  }
   // masrafın KDV'si isteğe bağlı; alanlar yalnız çıkışta ve kategori seçiliyken görünür
   const kdvOku = tur === "CIKIS" && kategoriId && tutar && tutar > 0 ? masrafKdvOku(tutar, metin(f, "kdvOrani"), metin(f, "kdvTutar")) : null;
   const kdv = kdvOku && "hata" in kdvOku ? null : kdvOku;
@@ -122,17 +139,21 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
       const virmanNo = randomUUID();
       const ortak = { tarih: t, aciklama: aciklama ?? "Virman", belgeNo, virmanNo, kaynak: "VIRMAN" as const, kaydeden: k.adSoyad };
       hareketId = (await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(tutar!) } })).id;
-      await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(tutar!) } });
+      await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(hedefTutar ?? tutar!) } });
     } else {
       const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, kdvOrani: kdv && dec(kdv.kdvOrani), kdvTutar: kdv && dec(kdv.kdvTutar), tanimId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
       hareketId = x.id;
       if (cari) {
+        // dövizli hesaptan ödemede döviz aynen, TL karşılığı kurla; TL hesaptan ödemede tersi
+        const dovizli = d && hesap!.paraBirimi !== "TRY";
+        const tl = dovizli ? para(tutar! * d!.kur) : tutar!;
+        const doviz = d ? (dovizli ? tutar! : await odemeDovizi(tx, cari.id, d, tutar!, tur === "GIRIS" ? -1 : 1)) : 0;
         await tx.cariHareket.create({
-          data: { cariId: cari.id, tarih: t, [tur === "GIRIS" ? "alacak" : "borc"]: dec(tutar!), aciklama: `${tur === "GIRIS" ? "Hesaba giriş" : "Hesaptan ödeme"} (${hesap!.ad})${aciklama ? `: ${aciklama}` : ""}`, hesapHareketiId: x.id },
+          data: { cariId: cari.id, tarih: t, [tur === "GIRIS" ? "alacak" : "borc"]: dec(tl), ...dovizAlani(d, tur === "GIRIS" ? { dovizAlacak: doviz } : { dovizBorc: doviz }), aciklama: `${tur === "GIRIS" ? "Hesaba giriş" : "Hesaptan ödeme"} (${hesap!.ad})${aciklama ? `: ${aciklama}` : ""}`, hesapHareketiId: x.id },
         });
       }
     }
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hesapId), detay: { tutar, hedefId, cariId, kategoriId, ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hesapId), detay: { tutar, hedefId, cariId, kategoriId, ...(d ? { doviz: d.birim, kur: d.kur } : {}), ...(hedefTutar ? { hedefTutar } : {}), ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
     return hareketId;
   });
   revalidatePath("/kasa", "layout");
@@ -162,7 +183,7 @@ export async function hareketIptal(id: number, neden: string): Promise<{ hata?: 
     if (!g.count) return false; // aynı anda iptal edilmiş; cariye ikinci ters kayıt atılmaz
     if (x.cariHareket) {
       const c = x.cariHareket;
-      await tx.cariHareket.create({ data: { cariId: c.cariId, tarih: new Date(), borc: c.alacak, alacak: c.borc, aciklama: `İptal (${x.hesap.ad}): ${neden}` } });
+      await tx.cariHareket.create({ data: { cariId: c.cariId, tarih: new Date(), borc: c.alacak, alacak: c.borc, ...tersDoviz(c), aciklama: `İptal (${x.hesap.ad}): ${neden}` } });
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "HesapHareketi", kayitId: String(id), detay: { neden } } });
     return true;

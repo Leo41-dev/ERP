@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { girisToplam, type GirisSatiri } from "./dogrulama/stokGiris";
+import { dovizAlani, type IslemDovizi } from "./doviz";
 import { yeniUrunKodu } from "./stok";
 import { marjliFiyat } from "./stokHesap";
 import { URUN_VERGILERI, ekVergi } from "./urunVergi";
@@ -64,7 +65,7 @@ export const tedarikciKilitle = (tx: Tx, id: number) => tx.$queryRaw`SELECT 1 FR
  */
 export async function alisFaturasiYaz(
   tx: Tx,
-  v: { tedarikciId: number | null; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML"; not: string | null; satirlar: GirisSatiri[] },
+  v: { tedarikciId: number | null; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML"; not: string | null; satirlar: GirisSatiri[]; doviz?: IslemDovizi | null },
   kaydeden: string,
 ) {
   const t = girisToplam(v.satirlar);
@@ -73,7 +74,7 @@ export async function alisFaturasiYaz(
   });
   // alış faturası tedarikçinin carisine alacak yazılır: ödeme banka/kasa ekranından cariye bağlı çıkışla kapanır
   if (v.tedarikciId && t.genelToplam > 0) {
-    await tx.cariHareket.create({ data: { cariId: v.tedarikciId, tarih: v.tarih, alacak: dec(t.genelToplam), aciklama: `Alış faturası ${v.faturaNo ?? `giriş ${g.girisNo}`}`, stokGirisId: g.id } });
+    await tx.cariHareket.create({ data: { cariId: v.tedarikciId, tarih: v.tarih, alacak: dec(t.genelToplam), aciklama: `Alış faturası ${v.faturaNo ?? `giriş ${g.girisNo}`}`, stokGirisId: g.id, ...dovizAlani(v.doviz, { alacak: t.genelToplam }) } });
   }
   const kalemler: { urunId: number; miktar: number; birimFiyat: number }[] = [];
   for (const [i, x] of v.satirlar.entries()) {

@@ -1,4 +1,5 @@
 "use client";
+import { DovizSecimi } from "@/components/DovizSecimi";
 import { useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
@@ -45,6 +46,7 @@ export function KendiEvrakFormu({ cariId, tanimlar, hesaplar, borc, tutar, bugun
             </Secim>
           </Alan>
           <Alan etiket="Verildiği tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
+          <DovizSecimi cariId={cariId} tutar={toplam || null} className="col-span-full" />
         </div>
       </Kart>
       <Kart baslik="Çek / senetler" sag={<Toplam toplam={toplam} borc={borc} />}>
@@ -97,6 +99,7 @@ export function CiroFormu({ cariId, portfoy, borc, bugun }: { cariId: number; po
         {h.evraklar && <p className="mt-2 text-xs text-red-600">{h.evraklar}</p>}
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <Alan etiket="Verildiği tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
+          <DovizSecimi cariId={cariId} tutar={toplam || null} className="col-span-full" />
           <Alan etiket="Açıklama" className="md:col-span-2"><Girdi name="aciklama" /></Alan>
         </div>
       </Kart>

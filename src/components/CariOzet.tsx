@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { db } from "@/lib/db";
-import { tarih, telefonGoster, tl } from "@/lib/bicim";
+import { paraYaz, tarih, telefonGoster, tl } from "@/lib/bicim";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+import { cariDovizi, dovizBakiyesi } from "@/lib/doviz";
 import { PORTFOYDE } from "@/lib/finans";
 import { cariBakiyeGorur, mevcutKullanici } from "@/lib/oturum";
 import { limitDurumu } from "@/lib/satis/riskHesap";
@@ -26,6 +27,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
     !bakiye ? null : db.tahsilat.aggregate({ where: { cariId, ...PORTFOYDE }, _sum: { tutar: true }, _count: true }),
   ]);
   if (!c) return null;
+  const birim = bakiye ? await cariDovizi(db, cariId) : null, doviz = birim ? await dovizBakiyesi(db, cariId, birim) : null;
   const limit = b && c.riskLimiti !== null ? Number(c.riskLimiti) : null, risk = (b?.bakiye ?? 0) + Number(portfoy?._sum.tutar ?? 0);
   const adres = [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ");
   return (
@@ -44,6 +46,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
           {tl(Math.abs(b.bakiye))} <span className="text-sm font-medium">{b.bakiye > 0.004 ? "borçlu" : b.bakiye < -0.004 ? "alacaklı" : ""}</span>
         </p>
         <p className="mt-0.5 text-xs text-zinc-500">Borç {tl(b.borc)} · alacak {tl(b.alacak)}</p>
+        {doviz !== null && c.dovizBirimi && <p className="mt-0.5 text-xs text-zinc-500">Döviz bakiyesi {paraYaz(Math.abs(doviz), c.dovizBirimi)} {doviz > 0.004 ? "borçlu" : doviz < -0.004 ? "alacaklı" : ""}</p>}
         {portfoy && portfoy._count > 0 && <p className="mt-0.5 text-xs text-zinc-500">Vadesi beklenen senet/çek: {tl(portfoy._sum.tutar)} ({portfoy._count})</p>}
         {limit !== null && <p className={`mt-0.5 text-xs ${limitDurumu(limit, risk) === "Aşıldı" ? "font-medium text-red-600" : "text-zinc-500"}`}>Risk limiti: {tl(limit)}{risk > limit && ` · ${tl(risk - limit)} aşıldı`}</p>}
       </div>}
