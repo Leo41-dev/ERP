@@ -125,6 +125,7 @@ export type SilinebilirTur = keyof typeof SILINEBILIR;
 const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   StokHareketi: "stok hareketi",
   ServisKaydi: "servis kaydı",
+  ServisKalemi: "servis satırı",
   DepoTransfer: "depo transferi",
   DepoTransferKalemi: "depo transferi satırı",
   Sayim: "sayım",
@@ -162,6 +163,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   AracAlisIade: "tedarikçiye araç iadesi",
   AracAlisIadeKalemi: "tedarikçiye iade",
   HesapHareketi: "hesap hareketi",
+  KurFarki: "kur farkı",
   PersonelHareket: "maaş ve ödeme hareketi",
   PersonelIzin: "personel izni",
   GeriOdeme: "iade ödemesi",

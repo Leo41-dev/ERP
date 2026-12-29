@@ -10,6 +10,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { yetkiIste } from "@/lib/oturum";
+import { satisKilitle } from "@/lib/satis/fatura";
 import { yalnizKendi } from "@/lib/yetki";
 import { PORTFOYDE, odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
@@ -50,6 +51,8 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   }
   const idler = await db.$transaction(async (tx) => {
     const idler: number[] = [];
+    // satış bu sırada iptal edildiyse ödeme iptal edilmiş satışa yazılıp geri alınamaz hale gelmesin
+    if (satis && (await satisKilitle(tx, satis.id)).durum === "IPTAL") return null;
     if (d) await cariKilitle(tx, cariId);
     for (const o of odemeler) {
       // dövizli cari: ödeme günün kuruyla dövize çevrilir; satışın kuruna göre fazlası kur farkıdır, satışın kalanından düşmez
@@ -66,6 +69,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "TAHSILAT", tablo: "Tahsilat", kayitId: idler.join(","), detay: { cariId, satisId, toplam: odemeler.reduce((t, o) => t + o.tutar, 0) } } });
     return idler;
   });
+  if (!idler) return { genel: "Satış bu sırada iptal edildi; sayfayı yenileyin." };
   revalidatePath("/tahsilat");
   revalidatePath(`/musteriler/${cariId}`);
   if (satis) revalidatePath(`/satislar/${satis.id}`);

@@ -60,7 +60,7 @@ export async function aracIadeYaz(tx: Tx, v: { aracIdler: number[]; tarih: Date;
   // önce fatura kilitlenir: iade ile fatura iptali ve araç silme aynı anda çalışmaz
   if (on) await tx.$queryRaw`SELECT 1 FROM "AracAlisFaturasi" WHERE "id" = ${on.faturaId} FOR UPDATE`;
   // satış da aracı bu satırdan rezerve eder; kilitten sonra okunan durum değişemez
-  await tx.$queryRaw`SELECT 1 FROM "Arac" WHERE "id" IN (${Prisma.join(idler)}) ORDER BY "id" FOR UPDATE`;
+  await tx.$queryRaw`SELECT 1 FROM "Arac" WHERE "id" IN (${Prisma.join(idler)}) ORDER BY "id" FOR NO KEY UPDATE`;
   const araclar = await tx.arac.findMany({ where: { id: { in: idler } }, orderBy: { id: "asc" }, include: ARAC });
   if (araclar.length !== idler.length) throw new AracIadeHatasi("Araç bulunamadı, sayfayı yenileyin.");
   for (const a of araclar) {
@@ -97,7 +97,7 @@ export async function aracIadeYaz(tx: Tx, v: { aracIdler: number[]; tarih: Date;
  * Yeni borcu çağıran aracAlisYaz ile yazar.
  */
 export async function iadeliAraciYenidenAl(tx: Tx, sase: string, veri: Omit<Prisma.AracUncheckedUpdateInput, "durum"> & { tedarikciId: number | null; alisFaturaNo: string | null; gelisTarihi: Date | null }, k: K) {
-  await tx.$queryRaw`SELECT 1 FROM "Arac" WHERE "sase" = ${sase} FOR UPDATE`;
+  await tx.$queryRaw`SELECT 1 FROM "Arac" WHERE "sase" = ${sase} FOR NO KEY UPDATE`;
   const a = await tx.arac.findUnique({ where: { sase }, select: { id: true, durum: true, alisIadeleri: { where: { iade: { iptalZamani: null } }, orderBy: { iadeId: "desc" }, take: 1, select: { iade: true } } } });
   const iade = a?.alisIadeleri[0]?.iade;
   if (a?.durum !== "IADE" || !iade) throw new AracIadeHatasi(`${sase} zaten kayıtlı.`);
