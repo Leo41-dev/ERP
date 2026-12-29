@@ -16,6 +16,7 @@ export const AYAR_BOLUMLERI = [
   { href: "/ayarlar/sms", ad: "SMS", yollar: ["/ayarlar/sms"] },
   { href: "/ayarlar/personel", ad: "Personel", yollar: ["/ayarlar/personel"] },
   { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", yollar: ["/ayarlar/kullanicilar"] },
+  { href: "/ayarlar/lisans", ad: "Lisans", yollar: ["/ayarlar/lisans"] },
 ];
 
 export function AyarSekmeleri({ ayarlar, kullanicilar }: { ayarlar: boolean; kullanicilar: boolean }) {

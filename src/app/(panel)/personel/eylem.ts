@@ -9,7 +9,7 @@ import { degisenler } from "@/lib/denetim";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { eposta, para, sayi, tcknGecerli, telefon } from "@/lib/normalize";
-import { yetkiIste } from "@/lib/oturum";
+import { lisanssizYetkiIste, yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { PersonelHatasi, elleMaasGideri, izinAyarlari, personelHareketiYaz, personelKilitle } from "@/lib/personel";
 import { HAREKET_AD, IZIN_AD, ayAdi, ayBasi, ayMi, aySonu, aydaCalisti, ayYaz, izinGunu } from "@/lib/personelHesap";
@@ -246,7 +246,7 @@ const IZIN_TURLERI = Object.keys(IZIN_AD) as PersonelIzinTur[];
 
 /** Seçilen günler için izinden düşecek gün sayısı önerisi (hafta tatili ve resmî tatiller hariç) */
 export async function izinGunuOner(bas: string, bit: string): Promise<number | null> {
-  await yetkiIste("personel.izin");
+  await lisanssizYetkiIste("personel.izin");
   const a = gun(bas), b = gun(bit);
   if (!a || !b || b < a || b.getTime() - a.getTime() > 731 * 86_400_000) return null;
   const { tatiller, hafta } = await izinAyarlari();

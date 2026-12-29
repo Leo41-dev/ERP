@@ -5,7 +5,7 @@ import { istegeBagli, iysBekleyen, izinYazisi } from "@/lib/akisHesap";
 import { db } from "@/lib/db";
 import { izinDogrula } from "@/lib/dogrulama/akis";
 import type { Hatalar } from "@/lib/dogrulama/cari";
-import { yetkiIste } from "@/lib/oturum";
+import { lisanssizYetkiIste, yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type IzinDurum = { bitti?: Bitti; hatalar?: Hatalar; hata?: string } | undefined;
@@ -56,7 +56,7 @@ export async function izinKaydet(p: { surecId: number | null; cariId: number | n
 }
 
 export async function izinGeriCek(id: number, neden: string): Promise<{ hata?: string }> {
-  const k = await yetkiIste("izin.al");
+  const k = await lisanssizYetkiIste("izin.al");
   const n = String(neden ?? "").trim();
   if (!n) return { hata: "Neden yazılmalı (ör. müşteri telefonla istedi)." };
   const i = await db.izinKaydi.findUnique({ where: { id }, select: { id: true, tur: true, onay: true, baslik: true, surecId: true, cariId: true } });
@@ -75,7 +75,7 @@ export async function izinGeriCek(id: number, neden: string): Promise<{ hata?: s
 
 /** İYS'ye işlem dışarıda yapılır; burada yalnız yapıldığı işaretlenir. */
 export async function iysIslendi(_: { hata?: string; tamam?: string } | undefined, f: FormData): Promise<{ hata?: string; tamam?: string } | undefined> {
-  const k = await yetkiIste("izin.yonet");
+  const k = await lisanssizYetkiIste("izin.yonet");
   const secilen = f.getAll("kayit").map((x) => String(x).split(":")).filter((x) => /^\d+$/.test(x[0]));
   if (!secilen.length) return { hata: "İYS'ye işlediğiniz kayıtları seçin." };
   const l = await db.izinKaydi.findMany({ where: { id: { in: secilen.map((x) => Number(x[0])) } }, omit: { imza: true, belge: true } });
