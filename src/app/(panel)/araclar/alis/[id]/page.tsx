@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
-import { Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
+import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ARAC_DURUM_AD, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
@@ -13,7 +13,7 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
   const k = await yetkiIste("arac.yonet");
   const maliyet = maliyetGorur(k);
   const id = Number((await params).id);
-  const f = Number.isInteger(id) ? await db.aracAlisFaturasi.findUnique({ where: { id }, include: { tedarikci: true, kalemler: { orderBy: { id: "asc" } } } }) : null;
+  const f = Number.isInteger(id) ? await db.aracAlisFaturasi.findUnique({ where: { id }, include: { tedarikci: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { durum: true } } } }, iadeler: { where: { iptalZamani: null }, orderBy: { id: "asc" }, select: { id: true, belgeNo: true, genelToplam: true } } } }) : null;
   if (!f) notFound();
   const toplam = f.kalemler.reduce((t, x) => t + (x.silinme ? 0 : Number(x.tutar)), 0);
   return (
@@ -21,10 +21,13 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
       <SayfaBaslik
         baslik={`Araç alış faturası ${f.faturaNo ?? ""}`}
         aciklama={`${tarih(f.tarih)} · ${{ XML: "e-fatura", EXCEL: "Excel'den yükleme" }[f.kaynak] ?? "elle"} · ${f.kaydeden}, ${tarihSaat(f.olusturma)}`}
-        sag={!f.iptalZamani && yetkiVar(k, "alis.iptal") && (
+        sag={!f.iptalZamani && (
           <div className="flex items-center gap-4">
+            {yetkiVar(k, "alis.iptal") && <>
             <NedenPenceresi baslik="Yalnız borcu geri al" dugme="Yalnız borcu geri al" aciklama="Tedarikçi borcu silinir, araçlar stokta kalır. Açılış stoğu yanlışlıkla yeni alış girildiyse bunu kullanın." eylem={aracAlisIptal.bind(null, f.id, true)} bitti="Tedarikçi borcu geri alındı." />
             <NedenPenceresi baslik="Alış faturasını iptal et" dugme="İptal et" aciklama="Tedarikçi borcu geri alınır ve bu faturanın araçları stoktan çıkarılır." eylem={aracAlisIptal.bind(null, f.id, false)} bitti="Alış faturası iptal edildi." />
+            </>}
+            {yetkiVar(k, "arac.iade") && f.kalemler.some((x) => x.arac?.durum === "STOKTA") && <BaglantiButon href={`/araclar/alis-iade/yeni?fatura=${f.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Tedarikçiye iade</BaglantiButon>}
           </div>
         )}
       />
@@ -35,12 +38,13 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
           <div><dt className="text-xs text-zinc-500">Fatura no</dt><dd>{f.faturaNo ?? "-"}</dd></div>
           {maliyet && <div><dt className="text-xs text-zinc-500">Tedarikçi borcuna yazılan (vergiler dahil)</dt><dd className="text-base font-semibold tabular-nums">{tl(toplam)}</dd></div>}
         </dl>
+        {f.iadeler.length > 0 && <p className="mt-3 text-sm text-zinc-600">Tedarikçiye iade: {f.iadeler.map((x, i) => <span key={x.id}>{i > 0 && ", "}{yetkiVar(k, "arac.iade") ? <Link href={`/araclar/alis-iade/${x.id}`} className="underline">{x.belgeNo}</Link> : x.belgeNo}{maliyet && ` (${tl(x.genelToplam)})`}</span>)}</p>}
       </Kart>
       <Tablo basliklar={["Şase", "Durum", "KDV / ÖTV", ...(maliyet ? ["Tutar (vergiler dahil)"] : [])]}>
         {f.kalemler.map((x) => (
           <tr key={x.id}>
             <Hucre className="font-mono text-xs">{x.aracId ? <Link href={`/araclar/${x.aracId}`} className="hover:underline">{x.sase}</Link> : x.sase}</Hucre>
-            <Hucre>{x.aracId ? "Kayıtlı" : <Etiket renk="kirmizi">Silindi</Etiket>}</Hucre>
+            <Hucre>{x.arac ? ARAC_DURUM_AD[x.arac.durum] : <Etiket renk="kirmizi">Silindi</Etiket>}</Hucre>
             <Hucre>{yuzde(x.kdvOrani)} / {yuzde(x.otvOrani)}</Hucre>
             {maliyet && <Hucre className="text-right tabular-nums">{tl(x.tutar)}</Hucre>}
           </tr>
