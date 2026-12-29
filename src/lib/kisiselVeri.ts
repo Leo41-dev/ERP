@@ -45,6 +45,7 @@ export async function sonTarihler(tx: Tx, id?: number): Promise<Map<number, SonT
       UNION ALL SELECT "cariId", GREATEST(tarih, vade) FROM "VerilenEvrak"
       UNION ALL SELECT "tedarikciId", tarih FROM "StokGiris" WHERE "tedarikciId" IS NOT NULL
       UNION ALL SELECT "tedarikciId", tarih FROM "AracAlisFaturasi"
+      UNION ALL SELECT "tedarikciId", tarih FROM "AracAlisIade"
       UNION ALL SELECT "tedarikciId", tarih FROM "MalKabul"
       UNION ALL SELECT "tedarikciId", tarih FROM "SatinalmaSiparisi"
       UNION ALL SELECT "tedarikciId", COALESCE("gelisTarihi", olusturma) FROM "Arac" WHERE "tedarikciId" IS NOT NULL

@@ -9,7 +9,7 @@ import { kullaniciAdiDuzelt } from "@/lib/girisSiniri";
 import { kurulumAtlananYaz } from "@/lib/kurulum";
 import { LOGO_BOYUT, resimTuru } from "@/lib/urunDetay";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
-import { yetkiIste } from "@/lib/oturum";
+import { lisanssizYetkiIste, yetkiIste } from "@/lib/oturum";
 import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
 import { sifreKurali, sifreOzetle } from "@/lib/sifre";
 import { vergiDegerOku, type VergiHesapTuru } from "@/lib/vergiHesap";
@@ -35,7 +35,7 @@ function benzersiz(e: unknown, mesaj: string): AyarDurum {
 /* ---------- kullanıcılar ---------- */
 
 export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("kullanici.yonet");
+  const k = await lisanssizYetkiIste("kullanici.yonet");
   const kullaniciAdi = kullaniciAdiDuzelt(yazi(f, "kullaniciAdi"));
   const adSoyad = yazi(f, "adSoyad");
   const epostaHam = yazi(f, "eposta");
@@ -86,7 +86,7 @@ export async function kullaniciKaydet(id: number | null, _: AyarDurum, f: FormDa
 /* ---------- firma ---------- */
 
 export async function firmaKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
-  const k = await yetkiIste("ayarlar");
+  const k = await lisanssizYetkiIste("ayarlar");
   const id = Number(f.get("id")) || null;
   const unvan = yazi(f, "unvan");
   const vkn = yazi(f, "vkn").replace(/\D/g, "");
@@ -455,7 +455,7 @@ export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData):
     : tur === "TAHSILAT" ? await db.tahsilat.count({ where: { belgeNo: sonraki } })
     : tur === "IADE" ? await db.iade.count({ where: { belgeNo: sonraki } })
     : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
-    : tur === "ALIS_IADE" ? await db.alisIade.count({ where: { belgeNo: sonraki } })
+    : tur === "ALIS_IADE" ? (await db.alisIade.count({ where: { belgeNo: sonraki } })) + (await db.aracAlisIade.count({ where: { belgeNo: sonraki } }))
     : tur === "SATINALMA_SIPARISI" ? await db.satinalmaSiparisi.count({ where: { belgeNo: sonraki } })
     : tur === "GIDER_PUSULASI" ? await db.iade.count({ where: { giderPusulasiNo: sonraki } })
     : tur === "MAL_KABUL" ? await db.malKabul.count({ where: { belgeNo: sonraki } })

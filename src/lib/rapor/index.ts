@@ -5,6 +5,7 @@ import { RAPOR_DONEM_AD, raporAraligi } from "./donem";
 import { grupSecenekleri, hazirUygun, istekOku, izinliKolonlar, raporHesapla, suzgecOzeti } from "./hesap";
 import { AKIS_RAPORLARI } from "./kaynak/akis";
 import { ARAC_RAPORLARI } from "./kaynak/arac";
+import { ARAC_IADE_RAPORLARI } from "./kaynak/aracIade";
 import { CARI_RAPORLARI } from "./kaynak/cari";
 import { DOVIZ_RAPORLARI } from "./kaynak/doviz";
 import { FINANS_RAPORLARI } from "./kaynak/finans";
@@ -19,7 +20,7 @@ import { YONETIM_RAPORLARI } from "./kaynak/yonetim";
 import type { Rapor } from "./tur";
 
 /** Yeni modül raporlarını kaynak/ altında tanımlayıp buraya ekler; ekran, Excel ve yazdırma kendiliğinden çalışır. */
-export const RAPORLAR: readonly Rapor[] = [...AKIS_RAPORLARI, ...SATIS_RAPORLARI, ...SERVIS_RAPORLARI, ...CARI_RAPORLARI, ...DOVIZ_RAPORLARI, ...FINANS_RAPORLARI, ...ARAC_RAPORLARI, ...STOK_RAPORLARI, ...SIPARIS_RAPORLARI, ...YONETIM_RAPORLARI, ...GELIR_GIDER_RAPORLARI, ...NAKIT_AKISI_RAPORLARI, ...MUTABAKAT_RAPORLARI];
+export const RAPORLAR: readonly Rapor[] = [...AKIS_RAPORLARI, ...SATIS_RAPORLARI, ...SERVIS_RAPORLARI, ...CARI_RAPORLARI, ...DOVIZ_RAPORLARI, ...FINANS_RAPORLARI, ...ARAC_RAPORLARI, ...ARAC_IADE_RAPORLARI, ...STOK_RAPORLARI, ...SIPARIS_RAPORLARI, ...YONETIM_RAPORLARI, ...GELIR_GIDER_RAPORLARI, ...NAKIT_AKISI_RAPORLARI, ...MUTABAKAT_RAPORLARI];
 
 export const raporGorur = (k: Pick<OturumKullanici, "rol" | "yetkiler">, r: Rapor) => r.yetki.every((y) => yetkiVar(k, y));
 

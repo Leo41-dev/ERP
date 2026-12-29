@@ -29,7 +29,8 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
   const alis = id ? null : alisBorcuOku(g, veri);
   Object.assign(hatalar, alis?.hatalar);
   if (Object.keys(hatalar).length) return { hatalar };
-  const ayni = await db.arac.findFirst({ where: { sase: veri.sase, ...(id ? { NOT: { id } } : {}) }, select: { id: true } });
+  const ayni = await db.arac.findFirst({ where: { sase: veri.sase, ...(id ? { NOT: { id } } : {}) }, select: { id: true, durum: true } });
+  if (ayni?.durum === "IADE") return { hatalar: { sase: "Bu şase tedarikçiye iade edilmiş. Araç geri geldiyse iadeyi iptal edin." } };
   if (ayni) return { hatalar: { sase: "Bu şase numarasıyla kayıtlı araç var." } };
 
   const borclu = id ? await db.aracAlisKalemi.findFirst({ where: { aracId: id, fatura: { iptalZamani: null } }, include: { fatura: true } }) : null;
