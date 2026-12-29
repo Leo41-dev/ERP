@@ -46,7 +46,7 @@ export function KendiEvrakFormu({ cariId, tanimlar, hesaplar, borc, tutar, bugun
             </Secim>
           </Alan>
           <Alan etiket="Verildiği tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
-          <DovizSecimi cariId={cariId} tutar={toplam || null} className="col-span-full" />
+          <DovizSecimi cariId={cariId} tutar={toplam || null} className="col-span-full" not="Çek ve senet tutarı TL girilir; dövizle yazılmış evrak desteklenmiyor." />
         </div>
       </Kart>
       <Kart baslik="Çek / senetler" sag={<Toplam toplam={toplam} borc={borc} />}>

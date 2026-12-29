@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { tl } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
-import { DovizHatasi, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, satisDovizi, tersDoviz, type IslemDovizi } from "@/lib/doviz";
+import { DovizHatasi, cariKilitle, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, satisDovizi, tersDoviz, type IslemDovizi } from "@/lib/doviz";
 import { satisOdemesi } from "@/lib/doviz/hesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
@@ -50,6 +50,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   }
   const idler = await db.$transaction(async (tx) => {
     const idler: number[] = [];
+    if (d) await cariKilitle(tx, cariId);
     for (const o of odemeler) {
       // dövizli cari: ödeme günün kuruyla dövize çevrilir; satışın kuruna göre fazlası kur farkıdır, satışın kalanından düşmez
       const sd = d && satis ? await satisDovizi(tx, satis.id) : null;

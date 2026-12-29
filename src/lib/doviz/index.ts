@@ -119,8 +119,12 @@ export async function dovizBakiyesi(tx: Tx, cariId: number, birim: Birim) {
   return para(Number(t._sum.dovizBorc ?? 0) - Number(t._sum.dovizAlacak ?? 0));
 }
 
+/** Açık dövize bakan işlem önce cariyi kilitler: aynı cariye aynı anda girilen iki ödeme aynı bakiyeyi okuyup sent artığı bırakmasın */
+export const cariKilitle = (tx: Tx, cariId: number) => tx.$queryRaw`SELECT 1 FROM "Cari" WHERE "id" = ${cariId} FOR NO KEY UPDATE`;
+
 /** TL ödemenin (tahsilat -1, cariye ödeme +1) düşeceği döviz: bakiyeyi kapatıyorsa sent artığı bırakılmaz */
 export async function odemeDovizi(tx: Tx, cariId: number, d: IslemDovizi, tutar: number, yon: 1 | -1) {
+  await cariKilitle(tx, cariId);
   return acigaYuvarla(dovizeCevir(tutar, d.kur), -yon * (await dovizBakiyesi(tx, cariId, d.birim)));
 }
 

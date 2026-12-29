@@ -11,8 +11,8 @@ const say = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 2,
  * Dövizli cariyle işlemde kur alanı; form gönderilince lib/doviz dovizSecimiOku okur. Cari TL ise hiçbir şey göstermez.
  * Kur, formun tarih alanı değişince o günün kayıtlı kuruyla yenilenir. yalnizKur: "yalnız TL" seçeneği sunulmaz.
  */
-export function DovizSecimi({ cariId, satisId, tutar, tarihAlani = "tarih", yalnizKur, onDegis, className = "" }: {
-  cariId: number | string | null | undefined; satisId?: number | string | null; tutar?: number | null; tarihAlani?: string; yalnizKur?: boolean; onDegis?: (d: { birim: Birim; kur: number | null } | null) => void; className?: string;
+export function DovizSecimi({ cariId, satisId, tutar, tarihAlani = "tarih", yalnizKur, onDegis, not, className = "" }: {
+  cariId: number | string | null | undefined; satisId?: number | string | null; tutar?: number | null; tarihAlani?: string; yalnizKur?: boolean; not?: string; onDegis?: (d: { birim: Birim; kur: number | null } | null) => void; className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [gun, setGun] = useState("");
@@ -71,6 +71,7 @@ export function DovizSecimi({ cariId, satisId, tutar, tarihAlani = "tarih", yaln
           {b.elle && !yalnizKur && (
             <label className="flex items-center gap-1.5 pb-1 text-xs"><input type="checkbox" name="dovizTl" value="1" checked={tl} onChange={(e) => setTl(e.target.checked)} /> Yalnız TL hesabına yaz</label>
           )}
+          {not && <p className="w-full text-xs">{not}</p>}
         </div>
       )}
     </div>

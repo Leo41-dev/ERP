@@ -148,6 +148,7 @@ export function DovizTahsilatFormu({ cariId, birim, bakiye, satislar, secili, he
           <DovizSecimi cariId={cariId} satisId={satis || null} yalnizKur className="md:col-span-2" onDegis={(x) => setKur(x?.kur ?? null)} />
           {t && kur ? <p className="text-sm md:col-span-2">TL karşılığı <b>{tl(para(t * kur))}</b></p> : null}
           <Alan etiket="Açıklama" className="md:col-span-2"><Girdi name="aciklama" /></Alan>
+          <p className="text-xs text-zinc-500 md:col-span-2">Dövizle yazılmış çek ve senet desteklenmiyor. TL çek ve senedi Tahsilat al ekranından girin; o günün kuruyla dövize de yazılır.</p>
         </div>
       </Kart>
       <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Tahsilatı kaydet${t ? ` · ${say(t)}` : ""}`}</Buton></FormAlt>

@@ -7,7 +7,7 @@ import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
-import { DOVIZ_AYARI, DovizHatasi, acikDovizliCari, dovizAcik, dovizAlani, dovizDurumlari, dovizSecimiOku, islemDovizi, satisDovizi, type IslemDovizi } from "@/lib/doviz";
+import { DOVIZ_AYARI, DovizHatasi, acikDovizliCari, cariKilitle, dovizAcik, dovizAlani, dovizDurumlari, dovizSecimiOku, islemDovizi, satisDovizi, type IslemDovizi } from "@/lib/doviz";
 import { DOVIZLER, DOVIZ_AD, dovizMi, kurOku, kurYaz, satisOdemesi, tcmbOku } from "@/lib/doviz/hesap";
 import { PORTFOY } from "@/lib/finans";
 import { masrafKdvOku } from "@/lib/masrafKdv";
@@ -121,7 +121,7 @@ export async function kurFarkiKaydet(cariId: number, _: DovizDurum, f: FormData)
   const kdv = Number.isFinite(gorulen) ? masrafKdvOku(Math.abs(gorulen), metin(f, "kdvOrani"), "") : null;
   if (kdv && "hata" in kdv) return { hatalar: { kdvOrani: kdv.hata } };
   const r = await db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM "Cari" WHERE "id" = ${cariId} FOR NO KEY UPDATE`; // iki kişi aynı farkı iki kez yazmasın
+    await cariKilitle(tx, cariId); // iki kişi aynı farkı iki kez yazmasın
     const d = (await dovizDurumlari({ cariId, doviz: birim }, tx))[0];
     const tutar = d?.kurFarki ?? 0;
     if (Math.abs(tutar) < 0.01) return { hata: "Yazılacak kur farkı yok; daha önce kaydedilmiş olabilir." };
@@ -171,8 +171,9 @@ export async function dovizTahsilatKaydet(_: DovizDurum, f: FormData): Promise<D
   else if (gun > bugunTr()) h.tarih = "İleri tarihli tahsilat girilemez.";
   const hesap = await db.finansHesabi.findFirst({ where: { id: Number(f.get("hesapId")) || 0, aktif: true, paraBirimi: { not: "TRY" } } });
   if (!hesap) h.hesapId = "Döviz hesabı seçilmeli.";
-  const tanim = await db.odemeTanimi.findFirst({ where: { id: Number(f.get("tanimId")) || 0, aktif: true, tur: { notIn: PORTFOY } } });
+  const tanim = await db.odemeTanimi.findFirst({ where: { id: Number(f.get("tanimId")) || 0, aktif: true } });
   if (!tanim) h.tanimId = "Ödeme yöntemi seçilmeli.";
+  else if (PORTFOY.includes(tanim.tur)) h.tanimId = "Dövizle yazılmış çek ve senet desteklenmiyor. TL tutarıyla Tahsilat al ekranından girin.";
   if (Object.keys(h).length) return { hatalar: h };
   const cari = await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { unvan: true } });
   if (!cari) return { genel: "Müşteri bulunamadı." };
@@ -189,6 +190,7 @@ export async function dovizTahsilatKaydet(_: DovizDurum, f: FormData): Promise<D
   if (!d || d.birim !== hesap!.paraBirimi) return { hatalar: { hesapId: d ? "Hesabın para birimi carinin dövizinden farklı." : "Bu cari dövizli izlenmiyor." } };
   const doviz = d, karsilik = para(tutar! * d.kur);
   const id = await db.$transaction(async (tx) => {
+    await cariKilitle(tx, cariId);
     const sd = satis && (await satisDovizi(tx, satis.id));
     if (satis && sd?.birim !== doviz.birim) return null;
     const { kurFarki } = sd ? satisOdemesi({ tutar: karsilik, dovizTutar: tutar!, kur: doviz.kur, satisKuru: sd.kur, acikDoviz: sd.acikDoviz, acikTl: sd.acikTl }) : { kurFarki: 0 };
