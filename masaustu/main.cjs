@@ -17,6 +17,7 @@ const yedek = require("./yedek.cjs");
 const denemeVt = require("./deneme.cjs");
 const paketpg = require("./paketpg.cjs");
 const destekDosyasi = require("./destek.cjs");
+const sifreYenile = require("./sifreYenile.cjs");
 const { AD, klasor } = require("./urun.cjs");
 
 // ürün adı değişse de kurulu programın ayarları aynı klasörden okunsun
@@ -36,6 +37,7 @@ const veriKoku = () => paketpg.kokSec(klasor(app.getPath("home"), " Veri"));
 let pencere = null;
 let kurulum = null;
 let destek = null; // destek dosyası penceresi
+let sifrePenceresi = null; // "Şifremi unuttum"
 let sunucu = null;
 let adres = null;
 let deneme = null; // açık deneme programı: { pencere, menu, surecler, kapandi }
@@ -226,6 +228,7 @@ function menuKur() {
             dialog.showMessageBox({ type: "info", title: AD, message: `${AD} ${app.getVersion()}`, detail: `Çalışma şekli: ${a?.mod === "istemci" ? `istemci (${a.sunucuAdresi})` : "sunucu"}${ag}` });
           },
         },
+        { label: "Şifremi unuttum...", visible: a?.mod === "sunucu", click: () => sifreAc() },
         { label: "Destek dosyası oluştur...", click: () => destekAc() },
         { label: "Ayar klasörünü aç", click: () => shell.openPath(app.getPath("userData")) },
         { label: "Veritabanı lisansları", visible: PG_PAKETI_VAR, click: () => shell.openPath(path.join(PG_PAKETI, "lisanslar")) },
@@ -356,7 +359,7 @@ async function geriYukle() {
 
 function anaPencere(url) {
   adres = url;
-  pencere = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: AD, show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true } });
+  pencere = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: AD, show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true, additionalArguments: ayarOku()?.mod === "sunucu" ? ["--ana-bilgisayar"] : [] } });
   pencere.once("ready-to-show", () => {
     if (ACILISTA && !ilkGosterildi) pencere.minimize(); else { pencere.maximize(); pencere.show(); }
     ilkGosterildi = true;
@@ -491,6 +494,42 @@ function kurulumAc(ayarlardan = false) {
   kurulum.on("closed", () => { kurulum = null; if (!pencere && !yenidenBasliyor) app.quit(); });
   kurulum.loadFile(path.join(__dirname, "kurulum.html"));
 }
+
+// --- şifremi unuttum ---
+// Yalnız ana bilgisayarda açılır: bağlanan bilgisayarda veritabanı bilgisi yoktur, web sunucusunda da bu işin adresi yoktur
+function sifreAc() {
+  if (ayarOku()?.mod !== "sunucu" || !pencere) return;
+  if (sifrePenceresi) return sifrePenceresi.focus();
+  sifrePenceresi = new BrowserWindow({ width: 520, height: 620, title: "Şifremi unuttum", parent: pencere, modal: true, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
+  sifrePenceresi.on("closed", () => { sifrePenceresi = null; });
+  sifrePenceresi.loadFile(path.join(__dirname, "sifre.html"));
+}
+const WINDOWS_ONAYI = process.platform === "win32";
+/** İstek "Şifremi unuttum" penceresinden mi geldi; öyleyse veritabanı bağlantısı */
+function sifreBaglantisi(e) {
+  const a = ayarOku();
+  if (!sifrePenceresi || e.sender !== sifrePenceresi.webContents || a?.mod !== "sunucu") throw new Error("Şifre yalnız ana bilgisayarda yenilenir.");
+  return a.veritabani;
+}
+ipcMain.on("sifre:ac", (e) => { if (pencere && e.sender === pencere.webContents) sifreAc(); });
+ipcMain.handle("sifre:oku", async (e) => {
+  try { return { yoneticiler: await sifreYenile.yoneticiler(sifreBaglantisi(e)), windowsOnayi: WINDOWS_ONAYI }; } catch (h) { return { hata: vt.hataMetni(h) }; }
+});
+ipcMain.handle("sifre:yenile", async (e, { id, yeni }) => {
+  try {
+    const db = sifreBaglantisi(e);
+    const { sifreKurali, sifreOzetle } = require(path.join(SUNUCU, "sifre.cjs"));
+    const kural = sifreKurali(String(yeni ?? ""));
+    if (kural) return { hata: kural };
+    if (WINDOWS_ONAYI && !(await sifreYenile.windowsOnayi())) return { hata: "Windows izni verilmediği için şifre değişmedi. Yeniden deneyip çıkan pencerede Evet'e basın. Windows şifre soruyorsa bu bilgisayarın yönetici hesabının şifresi gerekir." };
+    const k = await sifreYenile.yenile(db, id, await sifreOzetle(yeni));
+    gunluk("Yönetici şifresi yenilendi");
+    return { kullaniciAdi: k.kullaniciAdi };
+  } catch (h) {
+    gunluk("Şifre yenileme hatası:", h.message);
+    return { hata: vt.hataMetni(h) };
+  }
+});
 
 // --- destek dosyası ---
 /** Pencere kapanınca biter */

@@ -49,7 +49,7 @@ function hataTuru(s) {
 }
 
 // Programın kendi yazdığı, içinde kayıt bilgisi olmayan iletiler; devamı maskelenir. Tanınmayan iletide yalnız hata türü kalır
-const BILINEN = ["Veritabanı açılıyor", "Güncelleme öncesi yedek", "Şema güncellemesi", "Sunucu kapandı", "Yedek alındı", "Yedek alınamadı", "Geri yüklendi", "Geri yükleme hatası", "Başlatma hatası", "Kurulum", "Veritabanı sunucusu", "Veritabanı sunucu", "Veritabanı kuruluyor", "Veritabanı durdurulamadı", "Klasör izni", "Yarım kalmış", "Program başladı"];
+const BILINEN = ["Veritabanı açılıyor", "Güncelleme öncesi yedek", "Şema güncellemesi", "Sunucu kapandı", "Yedek alındı", "Yedek alınamadı", "Geri yüklendi", "Geri yükleme hatası", "Başlatma hatası", "Kurulum", "Veritabanı sunucusu", "Veritabanı sunucu", "Veritabanı kuruluyor", "Veritabanı durdurulamadı", "Klasör izni", "Yarım kalmış", "Program başladı", "Yönetici şifresi yenilendi", "Şifre yenileme hatası"];
 
 // Hata taşıyan iletide metnin kendisi alınmaz (pg_restore, kayıt satırını hataya yazar); yalnız bu sözler geçiyorsa yazılır
 const HATALI = /alınamadı|hatası|durdurulamadı|daraltılamadı|başlatılamadı/;

@@ -242,6 +242,23 @@ async function ustune() {
   await giris(await pencere(app, /^http/), "ornek", "ornek12345");
   assert.equal(await ozet(), once);
   yaz("sunucu kapalıyken açılış tamam");
+
+  // unutulan yönetici şifresi: giriş ekranından, Windows izniyle
+  await sorgu(db, 'DELETE FROM "Oturum"');
+  const p = await pencere(app, /^http/);
+  await p.reload();
+  await p.click("text=Şifremi unuttum");
+  const s = await pencere(app, /sifre\.html/);
+  await s.waitForSelector("#kaydet:enabled");
+  await s.fill("#yeni", "yeniornek123");
+  await s.fill("#tekrar", "yeniornek123");
+  await s.click("#kaydet");
+  await s.waitForFunction(() => !document.getElementById("bitti").hidden || (!document.getElementById("mesaj").hidden && !document.getElementById("mesaj").className), null, { timeout: 90_000 });
+  assert.equal(await s.evaluate(() => (document.getElementById("bitti").hidden ? document.getElementById("mesaj").textContent : "")), "");
+  await s.click("#bitti .kapat").catch(() => {}); // pencere tıklamayla kapanır
+  await giris(p, "ornek", "yeniornek123");
+  assert.equal(await ozet(), once);
+  yaz("unutulan şifre yenilendi, yeni şifreyle girildi");
   await kapat(app);
 }
 

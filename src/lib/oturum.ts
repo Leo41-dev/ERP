@@ -6,7 +6,7 @@ import type { Rol } from "@prisma/client";
 import { db } from "./db";
 import { cokluDepoAcik } from "./depo";
 import { yazmaEngelliMi } from "./lisans";
-import { ADRES_LIMIT, HESAP_LIMIT, HataSayaci, kilitMetni, kullaniciAdiDuzelt, sonrakiSayac } from "./girisSiniri";
+import { ADRES_LIMIT, HESAP_LIMIT, HataSayaci, KILIT_MS, kilitMetni, kullaniciAdiDuzelt, sonrakiSayac } from "./girisSiniri";
 import { kapaliYetkiler } from "./modulAyar";
 import type { MenuTercihi } from "./moduller";
 import { sifreDogrula, sifreKurali, sifreOzetle } from "./sifre";
@@ -52,7 +52,13 @@ export async function girisYap(kullaniciAdi: string, sifre: string): Promise<{ h
   // Next bu başlığı bağlantının adresiyle kendisi doldurur; elle değiştirilirse hesap başına sınır yine geçerlidir
   const adres = (await headers()).get("x-forwarded-for") ?? "";
   const engel = adresler.engel(adres) ?? olmayanAdlar.engel(ad);
-  if (engel) return { hata: kilitMetni(engel) };
+  if (engel) {
+    // ana bilgisayarda "Şifremi unuttum" ile şifre yenilendiyse yenilemeden önceki hatalar beklemeye yol açmaz
+    const yenilendi = await db.denetimKaydi.count({ where: { tablo: "Kullanici", islem: "SIFRE_SIFIRLA", zaman: { gt: new Date(engel.getTime() - KILIT_MS) } } });
+    if (!yenilendi) return { hata: kilitMetni(engel) };
+    adresler.sil(adres);
+    olmayanAdlar.sil(ad);
+  }
   const hatali = () => {
     if (adres) adresler.hata(adres);
     return { hata: "Kullanıcı adı veya şifre hatalı." };
