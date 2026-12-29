@@ -59,7 +59,7 @@ export function DovizSecimi({ cariId, satisId, tutar, tarihAlani = "tarih", yaln
           <Alan etiket={`İşlem kuru (1 ${simge(b.birim)} kaç ₺)`}>
             <Girdi name="dovizKur" inputMode="decimal" value={kur} onChange={(e) => setKur(e.target.value)} readOnly={!b.elle} disabled={tl} className="!w-32" />
           </Alan>
-          <p className="min-w-0 flex-1 pb-1 text-xs">
+          <p className="min-w-56 flex-1 pb-1 text-xs">
             {tl ? "Bu işlem carinin yalnız TL hesabına yazılır." : (
               <>
                 Bu cari {DOVIZ_AD[b.birim]} ile izleniyor.{" "}

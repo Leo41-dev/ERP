@@ -29,7 +29,7 @@ export async function DovizKarti({ k, cari, kapali }: { k: OturumKullanici; cari
         {kur ? <>Son kur {kurYaz(kur.kur)} ({tarih(kur.tarih)}){Math.abs(d.doviz) >= 0.01 && <>, bugünkü karşılığı {tl(Math.abs(d.doviz) * kur.kur)}</>}.</> : <span className="text-amber-700">Son bir haftanın kuru girilmemiş.{degisir && <> <Link href="/doviz" className="underline">Kur gir</Link></>}</span>}
       </p>
       {Math.abs(d.kurFarki) >= 0.01 && (
-        <div className="mt-3 flex items-start justify-between gap-3 border-t border-zinc-100 pt-3 text-sm">
+        <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3 text-sm">
           <p>Ödenen kısmın kur farkı <b>{tl(Math.abs(d.kurFarki))}</b><span className="block text-xs text-zinc-500">{d.kurFarki > 0 ? "Bizim lehimize; faturasını biz keseriz." : "Carinin lehine; faturasını o keser."} TL bakiyeye henüz yazılmadı.</span></p>
           {!kapali && yetkiVar(k, "doviz.kurFarki") && <KurFarkiYaz cariId={cari.id} birim={birim} tutar={d.kurFarki} kdvOranlari={oranlar.map((x) => Number(x.oran))} bugun={bugunTr()} />}
         </div>
