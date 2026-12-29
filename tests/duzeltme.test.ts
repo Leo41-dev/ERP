@@ -1,0 +1,33 @@
+import { Prisma } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+import { denetimAciklamasi, farkOku, yaziliFark } from "../src/lib/denetim";
+import { ROL_YETKILERI } from "../src/lib/yetki";
+
+vi.mock("server-only", () => ({}));
+vi.mock("../src/lib/db", () => ({ db: {} }));
+const { kayitIzi } = await import("../src/lib/duzeltme");
+
+describe("kayıt düzeltme", () => {
+  it("iz: aynı kayıt aynı, değişen alanda farklı; bağlı kayıtlar ve alan sırası etkilemez", () => {
+    const k = { id: 1, tutar: new Prisma.Decimal("1000.50"), tarih: new Date("2026-12-29T00:00:00Z"), not: null };
+    expect(kayitIzi({ ...k, tutar: new Prisma.Decimal("1000.5"), firma: { unvan: "x" }, l: [1] })).toBe(kayitIzi({ not: null, tarih: k.tarih, tutar: k.tutar, id: 1 }));
+    expect(kayitIzi({ ...k, tutar: new Prisma.Decimal("1000.51") })).not.toBe(kayitIzi(k));
+    expect(kayitIzi({ ...k, not: "a" })).not.toBe(kayitIzi(k));
+  });
+
+  it("fark: yalnız değişenler, gizli alanın değeri yazılmaz, rapora değer çıkmaz", () => {
+    const d = yaziliFark({ Ad: "Ziraat", IBAN: "", Cari: "ALİ" }, { Ad: "Ziraat", IBAN: "TR1", Cari: "VELİ" }, ["Cari"]);
+    expect(d).toEqual({ degisen: ["IBAN", "Cari"], fark: [{ alan: "IBAN", once: "boş", sonra: "TR1" }] });
+    expect(farkOku(d)).toEqual(d.fark);
+    expect(denetimAciklamasi(d)).toBe("Değişen: IBAN, Cari");
+    expect(yaziliFark({ Ad: "a" }, { Ad: "a" })).toEqual({});
+    expect(farkOku(null)).toEqual([]);
+  });
+
+  it("para düzeltme yetkisi satışta, depoda ve serviste kapalı; yönetici ve muhasebede açık", () => {
+    for (const y of ["finans.duzelt"] as const) {
+      for (const r of ["SATIS", "DEPO", "SERVIS"] as const) expect(ROL_YETKILERI[r]).not.toContain(y);
+      for (const r of ["YONETICI", "MUHASEBE"] as const) expect(ROL_YETKILERI[r]).toContain(y);
+    }
+  });
+});

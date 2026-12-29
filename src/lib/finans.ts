@@ -89,10 +89,10 @@ export async function hesapBakiyeleri(bolum: HesapBolumu) {
     db.finansHesabi.findMany({ where: hesap, orderBy: [{ aktif: "desc" }, { tur: "asc" }, { ad: "asc" }], include: { firma: { select: { unvan: true } } } }),
     db.hesapHareketi.groupBy({ by: ["hesapId"], where: { iptalZamani: null, hesap }, _sum: { giris: true, cikis: true }, _max: { tarih: true } }),
   ]);
-  return hesaplar.map((h) => {
+  return hesaplar.map(({ firma, ...h }) => {
     const t = toplam.find((x) => x.hesapId === h.id);
     const giris = Number(t?._sum.giris ?? 0), cikis = Number(t?._sum.cikis ?? 0);
-    return { ...h, acilisBakiye: Number(h.acilisBakiye), giris, cikis, bakiye: para(Number(h.acilisBakiye) + giris - cikis), son: t?._max.tarih ?? null };
+    return { ...h, firma, kayit: h, acilisBakiye: Number(h.acilisBakiye), giris, cikis, bakiye: para(Number(h.acilisBakiye) + giris - cikis), son: t?._max.tarih ?? null };
   });
 }
 

@@ -14,6 +14,7 @@ import { yetkiVar } from "@/lib/yetki";
 import { dovizAcik } from "@/lib/doviz";
 import { hesapKaydet } from "./eylem";
 import { HesapFormu } from "./Formlar";
+import { HesapDuzelt } from "./HesapDuzelt";
 
 const METIN = {
   kasa: { aciklama: "Eldeki nakit. Nakit tahsilat ve iade ödemeleri kendiliğinden işlenir.", yeni: "Yeni kasa", virman: "Bankaya yatır" },
@@ -23,7 +24,7 @@ const METIN = {
 /** Kasa ve Banka ana sayfaları: yalnız kendi hesapları, toplamları ve hareketleri */
 export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgecler }) {
   const k = await yetkiIste("finans.gor");
-  const islem = yetkiVar(k, "finans.islem"), kurlar = yetkiVar(k, "doviz.islem") && (await dovizAcik());
+  const islem = yetkiVar(k, "finans.islem"), duzelt = yetkiVar(k, "finans.duzelt"), kurlar = yetkiVar(k, "doviz.islem") && (await dovizAcik());
   const [hesaplar, hareketler, firmalar] = await Promise.all([hesapBakiyeleri(bolum), bolumHareketleri(bolum, p), db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } })]);
   const { d, toplamlar, liste } = hareketler;
   const suzgecli = !!(p.q || p.bas || p.bit);
@@ -64,7 +65,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
           ))}
         </div>
       )}
-      <Tablo basliklar={banka ? ["Hesap", "Tür", "Banka / IBAN", "Son hareket", "Bakiye"] : ["Kasa", "Son hareket", "Bakiye"]} sagaYasli={["Bakiye"]} bos={!hesaplar.length}>
+      <Tablo basliklar={banka ? ["Hesap", "Tür", "Banka / IBAN", "Son hareket", "Bakiye", ...(duzelt ? [""] : [])] : ["Kasa", "Son hareket", "Bakiye", ...(duzelt ? [""] : [])]} sagaYasli={["Bakiye"]} bos={!hesaplar.length}>
         {hesaplar.map((h) => (
           <tr key={h.id} className={h.aktif ? "hover:bg-zinc-50" : "text-zinc-400"}>
             <Hucre><Link href={hesapYolu(h)} className="font-medium hover:underline">{h.ad}</Link>{!h.aktif && <span className="ml-2"><Etiket>Pasif</Etiket></span>}{h.firma && firmalar.length > 1 && <span className="ml-2 text-xs text-zinc-500">{h.firma.unvan}</span>}</Hucre>
@@ -72,6 +73,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
             {banka && <Hucre>{[h.banka, h.iban ?? h.hesapNo].filter(Boolean).join(" · ") || "-"}</Hucre>}
             <Hucre>{tarih(h.son)}</Hucre>
             <Hucre className={`text-right tabular-nums ${h.bakiye < 0 ? "text-red-700" : ""}`}>{paraYaz(h.bakiye, h.paraBirimi)}</Hucre>
+            {duzelt && <Hucre className="text-right"><HesapDuzelt satir h={h.kayit} firmalar={firmalar} bugun={bugunTr()} /></Hucre>}
           </tr>
         ))}
       </Tablo>
