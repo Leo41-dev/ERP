@@ -166,7 +166,7 @@ export function IzinFormu({ kisiler, personelId, bugun }: { kisiler: { id: numbe
         <Alan etiket="İzinden düşecek gün" hata={h.gun}><Girdi name="gun" inputMode="decimal" value={gun} onChange={(e) => setGun(e.target.value)} required /></Alan>
         <Alan etiket="Açıklama"><Girdi name="aciklama" /></Alan>
       </div>
-      <p className="text-xs text-zinc-500">Gün sayısı hafta tatili ve resmî tatiller düşülerek önerilir. Yarım gün için 0,5 yazın.</p>
+      <p className="text-xs text-zinc-500">Gün sayısı hafta tatili ve resmî tatiller düşülerek önerilir. Yarım gün için 0,5 yazın. Yıllık izin hakkını mali müşavirinize teyit ettirin; günler Ayarlar → Personel&apos;den değişir.</p>
       {k && tur === "YILLIK" && <p className={`rounded-md px-3 py-2 text-sm ${sonra < 0 ? "bg-amber-50 text-amber-800" : "bg-zinc-100 text-zinc-700"}`}>Kalan yıllık izin {k.kalan.toLocaleString("tr-TR")} gün, bu izinden sonra {sonra.toLocaleString("tr-TR")} gün.{sonra < 0 && " Hak edilenden fazla kullandırılıyor."}</p>}
       <FormAlt><Buton disabled={bekliyor}>İzni kaydet</Buton></FormAlt>
     </form>
