@@ -2,9 +2,11 @@
 import { useActionState, useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Secim } from "@/components/ui";
+import { DepoAlani } from "@/components/DepoAlani";
+import type { DepoSecimi } from "@/lib/depo";
 import type { UrunDurum } from "../eylem";
 
-export function StokDuzeltFormu({ eylem, birim }: { eylem: (d: UrunDurum, f: FormData) => Promise<UrunDurum>; birim: string }) {
+export function StokDuzeltFormu({ eylem, birim, depolar }: { depolar: DepoSecimi | null; eylem: (d: UrunDurum, f: FormData) => Promise<UrunDurum>; birim: string }) {
   const [durum, gonder, bekliyor] = useActionState(eylem, undefined);
   const [tur, setTur] = useState("CIKIS");
   const h = durum?.hatalar ?? {};
@@ -19,6 +21,7 @@ export function StokDuzeltFormu({ eylem, birim }: { eylem: (d: UrunDurum, f: For
             <option value="ACILIS">Açılış / elle giriş</option>
           </Secim>
         </Alan>
+        <DepoAlani secim={depolar} />
         <Alan etiket={`Miktar (${birim})`} hata={h.miktar}><Girdi name="miktar" inputMode="decimal" /></Alan>
         {tur === "ACILIS" && <Alan etiket="Birim maliyet (KDV hariç)" hata={h.maliyet}><Girdi name="maliyet" inputMode="decimal" /></Alan>}
         <Alan etiket={tur === "CIKIS" ? "Neden" : "Açıklama"} hata={h.aciklama} className={tur === "ACILIS" ? "" : "md:col-span-2"}><Girdi name="aciklama" /></Alan>

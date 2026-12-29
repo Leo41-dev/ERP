@@ -70,6 +70,17 @@ export const SILINEBILIR = {
     yetki: "ayarlar",
     engel: async (id) => ((await db.odemeTanimi.count({ where: { aktif: true, NOT: { id } } })) ? null : "Son ödeme yöntemi silinemez."),
   },
+  depo: {
+    model: "Depo",
+    ad: "depo",
+    yetki: "ayarlar",
+    engel: async (id) => {
+      const d = await db.depo.findUnique({ where: { id }, select: { varsayilan: true, stoklar: { where: { miktar: { not: 0 } }, take: 1 } } });
+      if (id === 1) return "İlk depo silinemez: depo seçilmeden yapılan eski kayıtlar ona bağlıdır. Adını değiştirebilir, varsayılan değilse pasif yapabilirsiniz.";
+      if (d?.varsayilan) return "Varsayılan depo silinemez; önce başka bir depoyu varsayılan yapın.";
+      return d?.stoklar.length ? "Bu depoda stok var; önce başka depoya transfer edin." : null;
+    },
+  },
   konum: { model: "Konum", ad: "konum", yetki: "ayarlar" },
   kdvOrani: { model: "KdvOrani", ad: "KDV oranı", yetki: "ayarlar" },
   otvOrani: { model: "OtvOrani", ad: "ÖTV oranı", yetki: "ayarlar" },
@@ -113,6 +124,9 @@ export type SilinebilirTur = keyof typeof SILINEBILIR;
 const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   StokHareketi: "stok hareketi",
   ServisKaydi: "servis kaydı",
+  DepoTransfer: "depo transferi",
+  DepoTransferKalemi: "depo transferi satırı",
+  Sayim: "sayım",
   StokGiris: "stok girişi",
   StokGirisKalemi: "stok giriş satırı",
   SayimSatiri: "sayım satırı",

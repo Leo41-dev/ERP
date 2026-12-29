@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { alisFaturasiYaz, kartAc, tedarikciKilitle } from "./alisFaturasi";
 import { db } from "./db";
+import { depoYetmezse } from "./depo";
 import type { GirisSatiri } from "./dogrulama/stokGiris";
 import { faturaFarklari, kabulSatirDurumu, maliyetDuzelt, ortalamadanCikar } from "./kabulHesap";
 import { kabuluSipariseBagla } from "./siparis";
@@ -104,7 +105,7 @@ export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not
     // fiyat bilinmiyorsa son alış fiyatı geçici maliyet olur; faturası işlenince düzelir
     const son = x.birimFiyat === null && !kabul.bedelsiz ? (await tx.urun.findUniqueOrThrow({ where: { id: urunId }, select: { alisFiyati: true } })).alisFiyati : x.birimFiyat;
     await stokHareketYaz(tx, {
-      urunId, tur: "ALIS", miktar: x.kabul, birimMaliyet: kabul.bedelsiz ? 0 : son === null ? null : Number(son),
+      urunId, tur: "ALIS", miktar: x.kabul, birimMaliyet: kabul.bedelsiz ? 0 : son === null ? null : Number(son), depoId: kabul.depoId,
       malKabulId: id, stokGirisId: stokGirisId ?? undefined, aciklama: `Mal kabul ${kabul.belgeNo}${kabul.irsaliyeNo ? ` · irsaliye ${kabul.irsaliyeNo}` : ""}`, kaydeden: k.adSoyad,
     });
   }
@@ -127,8 +128,10 @@ export async function kabulIptalEt(tx: Tx, id: number, neden: string, k: { kulla
       const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR UPDATE`;
       const m = Number(h.miktar), stok = Number(u.miktar);
       if (stok < m) throw new KabulHatasi(`${u.ad}: bu kabulle ${m.toLocaleString("tr-TR")} girdi, stokta ${stok.toLocaleString("tr-TR")} kaldı. Malın bir kısmı çıkmış, kabul iptal edilemez.`);
+      const depo = await depoYetmezse(tx, { urunId: h.urunId, depoId: h.depoId, miktar: m, ad: u.ad });
+      if (depo) throw new KabulHatasi(depo);
       const ort = ortalamadanCikar(stok, u.ortMaliyet === null ? null : Number(u.ortMaliyet), m, h.birimMaliyet === null ? null : Number(h.birimMaliyet));
-      await stokHareketYaz(tx, { urunId: h.urunId, tur: "IPTAL", miktar: -m, birimMaliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), malKabulId: id, aciklama: `Mal kabul ${kabul.belgeNo} iptali`, kaydeden: k.adSoyad });
+      await stokHareketYaz(tx, { urunId: h.urunId, tur: "IPTAL", miktar: -m, birimMaliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), depoId: h.depoId, malKabulId: id, aciklama: `Mal kabul ${kabul.belgeNo} iptali`, kaydeden: k.adSoyad });
       if (ort !== null) await tx.urun.update({ where: { id: h.urunId }, data: { ortMaliyet: dec4(ort) } });
     }
   }

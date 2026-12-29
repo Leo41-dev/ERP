@@ -10,6 +10,9 @@ import { SmsYazi } from "@/components/SmsYazi";
 import { sablonDoldur, yaziHatasi, type SmsAlanlari } from "@/lib/sms/metin";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
+import { DepoAlani } from "@/components/DepoAlani";
+import type { DepoSecimi } from "@/lib/depo";
+import { depodaki } from "@/lib/depoHesap";
 import { yuzde } from "@/lib/bicim";
 import { fisEngeli } from "@/lib/satis/belge";
 import type { OdemeHesaplari } from "@/lib/finans";
@@ -75,11 +78,12 @@ export function OnayFormu({ id }: { id: number }) {
 }
 
 /** Parça / işçilik ekleme: stok kartı seçilirse ad, fiyat ve KDV karttan gelir; garantili satır müşteriye yansımaz */
-export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret }: { ucret: boolean; id: number; kdvOranlari: string[]; garantiVarsayilan: boolean }) {
+export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret, depolar }: { depolar: DepoSecimi | null; ucret: boolean; id: number; kdvOranlari: string[]; garantiVarsayilan: boolean }) {
   const [d, gonder, bekliyor] = useActionState(servisKalemEkle.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
   const [ad, setAd] = useState("");
   const [urun, setUrun] = useState<UrunBulunan | null>(null);
+  const [depoId, setDepoId] = useState(depolar?.secili);
   const [fiyat, setFiyat] = useState("");
   const [miktar, setMiktar] = useState("1");
   const [kdv, setKdv] = useState("0.2");
@@ -93,12 +97,14 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret }: { ucre
     <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
       <input type="hidden" name="urunId" value={urun?.id ?? ""} />
       {d?.onayIste && <input type="hidden" name="eksiOnay" value="1" />}
+      <DepoAlani secim={depolar} etiket="Parçanın çıkacağı depo" className="max-w-60" deger={depoId} onDegis={setDepoId} />
       <div className={`grid grid-cols-2 gap-2 ${ucret ? "md:grid-cols-[1fr_5rem_8rem_6rem_auto]" : "md:grid-cols-[1fr_5rem_auto]"}`}>
         <UrunSecici
           name="aciklama"
           className="col-span-2 md:col-span-1"
           deger={ad}
           secili={!!urun}
+          depoId={depoId}
           placeholder="Parça, yağ, işçilik ya da barkod..."
           onYazi={(s) => { setAd(s); setUrun(null); }}
           onSec={(u) => { setUrun(u); setAd(u.ad); setFiyat(u.satisFiyati ? virgul(u.satisFiyati) : ""); setKdv(String(u.kdvOrani)); }}
@@ -112,7 +118,7 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret }: { ucre
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında (müşteriye ücret yansımaz)</label>
-        {urun && urun.tur !== "HIZMET" && <span className={urun.miktar < (sayi(miktar) ?? 0) ? "text-red-600" : "text-zinc-500"}>Stokta {urun.miktar.toLocaleString("tr-TR")} {urun.birim} · eklenince stoktan düşer</span>}
+        {urun && urun.tur !== "HIZMET" && <span className={depodaki(urun, depoId) < (sayi(miktar) ?? 0) ? "text-red-600" : "text-zinc-500"}>{depolar ? "Bu depoda" : "Stokta"} {depodaki(urun, depoId).toLocaleString("tr-TR")} {urun.birim} · eklenince stoktan düşer</span>}
         {ucret && tutar > 0 && <span className="text-zinc-600">Satır: {tl(tutar)}{garanti ? " (garanti)" : ""}</span>}
       </div>
       {(h.aciklama || h.miktar || h.birimFiyat || h.kdvOrani) && <p className="text-xs text-red-600">{h.aciklama ?? h.miktar ?? h.birimFiyat ?? h.kdvOrani}</p>}

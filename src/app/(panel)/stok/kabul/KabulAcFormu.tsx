@@ -6,6 +6,8 @@ import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
+import { DepoAlani } from "@/components/DepoAlani";
+import type { DepoSecimi } from "@/lib/depo";
 import type { KabulSiparisi } from "@/lib/siparis";
 import { xmlOku } from "../giris/eylem";
 import { kabulAc } from "./eylem";
@@ -20,7 +22,7 @@ const siparistenSatir = (x: KabulSiparisi["satirlar"][number]): Satir => ({
 });
 const gunYaz = (s: string) => s.split("-").reverse().join(".");
 
-export function KabulAcFormu({ tedarikciler, bugun, efatura, siparisler, siparisId, kor }: { tedarikciler: { id: number; unvan: string }[]; bugun: string; efatura?: string; siparisler: KabulSiparisi[]; siparisId?: number; kor: boolean }) {
+export function KabulAcFormu({ tedarikciler, bugun, efatura, siparisler, siparisId, kor, depolar }: { depolar: DepoSecimi | null; tedarikciler: { id: number; unvan: string }[]; bugun: string; efatura?: string; siparisler: KabulSiparisi[]; siparisId?: number; kor: boolean }) {
   const ilk = siparisler.find((x) => x.id === siparisId);
   const [durum, gonder, bekliyor] = useFormEylemi(kabulAc);
   const [okunuyor, baslat] = useTransition();
@@ -124,6 +126,7 @@ export function KabulAcFormu({ tedarikciler, bugun, efatura, siparisler, siparis
             <Alan etiket="Geliş tarihi" hata={h.tarih}><Girdi type="date" name="tarih" defaultValue={bugun} max={bugun} /></Alan>
             <Alan etiket="İrsaliye no"><Girdi name="irsaliyeNo" value={irsaliye} onChange={(e) => setIrsaliye(e.target.value)} className="uppercase" /></Alan>
             <Alan etiket="Teslim eden (kargo, sürücü, plaka)" className="md:col-span-2"><Girdi name="teslimEden" /></Alan>
+            <DepoAlani secim={depolar} etiket="Malın gireceği depo" className="md:col-span-2" />
             <Alan etiket="Not" className="md:col-span-4"><Girdi name="not" /></Alan>
           </div>
           {belge.kaynak !== "E_FATURA" && <label className="mt-3 flex items-center gap-2 text-sm text-zinc-700"><input type="checkbox" name="bedelsiz" /> Bedelsiz geldi (garanti parçası, numune): fatura beklenmez, maliyeti 0 sayılır</label>}

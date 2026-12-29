@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Secim } from "@/components/ui";
+import { DepoAlani } from "@/components/DepoAlani";
+import type { DepoSecimi } from "@/lib/depo";
 import { buyukHarfler, type Tanim } from "@/lib/stokTanim";
 import { RESIM_SINIR } from "@/lib/urunDetay";
 import { kucult } from "@/components/resim";
@@ -45,12 +47,13 @@ export function OzellikSatirlari({ ilk, adlar, hata }: { ilk: { ad: string; dege
   );
 }
 
-export function AcilisStogu({ hatalar, alisVar }: { hatalar: Partial<Record<string, string>>; alisVar: boolean }) {
+export function AcilisStogu({ hatalar, alisVar, depolar }: { depolar?: DepoSecimi | null; hatalar: Partial<Record<string, string>>; alisVar: boolean }) {
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
         <Alan etiket="Eldeki miktar" hata={hatalar.acilisMiktar}><Girdi name="acilisMiktar" inputMode="decimal" placeholder="Yoksa boş bırakın" /></Alan>
         <Alan etiket="Birim maliyet (KDV hariç)" hata={hatalar.acilisMaliyet}><Girdi name="acilisMaliyet" inputMode="decimal" placeholder={alisVar ? "Boşsa son alış fiyatı" : ""} /></Alan>
+        <DepoAlani secim={depolar} />
       </div>
       <p className="mt-2 text-xs text-zinc-500">Şu an rafta olan ürün için. Faturayla gelen mal burada değil, stok girişinde yazılır.</p>
     </>

@@ -13,9 +13,9 @@ const DURUM = { ACIK: " (AÇIK, KESİNLEŞMEDİ)", KAPALI: "", IPTAL: " (İPTAL)
 
 /** Sayım tutanağı: sistemdeki ve sayılan miktar, fark ve imzalar. Tutar yazmaz; sayan personel de basabilir. */
 export default async function SayimTutanagi({ params }: { params: Promise<{ id: string }> }) {
-  await yetkiIste("stok.sayim");
+  const k = await yetkiIste("stok.sayim");
   const id = Number((await params).id);
-  const s = Number.isInteger(id) ? await db.sayim.findUnique({ where: { id }, include: { satirlar: { include: { urun: true } } } }) : null;
+  const s = Number.isInteger(id) ? await db.sayim.findUnique({ where: { id }, include: { depo: { select: { ad: true } }, satirlar: { include: { urun: true } } } }) : null;
   if (!s?.satirlar.length) notFound();
   const satirlar = s.satirlar
     .map((x) => { const sistem = Number(x.sistem ?? x.urun.miktar); return { id: x.id, urun: x.urun, sistem, sayilan: Number(x.sayilan), fark: sayimFarki(Number(x.sayilan), sistem) }; })
@@ -36,7 +36,7 @@ export default async function SayimTutanagi({ params }: { params: Promise<{ id: 
             <td className={`${kenar} w-[34%]`} colSpan={2}><p><b>Sayım no:</b> {s.sayimNo}</p><p><b>{bitis ? "Bitiş" : "Basım"}:</b> {tarihSaat(bitis ?? new Date())}</p></td>
           </tr>
           <tr><th colSpan={4} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>STOK SAYIM TUTANAĞI{DURUM[s.durum]}</th></tr>
-          <tr><td className={`${kenar} w-[16%] bg-zinc-50 font-semibold`}>SAYIM</td><td className={kenar}>{s.aciklama}</td><td className={`${kenar} bg-zinc-50 font-semibold`}>BAŞLANGIÇ</td><td className={kenar}>{tarihSaat(s.baslangic)}</td></tr>
+          <tr><td className={`${kenar} w-[16%] bg-zinc-50 font-semibold`}>SAYIM</td><td className={kenar}>{s.aciklama}{k.cokluDepo && ` (depo: ${s.depo.ad})`}</td><td className={`${kenar} bg-zinc-50 font-semibold`}>BAŞLANGIÇ</td><td className={kenar}>{tarihSaat(s.baslangic)}</td></tr>
           <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>SONUÇ</td><td className={kenar} colSpan={3}>{satirlar.length} ürün sayıldı: {satirlar.length - eksik - fazla} tam, {eksik} eksik, {fazla} fazla</td></tr>
         </tbody>
       </table>

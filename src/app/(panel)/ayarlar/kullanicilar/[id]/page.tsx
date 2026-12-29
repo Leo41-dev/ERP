@@ -2,6 +2,7 @@ import { SilButonu } from "@/components/SilButonu";
 import { notFound } from "next/navigation";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
+import { kullaniciDepolari } from "@/lib/depo";
 import { yetkiIste } from "@/lib/oturum";
 import { duzenlemeEngeli, gecerliYetkiler, verilebilir } from "@/lib/yetki";
 import { kullaniciKaydet } from "../../eylem";
@@ -21,8 +22,8 @@ export default async function KullaniciDuzenle({ params }: { params: Promise<{ i
       ) : (
         <KullaniciFormu
           eylem={kullaniciKaydet.bind(null, k.id)}
-          k={{ kullaniciAdi: k.kullaniciAdi, adSoyad: k.adSoyad, eposta: k.eposta, rol: k.rol, aktif: k.aktif, yetkiler: gecerliYetkiler(k) }}
-          verebilir={verilebilir(ben)}
+          k={{ kullaniciAdi: k.kullaniciAdi, adSoyad: k.adSoyad, eposta: k.eposta, rol: k.rol, aktif: k.aktif, yetkiler: gecerliYetkiler(k), depoId: k.depoId }}
+          depolar={await kullaniciDepolari()} verebilir={verilebilir(ben)}
           yonetici={ben.rol === "YONETICI"}
           kendisi={ben.id === k.id}
         />

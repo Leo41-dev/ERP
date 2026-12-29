@@ -12,6 +12,7 @@ export const ISLEM_AD: Record<string, string> = {
   ARAC_YENIDEN_ALIS: "İade edilen aracı yeniden alma",
   CARI_LIMIT: "Risk limiti değişikliği",
   SAYIM_IPTAL: "Sayım iptali",
+  DEPO_TRANSFER: "Depo transferi", DEPO_TRANSFER_IPTAL: "Depo transferi iptali", DEPO_VARSAYILAN: "Varsayılan depo değişikliği",
   LISANS_GIR: "Lisans anahtarı girme", LISANS_VER: "Lisans verme",
   IZIN_AL: "İzin alma", IZIN_GERI: "İzin geri çekme", IYS_ISLENDI: "İYS işareti", DEVIR: "Süreç devri",
   SIFRE: "Şifre değiştirme", GIRIS_KILIT: "Hatalı girişle kilitlenme", EFATURA: "E-fatura gönderimi", EFATURA_GONDERILMEDI: "E-fatura gönderilmedi işareti", EFATURA_IPTAL: "E-fatura iptali", PASIF: "Pasif yapma", AKTIF: "Aktif yapma", TEKLIF: "Teklif verme", YENIDEN_AC: "Yeniden açma", FIS: "Fiş verildi işareti", FIS_GERI: "Fiş işaretini geri alma", TESLIM_KONTROL: "Teslim kontrol listesi", KONUM: "Konum değişikliği", SAYIM_BASLA: "Sayım başlatma",
@@ -20,6 +21,7 @@ export const ISLEM_AD: Record<string, string> = {
 const TABLO_AD: Record<string, string> = {
   AracAlisIade: "Tedarikçiye araç iadesi",
   Satis: "Satış", Cari: "Müşteri / cari", Arac: "Araç", Urun: "Ürün", Teklif: "Teklif", Tahsilat: "Tahsilat", Kullanici: "Kullanıcı", FinansHesabi: "Finans hesabı", OdemeTanimi: "Ödeme yöntemi", HesapHareketi: "Hesap hareketi", VerilenEvrak: "Verilen çek / senet", StokGiris: "Alış faturası", AracAlisFaturasi: "Araç alış faturası", AlisIade: "Alış iadesi", MalKabul: "Mal kabul", SatinalmaSiparisi: "Satın alma siparişi", Sayim: "Sayım", ServisKaydi: "Servis kaydı", Ayar: "Ayar", Rapor: "Rapor", TopluYukleme: "Toplu yükleme", EtiketSablonu: "Etiket şablonu", SatisHedefi: "Satış hedefi", ServisKalemi: "Servis kalemi", UrunGrubu: "Ürün grubu", UrunMarkasi: "Ürün markası", finansKategori: "Gelir / gider türü", Surec: "Satış süreci", IzinKaydi: "İzin kaydı", IzinMetni: "İzin metni", AkisAsama: "Akış aşaması", AkisAdimi: "Akış adımı", Firma: "Firma", FirmaLogo: "Firma logosu", GiderPusulasi: "Gider pusulası", ServisRandevu: "Servis randevusu", ServisFoto: "Servis fotoğrafı", BelgeSerisi: "Belge serisi", VergiTanimi: "Vergi tanımı", KontrolMaddesi: "Kontrol maddesi", SmsTaslagi: "SMS taslağı", AracModeli: "Araç modeli", AracTipi: "Araç tipi", Marka: "Araç markası", Konum: "Konum", OtvOrani: "ÖTV oranı", KdvOrani: "KDV oranı", FinansKategori: "Gelir / gider türü",
+  Depo: "Depo", DepoTransfer: "Depo transferi",
   LisansDurumu: "Lisans", VerilenLisans: "Verilen lisans",
   konum: "Konum", otvOrani: "ÖTV oranı", kdvOrani: "KDV oranı", vergiTanimi: "Vergi tanımı", kontrolMaddesi: "Kontrol maddesi", urunGrubu: "Ürün grubu", urunMarkasi: "Ürün markası",
 };

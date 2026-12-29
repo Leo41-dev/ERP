@@ -25,7 +25,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
     ? await db.malKabul.findUnique({
         where: { id },
         include: {
-          tedarikci: { select: { id: true, unvan: true } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, iadeler: { where: { iptalZamani: null }, select: { id: true, belgeNo: true, kalemler: { select: { alinmayan: true } } } } } }, onceki: { select: { id: true, belgeNo: true, durum: true, stokGirisId: true, bedelsiz: true } },
+          depo: { select: { ad: true } }, tedarikci: { select: { id: true, unvan: true } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, iadeler: { where: { iptalZamani: null }, select: { id: true, belgeNo: true, kalemler: { select: { alinmayan: true } } } } } }, onceki: { select: { id: true, belgeNo: true, durum: true, stokGirisId: true, bedelsiz: true } },
           siparis: { select: { id: true, belgeNo: true, satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { ad: true } } } } } },
           sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { id: true, belgeNo: true, durum: true, stokGirisId: true } },
           satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { id: true, kod: true, ad: true, birim: true, tur: true, raf: true, barkod: true } } } },
@@ -100,6 +100,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
           <Bilgi ad="İrsaliye no">{x.irsaliyeNo ?? "-"}</Bilgi>
           <Bilgi ad="Fatura">{x.stokGiris && yetkiVar(k, "stok.giris") ? <Link href={`/stok/giris/${x.stokGiris.id}`} className="underline">{x.stokGiris.faturaNo ?? `Giriş ${x.stokGiris.girisNo}`}</Link> : x.stokGiris ? x.stokGiris.faturaNo ?? "İşlendi" : x.bedelsiz ? "Bedelsiz" : x.faturaNo ? `${x.faturaNo} (işlenmedi)` : "Bekleniyor"}</Bilgi>
           <Bilgi ad="Teslim eden">{x.teslimEden ?? "-"}</Bilgi>
+          {k.cokluDepo && <Bilgi ad="Depo">{x.depo.ad}</Bilgi>}
         </dl>
         {(x.not || x.onceki || x.tamamlayan || x.siparis) && (
           <div className="mt-3 space-y-1 text-sm text-zinc-600">

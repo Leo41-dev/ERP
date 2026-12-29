@@ -10,6 +10,7 @@ import Link from "next/link";
 import { AyarFormu } from "../Formlar";
 import { TanimKarti } from "../ortak";
 import { barkodOnekKaydet } from "./etiket/eylem";
+import { DepoKarti } from "./DepoKarti";
 import { yetkiIste } from "@/lib/oturum";
 
 export const metadata = { title: "Ayarlar · Stok" };
@@ -34,6 +35,7 @@ export default async function StokAyarlari() {
             <label className="flex flex-1 items-start gap-2 text-sm"><input type="checkbox" name="korSayim" defaultChecked={kor?.deger === "1"} className="mt-1" /><span>Kör sayım: alış fiyatı görme yetkisi olmayan personel (varsayılan: depo) belgede yazan miktarı sayım bitene kadar görmez, gerçekten saymış olur</span></label>
           </AyarFormu>
         </Kart>
+        <DepoKarti />
         <Kart baslik="Etiket şablonları" sag={<Link href="/ayarlar/stok/etiket/yeni" className="text-sm font-medium hover:underline">Yeni şablon</Link>}>
           <ul className="divide-y divide-zinc-100 text-sm">
             {sablonlar.map((s) => (
