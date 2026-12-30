@@ -45,6 +45,7 @@ export const YETKI_GRUPLARI = [
       "servis.teslim": { ad: "Teslim etme ve ödeme alma", finansal: true, gerek: ["servis.islem", "servis.ucret"] },
       "servis.randevu": { ad: "Servis randevusu verme ve değiştirme", aciklama: "Randevuları servis kaydı açabilen herkes görür", gerek: ["servis.islem"] },
       "servis.duzelt": { ad: "Servis kabul bilgisini düzeltme", aciklama: "Cihaz, şase, müşteri, bildirilen arıza; eski ve yeni değer geçmişe yazılır", gerek: ["servis.islem"] },
+      "servis.paket": { ad: "Hazır servis işi tanımlama", aciklama: "Birlikte eklenen parça ve işçilikler (ör. periyodik bakım); servis kaydına eklemek için gerekmez", finansal: true, gerek: ["servis.islem", "servis.ucret"] },
       "servis.iptal": { ad: "Servis kaydını iptal etme", gerek: ["servis.islem"] },
     },
   },

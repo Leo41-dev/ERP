@@ -110,6 +110,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           <div className="flex flex-wrap items-center gap-2">
             <Etiket renk={SATIS_DURUM_RENK[s.durum]}>{satisDurumAd(s)}</Etiket>
             {yetkiVar(k, "akis") && (s.surec ? yetkiVar(k, "akis.tumu") || s.surec.saticiId === k.id : s.tur === "ARAC" && kayitli) && <IsAkisiDugmesi tur="satis" id={s.id} surecId={s.surecId} />}
+            {yetkiVar(k, "satis.hizli") && s.tur !== "SERVIS" && s.kalemler.some((x) => !x.arac) && <BaglantiButon href={`/satislar/yeni?tekrar=${s.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tekrarla</BaglantiButon>}
             {sevkEder && <BaglantiButon href={`/irsaliye/yeni?satis=${s.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">İrsaliye hazırla</BaglantiButon>}
             <BaglantiButon href={`/yazdir/fis/${s.id}`} target="_blank" className={s.tur === "ARAC" ? "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50" : ""}>Fişi yazdır</BaglantiButon>
             {s.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${s.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}

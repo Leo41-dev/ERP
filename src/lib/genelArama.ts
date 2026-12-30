@@ -1,5 +1,4 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
 import { belgeNoGoster } from "./belgeSeriHesap";
 import { ARAC_DURUM_AD, miktar, satisDurumAd, tarih, telefonGoster } from "./bicim";
 import { aramaRakami, cariAra } from "./cariAra";

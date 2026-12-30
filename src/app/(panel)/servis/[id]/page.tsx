@@ -20,7 +20,7 @@ import { kdvOranlari } from "@/lib/vergi";
 import { SERVIS_FOTO_SINIR } from "@/lib/dogrulama/servis";
 import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
-import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
+import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
 import { kayitIzi } from "@/lib/duzeltme";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -65,6 +65,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   const [taslaklar, smsVeri] = await Promise.all([db.smsTaslagi.findMany({ orderBy: { ad: "asc" }, select: { id: true, ad: true, metin: true } }), servisAlanlari(db, s.id, "DIGER", sms)]);
   const acik = gecilebilir(s.durum).length > 0;
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
+  const paketler = await db.servisPaketi.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true } });
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
   // garanti işaretli kayıtta da ücretli satır ya da tahmini ücret varsa müşteri onayı alınır
   const onayGerekli = !s.onayZamani && (!s.garanti || s.durum === "ONAY_BEKLIYOR" || t.ucretli > 0 || Number(s.tahminiTutar ?? 0) > 0);
@@ -198,7 +199,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
 
       <SmsKarti servisId={s.id} durum={s.durum} cari={s.cari} smsler={s.smsler} ayar={sms} ucret={ucret} taslaklar={taslaklar} veri={smsVeri} />
 
-      <Kart baslik="Parça ve işçilik" className="mt-4">
+      <Kart baslik="Parça ve işçilik" className="mt-4" sag={yetkiVar(k, "servis.paket") && s.kalemler.length > 0 && <Link href={`/servis/isler/yeni?servis=${s.id}`} className="text-sm text-zinc-600 hover:underline">Bunu hazır iş olarak kaydet</Link>}>
         <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>
           {s.kalemler.map((x) => (
             <tr key={x.id}>
@@ -213,7 +214,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           ))}
         </Tablo>
         {ucret && s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
-        {acik && <div className="mt-4 border-t border-zinc-100 pt-3"><KalemFormu depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
+        {acik && <div className="mt-4 border-t border-zinc-100 pt-3">{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
       </Kart>
 
       {acik && (

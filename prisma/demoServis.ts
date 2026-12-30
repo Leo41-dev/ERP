@@ -182,6 +182,11 @@ async function main() {
     randevu(1, "10:00", { ad: "HAKAN ŞEN", tel: "5419990011", cihaz: "UTV", marka: "POLARIS", model: "RZR 1000", konu: "Varyatör kayışı değişimi", teknisyen: true }),
     randevu(1, "14:00", { ad: "GİZEM ARSLAN", tel: "5073334455", cihaz: "ATV", marka: "CFMOTO", model: "CFORCE 625", konu: "1.000 km bakımı" }),
   ] });
+  const parca = await db.urun.findMany({ where: { ad: { contains: "YAĞ FİLTRESİ" } }, orderBy: { id: "asc" }, take: 1 });
+  await db.servisPaketi.create({ data: { ad: "ATV YILLIK BAKIM", kalemler: { create: [
+    ...parca.map((u) => ({ sira: 0, urunId: u.id, aciklama: u.ad, miktar: 1, kdvOrani: u.kdvOrani })),
+    { sira: 1, aciklama: "BAKIM İŞÇİLİĞİ", miktar: 1, birimFiyat: 1500, kdvOrani: 0.2 },
+  ] } } });
   console.log(`Örnek servis verisi: ${n} kayıt, girişler mehmet / servis12345, zeynep / muhasebe12345, deniz / depo12345.`);
 }
 

@@ -308,6 +308,50 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
   return { tamam: `${v.aciklama} eklendi.` };
 }
 
+/**
+ * Hazır işin bütün parça ve işçiliklerini birlikte ekler. Fiyat işte yazılı değilse stok kartının bugünkü fiyatıdır.
+ * Stok yetmezse onayla: eksi stok yetkisi olan hepsini ekler, olmayan yalnız eldekileri.
+ */
+export async function servisPaketEkle(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
+  const k = await yetkiIste("servis.islem");
+  const p = await db.servisPaketi.findFirst({ where: { id: Number(f.get("paketId")) || 0, aktif: true }, include: { kalemler: { orderBy: { sira: "asc" }, include: { urun: { select: { id: true, tur: true, miktar: true, satisFiyati: true, birim: true } } } } } });
+  if (!p) return { genel: "Hazır iş seçilmeli." };
+  const depo = await formDepo(f.get("depoId"), k);
+  if ("hata" in depo) return { genel: depo.hata };
+  const eksiOnaylar = yetkiVar(k, "stok.eksi"), onay = f.get("eksiOnay") === "1", garanti = f.get("garanti") === "on";
+  const depoda = depo.coklu ? await depoMiktarlari(db, depo.id, p.kalemler.flatMap((x) => x.urunId ?? [])) : null;
+  const kalan = new Map(p.kalemler.flatMap(({ urun: u }) => (u && u.tur !== "HIZMET" ? [[u.id, depoda ? (depoda.get(u.id) ?? 0) : Number(u.miktar)] as const] : [])));
+  const eksik = p.kalemler.filter(({ urun: u, miktar }) => {
+    const m = u && kalan.get(u.id);
+    if (!u || m == null) return false;
+    if (m < Number(miktar)) return true;
+    kalan.set(u.id, miktarYuvarla(m - Number(miktar)));
+    return false;
+  });
+  const eksikYazi = eksik.map((x) => `${x.aciklama} (gereken ${miktarYaz(x.miktar)}, elde ${miktarYaz(Math.max(0, kalan.get(x.urunId!) ?? 0))} ${x.urun!.birim})`).join(", ");
+  if (eksik.length && !onay) return { uyari: `Stokta yetmeyen: ${eksikYazi}. ${eksiOnaylar ? "Onaylarsanız eksi stoğa düşer." : eksik.length === p.kalemler.length ? "Önce stok girişi yapılmalı." : "Onaylarsanız bunlar atlanır, kalanlar eklenir."}`, onayIste: eksiOnaylar || eksik.length < p.kalemler.length };
+  const eklenen = eksiOnaylar ? p.kalemler : p.kalemler.filter((x) => !eksik.includes(x));
+  if (!eklenen.length) return { genel: `Stokta yetmeyen: ${eksikYazi}. Önce stok girişi yapılmalı.` };
+  try {
+    const hata = await db.$transaction(async (tx) => {
+      const r = await acikKayit(tx, id);
+      if ("hata" in r) return r.hata;
+      for (const x of eklenen) {
+        const fiyat = Number(x.birimFiyat ?? x.urun?.satisFiyati ?? 0), miktar = Number(x.miktar);
+        const kalem = await tx.servisKalemi.create({ data: { servisId: id, urunId: x.urunId, aciklama: x.aciklama, miktar: x.miktar, birimFiyat: dec(fiyat), kdvOrani: x.kdvOrani, garanti, tutar: dec(Math.round(miktar * fiyat * 100) / 100), ekleyen: k.adSoyad } });
+        if (x.urun && x.urun.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: x.urun.id, tur: "SERVIS", miktar: -miktar, servisId: id, servisKalemiId: kalem.id, depoId: depo.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !(eksiOnaylar && onay) });
+      }
+      return null;
+    });
+    if (hata) return { genel: hata };
+  } catch (e) {
+    if (e instanceof StokYetmedi) return { genel: `Stok bu sırada değişti: ${e.message}. Yeniden deneyin.` };
+    throw e;
+  }
+  yenile(id);
+  return { tamam: `${p.ad}: ${eklenen.length} satır eklendi.${eklenen.length < p.kalemler.length ? ` Stokta olmadığı için eklenmeyen: ${eksik.map((x) => x.aciklama).join(", ")}.` : ""}` };
+}
+
 /** Eklenmiş satırı düzeltir: miktar farkı stoğa yansır. Ürünün kendisi değişmez; yanlış parça silinip doğrusu eklenir. */
 export async function servisKalemDuzelt(id: number, kalemId: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
   const k = await yetkiIste("servis.islem");
