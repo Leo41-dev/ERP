@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { gunAraligi, raporAraligi } from "../src/lib/rapor/donem";
-import { raporExcel } from "../src/lib/rapor/excel";
+import { listeExcel, raporExcel } from "../src/lib/rapor/excel";
 import { gorunumUygun, hazirUygun, istekOku, istekYaz, izinliKolonlar, raporHesapla, raporKolonlari, tabloSatirlari, tarihGrubu } from "../src/lib/rapor/hesap";
 import type { Kolon, Satir } from "../src/lib/rapor/tur";
 import type { CalisanRapor } from "../src/lib/rapor";
@@ -151,6 +151,22 @@ describe("Excel", () => {
     expect(ws.getCell("A7").value).toEqual(new Date("2026-11-30T00:00:00Z"));
     expect(ws.getCell("G7").value).toBeCloseTo(0.1);
     expect(wb.getWorksheet("Özet")!.getCell("A6").value).toBe("ÇINAR");
+  });
+});
+
+describe("liste Excel'i", () => {
+  it("başlık, süzgeç özeti ve süzünce yenilenen toplamla yazılır; boş liste de açılır", async () => {
+    const kolonlar: Kolon[] = [{ a: "no", ad: "No", tur: "metin" }, { a: "tutar", ad: "Tutar", tur: "tl", top: "toplam" }];
+    const ac = async (satirlar: Satir[]) => {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load((await listeExcel({ baslik: "Satışlar", ozet: "Bütün tarihler", kolonlar, satirlar }, "LEO")) as unknown as ArrayBuffer);
+      return wb.getWorksheet("Liste")!;
+    };
+    const ws = await ac([{ no: "S-1", tutar: 100 }, { no: "=2+2", tutar: null }]);
+    expect(ws.getCell("A2").value).toBe("Bütün tarihler · 2 kayıt");
+    expect(ws.getCell("B4").value).toEqual({ formula: "SUBTOTAL(109,B6:B7)", result: 100 });
+    expect([ws.getCell("A5").value, ws.getCell("A6").value, ws.getCell("A7").value]).toEqual(["No", "S-1", "=2+2"]);
+    expect((await ac([])).getCell("B4").value).toBeNull();
   });
 });
 
