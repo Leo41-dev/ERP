@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
-import { Etiket, Girdi, Hucre, Secim, Tablo, ToplamHucre } from "@/components/ui";
+import { bosListe, Etiket, Girdi, Hucre, Secim, Tablo, ToplamHucre } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
 import type { acikSatislar } from "@/lib/cari";
 import { dilimle, kes, type Suzgecler } from "@/lib/liste";
@@ -24,7 +24,7 @@ export function KalanSatislar({ k, acik, p }: { k: OturumKullanici; acik: Awaite
         basliklar={["Satış", "Tarih", "Müşteri", "Vade", "Geçen gün", "Tutar", "Tahsil edilen", "Kalan", ""]}
         sagaYasli={["Geçen gün", "Tutar", "Tahsil edilen", "Kalan"]}
         sirala={{ yol: YOL, p, secili: sira.secili, sutunlar: { Tarih: "tarih", Müşteri: "cari", Vade: "vade", "Geçen gün": "gun", Kalan: "kalan" } }}
-        bos={!sirali.length}
+        bos={!sirali.length && bosListe(p, ["q", "durum"], "Ödemesi kalan satış yok; bütün satışların parası alınmış.")}
         dip={<><ToplamHucre span={5}>Toplam ({d.toplam.toLocaleString("tr-TR")} satış)</ToplamHucre><ToplamHucre sag>{topla("genelToplam")}</ToplamHucre><ToplamHucre sag>{topla("tahsil")}</ToplamHucre><ToplamHucre sag>{topla("kalan")}</ToplamHucre><ToplamHucre /></>}
       >
         {kes(sirali, d).map((s) => (

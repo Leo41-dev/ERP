@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { miktar, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -118,7 +118,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<Suz
       <ListeOzeti d={d} birim="ürün" toplamlar={[miktarlar.length > 0 && miktarlar.slice(0, 3).map((x) => `${miktar(x._sum.miktar)} ${x.birim}`).join(", "), suzulenDeger > 0 && `Stok değeri ${tl(suzulenDeger)}`]}>
         <div className="flex gap-4"><EtiketSecim />{depo && <Link href="/raporlar/depo-stogu?g1=depo" className="hover:underline">Depo raporu</Link>}<ExcelBagi ad="stok" k={k} p={p} /></div>
       </ListeOzeti>
-      <Tablo sirala={{ yol: "/stok", p, secili: sira.secili, sutunlar: { Kod: "kod", Ürün: "ad", Grup: "grup", Raf: "raf", Miktar: "miktar", "Satış fiyatı": "fiyat" } }} sagaYasli={["Miktar", ...(depo ? [depo.ad, "Toplam"] : []), "Satış fiyatı", "Ort. maliyet", "Stok değeri"]} basliklar={[" ", "Kod", "Ürün", "Grup", "Marka", "Raf", depo ? `${depo.ad}` : "Miktar", ...(dagilim ? [depo ? "Toplam" : "Depolar"] : []), "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : []), ...(satar ? [""] : [])]} bos={!urunler.length}>
+      <Tablo sirala={{ yol: "/stok", p, secili: sira.secili, sutunlar: { Kod: "kod", Ürün: "ad", Grup: "grup", Raf: "raf", Miktar: "miktar", "Satış fiyatı": "fiyat" } }} sagaYasli={["Miktar", ...(depo ? [depo.ad, "Toplam"] : []), "Satış fiyatı", "Ort. maliyet", "Stok değeri"]} basliklar={[" ", "Kod", "Ürün", "Grup", "Marka", "Raf", depo ? `${depo.ad}` : "Miktar", ...(dagilim ? [depo ? "Toplam" : "Depolar"] : []), "", "Satış fiyatı", ...(maliyet ? ["Ort. maliyet", "Stok değeri"] : []), ...(satar ? [""] : [])]} bos={!urunler.length && bosListe(p, ["q", "grup", "marka", "model", "durum", "pasif", "depo", "tedarikci"], "Henüz ürün kartı yok. Tek tek ekleyin ya da elinizdeki listeyi yükleyin.", yetkiVar(k, "stok.kart") && { ad: "Yeni ürün", href: "/stok/yeni" }, yetkiVar(k, "stok.kart") && { ad: "Excel'den yükle", href: "/stok/yukle" })}>
         {urunler.map((u) => {
           const m = Number(u.miktar);
           const yerler = dagilim?.get(u.id) ?? [], gosterilen = depo ? (yerler.find((x) => x.id === depo.id)?.miktar ?? 0) : m;

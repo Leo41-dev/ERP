@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ServisDurum } from "@prisma/client";
-import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { CariBagi } from "@/components/CariBagi";
 import { ExcelBagi, ListeOzeti, Sayfalar, Sekmeler, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
@@ -41,7 +41,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
       aciklama={<YasalSure />}
       sag={
         <div className="flex flex-wrap items-center gap-2">
-          <Sekmeler ad="Görünüm" className="" l={[{ ad: "Liste", href: listeAdresi("/servis", ortak), secili: !pano }, { ad: "Pano", href: listeAdresi("/servis", ortak, { gorunum: "pano" }), secili: pano }]} />
+          <Sekmeler gorunum ad="Görünüm" className="" l={[{ ad: "Liste", href: listeAdresi("/servis", ortak), secili: !pano }, { ad: "Pano", href: listeAdresi("/servis", ortak, { gorunum: "pano" }), secili: pano }]} />
           <BaglantiButon href="/servis/yeni">Servis kabul<Tus href="/servis/yeni" /></BaglantiButon>
         </div>
       }
@@ -136,7 +136,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         <Secim name="tarih" defaultValue={tarihTuru} className="!w-32 2xl:!w-40" aria-label="Hangi tarih">{Object.entries(TARIHLER).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
       </SuzgecFormu>
       <ListeOzeti d={d} birim="servis kaydı" toplamlar={[toplam && <>ücretli iş toplamı <b className="text-zinc-800">{tl(toplam._sum.tutar ?? 0)}</b></>]}><ExcelBagi ad="servis" k={k} p={p} /></ListeOzeti>
-      <Tablo basliklar={["No / kabul", "Müşteri", "Araç / cihaz", "Arıza", "Durum", ...(ucret ? ["Tutar"] : []), "Teknisyen", "Teslim günü", ""]} sirala={{ yol: "/servis", p, sutunlar: SIRALANIR, secili: sira.secili }} bos={!kayitlar.length}>
+      <Tablo basliklar={["No / kabul", "Müşteri", "Araç / cihaz", "Arıza", "Durum", ...(ucret ? ["Tutar"] : []), "Teknisyen", "Teslim günü", ""]} sirala={{ yol: "/servis", p, sutunlar: SIRALANIR, secili: sira.secili }} bos={!kayitlar.length && bosListe(p, ["q", "durum", "teknisyen", "garanti", "cihaz", "tarih"], "Henüz servis kaydı yok. Araç gelince", { ad: "servis kabul açın", href: "/servis/yeni" })}>
         {kayitlar.map((s) => {
           const sure = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
           return (

@@ -121,7 +121,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
             {s.durum === "TESLIM" && ucret && <BaglantiButon href={`/yazdir/servis/${s.id}?tip=teslim`} target="_blank">Teslim fişi</BaglantiButon>}
             {acik && yetkiVar(k, "servis.teslim") && (
               <AcilirPencere acik={p.ac === "teslim"} dugme="Teslim et" baslik={`Servis ${belgeNoGoster(s.belgeNo, s.servisNo)} · teslim`} genislik="islem">
-                {s.durum !== "HAZIR" && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Kayıt henüz &quot;Teslime hazır&quot; değil.</p>}
+                {s.durum !== "HAZIR" && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Kayıt henüz &quot;Teslime hazır&quot; yapılmamış. İş bittiyse yine de teslim edebilirsiniz.</p>}
                 {fiyatsiz > 0 && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fiyatsiz} satırın fiyatı yazılmamış; bu haliyle müşteriye yansımaz.</p>}
                 <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
                   <CariOzet cariId={s.cariId} />
@@ -188,7 +188,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
 
       {s.durum === "TESLIM" && <ServisOdemesi servis={s} k={k} className="mt-4" />}
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="esit mt-4 grid gap-4 md:grid-cols-2">
+        <div className="space-y-4">
         <Kart baslik="Müşterinin bildirdiği">
           <p className="whitespace-pre-line text-sm">{s.sikayet}</p>
           {s.teslimAlinanlar && <p className="mt-2 text-xs text-zinc-600"><b>Teslim alınanlar:</b> {s.teslimAlinanlar}</p>}
@@ -199,6 +200,24 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
             <div className="mt-2 text-xs text-zinc-600"><b>Kabul imzası:</b> {imzaBilgisi(kabulImza) ?? "ekranda alınmadı"}{acik && ayar.ekranImza && <> · <ImzaAl id={s.id} teslim={false} dugme={kabulImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.cari.unvan} ozet={[cihazAdi, `Arıza: ${s.sikayet}`, s.teslimAlinanlar && `Teslim alınanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Kabuldeki durum: ${s.gorselDurum}`].filter(Boolean).join("\n")} /></>}</div>
           )}
         </Kart>
+        {(s.fotolar.length > 0 || acik) && (
+          <Kart baslik="Fotoğraflar">
+            {s.fotolar.length > 0 && (
+              <ul className="mb-3 flex flex-wrap gap-3">
+                {s.fotolar.map((x, i) => (
+                  <li key={x.id} className="w-36 text-xs text-zinc-600">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <a href={`/servis/foto/${x.id}`} target="_blank" rel="noreferrer"><img src={`/servis/foto/${x.id}`} alt={`${i + 1}. fotoğraf, ${SERVIS_DURUM_AD[x.durum]}`} loading="lazy" className="h-28 w-36 rounded border border-zinc-200 bg-white object-cover" /></a>
+                    <span className="mt-1 block">{x.durum === "KABUL" ? "Kabulde" : SERVIS_DURUM_AD[x.durum]} · {tarihSaat(x.zaman)}</span>
+                    <span className="flex justify-between gap-2"><span className="truncate">{x.ekleyen}</span>{acik && yetkiVar(k, "servis.duzelt") && <FotoSil id={s.id} fotoId={x.id} />}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {acik && s.fotolar.length < SERVIS_FOTO_SINIR && <FotoEkle id={s.id} sinir={SERVIS_FOTO_SINIR - s.fotolar.length} />}
+          </Kart>
+        )}
+        </div>
         {acik ? (
           <Kart baslik="Durum">
             <p className="mb-2 flex items-center gap-2 text-sm text-zinc-600">Şu an: <Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket></p>
@@ -227,26 +246,6 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         )}
       </div>
 
-      {(s.fotolar.length > 0 || acik) && (
-        <Kart baslik="Fotoğraflar" className="mt-4">
-          {s.fotolar.length > 0 && (
-            <ul className="mb-3 flex flex-wrap gap-3">
-              {s.fotolar.map((x, i) => (
-                <li key={x.id} className="w-36 text-xs text-zinc-600">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <a href={`/servis/foto/${x.id}`} target="_blank" rel="noreferrer"><img src={`/servis/foto/${x.id}`} alt={`${i + 1}. fotoğraf, ${SERVIS_DURUM_AD[x.durum]}`} loading="lazy" className="h-28 w-36 rounded border border-zinc-200 bg-white object-cover" /></a>
-                  <span className="mt-1 block">{x.durum === "KABUL" ? "Kabulde" : SERVIS_DURUM_AD[x.durum]} · {tarihSaat(x.zaman)}</span>
-                  <span className="flex justify-between gap-2"><span className="truncate">{x.ekleyen}</span>{acik && yetkiVar(k, "servis.duzelt") && <FotoSil id={s.id} fotoId={x.id} />}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {acik && s.fotolar.length < SERVIS_FOTO_SINIR && <FotoEkle id={s.id} sinir={SERVIS_FOTO_SINIR - s.fotolar.length} />}
-        </Kart>
-      )}
-
-      <SmsKarti servisId={s.id} durum={s.durum} cari={s.cari} smsler={s.smsler} ayar={sms} ucret={ucret} taslaklar={taslaklar} veri={smsVeri} />
-
       {istenen.length > 0 && (
         <Kart baslik="İstenen parçalar" className="mt-4" sag={acik && siparisGorur && <Link href={`/musteri-siparis/yeni?servis=${s.id}`} className="text-sm underline">Başka parça iste</Link>}>
           <Tablo basliklar={["Sipariş", "Parça", "Miktar", "Durum", "Gelişi", ""]} sagaYasli={["Miktar"]}>
@@ -271,7 +270,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         {acik && !istenen.length && siparisGorur && <Link href={`/musteri-siparis/yeni?servis=${s.id}`} className="hover:underline">Stokta olmayan parça iste</Link>}
         {yetkiVar(k, "servis.paket") && s.kalemler.length > 0 && <Link href={`/servis/isler/yeni?servis=${s.id}`} className="hover:underline">Bunu hazır iş olarak kaydet</Link>}
       </span>}>
-        <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), ...(yapanVar ? ["Yapan"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>
+        {s.kalemler.length > 0 && <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), ...(yapanVar ? ["Yapan"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]}>
           {s.kalemler.map((x) => (
             <tr key={x.id}>
               <Hucre>{x.aciklama}{x.urun && <span className="ml-2 font-mono text-xs text-zinc-500">{x.urun.kod}</span>}</Hucre>
@@ -284,12 +283,16 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               <Hucre>{acik && <span className="flex justify-end gap-3"><KalemDuzelt id={s.id} ucret={ucret} kdvOranlari={kdv} stoklu={!!x.urun} teknisyenler={teknisyenler} x={{ yapanId: x.teknisyenId, id: x.id, iz: kayitIzi({ ...x, urun: undefined, teknisyen: undefined }), aciklama: x.aciklama, miktar: String(Number(x.miktar)).replace(".", ","), birimFiyat: ucret ? Number(x.birimFiyat).toFixed(2).replace(".", ",") : "", kdvOrani: String(Number(x.kdvOrani)), garanti: x.garanti }} /><KalemIstemedi id={s.id} kalemId={x.id} ad={x.aciklama} stoklu={!!x.urun && x.urun.tur !== "HIZMET"} /><KalemSilButonu id={s.id} kalemId={x.id} /></span>}</Hucre>
             </tr>
           ))}
-        </Tablo>
+        </Tablo>}
+        {!acik && !s.kalemler.length && <p className="text-sm text-zinc-500">Parça ya da işçilik yazılmamış.</p>}
         {ucret && s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
-        {acik && <div className="mt-4 border-t border-zinc-100 pt-3">{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu teknisyenler={teknisyenler} depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
+        {acik && <div className={s.kalemler.length ? "mt-4 border-t border-zinc-100 pt-3" : ""}>{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu teknisyenler={teknisyenler} depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
       </Kart>
 
       <IstenmeyenIsler servis={s} acik={acik} ucret={ucret} />
+
+      <SmsKarti servisId={s.id} durum={s.durum} cari={s.cari} smsler={s.smsler} ayar={sms} ucret={ucret} taslaklar={taslaklar} veri={smsVeri} />
+
 
       {(acik ? ayar.kontrol.length > 0 : kontrol.length > 0) && (
         <Kart baslik="Kontrol listesi" className="mt-4" sag={acik && <AcilirPencere tur="yazi" dugme={kontrol.length ? "Düzelt" : "Listeyi doldur"} dugmeSinif="text-sm text-blue-700 hover:underline" genislik="orta" baslik={`Kontrol listesi · servis ${belgeNoGoster(s.belgeNo, s.servisNo)}`}><KontrolFormu id={s.id} iz={kayitIzi({ kontrol: JSON.stringify(s.kontrol) })} satirlar={kontrolSatirlari(kontrol, ayar.kontrol)} /></AcilirPencere>}>

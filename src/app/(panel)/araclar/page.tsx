@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { CariBagi } from "@/components/CariBagi";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { ARAC_DURUM_AD, KONDISYON_AD, tarih, tl } from "@/lib/bicim";
@@ -73,7 +73,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
         basliklar={["", "Şase", "Marka / model", "Yıl", "Renk", "Kondisyon", "Konum", "Durum", "Geliş", "Bekleme", "Satış fiyatı", ...(maliyet ? ["Maliyet"] : []), ...(satar ? ["İşlem"] : [])]}
         sagaYasli={["Satış fiyatı", "Maliyet"]}
         sirala={{ yol: "/araclar", p, secili: sira.secili, sutunlar: { "Şase": "sase", "Marka / model": "model", "Yıl": "yil", "Geliş": "gelis", "Satış fiyatı": "fiyat" } }}
-        bos={!araclar.length}
+        bos={!araclar.length && bosListe(p, ["q", "durum", "konum", "model"], "Henüz araç yok. Eldekileri ve yeni gelenleri buradan ekleyin.", yetkiVar(k, "arac.yonet") && { ad: "Araç girişi", href: "/araclar/yeni" }, yetkiVar(k, "arac.yonet") && { ad: "Excel'den yükle", href: "/araclar/yukle" })}
       >
         {araclar.map((a) => {
           const sahibi = aracSahibi(k, a), bekleme = beklemeGunu(a), ad = a.model ? `${a.model.marka.ad} ${a.model.altModel || a.model.model}` : "-";

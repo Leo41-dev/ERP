@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CariBagi } from "@/components/CariBagi";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
-import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
@@ -43,7 +43,7 @@ export default async function Siparisler({ searchParams }: { searchParams: Promi
         <SuzgecFormu yol="/stok/siparis" p={p} suz={["q"]} koru={["durum", "sira"]} tarih="Sipariş" className=""><Girdi name="q" defaultValue={p.q} placeholder="Sipariş no, tedarikçi ya da ürün" className="!w-64" /></SuzgecFormu>
       </div>
       <ListeOzeti d={dilim} birim="sipariş" toplamlar={[maliyet && genel.genel > 0 && `Toplam ${tl(genel.genel)} (iptaller hariç)`, maliyet && genel.fiyatsiz > 0 && `${genel.fiyatsiz} kalemin fiyatı yok`]}><ExcelBagi ad="siparisler" k={k} p={p} /></ListeOzeti>
-      <Tablo sirala={{ yol: "/stok/siparis", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Tedarikçi: "tedarikci", "Beklenen teslim": "beklenen" } }} basliklar={["No", "Tarih", "Tedarikçi", "Ürünler", "Beklenen teslim", "Gelen / sipariş", ...(maliyet ? ["Tutar (KDV dahil)"] : []), "Durum", "Hazırlayan", ...(kabulEder ? ["İşlem"] : [])]} sagaYasli={["Gelen / sipariş", "Tutar (KDV dahil)"]} bos={!liste.length}>
+      <Tablo sirala={{ yol: "/stok/siparis", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Tedarikçi: "tedarikci", "Beklenen teslim": "beklenen" } }} basliklar={["No", "Tarih", "Tedarikçi", "Ürünler", "Beklenen teslim", "Gelen / sipariş", ...(maliyet ? ["Tutar (KDV dahil)"] : []), "Durum", "Hazırlayan", ...(kabulEder ? ["İşlem"] : [])]} sagaYasli={["Gelen / sipariş", "Tutar (KDV dahil)"]} bos={!liste.length && bosListe(p, ["q", "durum"], "Henüz sipariş yok.", { ad: "Yeni sipariş", href: "/stok/siparis/yeni" })}>
         {liste.map((s) => {
           const satirlar = siparisSatirlariOku(s, gelen);
           const d = siparisDurumu(s.durum, satirlar), gec = siparisGecikti(d, s.beklenenTarih, bugun), t = siparisToplami(satirlar);

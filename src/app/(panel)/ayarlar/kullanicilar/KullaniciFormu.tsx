@@ -18,6 +18,7 @@ export function KullaniciFormu({ eylem, k, verebilir, yonetici, kendisi, depolar
   const varsayilan = (r: Rol) => (r === "YONETICI" ? [] : yetkiTemizle(ROL_YETKILERI[r].filter((y) => verebilir.includes(y))));
   const [rol, setRol] = useState<Rol>(k?.rol ?? "SATIS");
   const [yetkiler, setYetkiler] = useState<Yetki[]>(k && k.rol !== "YONETICI" ? k.yetkiler : varsayilan(rol));
+  const yetkiSecimi = <YetkiSecimi rol={rol} secili={yetkiler} degistir={setYetkiler} verebilir={verebilir} cokluDepo={!!depolar} />;
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-5">
       <HataKutusu mesaj={d?.hata} />
@@ -48,11 +49,19 @@ export function KullaniciFormu({ eylem, k, verebilir, yonetici, kendisi, depolar
             <Secim name="depoId" defaultValue={String(k?.depoId ?? "")}><option value="">Varsayılan depo</option>{depolar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}</Secim>
           </Alan>
         )}
-        <label className="flex items-center gap-2 self-end pb-2 text-sm">
-          <input type="checkbox" name="aktif" defaultChecked={k?.aktif ?? true} /> Aktif (pasif kullanıcı giriş yapamaz)
-        </label>
+        {k ? (
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <input type="checkbox" name="aktif" defaultChecked={k.aktif} /> Aktif (pasif kullanıcı giriş yapamaz)
+          </label>
+        ) : <input type="hidden" name="aktif" value="on" />}
       </div>
-      <YetkiSecimi rol={rol} secili={yetkiler} degistir={setYetkiler} verebilir={verebilir} cokluDepo={!!depolar} />
+      {k || rol === "YONETICI" ? yetkiSecimi : (
+        // yeni kişide yetkiler rolden hazır gelir; seksen kutu ancak istenince açılır
+        <details className="rounded-lg border border-zinc-200 bg-zinc-50/60 px-4 py-3">
+          <summary className="cursor-pointer text-sm"><span className="font-semibold">Yetkiler</span> <span className="text-zinc-600">{ROL_AD[rol]} görevine göre hazır. Değiştirmek için açın.</span></summary>
+          <div className="mt-4">{yetkiSecimi}</div>
+        </details>
+      )}
       <FormAlt><Buton disabled={bekliyor}>Kaydet</Buton></FormAlt>
     </form>
   );

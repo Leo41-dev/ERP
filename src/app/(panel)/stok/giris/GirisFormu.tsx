@@ -36,7 +36,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
     ? kabul.satirlar.map((x) => ({ ...bos(), urun: x.urun, yazi: `${x.urun.kod} · ${x.urun.ad}`, birim: x.urun.birim, miktar: virgul(x.miktar), fiyat: x.fiyat === null ? "" : virgul(x.fiyat), kdv: String(x.urun.kdvOrani) }))
     : ilkUrun ? [{ ...bos(), urun: ilkUrun.urun, yazi: `${ilkUrun.urun.kod} · ${ilkUrun.urun.ad}`, birim: ilkUrun.urun.birim, kdv: String(ilkUrun.urun.kdvOrani) }]
     : [bos()]);
-  const [tedarikciId, setTedarikciId] = useState(ilkUrun?.tedarikciId ? String(ilkUrun.tedarikciId) : "");
+  const [tedarikciId, setTedarikciId] = useState(ilkUrun?.tedarikciId ? String(ilkUrun.tedarikciId) : tedarikciler.length || kabul ? "" : "yeni");
   const [yeniTed, setYeniTed] = useState({ unvan: "", vkn: "" });
   const [baslik, setBaslik] = useState({ faturaNo: kabul?.faturaNo ?? "", tarih: bugun, vade: "", kaynak: "ELLE", anahtar: 0 });
   const h = durum?.hatalar ?? {};
@@ -109,9 +109,9 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
       <Kart baslik="Belge">
         <input type="hidden" name="kaynak" value={baslik.kaynak} />
         <div className="grid gap-4 md:grid-cols-4" key={baslik.anahtar}>
-          <Alan etiket="Tedarikçi" hata={h.tedarikci} className="md:col-span-2">
-            {kabul ? <Girdi value={kabul.tedarikci.unvan} readOnly disabled /> : (
-            <Secim name="tedarikciId" value={tedarikciId === "yeni" ? "" : tedarikciId} onChange={(e) => setTedarikciId(e.target.value)} disabled={tedarikciId === "yeni"}>
+          <Alan etiket={tedarikciId === "yeni" ? "Yeni tedarikçinin ünvanı (isteğe bağlı)" : "Tedarikçi"} hata={h.tedarikci} className="md:col-span-2">
+            {kabul ? <Girdi value={kabul.tedarikci.unvan} readOnly disabled /> : tedarikciId === "yeni" ? <Girdi name="tedarikciUnvan" value={yeniTed.unvan} onChange={(e) => setYeniTed({ ...yeniTed, unvan: e.target.value })} className="uppercase" /> : (
+            <Secim name="tedarikciId" value={tedarikciId} onChange={(e) => setTedarikciId(e.target.value)}>
               <option value="">Seçin (isteğe bağlı)</option>
               {tedarikciler.map((t) => <option key={t.id} value={t.id}>{t.unvan}</option>)}
             </Secim>)}
@@ -119,16 +119,10 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
           <Alan etiket="Fatura / irsaliye no"><Girdi name="faturaNo" defaultValue={baslik.faturaNo} className="uppercase" /></Alan>
           <Alan etiket="Tarih" hata={h.tarih}><Girdi type="date" name="tarih" value={baslik.tarih} onChange={(e) => setBaslik({ ...baslik, tarih: e.target.value })} max={bugun} /></Alan>
         </div>
-        {kabul ? null : tedarikciId === "yeni" ? (
-          <div className="mt-3 grid gap-3 rounded-md bg-zinc-50 p-3 md:grid-cols-[1fr_12rem_auto]">
-            <Alan etiket="Yeni tedarikçi ünvanı"><Girdi name="tedarikciUnvan" value={yeniTed.unvan} onChange={(e) => setYeniTed({ ...yeniTed, unvan: e.target.value })} className="uppercase" /></Alan>
-            <Alan etiket="VKN"><Girdi name="tedarikciVkn" value={yeniTed.vkn} onChange={(e) => setYeniTed({ ...yeniTed, vkn: e.target.value })} inputMode="numeric" /></Alan>
-            <Buton type="button" tur="ikincil" className="self-end" onClick={() => setTedarikciId("")}>Listeden seç</Buton>
-          </div>
-        ) : (
-          <button type="button" onClick={() => setTedarikciId("yeni")} className="mt-2 text-xs text-zinc-600 hover:underline">Listede yok, yeni tedarikçi ekle</button>
-        )}
+        {!kabul && tedarikciId !== "yeni" && <button type="button" onClick={() => setTedarikciId("yeni")} className="mt-2 text-xs text-zinc-600 hover:underline">Listede yok, yeni tedarikçi ekle</button>}
+        {!kabul && tedarikciId === "yeni" && tedarikciler.length > 0 && <button type="button" onClick={() => setTedarikciId("")} className="mt-2 text-xs text-zinc-600 hover:underline">Listeden seç</button>}
         <div className="mt-3 grid gap-4 md:grid-cols-2">
+          {!kabul && tedarikciId === "yeni" && <Alan etiket="VKN / TCKN"><Girdi name="tedarikciVkn" value={yeniTed.vkn} onChange={(e) => setYeniTed({ ...yeniTed, vkn: e.target.value })} inputMode="numeric" /></Alan>}
           <VadeAlani key={baslik.anahtar} tarih={baslik.tarih} belgede={baslik.vade} gun={kabul ? kabul.tedarikci.vadeGun : tedarikciler.find((t) => String(t.id) === tedarikciId)?.vadeGun} hata={h.vade} />
           <DepoAlani secim={depolar} etiket="Malın gireceği depo" />
         </div>

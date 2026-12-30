@@ -49,7 +49,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
         sag={islem &&
           <div className="flex gap-2">
             {kurlar && <BaglantiButon href="/doviz" tur="ikincil">Döviz kurları</BaglantiButon>}
-            <AcilirPencere dugme={m.yeni} tur="ikincil" baslik={m.yeni}>
+            <AcilirPencere acik={p.yeni === "1"} dugme={m.yeni} tur={aktif.length ? "ikincil" : "ana"} baslik={m.yeni}>
               <HesapFormu eylem={hesapKaydet.bind(null, null)} turler={bolumTurleri(bolum)} firmalar={firmalar} bugun={bugunTr()} />
             </AcilirPencere>
             {aktif.length > 0 && (
@@ -58,7 +58,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
                 {pos && <BaglantiButon href={`/finans/hareket?bolum=banka&tur=VIRMAN&hesap=${pos.id}`} tur="ikincil">POS&apos;tan bankaya geçen</BaglantiButon>}
                 <BaglantiButon href="/finans/masraflar" tur="ikincil">Masraflar</BaglantiButon>
                 <BaglantiButon href={`/finans/hareket?bolum=${bolum}&tur=VIRMAN`} tur="ikincil">{m.virman}</BaglantiButon>
-                <BaglantiButon href={`/finans/hareket?bolum=${bolum}`}>Hareket gir</BaglantiButon>
+                <BaglantiButon href={`/finans/hareket?bolum=${bolum}`}>Masraf ya da gelir gir</BaglantiButon>
               </>
             )}
           </div>
@@ -72,7 +72,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
           {([["giris", "Bugün giren", "text-green-700"], ["cikis", "Bugün çıkan", "text-red-700"]] as const).map(([yon, ad, renk]) => <SayiKutusu key={yon} ad={ad} deger={<span className="text-lg">{tl(bugunku[yon])}</span>} renk={renk} href={`${yol}?${new URLSearchParams({ yon, bas: bugun, bit: bugun })}#hareketler`} />)}
         </div>
       )}
-      <Tablo basliklar={banka ? ["Hesap", "Tür", "Banka / IBAN", "Son hareket", "Bakiye", ...(duzelt ? [""] : [])] : ["Kasa", "Son hareket", "Bakiye", ...(duzelt ? [""] : [])]} sagaYasli={["Bakiye"]} bos={!hesaplar.length}>
+      <Tablo basliklar={banka ? ["Hesap", "Tür", "Banka / IBAN", "Son hareket", "Bakiye", ...(duzelt ? [""] : [])] : ["Kasa", "Son hareket", "Bakiye", ...(duzelt ? [""] : [])]} sagaYasli={["Bakiye"]} bos={!hesaplar.length && (banka ? "Henüz hesap yok. “Yeni hesap” ile banka hesabınızı ve POS cihazınızı ekleyin; havale ve kart tahsilatları buraya kendiliğinden işlenir." : "Henüz kasa yok. “Yeni kasa” ile açın ve bugün kasadaki parayı yazın; nakit satışlar buraya kendiliğinden işlenir.")}>
         {hesaplar.map((h) => (
           <tr key={h.id} className={h.aktif ? "hover:bg-zinc-50" : "text-zinc-400"}>
             <Hucre><Link href={hesapYolu(h)} className="font-medium hover:underline">{h.ad}</Link>{!h.aktif && <span className="ml-2"><Etiket>Pasif</Etiket></span>}{h.firma && firmalar.length > 1 && <span className="ml-2 text-xs text-zinc-500">{h.firma.unvan}</span>}</Hucre>
