@@ -3,6 +3,7 @@ import { Prisma, type ServisDurum } from "@prisma/client";
 import { belgeAyarlari } from "./belgeAyarlari";
 import { db } from "./db";
 import { dilimle } from "./liste";
+import { mesaiOku } from "./randevuHesap";
 import { stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
 import { WA_METNI, tatilKumesi } from "./servisHesap";
@@ -24,6 +25,7 @@ export async function servisAyarlari() {
     // söz verilen gün önerisi: yazılmadıysa yasal sürenin dörtte biri; müşteriye gerçekçi bir gün söylenir, yasal sınırın gerisinde kalınır
     sozGun: tam(b["belge.servisSozGun"]) || Math.max(1, Math.ceil((tam(b["belge.servisAzamiGun"]) || 20) / 4)),
     bakimAy: Math.min(60, tam(b["belge.servisBakimAy"]) || 6),
+    mesai: mesaiOku(b["belge.servisMesai"], b["belge.servisMola"]),
     kontrol: [...new Set(b["belge.servisKontrol"].split(/\r?\n/).map((x) => x.trim()).filter(Boolean))],
     whatsapp: { ...WA_METNI, KABUL: b["belge.waKabul"], ONAY_BEKLIYOR: b["belge.waOnay"], PARCA_BEKLIYOR: b["belge.waParca"], HAZIR: b["belge.waHazir"], TESLIM: b["belge.waTeslim"], BAKIM: b["belge.waBakim"] } as Record<ServisDurum | "BAKIM", string>,
     kabulBaslik: b["belge.servisKabulBaslik"],

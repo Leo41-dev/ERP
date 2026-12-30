@@ -47,9 +47,27 @@ const KONULAR: Konu[] = [
   {
     ad: "Servis: randevu", yetki: ["servis.randevu"],
     adimlar: [
-      <>Üst menüde <b>Servis → Randevular</b>&apos;ı açın, <b>Randevu ver</b>&apos;e ya da günün yanındaki <b>+</b> işaretine basın.</>,
+      <>Üst menüde <b>Servis → Randevular</b>&apos;ı açın. Takvimde boş bir saate basın ya da <b>Randevu ver</b>&apos;i kullanın.</>,
+      <><b>Gün</b> görünümünde her teknisyenin randevuları ve doluluğu yan yana durur. <b>Hafta</b>&apos;da bütün günler, <b>Liste</b>&apos;de randevular düğmeleriyle görünür.</>,
       <>Araç gelince <b>Servise al</b>&apos;a basın; kabul formu randevudaki bilgilerle dolu açılır.</>,
-      <>Müşteri gelmediyse <b>Gelmedi</b>&apos;ye, vazgeçtiyse <b>İptal</b>&apos;e basın. Gününü değiştirmek için müşterinin adına basın.</>,
+      <>Müşteri gelmediyse <b>Gelmedi</b>&apos;ye, vazgeçtiyse <b>İptal</b>&apos;e basın. Gününü ya da saatini değiştirmek için randevuyu sürükleyin ya da üstüne basın.</>,
+      <>Çalışma saatlerini ve molayı yönetici <b>Ayarlar → Teknik servis</b>&apos;ten değiştirir.</>,
+    ],
+  },
+  {
+    ad: "Servis: pano", yetki: ["servis.islem"],
+    adimlar: [
+      <><b>Servis → Servis panosu</b>&apos;nu açın. Atölyedeki işler durumlarına göre sütunlarda durur, süresi geçen iş kırmızı yazılır.</>,
+      <>İşin durumu değişince kartı öbür sütuna sürükleyin ya da karttaki <b>Durum</b>&apos;a basın.</>,
+      <><b>Günün işlerini yazdır</b> o günün randevularını ve atölyedeki işleri teknisyene göre tek kâğıda döker. Kâğıtta ücret yazmaz.</>,
+    ],
+  },
+  {
+    ad: "Servis: müşterinin istemediği iş", yetki: ["servis.islem"],
+    adimlar: [
+      <>Önerdiğiniz işi müşteri istemediyse satırı eklerken <b>Önerildi, müşteri istemedi</b>&apos;yi işaretleyin. Eklenmiş satırda <b>İstemedi</b>&apos;ye basın; parça stoğa geri döner.</>,
+      <>Bu işler teslim fişine yazılır, ücrete girmez.</>,
+      <>Araç yeniden gelince kaydın üstünde hatırlatılır. Müşteri kabul ederse <b>Kayda ekle</b>&apos;ye, gerek kalmadıysa <b>Artık gerekmiyor</b>&apos;a basın.</>,
     ],
   },
   {
@@ -378,6 +396,22 @@ const KONULAR: Konu[] = [
       <><b>Döviz kurları</b> sayfasında günün kurunu yazın ya da Merkez Bankası&apos;ndan alın. O gün kur yoksa en çok yedi gün önceki kur kullanılır.</>,
       <>Fiyatları her zamanki gibi TL girin; program günün kuruyla dövize çevirir. Müşteri döviz verirse karttan <b>Döviz al</b>&apos;a basın.</>,
       <>Kur değiştiği için doğan fark kartta görünür. <b>Kur farkını yaz</b> ile cariye işlenir; faturası ayrıca kesilir, KDV oranını mali müşavirinize sorun.</>,
+    ],
+  },
+  {
+    ad: "Aynı müşteriye açılmış iki kartı birleştirme", yetki: ["cari.birlestir"],
+    adimlar: [
+      <><b>Müşteriler</b> ekranında <b>Benzer kartlar</b>&apos;a basın. Kimlik numarası, telefonu ya da adı tutan kartlar yan yana gelir. Ayrı kişilerse <b>Farklı kişiler</b>&apos;e basın, bir daha önerilmez.</>,
+      <><b>Karşılaştır</b>&apos;a basıp iki kartı, taşınacak kayıtları ve birleşince oluşacak bakiyeyi okuyun. Öbür kart kalsın isterseniz <b>Yerlerini değiştir</b>&apos;e basın.</>,
+      <>Kutuyu işaretleyip <b>Kartları birleştir</b>&apos;e basın. Kayıtlar kalan karta geçer, eski kart kapanır; hiçbir şey silinmez.</>,
+      <>Yanlış birleştirdiyseniz kalan kartın <b>Birleştirilen eski kartlar</b> bölümünde <b>Geri al</b>&apos;a basın. Karta sonradan para hareketi yazıldıysa geri alınamaz.</>,
+    ],
+  },
+  {
+    ad: "Firmada kiminle konuşulacağını yazma", yetki: ["cari.duzenle"],
+    adimlar: [
+      <>Firma müşterisinin kartında <b>Yetkili kişiler</b> bölümünden <b>Kişi ekle</b>&apos;ye basın; adını, görevini ve telefonunu yazın.</>,
+      <>O kişi arayınca adını ya da telefonunu müşteri aramasına yazın, firmanın kartı gelir.</>,
     ],
   },
   {

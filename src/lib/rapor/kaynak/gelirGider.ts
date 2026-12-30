@@ -9,7 +9,7 @@ import { ayAdi } from "../../personelHesap";
 import { maasGiderAdi } from "../../personel";
 import { yetkiVar } from "../../yetki";
 import { para } from "../../normalize";
-import { servisKalemEsleri } from "../../servisHesap";
+import { KALEM_SIRASI, servisKalemEsleri } from "../../servisHesap";
 import { gunAraligi } from "../donem";
 import type { Baglam, Rapor, Satir } from "../tur";
 import { GECERLI, kalemMaliyetleri, modelYaz, s0 } from "./ortak";
@@ -47,7 +47,7 @@ async function satislar(b: Baglam): Promise<Satir[]> {
 async function garantiParcalari(b: Baglam): Promise<Satir[]> {
   const l = await db.servisKaydi.findMany({
     where: { durum: "TESLIM", teslimTarihi: { gte: b.bas, lt: b.bit } },
-    select: { id: true, servisNo: true, belgeNo: true, teslimTarihi: true, cari: { select: { unvan: true } }, kalemler: { orderBy: { id: "asc" }, select: { id: true, aciklama: true, garanti: true, birimFiyat: true } }, satis: { select: { durum: true, kalemler: { orderBy: { id: "asc" }, select: { id: true } } } } },
+    select: { id: true, servisNo: true, belgeNo: true, teslimTarihi: true, cari: { select: { unvan: true } }, kalemler: { orderBy: KALEM_SIRASI, select: { id: true, aciklama: true, garanti: true, birimFiyat: true } }, satis: { select: { durum: true, kalemler: { orderBy: { id: "asc" }, select: { id: true } } } } },
   });
   const mal = await kalemMaliyetleri({ servisIdler: l.map((s) => s.id) });
   return l.flatMap((s) => {

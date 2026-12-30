@@ -7,7 +7,8 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { randevuDogrula } from "@/lib/dogrulama/randevu";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
-import { cakisir, gunBasi, gunKodu } from "@/lib/randevuHesap";
+import { gunBasi, gunKodu, randevuZamani, saatKodu } from "@/lib/randevuHesap";
+import { teknisyenEngeli } from "./veri";
 
 export type RandevuDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uyari?: string; onayIste?: boolean } | undefined;
 
@@ -26,10 +27,8 @@ export async function randevuKaydet(id: number | null, _: RandevuDurumu, f: Form
     v.telefon = c.telefon;
   }
   if (v.teknisyenId && f.get("cakismaOnay") !== "1") {
-    const gun = 86_400_000;
-    const digerleri = await db.servisRandevu.findMany({ where: { durum: "BEKLIYOR", teknisyenId: v.teknisyenId, ...(id ? { id: { not: id } } : {}), tarih: { gt: new Date(v.tarih.getTime() - gun), lt: new Date(v.tarih.getTime() + gun) } }, include: { teknisyen: { select: { adSoyad: true } } } });
-    const c = digerleri.find((x) => cakisir(x, v));
-    if (c) return { uyari: `${c.teknisyen?.adSoyad} için aynı saatte başka randevu var: ${saat(c.tarih)} ${c.musteriAd} (${c.konu}). Yine de vermek için yeniden kaydedin.`, onayIste: true };
+    const engel = await teknisyenEngeli({ ...v, teknisyenId: v.teknisyenId }, id);
+    if (engel) return { uyari: `${engel} Yine de vermek için yeniden kaydedin.`, onayIste: true };
   }
   let kayitId = id;
   if (id) {
@@ -43,6 +42,27 @@ export async function randevuKaydet(id: number | null, _: RandevuDurumu, f: Form
   revalidatePath("/servis/randevu");
   const hafta = `/servis/randevu?hafta=${gunKodu(v.tarih)}`;
   return tamamla(f, hafta, { mesaj: `${v.musteriAd} randevusu ${id ? "değiştirildi" : "kaydedildi"}: ${v.tarih.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", weekday: "long" })}, ${saat(v.tarih)}.`, baglantilar: [{ ad: "O haftayı aç", href: hafta }] });
+}
+
+/** Takvimde sürüklenen randevu: gün, saat ve (gün görünümünde) teknisyen değişir. teknisyenId verilmezse aynı kalır. */
+export async function randevuTasi(id: number, hedef: { gun: string; saat: string; teknisyenId?: number | null }, onay: boolean): Promise<{ hata?: string; uyari?: string; mesaj?: string }> {
+  const k = await yetkiIste("servis.randevu");
+  const tarih = randevuZamani(String(hedef.gun), String(hedef.saat));
+  if (!tarih) return { hata: "Gün ve saat okunamadı." };
+  const r = await db.servisRandevu.findUnique({ where: { id } });
+  if (!r || r.durum !== "BEKLIYOR") return { hata: "Bu randevu artık taşınamaz; servise alınmış, iptal edilmiş ya da gelmedi olarak işaretlenmiş." };
+  if (tarih < gunBasi(new Date())) return { hata: "Geçmiş bir güne randevu verilemez." };
+  const teknisyenId = hedef.teknisyenId === undefined ? r.teknisyenId : Number(hedef.teknisyenId) || null;
+  if (teknisyenId && teknisyenId !== r.teknisyenId && !(await db.kullanici.count({ where: { id: teknisyenId, aktif: true, rol: { in: ["SERVIS", "YONETICI"] } } }))) return { hata: "Seçilen teknisyen bulunamadı." };
+  const engel = teknisyenId && !onay ? await teknisyenEngeli({ teknisyenId, tarih, sureDk: r.sureDk }, id) : null;
+  if (engel) return { uyari: engel };
+  // ekrandaki randevu bu sırada değiştiyse üstüne yazılmaz
+  const y = await db.servisRandevu.updateMany({ where: { id, durum: "BEKLIYOR", tarih: r.tarih, teknisyenId: r.teknisyenId }, data: { tarih, teknisyenId } });
+  if (!y.count) return { hata: "Randevu bu sırada değişti; sayfayı yenileyin." };
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_RANDEVU", tablo: "ServisRandevu", kayitId: String(id), detay: { islem: "taşındı", eski: r.tarih.toISOString(), yeni: tarih.toISOString() } } });
+  revalidatePath("/servis/randevu");
+  if (tarih.getTime() === r.tarih.getTime()) return { mesaj: `${r.musteriAd} randevusunun teknisyeni değişti.` };
+  return { mesaj: `${r.musteriAd} randevusu ${tarih.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", weekday: "long" })}, ${saatKodu(tarih)} oldu. Müşteriye haber vermeyi unutmayın.` };
 }
 
 export async function randevuGelmedi(id: number) {

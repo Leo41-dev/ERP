@@ -1,4 +1,5 @@
 "use client";
+import { IstenmeyenHatirlatma } from "@/components/IstenmeyenHatirlatma";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -179,6 +180,7 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
       {sorumluluk !== null && <Kart baslik="Müşteri imzası (isteğe bağlı)"><ServisImzasi metin={sorumluluk} ad="" etiket="Müşterinin imzası" hatalar={h} /></Kart>}
       </div>
       </div>
+      <IstenmeyenHatirlatma cariId={cari?.id} aracId={arac?.aracId} {...alanlar} />
       <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : benzer ? "Farklı kişi, yeni kart aç ve kaydet" : "Servis kaydını aç"}</Buton></FormAlt>
     </form>
   );

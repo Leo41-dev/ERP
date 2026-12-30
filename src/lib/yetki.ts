@@ -56,6 +56,7 @@ export const YETKI_GRUPLARI = [
     yetkiler: {
       "cari.gor": { ad: "Müşteri kartlarını görme", aciklama: "Ad, telefon, adres; bakiye görünmez" },
       "cari.duzenle": { ad: "Müşteri ekleme ve düzenleme", gerek: ["cari.gor"] },
+      "cari.birlestir": { ad: "Aynı müşterinin iki kartını birleştirme", aciklama: "Önizleyip onaylar: bir kartın bütün kayıtları öbürüne geçer, kart kapanır; birleştirmeyi geri alır", finansal: true, gerek: ["cari.gor", "cari.duzenle", "cari.bakiye", "satis.gor", "satis.tumu"] },
       "cari.bakiye": { ad: "Borç, alacak, bakiye ve ekstre görme", finansal: true, gerek: ["cari.gor"] },
       "cari.limit": { ad: "Risk limiti koyma ve aşımını onaylama", aciklama: "Müşterinin açık hesap limitini belirler; limiti aşan satış ve servis teslimini onaylayarak kaydeder", finansal: true, gerek: ["cari.gor", "cari.bakiye"] },
       "tahsilat.al": { ad: "Tahsilat alma", aciklama: "Kendi satışlarının kalan tutarını görür", finansal: true },
@@ -172,7 +173,7 @@ export function gerekliler(y: Yetki): Yetki[] {
 export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
   SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "musteriSiparisi", "servis.islem", "servis.ucret", "servis.teslim", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor", "irsaliye"]),
-  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil", "gorev.tumu"].includes(y) && !y.startsWith("personel.")), // maaş ve personel bilgisi yalnız yöneticide
+  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil", "cari.birlestir", "gorev.tumu"].includes(y) && !y.startsWith("personel.")), // maaş ve personel bilgisi yalnız yöneticide
   DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim", "stok.transfer", "irsaliye", "irsaliye.iptal"]),
   SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "musteriSiparisi", "servis.islem", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };

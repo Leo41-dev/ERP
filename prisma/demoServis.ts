@@ -15,22 +15,23 @@ const gunOnce = (g: number, saat = 10) => { const d = new Date(Date.now() - g * 
 
 type Ornek = {
   gun: number; durum: ServisDurum; arac?: number; cari?: { unvan: string; telefon: string }; cihaz: string; marka?: string; model?: string; plaka?: string; sayac?: number; birim?: "km" | "saat";
-  sikayet: string; tespit?: string; islem?: string; garanti?: boolean; tahmini?: number; teknisyen?: boolean; teslimAlinanlar?: string; gorsel?: string;
+  sikayet: string; tespit?: string; islem?: string; garanti?: boolean; tahmini?: number; teknisyen?: boolean | "kerem"; istenmeyen?: { ad: string; fiyat: number; neden: string }; teslimAlinanlar?: string; gorsel?: string;
   kalemler?: { kod?: string; ad?: string; miktar: number; fiyat?: number; garanti?: boolean }[]; onay?: string; bakimGun?: number; odeme?: "NAKIT" | "KART" | "ACIK";
 };
 
 const ORNEKLER: Ornek[] = [
   { gun: 38, durum: "TESLIM", arac: 1, cihaz: "ATV", sayac: 1850, sikayet: "Periyodik bakım (2.000 km).", tespit: "Yağ ve filtreler değişti, fren ve zincir kontrolü yapıldı.", islem: "Motor yağı, yağ filtresi, hava filtresi değişti. Genel kontrol.", teknisyen: true,
-    kalemler: [{ kod: "YP-00002", miktar: 1 }, { kod: "YP-00003", miktar: 1 }, { kod: "YP-00005", miktar: 1 }, { kod: "HZ-00001", miktar: 1 }], bakimGun: 14, odeme: "KART" },
+    kalemler: [{ kod: "YP-00002", miktar: 1 }, { kod: "YP-00003", miktar: 1 }, { kod: "YP-00005", miktar: 1 }, { kod: "HZ-00001", miktar: 1 }], bakimGun: 14, odeme: "KART",
+    istenmeyen: { ad: "ARKA FREN BALATASI DEĞİŞİMİ", fiyat: 1850, neden: "Bir sonraki bakımda bakalım dedi" } },
   { gun: 31, durum: "TESLIM", arac: 4, cihaz: "UTV", sayac: 96, birim: "saat", sikayet: "Gaz kesince sarsıntı, V kayışından ses geliyor.", tespit: "V kayışı aşınmış, garanti kapsamında değişti.", islem: "V kayışı değiştirildi, varyatör temizlendi.", garanti: true, teknisyen: true,
     kalemler: [{ kod: "YP-00009", miktar: 1, garanti: true }, { kod: "HZ-00003", miktar: 2, garanti: true }] },
   { gun: 26, durum: "TESLIM", cari: { unvan: "OKAN DEMİRTAŞ", telefon: "5326660011" }, cihaz: "ATV", marka: "POLARIS", model: "SPORTSMAN 570", plaka: "41ABD123", sayac: 6400, sikayet: "Ön lastikler aşınmış, akü zayıf.", tespit: "İki ön lastik ve akü değişmeli.", islem: "Ön lastikler ve akü değişti, balans yapıldı.", teknisyen: true, onay: "Telefonla onay verdi.",
     kalemler: [{ kod: "YP-00012", miktar: 2 }, { kod: "YP-00011", miktar: 1 }, { kod: "HZ-00002", miktar: 1 }], odeme: "ACIK" },
   { gun: 22, durum: "IPTAL", cari: { unvan: "SERKAN UYSAL", telefon: "5357770022" }, cihaz: "Motosiklet", marka: "HONDA", model: "CRF 250", sikayet: "Debriyaj kayıyor.", tespit: "Debriyaj seti gerekli, fiyat verildi.", tahmini: 8500 },
-  { gun: 24, durum: "ONARIMDA", cari: { unvan: "ORMAN İŞLETME ŞEFLİĞİ", telefon: "2623330044" }, cihaz: "UTV", marka: "CFMOTO", model: "UFORCE 1000", plaka: "41AFC870", sayac: 210, birim: "saat", sikayet: "4x4 devreye girmiyor, ön diferansiyelden ses.", tespit: "Ön diferansiyel aktüatörü arızalı. Parça geldi.", teknisyen: true, tahmini: 14500, onay: "Yazılı onay, e-posta ile.",
+  { gun: 24, durum: "ONARIMDA", cari: { unvan: "ORMAN İŞLETME ŞEFLİĞİ", telefon: "2623330044" }, cihaz: "UTV", marka: "CFMOTO", model: "UFORCE 1000", plaka: "41AFC870", sayac: 210, birim: "saat", sikayet: "4x4 devreye girmiyor, ön diferansiyelden ses.", tespit: "Ön diferansiyel aktüatörü arızalı. Parça geldi.", teknisyen: "kerem", tahmini: 14500, onay: "Yazılı onay, e-posta ile.",
     kalemler: [{ ad: "ÖN DİFERANSİYEL AKTÜATÖRÜ", miktar: 1, fiyat: 11200 }, { kod: "HZ-00003", miktar: 3 }] },
   { gun: 15, durum: "PARCA_BEKLIYOR", arac: 9, cihaz: "UTV", sayac: 1340, sikayet: "Arka sağ amortisörden yağ kaçırıyor.", tespit: "Amortisör garanti kapsamında değişecek, distribütörden sipariş edildi.", garanti: true, teknisyen: true },
-  { gun: 9, durum: "ONAY_BEKLIYOR", cari: { unvan: "BARIŞ KILIÇ", telefon: "5051230099" }, cihaz: "ATV", marka: "KYMCO", model: "MXU 700", sayac: 4200, sikayet: "Soğukta geç çalışıyor, rölantide stop ediyor.", tespit: "Enjektör ve buji kirli, yakıt pompası zayıf. Pompa değişimi öneriliyor.", tahmini: 7800, teknisyen: true, teslimAlinanlar: "1 anahtar, ruhsat", gorsel: "Sol ön çamurlukta çatlak" },
+  { gun: 9, durum: "ONAY_BEKLIYOR", cari: { unvan: "BARIŞ KILIÇ", telefon: "5051230099" }, cihaz: "ATV", marka: "KYMCO", model: "MXU 700", sayac: 4200, sikayet: "Soğukta geç çalışıyor, rölantide stop ediyor.", tespit: "Enjektör ve buji kirli, yakıt pompası zayıf. Pompa değişimi öneriliyor.", tahmini: 7800, teknisyen: "kerem", teslimAlinanlar: "1 anahtar, ruhsat", gorsel: "Sol ön çamurlukta çatlak" },
   { gun: 5, durum: "INCELEME", arac: 1, cihaz: "ATV", sayac: 1990, sikayet: "Gösterge paneli zaman zaman kapanıyor.", teknisyen: true, teslimAlinanlar: "1 anahtar" },
   { gun: 3, durum: "HAZIR", arac: 16, cihaz: "ATV", sayac: 2950, sikayet: "Fren balataları ve genel bakım.", tespit: "Ön ve arka balata bitmiş.", islem: "Ön ve arka balatalar değişti, fren hidroliği tamamlandı.", teknisyen: true, onay: "Kabulde onay verdi.",
     kalemler: [{ kod: "YP-00007", miktar: 1 }, { kod: "YP-00008", miktar: 1 }, { kod: "HZ-00003", miktar: 1 }] },
@@ -62,6 +63,8 @@ async function main() {
   if (await db.servisKaydi.count()) return console.log("Servis kaydı var, örnek servis verisi eklenmedi.");
   const teknisyen = (await db.kullanici.findUnique({ where: { kullaniciAdi: "mehmet" } }))
     ?? await db.kullanici.create({ data: { kullaniciAdi: "mehmet", adSoyad: "Mehmet Usta", rol: "SERVIS", sifreOzet: await sifreOzetle("servis12345") } });
+  const kerem = (await db.kullanici.findUnique({ where: { kullaniciAdi: "kerem" } }))
+    ?? await db.kullanici.create({ data: { kullaniciAdi: "kerem", adSoyad: "Kerem Usta", rol: "SERVIS", sifreOzet: await sifreOzetle("servis12345") } });
   // öbür rollerin ekranını görmek isteyen için; giriş ekranında yazar
   for (const [kullaniciAdi, adSoyad, rol, sifre] of [["zeynep", "Zeynep Muhasebe", "MUHASEBE", "muhasebe12345"], ["deniz", "Deniz Depo", "DEPO", "depo12345"]] as const)
     if (!(await db.kullanici.findUnique({ where: { kullaniciAdi } }))) await db.kullanici.create({ data: { kullaniciAdi, adSoyad, rol, sifreOzet: await sifreOzetle(sifre) } });
@@ -94,7 +97,7 @@ async function main() {
         marka: arac?.model?.marka.ad ?? o.marka ?? null, model: arac?.model ? [arac.model.model, arac.model.altModel].filter(Boolean).join(" ") : o.model ?? null,
         seriNo: arac?.sase ?? null, plaka: arac?.plaka ?? o.plaka ?? null, sayac: o.sayac ?? null, sayacBirim: o.birim ?? "km",
         sikayet: o.sikayet, onTespit: o.tespit ?? null, yapilanIslem: o.islem ?? null, garanti: !!o.garanti, tahminiTutar: o.tahmini ? dec(o.tahmini) : null,
-        teknisyenId: o.teknisyen ? teknisyen.id : null,
+        teknisyenId: o.teknisyen ? (o.teknisyen === "kerem" ? kerem : teknisyen).id : null,
         // bakım işlerinde teknisyenin doldurduğu kontrol listesi
         ...(/bakım/i.test(o.sikayet) && o.teknisyen ? { kontrol: [["Motor yağı ve filtresi", "DEGISTI"], ["Hava filtresi", "DEGISTI"], ["Fren balataları ve hidroliği", "IYI"], ["Lastikler ve jantlar", "DIKKAT", "Arka lastik aşınmış"], ["Akü ve şarj", "IYI"]].map(([ad, sonuc, not]) => ({ ad, sonuc, not: not ?? null })) } : {}),
         teslimAlinanlar: o.teslimAlinanlar ?? "1 anahtar", gorselDurum: o.gorsel ?? null,
@@ -122,6 +125,7 @@ async function main() {
       });
       eklenen.push({ aciklama, miktar: k.miktar, birimFiyat: fiyat, kdvOrani: kdv, urunId: u?.id ?? null, garanti: !!k.garanti });
     }
+    if (o.istenmeyen) await db.servisIstenmeyen.create({ data: { servisId: s.id, aciklama: o.istenmeyen.ad, miktar: dec(1), birimFiyat: dec(o.istenmeyen.fiyat), kdvOrani: dec(0.2), neden: o.istenmeyen.neden, kaydeden: teknisyen.adSoyad, zaman: new Date(kabul.getTime() + 2 * 86_400_000) } });
     // durum geçmişi
     const akis: ServisDurum[] = ["INCELEME", ...(o.tahmini && !o.garanti ? (["ONAY_BEKLIYOR"] as ServisDurum[]) : []), ...(o.durum === "PARCA_BEKLIYOR" ? (["PARCA_BEKLIYOR"] as ServisDurum[]) : []), "ONARIMDA", "HAZIR"];
     const hedef = o.durum === "TESLIM" ? "HAZIR" : o.durum;
@@ -176,13 +180,17 @@ async function main() {
   }
   await parcaIadesi();
   // randevular: bugün, yarın ve önceki günler; saatler Türkiye saatiyle
-  const randevu = (gun: number, saat: string, r: { ad: string; tel: string; cihaz: string; marka: string; model: string; konu: string; teknisyen?: boolean; durum?: "GELMEDI" }) => ({
-    tarih: new Date(`${new Date(Date.now() + 3 * 3_600_000 + gun * 86_400_000).toISOString().slice(0, 10)}T${saat}:00+03:00`), musteriAd: r.ad, telefon: r.tel, cihaz: r.cihaz, marka: r.marka, model: r.model, konu: r.konu,
-    teknisyenId: r.teknisyen ? teknisyen.id : null, durum: r.durum ?? ("BEKLIYOR" as const), olusturan: kabulEden.adSoyad,
+  const randevu = (gun: number, saat: string, r: { ad: string; tel: string; cihaz: string; marka: string; model: string; konu: string; sureDk?: number; teknisyen?: boolean | "kerem"; durum?: "GELMEDI" }) => ({
+    tarih: new Date(`${new Date(Date.now() + 3 * 3_600_000 + gun * 86_400_000).toISOString().slice(0, 10)}T${saat}:00+03:00`), musteriAd: r.ad, telefon: r.tel, cihaz: r.cihaz, marka: r.marka, model: r.model, konu: r.konu, sureDk: r.sureDk ?? 60,
+    teknisyenId: r.teknisyen ? (r.teknisyen === "kerem" ? kerem : teknisyen).id : null, durum: r.durum ?? ("BEKLIYOR" as const), olusturan: kabulEden.adSoyad,
   });
   await db.servisRandevu.createMany({ data: [
     randevu(-1, "11:00", { ad: "TOLGA ERSOY", tel: "5331112244", cihaz: "ATV", marka: "CFMOTO", model: "CFORCE 450", konu: "Periyodik bakım", durum: "GELMEDI" }),
     randevu(0, "17:30", { ad: "NURAY ÇELİK", tel: "5365557788", cihaz: "ATV", marka: "KYMCO", model: "MXU 300", konu: "Fren kontrolü", teknisyen: true }),
+    randevu(0, "09:30", { ad: "CEM AKSOY", tel: "5327778899", cihaz: "ATV", marka: "CFMOTO", model: "CFORCE 850", konu: "Yıllık bakım", sureDk: 120, teknisyen: true }),
+    randevu(0, "13:00", { ad: "SELİN KAYA", tel: "5312223344", cihaz: "UTV", marka: "SEGWAY", model: "VILLAIN", konu: "Şanzıman yağı ve diferansiyel kontrolü", sureDk: 180, teknisyen: true }),
+    randevu(0, "11:00", { ad: "UFUK DOĞAN", tel: "5448889900", cihaz: "ATV", marka: "KYMCO", model: "MXU 700", konu: "Vinç montajı", sureDk: 90, teknisyen: "kerem" }),
+    randevu(1, "10:30", { ad: "MERT ÖZKAN", tel: "5059990011", cihaz: "Motosiklet", marka: "HONDA", model: "CRF 250", konu: "Debriyaj seti değişimi", sureDk: 240, teknisyen: "kerem" }),
     randevu(1, "10:00", { ad: "HAKAN ŞEN", tel: "5419990011", cihaz: "UTV", marka: "POLARIS", model: "RZR 1000", konu: "Varyatör kayışı değişimi", teknisyen: true }),
     randevu(1, "14:00", { ad: "GİZEM ARSLAN", tel: "5073334455", cihaz: "ATV", marka: "CFMOTO", model: "CFORCE 625", konu: "1.000 km bakımı" }),
   ] });
@@ -195,7 +203,7 @@ async function main() {
   const garantili = await db.servisKaydi.findFirst({ where: { durum: "TESLIM", kalemler: { some: { garanti: true } } }, orderBy: { id: "asc" }, include: { arac: { select: { tedarikciId: true } }, kalemler: { where: { garanti: true } } } });
   const uretici = garantili?.arac?.tedarikciId ?? (await db.cari.findFirst({ where: { rol: { not: "MUSTERI" } }, orderBy: { id: "asc" } }))?.id;
   if (garantili && uretici) await db.garantiTalebi.create({ data: { servisId: garantili.id, cariId: uretici, talepNo: "GRN-1042", tarih: new Date(gunOnce(20).toISOString().slice(0, 10)), tutar: garantili.kalemler.reduce((t, x) => t.add(x.tutar), dec(0)), not: "Eski parça kargoyla gönderildi.", kaydeden: kabulEden.adSoyad } });
-  console.log(`Örnek servis verisi: ${n} kayıt, girişler mehmet / servis12345, zeynep / muhasebe12345, deniz / depo12345.`);
+  console.log(`Örnek servis verisi: ${n} kayıt, girişler mehmet ve kerem / servis12345, zeynep / muhasebe12345, deniz / depo12345.`);
 }
 
 main().finally(() => db.$disconnect());

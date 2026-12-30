@@ -20,7 +20,7 @@ import { servisAyarlari } from "@/lib/servis";
 import { smsAyarlari } from "@/lib/sms/ayar";
 import { servisAlanlari } from "@/lib/sms/kuyruk";
 import { durumOlayi, sablonDoldur } from "@/lib/sms/metin";
-import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, KONTROL_AD, KONTROL_RENK, degisiklikOku, kontrolOku, kontrolSatirlari, teklifMesaji, gecerliImza, imzadanSonra, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { KALEM_SIRASI, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, KONTROL_AD, KONTROL_RENK, degisiklikOku, kontrolOku, kontrolSatirlari, teklifMesaji, gecerliImza, imzadanSonra, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { bakimiDoldu, modeleUygun } from "@/lib/servisPaketHesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { kdvOranlari } from "@/lib/vergi";
@@ -29,7 +29,8 @@ import { parcayiServiseEkle } from "../../musteri-siparis/eylem";
 import { IslemButonu } from "../../musteri-siparis/[id]/Islemler";
 import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
-import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, KontrolFormu, NotFormu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
+import { IstenmeyenIsler, OncekiIstenmeyenler } from "./IstenmeyenIsler";
+import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemIstemedi, KalemSilButonu, KalemSirasi, KontrolFormu, NotFormu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { servisBakimAc, servisTeslimiGeriAlUcretsiz } from "../eylem";
 import { kayitIzi } from "@/lib/duzeltme";
@@ -53,7 +54,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           cari: true,
           arac: { include: { garanti: true } },
           teknisyen: { select: { adSoyad: true } },
-          kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } }, teknisyen: { select: { adSoyad: true } } } },
+          kalemler: { orderBy: KALEM_SIRASI, include: { urun: { select: { kod: true, tur: true } }, teknisyen: { select: { adSoyad: true } } } },
           gecmis: { orderBy: { zaman: "desc" } },
           smsler: { orderBy: { id: "desc" } },
           fotolar: { orderBy: { id: "asc" }, omit: { veri: true } },
@@ -159,6 +160,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         </p>
       )}
 
+      {acik && <OncekiIstenmeyenler servis={s} ucret={ucret} />}
+
       <div className="grid gap-4 md:grid-cols-3">
         <Kart baslik="Müşteri">
           <p className="text-sm font-medium">{yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${s.cari.id}`} className="hover:underline">{s.cari.unvan}</Link> : s.cari.unvan}</p>
@@ -263,6 +266,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         </Kart>
       )}
       <Kart baslik="Parça ve işçilik" className="mt-4" sag={<span className="flex gap-4 text-sm text-zinc-600">
+        {acik && s.kalemler.length > 1 && <KalemSirasi id={s.id} kalemler={s.kalemler.map((x) => ({ id: x.id, ad: x.aciklama }))} />}
         {acik && !istenen.length && siparisGorur && <Link href={`/musteri-siparis/yeni?servis=${s.id}`} className="hover:underline">Stokta olmayan parça iste</Link>}
         {yetkiVar(k, "servis.paket") && s.kalemler.length > 0 && <Link href={`/servis/isler/yeni?servis=${s.id}`} className="hover:underline">Bunu hazır iş olarak kaydet</Link>}
       </span>}>
@@ -276,13 +280,15 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               <Hucre className={`text-right tabular-nums ${x.garanti ? "text-zinc-400 line-through" : ""}`}>{tl(x.tutar)}</Hucre></>}
               {yapanVar && <Hucre className="text-zinc-600">{x.teknisyen?.adSoyad ?? s.teknisyen?.adSoyad ?? "-"}</Hucre>}
               <Hucre>{x.garanti ? <Etiket renk="yesil">Garanti</Etiket> : null}</Hucre>
-              <Hucre>{acik && <span className="flex justify-end gap-3"><KalemDuzelt id={s.id} ucret={ucret} kdvOranlari={kdv} stoklu={!!x.urun} teknisyenler={teknisyenler} x={{ yapanId: x.teknisyenId, id: x.id, iz: kayitIzi({ ...x, urun: undefined, teknisyen: undefined }), aciklama: x.aciklama, miktar: String(Number(x.miktar)).replace(".", ","), birimFiyat: ucret ? Number(x.birimFiyat).toFixed(2).replace(".", ",") : "", kdvOrani: String(Number(x.kdvOrani)), garanti: x.garanti }} /><KalemSilButonu id={s.id} kalemId={x.id} /></span>}</Hucre>
+              <Hucre>{acik && <span className="flex justify-end gap-3"><KalemDuzelt id={s.id} ucret={ucret} kdvOranlari={kdv} stoklu={!!x.urun} teknisyenler={teknisyenler} x={{ yapanId: x.teknisyenId, id: x.id, iz: kayitIzi({ ...x, urun: undefined, teknisyen: undefined }), aciklama: x.aciklama, miktar: String(Number(x.miktar)).replace(".", ","), birimFiyat: ucret ? Number(x.birimFiyat).toFixed(2).replace(".", ",") : "", kdvOrani: String(Number(x.kdvOrani)), garanti: x.garanti }} /><KalemIstemedi id={s.id} kalemId={x.id} ad={x.aciklama} stoklu={!!x.urun && x.urun.tur !== "HIZMET"} /><KalemSilButonu id={s.id} kalemId={x.id} /></span>}</Hucre>
             </tr>
           ))}
         </Tablo>
         {ucret && s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
         {acik && <div className="mt-4 border-t border-zinc-100 pt-3">{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu teknisyenler={teknisyenler} depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
       </Kart>
+
+      <IstenmeyenIsler servis={s} acik={acik} ucret={ucret} />
 
       {(acik ? ayar.kontrol.length > 0 : kontrol.length > 0) && (
         <Kart baslik="Kontrol listesi" className="mt-4" sag={acik && <AcilirPencere tur="yazi" dugme={kontrol.length ? "Düzelt" : "Listeyi doldur"} dugmeSinif="text-sm text-blue-700 hover:underline" genislik="orta" baslik={`Kontrol listesi · servis ${belgeNoGoster(s.belgeNo, s.servisNo)}`}><KontrolFormu id={s.id} iz={kayitIzi({ kontrol: JSON.stringify(s.kontrol) })} satirlar={kontrolSatirlari(kontrol, ayar.kontrol)} /></AcilirPencere>}>

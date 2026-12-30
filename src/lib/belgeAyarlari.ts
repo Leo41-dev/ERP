@@ -57,6 +57,8 @@ export const BELGE_AYARLARI = {
   },
   "belge.servisCihazlar": { ad: "Cihaz / araç türleri (virgülle)", varsayilan: "ATV, UTV, Motosiklet, Jet ski, Deniz motoru, Jeneratör, Diğer", cokSatir: false },
   "belge.servisSozGun": { ad: "Kabulde önerilen teslim günü (kaç iş günü sonra; boşsa azami sürenin dörtte biri)", varsayilan: "", cokSatir: false },
+  "belge.servisMesai": { ad: "Servisin çalışma saatleri (randevu takvimi ve teknisyen doluluğu)", varsayilan: "09:00-18:00", cokSatir: false },
+  "belge.servisMola": { ad: "Teknisyenin günlük mola süresi (dakika, doluluktan düşülür)", varsayilan: "60", cokSatir: false },
   "belge.servisBakimAy": { ad: "Sonraki bakım için önerilen aralık (ay)", varsayilan: "6", cokSatir: false },
   "belge.servisKontrol": {
     ad: "Bakım kontrol listesi (her satıra bir madde)",

@@ -15,7 +15,7 @@ import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
 import { alinanOdemeler, iadeKalemleri, iadeKesintisi, kalemKesintisi, satisKalani } from "@/lib/satis/iade";
 import { KALEM_VERGI, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
-import { servisKalemEsleri } from "@/lib/servisHesap";
+import { KALEM_SIRASI, servisKalemEsleri } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
 import { geriOdemeHesabaYaz, odemeYontemleri } from "@/lib/finans";
 import { formDepo } from "@/lib/depo";
@@ -32,7 +32,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   const k = await yetkiIste("satis.iade");
   const s = await db.satis.findUnique({
     where: { id: satisId },
-    include: { cari: { select: { vkn: true } }, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, vergiler: { select: { ...KALEM_VERGI.select, tutar: true } }, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true, mahsuplar: ETKIN_MAHSUP, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
+    include: { cari: { select: { vkn: true } }, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, vergiler: { select: { ...KALEM_VERGI.select, tutar: true } }, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true, mahsuplar: ETKIN_MAHSUP, servis: { select: { id: true, kalemler: { orderBy: KALEM_SIRASI, select: { id: true, garanti: true, birimFiyat: true } } } } },
   });
   if (!s) return { genel: "Satış bulunamadı." };
   if (kendiDisi(k, s.saticiId)) return { genel: "Bu satış üzerinde yetkiniz yok." };

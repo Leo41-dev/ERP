@@ -443,12 +443,68 @@ model Cari {
   musteriSiparisleri MusteriSiparisi[]
   personel         Personel? // çalışanımızsa personel kartı (src/lib/personelCari.ts)
   gorevler Gorev[]
+  yetkililer       CariYetkili[]
+  birlestigiId     Int? // doluysa kart kapalıdır, kayıtları bu karta taşındı (src/lib/cariBirles.ts)
+  birlestigi       Cari?              @relation("Birlestigi", fields: [birlestigiId], references: [id], onDelete: Restrict)
+  eskiKartlar      Cari[]             @relation("Birlestigi")
+  birlesmeler      CariBirlestirme[]  @relation("BirlesmeHedef")
+  kapanislar       CariBirlestirme[]  @relation("BirlesmeKaynak")
+  farkliA          CariFarkli[]       @relation("FarkliA")
+  farkliB          CariFarkli[]       @relation("FarkliB")
 
+  @@index([birlestigiId])
   @@index([tckn])
   @@index([vkn])
   @@index([telefon])
   @@index([unvan])
   @@index([yuklemeId])
+}
+
+/// Firma müşterisinde aranacak kişiler
+model CariYetkili {
+  id        Int      @id @default(autoincrement())
+  cariId    Int
+  cari      Cari     @relation(fields: [cariId], references: [id], onDelete: Cascade)
+  ad        String
+  gorev     String?
+  telefon   String? // 10 hane, başında 0 olmadan
+  eposta    String?
+  olusturma DateTime @default(now())
+
+  @@index([cariId])
+  @@index([telefon])
+}
+
+/// Aynı müşteriye açılmış iki kartın birleştirilmesi. Kayıt silinmez; geri alma bilgisi burada durur, kişisel bilgi yazılmaz.
+model CariBirlestirme {
+  id         Int       @id @default(autoincrement())
+  kaynakId   Int // kapanan kart
+  kaynak     Cari      @relation("BirlesmeKaynak", fields: [kaynakId], references: [id], onDelete: Restrict)
+  hedefId    Int // kalan kart
+  hedef      Cari      @relation("BirlesmeHedef", fields: [hedefId], references: [id], onDelete: Restrict)
+  tasinan    Json // { "Satis.cariId": [kayıt no] }
+  iz         Json // geri almada bakılan: son para hareketi numaraları, önceden var olan bağlar, kartta değişen alanlar
+  zaman      DateTime  @default(now())
+  yapan      String
+  geriZamani DateTime?
+  geriAlan   String?
+  geriNedeni String?
+
+  @@index([hedefId])
+  @@index([kaynakId])
+}
+
+/// Benzer görünen ama ayrı müşteri olduğu işaretlenen iki kart; yeniden önerilmez. aId < bId
+model CariFarkli {
+  aId   Int
+  a     Cari     @relation("FarkliA", fields: [aId], references: [id], onDelete: Cascade)
+  bId   Int
+  b     Cari     @relation("FarkliB", fields: [bId], references: [id], onDelete: Cascade)
+  kim   String
+  zaman DateTime @default(now())
+
+  @@id([aId, bId])
+  @@index([bId])
 }
 
 model CariHareket {
@@ -594,6 +650,7 @@ model Urun {
   depoStoklari    DepoStok[]
   transferler     DepoTransferKalemi[]
   musteriSiparisSatirlari MusteriSiparisSatiri[]
+  istenmeyenler ServisIstenmeyen[]
 
   @@index([barkod])
   @@index([ad])
@@ -1838,6 +1895,7 @@ model ServisKaydi {
   guncelleme         DateTime        @updatedAt
   garantiTalepleri GarantiTalebi[]
   kalemler           ServisKalemi[]
+  istenmeyenler      ServisIstenmeyen[]
   gecmis             ServisGecmisi[]
   stokHareketleri    StokHareketi[]
   smsler             SmsMesaji[]
@@ -1911,9 +1969,35 @@ model ServisKalemi {
   teknisyen  Kullanici?  @relation("KalemTeknisyeni", fields: [teknisyenId], references: [id], onDelete: SetNull)
   olusturma  DateTime    @default(now())
   musteriTeslimleri MusteriSiparisTeslimi[]
+  istenmeyen ServisIstenmeyen? // müşteri önce istememişti, sonra yaptırdı
+  sira       Int @default(0) // fişteki sıra; elle sıralanınca eksi değer alır, sonradan eklenen (0) hep sona gelir (KALEM_SIRASI)
 
   @@index([servisId])
   @@index([teknisyenId])
+}
+
+/// Müşteriye önerilip istenmeyen parça ya da işçilik (src/lib/istenmeyen.ts). Stoğu ve ücreti etkilemez;
+/// kapanma boş olduğu sürece araç yeniden gelince hatırlatılır.
+model ServisIstenmeyen {
+  id             Int           @id @default(autoincrement())
+  servisId       Int
+  servis         ServisKaydi   @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  urunId         Int?
+  urun           Urun?         @relation(fields: [urunId], references: [id], onDelete: SetNull)
+  aciklama       String
+  miktar         Decimal       @db.Decimal(14, 3)
+  birimFiyat     Decimal       @db.Decimal(14, 2) // vergiler dahil, önerildiği gündeki
+  kdvOrani       Decimal       @db.Decimal(6, 4)
+  neden          String?
+  kaydeden       String
+  zaman          DateTime      @default(now())
+  kapanma        DateTime? // sonradan yapıldı (eklenenKalemId dolu) ya da artık gerekmiyor
+  kapatan        String?
+  eklenenKalemId Int?          @unique
+  eklenenKalem   ServisKalemi? @relation(fields: [eklenenKalemId], references: [id], onDelete: SetNull)
+
+  @@index([servisId])
+  @@index([urunId])
 }
 
 /// Hazır servis işi: birlikte eklenen parça ve işçilikler ("10.000 km bakımı"). Servis kaydına eklenince satırları kopyalanır.

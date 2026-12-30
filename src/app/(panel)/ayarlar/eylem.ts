@@ -13,6 +13,7 @@ import { kurulumAtlananYaz } from "@/lib/kurulum";
 import { LOGO_BOYUT, resimTuru } from "@/lib/urunDetay";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { lisanssizYetkiIste, yetkiIste } from "@/lib/oturum";
+import { saatAraligi } from "@/lib/randevuHesap";
 import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
 import { renkOku } from "@/lib/tema";
 import { alanHatasi } from "@/lib/sms/metin";
@@ -394,6 +395,8 @@ export async function belgeAyarKaydet(_: AyarDurum, f: FormData): Promise<AyarDu
   // yanlış yazılmış alan müşteriye giden mesajda boş çıkmasın
   for (const [a, v] of f) {
     const bozuk = a.startsWith("belge.wa") && String(v).trim() ? alanHatasi(String(v)) : null;
+    if (a === "belge.servisMesai" && String(v).trim() && !saatAraligi(String(v))) return { hata: "Çalışma saatlerini 09:00-18:00 gibi yazın." };
+    if (a === "belge.servisMola" && String(v).trim() && !/^\d{1,3}$/.test(String(v).trim())) return { hata: "Mola süresini dakika olarak yazın (ör. 60)." };
     if (bozuk) return { hata: `${BELGE_AYARLARI[a as BelgeAyarAnahtari]?.ad}: ${bozuk}` };
   }
   const once = await belgeAyarlari();

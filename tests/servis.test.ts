@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fotolariOku, kabulDuzeltDogrula, servisImzaOku, servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
-import { TAHMINI_UCRET, degisiklikOku, kontrolOku, kontrolSatirlari, teklifMesaji, WA_METNI, gecerliImza, imzadanSonra, gecilebilir, kabulFarki, kabulOzeti, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
+import { TAHMINI_UCRET, degisiklikOku, durumaGiris, kontrolOku, kontrolSatirlari, teklifMesaji, WA_METNI, gecerliImza, imzadanSonra, gecilebilir, kabulFarki, kabulOzeti, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
 import { alanHatasi, sablonDoldur, SMS_ALANLARI } from "../src/lib/sms/metin";
 
 const form = (o: Record<string, string>) => {
@@ -44,6 +44,14 @@ describe("durum geçişi", () => {
     expect(l).not.toContain("TESLIM");
     expect(l).not.toContain("IPTAL");
     expect(gecilebilir("TESLIM")).toEqual([]);
+  });
+});
+
+describe("bu durumda ne zamandır", () => {
+  const z = (g: number) => new Date(Date.UTC(2026, 11, g));
+  it("not satırı süreyi sıfırlamaz, geri dönülen durum yeniden başlar", () => {
+    expect(durumaGiris("ONARIMDA", [{ durum: "ONARIMDA", zaman: z(9) }, { durum: "ONARIMDA", zaman: z(7) }, { durum: "PARCA_BEKLIYOR", zaman: z(5) }, { durum: "ONARIMDA", zaman: z(3) }])).toEqual(z(7));
+    expect(durumaGiris("KABUL", [])).toBeNull();
   });
 });
 
