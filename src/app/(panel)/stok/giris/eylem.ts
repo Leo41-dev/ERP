@@ -46,7 +46,7 @@ export async function xmlOku(form: FormData): Promise<XmlSonuc> {
   }
   const anahtarlar = s.satirlar.map((x) => urunEslemeAnahtari(s.saticiVkn, x));
   const [eslemeler, adaylar] = await Promise.all([
-    db.urunEsleme.findMany({ where: { anahtar: { in: anahtarlar } }, include: { urun: true } }),
+    db.urunEsleme.findMany({ where: { anahtar: { in: anahtarlar } }, include: { urun: { include: { birlestigiUrun: true } } } }),
     db.urun.findMany({
       where: {
         tur: { not: "ARAC" },
@@ -56,17 +56,18 @@ export async function xmlOku(form: FormData): Promise<XmlSonuc> {
           { ad: { in: s.satirlar.map((x) => x.ad) } },
         ],
       },
+      include: { birlestigiUrun: true },
     }),
   ]);
   const satirlar: XmlSatir[] = s.satirlar.map((x, i) => {
     const e = eslemeler.find((y) => y.anahtar === anahtarlar[i]);
-    if (e) return { ...x, anahtar: anahtarlar[i], urun: kart(e.urun), eslesme: "kayitli" };
+    if (e) return { ...x, anahtar: anahtarlar[i], urun: kart(e.urun.birlestigiUrun ?? e.urun), eslesme: "kayitli" };
     const b = x.barkod && adaylar.find((u) => u.barkod === x.barkod);
-    if (b) return { ...x, anahtar: anahtarlar[i], urun: kart(b), eslesme: "barkod" };
+    if (b) return { ...x, anahtar: anahtarlar[i], urun: kart(b.birlestigiUrun ?? b), eslesme: "barkod" };
     const k = x.saticiKodu && adaylar.find((u) => norm(u.kod) === norm(x.saticiKodu));
-    if (k) return { ...x, anahtar: anahtarlar[i], urun: kart(k), eslesme: "kod" };
+    if (k) return { ...x, anahtar: anahtarlar[i], urun: kart(k.birlestigiUrun ?? k), eslesme: "kod" };
     const a = adaylar.find((u) => u.ad === x.ad);
-    if (a) return { ...x, anahtar: anahtarlar[i], urun: kart(a), eslesme: "ad" };
+    if (a) return { ...x, anahtar: anahtarlar[i], urun: kart(a.birlestigiUrun ?? a), eslesme: "ad" };
     return { ...x, anahtar: anahtarlar[i], urun: null, eslesme: "yok" };
   });
   const tarih = /^\d{4}-\d{2}-\d{2}$/.test(s.faturaTarihi) ? s.faturaTarihi : bugunTr();

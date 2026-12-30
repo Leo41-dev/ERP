@@ -330,6 +330,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Aynı parçaya açılmış iki kartı birleştirme", yetki: ["stok.birlestir"],
+    adimlar: [
+      <>Ürün kartında <b>Diğer işlemler → Aynı parçanın kartıyla birleştir</b>&apos;e basıp ikinci kartı seçin.</>,
+      <>İki kartın stoğu, maliyeti ve birleşince ne olacağı yan yana gelir. Kalacak kart yanlışsa <b>Bunun yerine … kalsın</b>&apos;a basın.</>,
+      <>Kutuyu işaretleyip onaylayın. Stok, açık siparişler ve teklifler kalan karta geçer; öteki kart kapanır, kodu ya da barkodu aranınca kalan kart çıkar. Hiçbir kayıt silinmez, işlem geri alınamaz.</>,
+      <>Eksi stok, açık sayım, faturası beklenen mal kabul ya da satışa çevrilmemiş irsaliye varsa program nedenini yazar ve birleştirmez.</>,
+    ],
+  },
+  {
     ad: "Tedarikçiye sipariş verme", yetki: ["stok.siparis"],
     adimlar: [
       <><b>Stok → Satın alma siparişi → Yeni sipariş</b>; tedarikçiyi ve ürünleri yazıp <b>Siparişi kaydet</b>&apos;e basın. Azalan ürünler için <b>Sipariş önerisi</b>&apos;nden başlayabilirsiniz.</>,

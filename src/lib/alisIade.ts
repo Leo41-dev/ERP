@@ -8,7 +8,7 @@ import { depoYetmezse } from "./depo";
 import { girisToplam } from "./dogrulama/stokGiris";
 import { ortalamadanCikar } from "./kabulHesap";
 import { KabulHatasi } from "./malKabul";
-import { stokHareketYaz } from "./stok";
+import { birlesenStoguGetir, stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
 
 type Tx = Prisma.TransactionClient;
@@ -25,9 +25,10 @@ async function girisKilitle(tx: Tx, id: number) {
 
 /** Malı verilen maliyetle stoktan çıkarır; ortalama maliyet, o mal hiç girmemiş gibi düzelir. Stok yetmiyorsa hata verir. */
 export async function stoktanCikar(tx: Tx, h: { urunId: number; miktar: number; maliyet: number | null; tur: "ALIS_IADE" | "IPTAL"; stokGirisId?: number; alisIadeId?: number; satisId?: number; satisKalemiId?: number; iadeId?: number; depoId?: number; aciklama: string; kaydeden: string }) {
+  const birlesikEldeki = await birlesenStoguGetir(tx, h);
   const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`;
   const stok = Number(u.miktar);
-  if (stok < h.miktar) throw new KabulHatasi(`${u.ad}: stoktan ${sayiYaz(h.miktar)} çıkması gerekiyor, stokta ${sayiYaz(stok)} var.`);
+  if (stok < h.miktar) throw new KabulHatasi(`${u.ad}: stoktan ${sayiYaz(h.miktar)} çıkması gerekiyor, ${birlesikEldeki === null ? "stokta" : "birleştirildiği kartta, aynı depoda"} ${sayiYaz(birlesikEldeki ?? stok)} var.`);
   const depo = await depoYetmezse(tx, { ...h, ad: u.ad });
   if (depo) throw new KabulHatasi(depo);
   const ort = ortalamadanCikar(stok, u.ortMaliyet === null ? null : Number(u.ortMaliyet), h.miktar, h.maliyet);

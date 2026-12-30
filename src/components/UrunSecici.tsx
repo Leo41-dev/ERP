@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { anahtar } from "@/lib/normalize";
 import { depodaki } from "@/lib/depoHesap";
 import { okutulanKod } from "@/lib/okutma";
@@ -38,14 +38,14 @@ export function UrunSecici({
   const kapanis = useRef<ReturnType<typeof setTimeout>>(undefined);
   const yerel = useRef(yerelAra);
   useEffect(() => { yerel.current = yerelAra; });
-  const ara = async (q: string): Promise<UrunBulunan[]> => {
+  const ara = useCallback(async (q: string): Promise<UrunBulunan[]> => {
     const r = await fetch(`/stok/ara?q=${encodeURIComponent(q)}${mod ? `&mod=${mod}` : ""}`).catch(() => null);
     const kartlar: UrunBulunan[] = r?.ok ? await r.json() : [];
     const yerelSonuc = yerel.current?.(q) ?? [];
     // serbest satır en altta durur, aynı adlı stok kartı varsa hiç çıkmaz: Enter stoktan düşmeyecek satırı seçmesin
     const serbest = yerelSonuc.filter((x) => x.tur === "SERBEST" && !kartlar.some((u) => anahtar(u.ad) === anahtar(x.ad)));
     return [...yerelSonuc.filter((x) => x.tur !== "SERBEST"), ...kartlar, ...serbest];
-  };
+  }, [mod]);
 
   useEffect(() => {
     const no = ++sira.current; // kutu boşaltılınca da artar: yoldaki eski aramanın sonucu listeye düşmez
@@ -61,7 +61,7 @@ export function UrunSecici({
       }
     }, 180);
     return () => clearTimeout(t);
-  }, [deger, secili]);
+  }, [deger, secili, ara]);
 
   const sec = (u: UrunBulunan) => {
     onSec(u);
@@ -94,7 +94,7 @@ export function UrunSecici({
             if (onKod && /\d/.test(deger) && !/\s/.test(deger.trim())) return onKod(deger.trim());
             // barkod okuyucu metni yazıp hemen Enter gönderir; listeyi beklemeden tam eşleşme aranır
             const l = await ara(deger.trim());
-            const tam = l.find((u) => u.barkod === deger.trim() || u.kod === deger.trim().toLocaleUpperCase("tr-TR") || u.kod === okutulanKod(deger)) ?? l.find((u) => u.eski?.some((e) => e.kod === deger.trim().toLocaleUpperCase("tr-TR")));
+            const tam = l.find((u) => u.barkod === deger.trim() || u.kod === deger.trim().toLocaleUpperCase("tr-TR") || u.kod === okutulanKod(deger)) ?? l.find((u) => u.eski?.some((e) => e.barkod === deger.trim() || e.kod === deger.trim().toLocaleUpperCase("tr-TR")));
             if (tam) sec(tam);
             else if (!l.length && onKod) onKod(deger.trim());
             else { setListe(l); setAcik(true); }

@@ -79,6 +79,8 @@ export function girisDuzelt(k: Kim, id: number, f: FormData, y: GirisDuzeltme) {
 
     const t = girisToplam(satirlar.map((s) => s.n));
     if (satirDegisti) {
+      const birlesen = await tx.urun.findFirst({ where: { id: { in: satirlar.filter((s) => s.degisti).map((s) => s.x.urunId) }, birlestigiUrunId: { not: null } }, select: { kod: true, birlestigiUrun: { select: { kod: true } } } });
+      if (birlesen) dur(`${birlesen.kod} kartı ${birlesen.birlestigiUrun?.kod} ile birleştirilmiş; bu satır düzeltilemez. Yanlışsa faturayı iptal edip yeniden girin.`);
       // doğrudan girişte her satıra bir stok hareketi, satır sırasıyla yazılır
       const hareketler = await tx.stokHareketi.findMany({ where: { stokGirisId: id, tur: "ALIS" }, orderBy: { id: "asc" } });
       if (hareketler.length !== satirlar.length || hareketler.some((h, i) => h.urunId !== satirlar[i].x.urunId || Number(h.miktar) !== satirlar[i].e.miktar)) dur("Bu faturanın stok hareketleri satırlarla bire bir eşleşmiyor; düzeltmek için faturayı iptal edip yeniden girin.");

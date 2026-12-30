@@ -33,11 +33,12 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const k = await yetkiIste("stok.gor");
   const id = Number((await params).id);
   const p = await searchParams;
-  const u = Number.isInteger(id) ? await db.urun.findUnique({ where: { id }, include: { grup: true, marka: true, yeniUrun: { select: { id: true, kod: true, ad: true } }, eskiler: { orderBy: { id: "desc" }, select: { id: true, kod: true, ad: true, miktar: true, birim: true } }, ozellikler: { orderBy: { sira: "asc" } }, uyumlar: { include: { model: { include: { marka: true } } } }, resimler: { orderBy: { sira: "asc" }, select: { id: true } }, ...URUN_VERGILERI } }) : null;
+  const u = Number.isInteger(id) ? await db.urun.findUnique({ where: { id }, include: { grup: true, marka: true, yeniUrun: { select: { id: true, kod: true, ad: true } }, birlestigiUrun: { select: { id: true, kod: true, ad: true } }, birlesenler: { orderBy: { id: "asc" }, select: { id: true, kod: true } }, eskiler: { where: { birlestigiUrunId: null }, orderBy: { id: "desc" }, select: { id: true, kod: true, ad: true, miktar: true, birim: true } }, ozellikler: { orderBy: { sira: "asc" } }, uyumlar: { include: { model: { include: { marka: true } } } }, resimler: { orderBy: { sira: "asc" }, select: { id: true } }, ...URUN_VERGILERI } }) : null;
   if (!u || u.tur === "ARAC") notFound();
   const maliyet = maliyetGorur(k);
-  const yonetebilir = yetkiVar(k, "stok.kart");
-  const siparisVerir = yetkiVar(k, "stok.siparis");
+  const yonetebilir = yetkiVar(k, "stok.kart") && !u.birlestigiUrun;
+  const kartlar = [id, ...u.birlesenler.map((x) => x.id)]; // birleştirilen kartların geçmişi de bu parçanındır
+  const siparisVerir = yetkiVar(k, "stok.siparis") && !u.birlestigiUrun;
   const kosul = hareketKosulu(id, p);
   const sayfa = dilimle(await db.stokHareketi.count({ where: kosul }), p.sayfa);
   const [hareketler, cikis90, yolda, sonAlislar, talepler, giris, cikis, turler, tedarikci] = await Promise.all([
@@ -48,14 +49,14 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       take: sayfa.take,
       include: HAREKET_ICERIK,
     }),
-    db.stokHareketi.aggregate({ where: { urunId: id, OR: [{ satisId: { not: null } }, { servisId: { not: null } }], tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
+    db.stokHareketi.aggregate({ where: { urunId: { in: kartlar }, OR: [{ satisId: { not: null } }, { servisId: { not: null } }], tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
     yoldakiler(db, id),
-    maliyet ? db.stokGirisKalemi.findMany({ where: { urunId: id, giris: { iptalZamani: null } }, orderBy: [{ giris: { tarih: "desc" } }, { id: "desc" }], take: 5, select: { id: true, miktar: true, birimFiyat: true, giris: { select: { id: true, tarih: true, tedarikci: { select: { id: true, unvan: true } } } } } }) : [],
+    maliyet ? db.stokGirisKalemi.findMany({ where: { urunId: { in: kartlar }, giris: { iptalZamani: null } }, orderBy: [{ giris: { tarih: "desc" } }, { id: "desc" }], take: 5, select: { id: true, miktar: true, birimFiyat: true, giris: { select: { id: true, tarih: true, tedarikci: { select: { id: true, unvan: true } } } } } }) : [],
     urunTalepleri(db, [id]),
     db.stokHareketi.aggregate({ where: { AND: [kosul, { miktar: { gt: 0 } }] }, _sum: { miktar: true } }),
     db.stokHareketi.aggregate({ where: { AND: [kosul, { miktar: { lt: 0 } }] }, _sum: { miktar: true } }),
     db.stokHareketi.groupBy({ by: ["tur"], where: { urunId: id } }),
-    yonetebilir || maliyet || siparisVerir ? tedarikciFiyatlari(db, [id]) : null,
+    !u.birlestigiUrun && (yonetebilir || maliyet || siparisVerir) ? tedarikciFiyatlari(db, [id]) : null,
   ]);
   const m = Number(u.miktar), talep = talepler.get(id);
   const talepYazi = talep && [talep.rafta && `${miktar(talep.rafta)} ${u.birim} müşteriye ayrıldı`, talep.eksik && `${miktar(talep.eksik)} ${u.birim} bekleniyor`].filter(Boolean).join(", ");
@@ -80,10 +81,11 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
             {u.aktif && u.tur !== "HIZMET" && yetkiVar(k, "stok.giris") && <BaglantiButon tur="ikincil" href={`/stok/giris/yeni?urun=${u.id}`}>Stok girişi</BaglantiButon>}
             {yonetebilir && <BaglantiButon tur="ikincil" href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}
             <DigerIslemler islemler={[
-              { ad: "Etiket bas", href: `/stok/etiket?u=${u.id}` },
+              !u.birlestigiUrun && { ad: "Etiket bas", href: `/stok/etiket?u=${u.id}` },
               u.tur !== "HIZMET" && siparisVerir && { ad: "Sipariş ver", href: `/stok/siparis/yeni?urun=${u.id}` },
               u.tur !== "HIZMET" && u.aktif && yetkiVar(k, "musteriSiparisi") && { ad: "Müşteri siparişi al", href: `/musteri-siparis/yeni?urun=${u.id}` },
               yonetebilir && u.tur !== "HIZMET" && !u.yeniUrun && { ad: "Yerine yeni parça aç", href: `/stok/yeni?yerine=${u.id}` },
+              u.tur !== "HIZMET" && !u.birlestigiUrun && yetkiVar(k, "stok.birlestir") && { ad: "Aynı parçanın kartıyla birleştir", href: `/stok/${u.id}/birlestir` },
               yonetebilir && { ad: "Kopyala", href: `/stok/yeni?kopya=${u.id}` },
             ]}>
               {yonetebilir && <SilButonu liste tur="urun" id={u.id} ad={u.ad} />}
@@ -92,7 +94,17 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         }
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Ürün kartı kaydedildi.</p>}
-      {u.yeniUrun && (
+      {u.birlesenler.length > 0 && (
+        <p className={`mb-4 rounded-md px-3 py-2 text-sm ${p.birlesti ? "bg-green-50 text-green-800" : "bg-zinc-100 text-zinc-700"}`}>
+          {p.birlesti ? "Kartlar birleştirildi. " : ""}Bu parçaya açılmış {u.birlesenler.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/stok/${x.id}`} className="font-mono font-medium underline">{x.kod}</Link></span>)} bu kartla birleşti; önceki satış, servis ve faturaları o {u.birlesenler.length > 1 ? "kartlarda" : "kartta"} durur.
+        </p>
+      )}
+      {u.birlestigiUrun && (
+        <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Bu kart <Link href={`/stok/${u.birlestigiUrun.id}`} className="font-medium underline"><span className="font-mono">{u.birlestigiUrun.kod}</span> · {u.birlestigiUrun.ad}</Link> ile birleştirildi ve kapandı. Stoğu ve açık işleri oraya geçti; burada yalnız eski kayıtlar durur.
+        </p>
+      )}
+      {u.yeniUrun && !u.birlestigiUrun && (
         <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
           Bu parçanın yerine <Link href={`/stok/${u.yeniUrun.id}`} className="font-medium underline"><span className="font-mono">{u.yeniUrun.kod}</span> · {u.yeniUrun.ad}</Link> geçti. {m > 0 ? `Eldeki ${miktar(m)} ${u.birim} bitene kadar satılır; yeni sipariş yeni kartla verilir.` : "Yeni sipariş ve satış yeni kartla yapılır."}
         </p>
@@ -103,7 +115,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         </p>
       )}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Bilgi ad="Stoktaki miktar" deger={u.tur === "HIZMET" ? "Stok tutulmaz" : `${miktar(m)} ${u.birim}`} ek={d && <><Etiket renk={d[0]}>{d[1]}</Etiket>{yolda.get(id) ? <span className="ml-2 text-xs text-zinc-500">yolda {miktar(yolda.get(id))} {u.birim}</span> : null}{talepYazi && <span className="mt-1 block text-xs text-amber-700">{yetkiVar(k, "musteriSiparisi") ? <Link href={`/musteri-siparis?q=${encodeURIComponent(u.kod)}`} className="underline">{talepYazi}</Link> : talepYazi}</span>}</>} />
+        <Bilgi ad="Stoktaki miktar" deger={u.tur === "HIZMET" ? "Stok tutulmaz" : `${miktar(m)} ${u.birim}`} ek={d && <><Etiket renk={d[0]}>{u.birlestigiUrun ? "Birleştirildi" : d[1]}</Etiket>{yolda.get(id) ? <span className="ml-2 text-xs text-zinc-500">yolda {miktar(yolda.get(id))} {u.birim}</span> : null}{talepYazi && <span className="mt-1 block text-xs text-amber-700">{yetkiVar(k, "musteriSiparisi") ? <Link href={`/musteri-siparis?q=${encodeURIComponent(u.kod)}`} className="underline">{talepYazi}</Link> : talepYazi}</span>}</>} />
         <Bilgi
           ad="Satış fiyatı (vergiler dahil)"
           deger={tl(u.satisFiyati)}

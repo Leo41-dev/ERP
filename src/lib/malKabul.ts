@@ -8,7 +8,7 @@ import type { GirisSatiri } from "./dogrulama/stokGiris";
 import { faturaFarklari, kabulSatirDurumu, maliyetDuzelt, ortalamadanCikar } from "./kabulHesap";
 import { kabuluSipariseBagla } from "./siparis";
 import { serbestleriKartaBagla } from "./musteriSiparis";
-import { stokHareketYaz } from "./stok";
+import { birlesenStoguGetir, stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
 import { yetkiVar, type Yetkili } from "./yetki";
 
@@ -132,9 +132,10 @@ export async function kabulIptalEt(tx: Tx, id: number, neden: string, k: { kulla
     if (kabul.stokGirisId) throw new KabulHatasi("Faturası işlenmiş kabul iptal edilemez. Önce alış faturasını iptal edin; yalnız sayım yanlışsa ürünü stok kartından düzeltin.");
     if (kabul.sonrakiler.length) throw new KabulHatasi(`Önce eksikleri için açılan ${kabul.sonrakiler.map((x) => x.belgeNo).join(", ")} iptal edilmeli.`);
     for (const h of kabul.hareketler) {
+      const birlesikEldeki = await birlesenStoguGetir(tx, { urunId: h.urunId, depoId: h.depoId, miktar: Number(h.miktar), maliyet: h.birimMaliyet === null ? null : Number(h.birimMaliyet), kaydeden: k.adSoyad });
       const [u] = await tx.$queryRaw<{ ad: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "ad", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`;
       const m = Number(h.miktar), stok = Number(u.miktar);
-      if (stok < m) throw new KabulHatasi(`${u.ad}: bu kabulle ${m.toLocaleString("tr-TR")} girdi, stokta ${stok.toLocaleString("tr-TR")} kaldı. Malın bir kısmı çıkmış, kabul iptal edilemez.`);
+      if (stok < m) throw new KabulHatasi(`${u.ad}: bu kabulle ${m.toLocaleString("tr-TR")} girdi, stokta ${(birlesikEldeki ?? stok).toLocaleString("tr-TR")} kaldı. Malın bir kısmı çıkmış, kabul iptal edilemez.`);
       const depo = await depoYetmezse(tx, { urunId: h.urunId, depoId: h.depoId, miktar: m, ad: u.ad });
       if (depo) throw new KabulHatasi(depo);
       const ort = ortalamadanCikar(stok, u.ortMaliyet === null ? null : Number(u.ortMaliyet), m, h.birimMaliyet === null ? null : Number(h.birimMaliyet));
@@ -178,15 +179,16 @@ export async function faturayiKabullereBagla(tx: Tx, idler: number[], f: { id: n
     fiyat.set(x.urunId, { m: y.m + x.miktar, t: y.t + x.miktar * x.birimFiyat });
   }
   const hareketler = await tx.stokHareketi.findMany({ where: { malKabulId: { in: idler }, tur: "ALIS" } });
+  const birlesen = new Map((await tx.urun.findMany({ where: { id: { in: hareketler.map((h) => h.urunId) }, birlestigiUrunId: { not: null } }, select: { id: true, birlestigiUrunId: true } })).map((x) => [x.id, x.birlestigiUrunId!]));
   for (const urunId of [...new Set(hareketler.map((h) => h.urunId))].sort((a, b) => a - b)) {
-    const y = fiyat.get(urunId);
+    const y = fiyat.get(urunId), stokKarti = birlesen.get(urunId) ?? urunId; // birleşen kartın malı kalan karttadır
     if (!y) continue;
     const yeni = y.t / y.m;
     const hs = hareketler.filter((h) => h.urunId === urunId);
     const miktar = hs.reduce((t, h) => t + Number(h.miktar), 0);
     const gecici = hs.some((h) => h.birimMaliyet === null) ? null : hs.reduce((t, h) => t + Number(h.miktar) * Number(h.birimMaliyet), 0) / miktar;
-    const [u] = await tx.$queryRaw<{ miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${urunId} FOR NO KEY UPDATE`;
-    await tx.urun.update({ where: { id: urunId }, data: { ortMaliyet: dec4(maliyetDuzelt(Number(u.miktar), u.ortMaliyet === null ? null : Number(u.ortMaliyet), miktar, gecici, yeni)) } });
+    const [u] = await tx.$queryRaw<{ miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`SELECT "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${stokKarti} FOR NO KEY UPDATE`;
+    await tx.urun.update({ where: { id: stokKarti }, data: { ortMaliyet: dec4(maliyetDuzelt(Number(u.miktar), u.ortMaliyet === null ? null : Number(u.ortMaliyet), miktar, gecici, yeni)) } });
     await tx.stokHareketi.updateMany({ where: { id: { in: hs.map((h) => h.id) } }, data: { birimMaliyet: dec4(yeni) } });
   }
   await tx.stokHareketi.updateMany({ where: { malKabulId: { in: idler }, tur: "ALIS" }, data: { stokGirisId: f.id } });

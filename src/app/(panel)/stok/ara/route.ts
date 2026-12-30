@@ -13,7 +13,7 @@ export type UrunBulunan = {
   id: number; kod: string; ad: string; birim: string; tur: string; miktar: number; satisFiyati: number | null; kdvOrani: number; otvOrani: number; barkod: string | null; alisFiyati?: number | null; sonAlis?: number | null /* son alış fiyatı, siparişte önerilir */; ureticiKodu?: string | null; raf?: string | null;
   ayrilan?: number; // müşteri siparişi için ayrılmış, miktarın içinde
   depolar?: Record<number, number>; // depo id → miktar; yalnız birden fazla depo açıkken
-  eski?: { kod: string; miktar: number }[]; // bu ürünün yerine geçtiği eski kartlar
+  eski?: { kod: string; barkod: string | null; miktar: number }[]; // bu ürünün yerine geçtiği ve bununla birleştirilen kartlar
   yeni?: { kod: string }; // eski kart: yerine geçen
   ekVergiler?: EkVergi[]; // satış önizlemesi için; kayıtta sunucu ürün kartından yeniden okur
 };
@@ -33,7 +33,7 @@ export async function GET(istek: Request) {
   const parcaKodu = kodAnahtari(ham); // üretici, eşdeğer ya da tedarikçi kodu, noktalama farkına bakılmadan
   const okunan = okutulanKod(ham);
   const kelimeler = ham.split(/\s+/).filter(Boolean).slice(0, 5);
-  const icerik = { ...URUN_VERGILERI, eskiler: { select: { kod: true, miktar: true }, orderBy: { id: "desc" } }, yeniUrun: { select: { kod: true } } } as const;
+  const icerik = { ...URUN_VERGILERI, eskiler: { select: { id: true, kod: true, barkod: true, miktar: true }, orderBy: { id: "desc" } }, birlesenler: { select: { id: true, kod: true, barkod: true, miktar: true }, orderBy: { id: "desc" } }, yeniUrun: { select: { kod: true } } } as const;
   const bulunan = await db.urun.findMany({
     where: {
       tur: { not: "ARAC" },
@@ -44,7 +44,7 @@ export async function GET(istek: Request) {
     orderBy: { ad: "asc" },
     take: 30,
   });
-  const eksik = bulunan.flatMap((u) => (u.yeniUrunId && !bulunan.some((x) => x.id === u.yeniUrunId) ? [u.yeniUrunId] : []));
+  const eksik = bulunan.flatMap((u) => [u.yeniUrunId, u.birlestigiUrunId].filter((y): y is number => !!y && !bulunan.some((x) => x.id === y)));
   const yeniler = eksik.length ? await db.urun.findMany({ where: { id: { in: eksik }, aktif: true }, include: icerik, orderBy: { ad: "asc" } }) : [];
   // okutulan barkod elde bir tane olduğunu gösterir: stokta görünmese de eski kart çıkar
   const eskiKalir = (u: { miktar: unknown; barkod: string | null }) => mod === "hepsi" || (mod !== "yeni" && (Number(u.miktar) > 0 || u.barkod === ham));
@@ -52,12 +52,13 @@ export async function GET(istek: Request) {
   const maliyet = maliyetGorur(k);
   const kendi = (u: { barkod: string | null; kod: string; ureticiKodu?: string | null }) => (u.barkod === ham || u.kod === q || u.kod === okunan ? 2 : parcaKodu && kodAnahtari(u.ureticiKodu) === parcaKodu ? 1 : 0);
   // yeni kart, aranan eski kartının önceliğini alır; ikisi de çıkıyorsa önce eldeki eski mal görünür
-  const oncelikler = new Map(urunler.map((u) => [u.id, Math.max(kendi(u), ...bulunan.filter((x) => x.yeniUrunId === u.id).map((x) => kendi(x) - 0.5))]));
+  const oncelikler = new Map(urunler.map((u) => [u.id, Math.max(kendi(u), ...bulunan.filter((x) => x.yeniUrunId === u.id || x.birlestigiUrunId === u.id).map((x) => kendi(x) - 0.5))]));
   const oncelik = (u: { id: number }) => oncelikler.get(u.id) ?? 0;
   const sonuc: UrunBulunan[] = urunler
-    .map((u) => ({
+    .map((u) => ({ u, eskiler: [...u.eskiler, ...u.birlesenler.filter((x) => !u.eskiler.some((y) => y.id === x.id))] }))
+    .map(({ u, eskiler }) => ({
       ...urunBulunan(u),
-      ...(u.eskiler.length ? { eski: u.eskiler.map((x) => ({ kod: x.kod, miktar: Number(x.miktar) })) } : {}),
+      ...(eskiler.length ? { eski: eskiler.map((x) => ({ kod: x.kod, barkod: x.barkod, miktar: Number(x.miktar) })) } : {}),
       ...(u.yeniUrun ? { yeni: u.yeniUrun } : {}),
       ...(maliyet ? { alisFiyati: u.ortMaliyet !== null ? Number(u.ortMaliyet) : u.alisFiyati === null ? null : Number(u.alisFiyati), sonAlis: u.alisFiyati === null ? null : Number(u.alisFiyati) } : {}),
     }))

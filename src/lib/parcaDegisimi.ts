@@ -36,6 +36,8 @@ export async function yerineGecir(tx: Tx, eskiId: number, yeniId: number | null)
   if (eski.yeniUrunId === yeniId) return { yeniId, tasinan: 0 };
   if (!yeniId) {
     await tx.urun.update({ where: { id: eskiId }, data: { yeniUrunId: null } });
+    // bu kartla birleştirilmiş kartlar yeniden bunu göstersin, kaldırılan yenisini değil
+    await tx.urun.updateMany({ where: { birlestigiUrunId: eskiId }, data: { yeniUrunId: eskiId } });
     return { yeniId, tasinan: 0 };
   }
   const secim = { id: true, kod: true, ad: true, tur: true, aktif: true, birim: true, yeniUrunId: true } as const;

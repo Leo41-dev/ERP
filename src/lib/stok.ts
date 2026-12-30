@@ -1,6 +1,7 @@
 import { Prisma, type StokHareketTur } from "@prisma/client";
 import { cokluDepoAcik, depoStokEkle, varsayilanDepoId, yazilacakDepo } from "./depo";
-import { stokAyir } from "./musteriSiparis";
+import { ortalamadanCikar } from "./kabulHesap";
+import { stokAyir, urunleriKilitle } from "./musteriSiparis";
 import { ESKI_STOK, KRITIK } from "./parcaDegisimi";
 import { kodOner, miktarYuvarla, yeniOrtalama } from "./stokHesap";
 
@@ -44,8 +45,9 @@ export class StokYetmedi extends Error {}
  * Depodaki miktar da burada yazılır: ürünün depolardaki toplamı hep ürünün miktarına eşittir.
  */
 export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
-  const [u] = await tx.$queryRaw<{ ad: string; birim: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null }[]>`
-    SELECT "ad", "birim", "miktar", "ortMaliyet" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`;
+  const birlesikEldeki = h.tur === "BIRLESTIRME" || h.miktar >= 0 ? null : await birlesenStoguGetir(tx, { urunId: h.urunId, depoId: h.depoId, miktar: -h.miktar, zorla: !h.eksiyeDusme, kaydeden: h.kaydeden });
+  const [u] = await tx.$queryRaw<{ ad: string; birim: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null; birlestigiUrunId: number | null }[]>`
+    SELECT "ad", "birim", "miktar", "ortMaliyet", "birlestigiUrunId" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`;
   if (!u) throw new Error(`Ürün bulunamadı: ${h.urunId}`);
   const eski = Number(u.miktar);
   const eskiOrt = u.ortMaliyet === null ? null : Number(u.ortMaliyet);
@@ -54,7 +56,7 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
   const depoBakiye = await depoStokEkle(tx, h.urunId, depoId, h.miktar);
   if (h.eksiyeDusme && h.miktar < 0 && depoBakiye < 0) {
     const yer = (await cokluDepoAcik(tx)) ? `${(await tx.depo.findUniqueOrThrow({ where: { id: depoId } })).ad} deposunda` : "stokta";
-    throw new StokYetmedi(`${u.ad}: istenen ${(-h.miktar).toLocaleString("tr-TR")}, ${yer} ${miktarYuvarla(depoBakiye - h.miktar).toLocaleString("tr-TR")} ${u.birim}`);
+    throw new StokYetmedi(`${u.ad}: istenen ${(-h.miktar).toLocaleString("tr-TR")}, ${yer} ${(birlesikEldeki ?? miktarYuvarla(depoBakiye - h.miktar)).toLocaleString("tr-TR")} ${u.birim}`);
   }
   let ort = eskiOrt;
   let birimMaliyet = h.birimMaliyet ?? null;
@@ -88,7 +90,40 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
   });
   // gelen mal onu bekleyen müşterilere kendiliğinden ayrılır. Depolar arası taşıma mal getirmez; iptalde mal geldiği yere döner, sırası bozulmaz.
   if (h.miktar > 0 && h.tur !== "TRANSFER" && h.tur !== "IPTAL") await stokAyir(tx, h.urunId, { enCok: h.miktar, alisId: h.alisId });
+  if (u.birlestigiUrunId && h.tur !== "BIRLESTIRME" && h.miktar > 0) await kartlarArasiTasi(tx, { cikan: h.urunId, giren: u.birlestigiUrunId, depoId, miktar: h.miktar, maliyet: birimMaliyet, kaydeden: h.kaydeden });
   return hareket;
+}
+
+/** Birleşen iki kart arasında, aynı depoda: miktar birinden çıkar ötekine girer. Birleştirme ve sonraki geri almalar buradan yazar. */
+export async function kartlarArasiTasi(tx: Tx, h: { cikan: number; giren: number; depoId: number; miktar: number; maliyet: number | null; kaydeden?: string }) {
+  const kod = new Map((await tx.urun.findMany({ where: { id: { in: [h.cikan, h.giren] } }, select: { id: true, kod: true } })).map((x) => [x.id, x.kod]));
+  const ortak = { tur: "BIRLESTIRME" as const, birimMaliyet: h.maliyet, depoId: h.depoId, kaydeden: h.kaydeden };
+  await stokHareketYaz(tx, { ...ortak, urunId: h.cikan, miktar: -h.miktar, aciklama: `${kod.get(h.giren)} kartına geçti` });
+  await stokHareketYaz(tx, { ...ortak, urunId: h.giren, miktar: h.miktar, aciklama: `${kod.get(h.cikan)} kartından geldi` });
+}
+
+/**
+ * Birleştirilip kapanan kartın eski bir belgesi (alış iptali, iade, servis satırı) stok çıkaracaksa mal, stoğun geçtiği karttan
+ * geri getirilir; belge kendi kartında kalır, kapanan kartın stoğu hep sıfırda biter. Kart birleşmemişse bir şey yapmaz.
+ * maliyet verilirse o mal kalan karta hiç girmemiş gibi ortalaması da düzelir. Kalan kartta yetmiyorsa getirmez,
+ * çağıranın kendi denetimi durdurur (dönen sayı iki kartta o depoda bulunan miktar, birleşmemiş kartta null); zorla: eksiye düşmesine izin verilmiş işlem, kalan kart eksiye düşer.
+ */
+export async function birlesenStoguGetir(tx: Tx, h: { urunId: number; depoId?: number; miktar: number; maliyet?: number | null; zorla?: boolean; kaydeden?: string }): Promise<number | null> {
+  const k = await tx.urun.findUnique({ where: { id: h.urunId }, select: { birlestigiUrunId: true } });
+  if (!k?.birlestigiUrunId) return null;
+  await urunleriKilitle(tx, [h.urunId, k.birlestigiUrunId]);
+  const { birlestigiUrunId: hedef } = await tx.urun.findUniqueOrThrow({ where: { id: h.urunId }, select: { birlestigiUrunId: true } });
+  if (!hedef) return null;
+  const depoId = await yazilacakDepo(tx, h.depoId);
+  const depoda = async (id: number) => Number((await tx.depoStok.findUnique({ where: { urunId_depoId: { urunId: id, depoId } } }))?.miktar ?? 0);
+  const kendi = await depoda(h.urunId), kalanda = await depoda(hedef), gereken = miktarYuvarla(h.miktar - kendi), eldeki = miktarYuvarla(kendi + kalanda);
+  if (gereken <= 0 || (!h.zorla && kalanda < gereken)) return eldeki;
+  const u = await tx.urun.findUniqueOrThrow({ where: { id: hedef }, select: { miktar: true, ortMaliyet: true } });
+  const ort = u.ortMaliyet === null ? null : Number(u.ortMaliyet);
+  await kartlarArasiTasi(tx, { cikan: hedef, giren: h.urunId, depoId, miktar: gereken, maliyet: h.maliyet ?? ort, kaydeden: h.kaydeden });
+  const yeniOrt = h.maliyet === undefined ? ort : ortalamadanCikar(Number(u.miktar), ort, gereken, h.maliyet);
+  if (yeniOrt !== null && yeniOrt !== ort) await tx.urun.update({ where: { id: hedef }, data: { ortMaliyet: dec(Math.round(yeniOrt * 10000) / 10000) } });
+  return eldeki;
 }
 
 /**

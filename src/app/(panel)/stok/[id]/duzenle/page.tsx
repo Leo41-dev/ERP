@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { formIzi } from "@/lib/formIzi";
@@ -19,6 +19,7 @@ export default async function UrunDuzenle({ params }: { params: Promise<{ id: st
   const iz = await formIzi("Urun", id, maliyetGorur(k)); // kayıttan önce okunur
   const u = Number.isInteger(id) ? await db.urun.findUnique({ where: { id }, include: { ...URUN_FORM_ALANLARI, yeniUrun: { select: { id: true, kod: true, ad: true } } } }) : null;
   if (!u || u.tur === "ARAC") notFound();
+  if (u.birlestigiUrunId) redirect(`/stok/${u.id}`); // kapanmış kart değişmez
   // formun verisi tarayıcıya gider: maliyeti göremeyene alış fiyatı, kâr oranı ve ortalama maliyet hiç gönderilmez
   const maliyet = maliyetGorur(k);
   const f = urunFormDegerleri(u, maliyet);

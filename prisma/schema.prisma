@@ -88,6 +88,7 @@ enum StokHareketTur {
   ALIS_IADE // tedarikçiye geri gönderilen mal
   IRSALIYE // faturasından önce irsaliyeyle giden mal (-) ve satışa bağlanınca, iptalinde ya da dönüşünde geri alınması (+)
   TRANSFER // depolar arası: kaynak depodan çıkış ve hedef depoya giriş, iki satır; toplam değişmez
+  BIRLESTIRME // iki stok kartının birleşmesi: kapanan karttan çıkış (-), kalan karta giriş (+)
 }
 
 /// Vergi motoru: hesap şekilleri (src/lib/vergiHesap.ts)
@@ -574,6 +575,9 @@ model Urun {
   yeniUrunId      Int? // eski parça kodunun yerine geçen kart; hep son karta gösterir, zincir kurulmaz (lib/parcaDegisimi.ts)
   yeniUrun        Urun?             @relation("ParcaDegisimi", fields: [yeniUrunId], references: [id], onDelete: Restrict)
   eskiler         Urun[]            @relation("ParcaDegisimi")
+  birlestigiUrunId Int? // aynı parçaya açılmış ikinci kart: kayıtları durur, stoğu bu karta geçti (lib/kartBirlestir.ts)
+  birlestigiUrun  Urun?             @relation("KartBirlesimi", fields: [birlestigiUrunId], references: [id], onDelete: Restrict)
+  birlesenler     Urun[]            @relation("KartBirlesimi")
   kodArama        String? // üretici, eşdeğer ve tedarikçi kodlarının noktalamasız hali (lib/urunDetay.ts)
   garantiAy       Int?
   mensei          String?
@@ -603,6 +607,7 @@ model Urun {
   @@index([ad])
   @@index([yuklemeId])
   @@index([yeniUrunId])
+  @@index([birlestigiUrunId])
 }
 
 /// Ürünün alındığı firmalar. Alış faturası kaydedilince kendiliğinden eklenir. Son alış fiyatı burada tutulmaz,

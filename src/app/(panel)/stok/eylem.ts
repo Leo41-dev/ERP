@@ -74,7 +74,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   if ("hata" in resim) hatalar.resimler = resim.hata;
   if ("hata" in resim || Object.keys(hatalar).length) return { hatalar };
   const kod = veri.kod || (await yeniUrunKodu(db, veri.hizmet));
-  if (await db.urun.findFirst({ where: { kod, ...(id ? { NOT: { id } } : {}) }, select: { id: true } })) return { hatalar: { kod: "Bu kodla kayıtlı ürün var." } };
+  if (await db.urun.findFirst({ where: { kod, ...(id ? { NOT: { OR: [{ id }, { birlestigiUrunId: id }] } } : {}) }, select: { id: true } })) return { hatalar: { kod: "Bu kodla kayıtlı ürün var." } };
   if (veri.barkod) {
     const b = await db.urun.findFirst({ where: { barkod: veri.barkod, ...(id ? { NOT: { id } } : {}) }, select: { kod: true } });
     if (b) return { hatalar: { barkod: `Bu barkod ${b.kod} kodlu üründe kayıtlı.` } };
@@ -105,6 +105,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   const eski = id ? await db.urun.findUnique({ where: { id }, include: URUN_VERGILERI }) : null;
   if (id) {
     if (!eski) return { genel: "Ürün bulunamadı." };
+    if (eski.birlestigiUrunId) return { genel: "Bu kart başka bir kartla birleştirilmiş, artık değiştirilemez." };
     if (veri.hizmet && eski.tur !== "HIZMET" && Number(eski.miktar) !== 0) return { hatalar: { hizmet: "Stokta miktarı olan ürün hizmete çevrilemez." } };
   }
   const secilen = await formVergileri(db, form);
@@ -210,8 +211,9 @@ export async function stokDuzelt(urunId: number, _: UrunDurum, form: FormData): 
     maliyet = sayi(form.get("maliyet"));
     if (maliyet === null || maliyet < 0) return { hatalar: { maliyet: "Birim maliyet (KDV hariç) yazılmalı." } };
   }
-  const u = await db.urun.findUnique({ where: { id: urunId }, select: { tur: true, miktar: true, birim: true } });
+  const u = await db.urun.findUnique({ where: { id: urunId }, select: { tur: true, miktar: true, birim: true, birlestigiUrunId: true } });
   if (!u) return { genel: "Ürün bulunamadı." };
+  if (u.birlestigiUrunId) return { genel: "Bu kart başka bir kartla birleştirilmiş; stok işlemini kalan kartta yapın." };
   if (u.tur === "HIZMET") return { genel: "Hizmet kartları stok tutmaz." };
   const depo = await formDepo(form.get("depoId"), k);
   if ("hata" in depo) return { genel: depo.hata };

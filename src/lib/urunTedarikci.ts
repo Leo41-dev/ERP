@@ -16,17 +16,19 @@ async function gunKurlari(tx: Tx): Promise<Kurlar> {
   return Object.fromEntries(DOVIZLER.flatMap((b) => { const k = l.find((x) => x.paraBirimi === b); return k ? [[b, { kur: Number(k.kur), gun: k.tarih.toISOString().slice(0, 10) }]] : []; }));
 }
 
-/** Ürün → tedarikçilerinin geçerli fiyatları, ucuzdan pahalıya. Maliyeti göremeyene fiyatsizTedarikciler ile verilir. */
+/** Ürün → tedarikçilerinin geçerli fiyatları, ucuzdan pahalıya. Bu ürünle birleştirilen kartların faturaları da sayılır. Maliyeti göremeyene fiyatsizTedarikciler ile verilir. */
 export async function tedarikciFiyatlari(tx: Tx, urunIdler: number[]): Promise<Map<number, TedarikciFiyati[]>> {
   const idler = [...new Set(urunIdler)];
   if (!idler.length) return new Map();
   const [satirlar, alislar, kurlar] = await Promise.all([
     tx.urunTedarikci.findMany({ where: { urunId: { in: idler }, tedarikci: ACIK_CARI }, include: { tedarikci: { select: { unvan: true } }, urun: { select: { tedarikciId: true } } } }),
     tx.$queryRaw<{ urunId: number; tedarikciId: number; id: number; tl: number; tarih: Date; olusturma: Date }[]>`
-      SELECT DISTINCT ON (x."urunId", g."tedarikciId") x."urunId", g."tedarikciId", g."id", x."birimFiyat"::float AS tl, g."tarih", g."olusturma"
-      FROM "StokGirisKalemi" x JOIN "StokGiris" g ON g."id" = x."girisId"
-      WHERE x."urunId" = ANY(${idler}::int[]) AND g."tedarikciId" IS NOT NULL AND g."iptalZamani" IS NULL AND x."birimFiyat" > 0
-      ORDER BY x."urunId", g."tedarikciId", g."tarih" DESC, x."id" DESC`,
+      SELECT DISTINCT ON (k."id", g."tedarikciId") k."id" AS "urunId", g."tedarikciId", g."id", x."birimFiyat"::float AS tl, g."tarih", g."olusturma"
+      FROM (SELECT u."id", u."id" AS kart FROM "Urun" u WHERE u."id" = ANY(${idler}::int[])
+            UNION ALL SELECT u."birlestigiUrunId", u."id" FROM "Urun" u WHERE u."birlestigiUrunId" = ANY(${idler}::int[])) k
+      JOIN "StokGirisKalemi" x ON x."urunId" = k.kart JOIN "StokGiris" g ON g."id" = x."girisId"
+      WHERE g."tedarikciId" IS NOT NULL AND g."iptalZamani" IS NULL AND x."birimFiyat" > 0
+      ORDER BY k."id", g."tedarikciId", g."tarih" DESC, x."id" DESC`,
     gunKurlari(tx),
   ]);
   const dovizler = new Map((alislar.length ? await tx.cariHareket.findMany({ where: { stokGirisId: { in: [...new Set(alislar.map((x) => x.id))] }, doviz: { not: null }, dovizTers: false }, select: { stokGirisId: true, doviz: true, kur: true } }) : []).map((x) => [x.stokGirisId!, x]));
@@ -44,7 +46,7 @@ export async function tedarikciFiyatlari(tx: Tx, urunIdler: number[]): Promise<M
 }
 
 /** Aramada bulunması gereken bütün kodlar: üretici, eşdeğer ve her tedarikçinin kodu */
-async function kodAramaYenile(tx: Tx, urunId: number) {
+export async function kodAramaYenile(tx: Tx, urunId: number) {
   const u = await tx.urun.findUniqueOrThrow({ where: { id: urunId }, select: { ureticiKodu: true, esdegerKodlar: true, tedarikciKodu: true, kodArama: true, tedarikciler: { orderBy: { id: "asc" }, select: { kod: true } } } });
   const kodArama = kodAramaMetni([u.ureticiKodu, ...kodListesi(u.esdegerKodlar), u.tedarikciKodu, ...u.tedarikciler.map((x) => x.kod)]);
   if (kodArama !== u.kodArama) await tx.urun.update({ where: { id: urunId }, data: { kodArama } });
