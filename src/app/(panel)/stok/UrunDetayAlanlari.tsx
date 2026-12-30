@@ -73,7 +73,7 @@ export function UyumluModeller({ modeller, ilk, hata }: { modeller: { id: number
       {secili.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           {secili.map((id) => (
-            <button key={id} type="button" onClick={() => setSecili((l) => l.filter((x) => x !== id))} title="Çıkar" className="inline-flex items-center gap-1.5 rounded bg-zinc-900 px-2 py-1 text-xs text-white hover:bg-zinc-700">
+            <button key={id} type="button" onClick={() => setSecili((l) => l.filter((x) => x !== id))} title="Çıkar" className="inline-flex items-center gap-1.5 rounded bg-marka px-2 py-1 text-xs text-white hover:bg-marka-koyu">
               {modeller.find((m) => m.id === id)?.ad ?? id}<span aria-hidden>×</span>
             </button>
           ))}

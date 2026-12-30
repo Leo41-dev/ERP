@@ -92,3 +92,8 @@ dialog.pencere section .form-alt {
   padding-bottom: 0;
   background: var(--color-white);
 }
+
+/* kâğıda basılan belgeler ve ayarlardaki önizlemesi */
+.kagit-yazisi {
+  font-family: Arial, Helvetica, sans-serif;
+}

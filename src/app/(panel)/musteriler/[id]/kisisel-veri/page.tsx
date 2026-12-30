@@ -39,7 +39,7 @@ export default async function KisiselVeri({ params }: { params: Promise<{ id: st
                 <p className="mb-3 text-sm text-zinc-600">Bu müşteriyle ilgili programda ne varsa tek belgede: kimlik, satış, ödeme, teklif, servis, SMS ve izinler. Alış fiyatı, kâr ve çalışan adı yazılmaz.</p>
                 {/* açılışı işlem geçmişine yazıldığı için ön yükleme yapan Link kullanılmaz */}
                 <div className="flex flex-wrap gap-2">
-                  <a href={`/yazdir/kisisel-veri/${id}`} target="_blank" className={`${dugme} bg-zinc-900 text-white hover:bg-zinc-700`}>Yazdır / PDF</a>
+                  <a href={`/yazdir/kisisel-veri/${id}`} target="_blank" className={`${dugme} bg-marka text-white hover:bg-marka-koyu`}>Yazdır / PDF</a>
                   <a href={`/musteriler/${id}/kisisel-veri/excel`} className={`${dugme} border border-zinc-300 bg-white hover:bg-zinc-50`}>Excel indir</a>
                 </div>
                 <p className="mt-3 text-xs text-zinc-500">Vermeden önce isteyenin kimliğini doğrulayın.</p>

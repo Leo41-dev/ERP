@@ -18,7 +18,7 @@ export default async function Raporlar({ searchParams }: { searchParams: Promise
   const moduller = (Object.keys(RAPOR_MODULLERI) as ModulAnahtari[]).filter((m) => l.some((r) => r.modul === m));
   const p = (await searchParams).modul;
   const secili = moduller.find((m) => m === p);
-  const sekme = (m: string | undefined, ad: string) => <Link key={ad} href={m ? `/raporlar?modul=${m}` : "/raporlar"} aria-current={secili === m ? "page" : undefined} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${secili === m ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}</Link>;
+  const sekme = (m: string | undefined, ad: string) => <Link key={ad} href={m ? `/raporlar?modul=${m}` : "/raporlar"} aria-current={secili === m ? "page" : undefined} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${secili === m ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}</Link>;
   return (
     <>
       <SayfaBaslik baslik="Raporlar" aciklama={`Her raporda dönem, süzgeç, gruplama ve sütunlar değiştirilir, düzenlediğiniz rapor kendi adıyla saklanır${yetkiVar(k, "rapor.aktar") ? "; sonuç Excel'e aktarılır ya da yazdırılır (PDF)" : ""}.`} sag={yetkiVar(k, "analiz") && <Link href="/analiz" className="text-sm text-zinc-600 hover:underline">Grafikli analiz merkezi</Link>} />

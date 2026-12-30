@@ -67,7 +67,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
         {bakiyeGorur && (
           <div className="flex gap-2">
             {DURUMLAR.map(([x, ad]) => (
-              <Link key={x} href={listeAdresi("/musteriler", { q, durum: x })} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${durum === x ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({adet[x].toLocaleString("tr-TR")})</Link>
+              <Link key={x} href={listeAdresi("/musteriler", { q, durum: x })} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${durum === x ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white"}`}>{ad} ({adet[x].toLocaleString("tr-TR")})</Link>
             ))}
           </div>
         )}
