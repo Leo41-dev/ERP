@@ -85,6 +85,15 @@ export async function bagsizKayitlar(tx: Tx, c: Cari) {
   return { teklifler: t.filter((x) => (kimlik && x.kimlikNo === kimlik) || ayni(x.musteriAd)).map((x) => x.id), surecler: s.filter((x) => ayni(x.musteriAd)).map((x) => x.id), randevular: r.filter((x) => ayni(x.musteriAd)).map((x) => x.id) };
 }
 
+/** Karta birleştirilip kapatılan eski kartlar: aynı kişinin bilgisini taşırlar, dökümde ve silmede birlikte ele alınırlar */
+export const birlesenKartlar = (tx: Tx, id: number) => tx.cari.findMany({ where: { birlestigiId: id }, orderBy: { id: "asc" } });
+
+/** Kartın ve eski kartlarının bağlanmamış kayıtları */
+export async function butunBagsizKayitlar(tx: Tx, kartlar: Cari[]) {
+  const l = await Promise.all(kartlar.map((c) => bagsizKayitlar(tx, c))), tek = (a: "teklifler" | "surecler" | "randevular") => [...new Set(l.flatMap((x) => x[a]))];
+  return { teklifler: tek("teklifler"), surecler: tek("surecler"), randevular: tek("randevular") };
+}
+
 /** Müşterinin izinleri: karttan alınanlar ve görüşmedeyken, kart açılmadan alınanlar */
 export const izinSuzgeci = (cariId: number, bagsizSurecler: number[]): Prisma.IzinKaydiWhereInput => ({ OR: [{ cariId }, { cariId: null, OR: [{ surec: { cariId } }, { surecId: { in: bagsizSurecler } }] }] });
 
@@ -94,6 +103,7 @@ export const ortakKart = (c: Pick<Cari, "unvan" | "tckn" | "vkn">) => c.unvan ==
 export type SilmeEngeli = { mesaj: string; href?: string };
 
 async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: number[], randevular: number[]): Promise<SilmeEngeli[]> {
+  if (c.birlestigiId) return [{ mesaj: "Bu kart başka bir kartla birleştirildi. İşlemi kalan kartta yapın.", href: `/musteriler/${c.birlestigiId}/kisisel-veri` }];
   if (c.kisiselKapsam === "TAM") return [{ mesaj: "Bu müşterinin kişisel verileri zaten silinmiş." }];
   if (ortakKart(c)) return [{ mesaj: "Perakende müşteri ortak karttır, bir kişiye ait değildir." }];
   const bugun = trKunye(new Date()), cariId = c.id;
@@ -144,7 +154,8 @@ type Silinecek = { ad: string; ayrinti: string };
 async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
   const c = await tx.cari.findUnique({ where: { id } });
   if (!c) return null;
-  const bagsiz = await bagsizKayitlar(tx, c);
+  const eskiler = await birlesenKartlar(tx, id), yetkili = await tx.cariYetkili.count({ where: { cariId: id } });
+  const bagsiz = await butunBagsizKayitlar(tx, [c, ...eskiler]);
   const [tarihler, teklifler, surecler, servisler, izinler, araclar, randevular, istekler, gorevSil] = await Promise.all([
     sonTarihler(tx, id),
     tx.teklif.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.teklifler } }] }, select: { id: true, satisId: true, musteriAd: true, telefon: true, eposta: true, kimlikNo: true, not: true, retNedeni: true } }),
@@ -165,7 +176,8 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
   const korunan = korunanAlanlar(durum);
   const engeller = await engelleriBul(tx, c, surecler.map((x) => x.id), teklifler.map((x) => x.id), randevular.map((x) => x.id));
 
-  const alanlar = (Object.keys(KISISEL_ALANLAR) as KisiselAlan[]).filter((a) => c[a] !== null && !korunan.has(a));
+  const silinir = (k: Cari) => (Object.keys(KISISEL_ALANLAR) as KisiselAlan[]).filter((a) => k[a] !== null && !korunan.has(a));
+  const alanlar = silinir(c), eskiKartlar = eskiler.map((e) => ({ id: e.id, alanlar: silinir(e) })).filter((e) => e.alanlar.length || durum.tam);
   // satışa dönüşmüş teklif satışın dayanağıdır: mali süre dolana kadar adı ve kimliği kalır, iletişimi silinir
   const teklifTam = teklifler.filter((t) => (!t.satisId || !durum.mali) && (t.musteriAd !== SILINDI || t.telefon || t.eposta || t.kimlikNo || t.not || t.retNedeni));
   const teklifIletisim = teklifler.filter((t) => t.satisId && durum.mali && (t.telefon || t.eposta));
@@ -183,6 +195,8 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
 
   const silinecek: Silinecek[] = [
     alanlar.length ? { ad: "Müşteri kartı", ayrinti: alanlar.map((a) => KISISEL_ALANLAR[a]).join(", ") } : null,
+    eskiKartlar.length ? { ad: `Birleştirilen ${eskiKartlar.length} eski kart`, ayrinti: [...new Set(eskiKartlar.flatMap((e) => e.alanlar))].map((a) => KISISEL_ALANLAR[a]).join(", ") || "Kart kapatılır" } : null,
+    yetkili ? { ad: `${yetkili} yetkili kişi`, ayrinti: "Ad, görev, telefon ve e-posta" } : null,
     teklifTam.length ? { ad: `${teklifTam.length} teklif`, ayrinti: "Ad, telefon, e-posta, kimlik numarası ve notlar" } : null,
     teklifIletisim.length ? { ad: `Satışa dönen ${teklifIletisim.length} teklif`, ayrinti: "Telefon ve e-posta" } : null,
     surecSil.length ? { ad: `${surecSil.length} satış görüşmesi`, ayrinti: "Ad, telefon, e-posta, görüşme notları ve geçmişi" } : null,
@@ -202,10 +216,10 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
     son.mali && !durum.mali ? { ad: "Tutarlar ve belge numaraları", ayrinti: "Ciro, bakiye ve stok değişmesin diye, kimseye bağlanamadan kalır" } : null,
   ].filter((x) => x !== null);
   const kapsam = durum.tam ? ("TAM" as const) : ("KISMI" as const);
-  const is = { alanlar, teklifTam: teklifTam.map((x) => x.id), teklifIletisim: teklifIletisim.map((x) => x.id), surecler: surecSil.map((x) => x.id), servisler: servisSil.map((x) => x.id), randevular: randevuSil.map((x) => x.id), istekler: istekler.map((x) => x.id), gorevler: gorevSil.map((x) => x.id), izinler: izinGeri.map((x) => x.id), araclar: aracSil.map((x) => x.id), personel };
-  const imza = createHash("sha256").update(JSON.stringify([id, kapsam, is, kalacak, c])).digest("hex");
+  const is = { alanlar, eskiKartlar, yetkili, teklifTam: teklifTam.map((x) => x.id), teklifIletisim: teklifIletisim.map((x) => x.id), surecler: surecSil.map((x) => x.id), servisler: servisSil.map((x) => x.id), randevular: randevuSil.map((x) => x.id), istekler: istekler.map((x) => x.id), gorevler: gorevSil.map((x) => x.id), izinler: izinGeri.map((x) => x.id), araclar: aracSil.map((x) => x.id), personel };
+  const imza = createHash("sha256").update(JSON.stringify([id, kapsam, is, kalacak, c, eskiler])).digest("hex");
   // TAM kapsamda silinecek alan kalmasa da (ör. süresi yeni dolan belgeler) işlem anlamlıdır
-  return { cari: c, durum, kapsam, engeller, silinecek, kalacak, is, imza, iysRet: izinGeri.some((i) => i.iysZamani), bos: !silinecek.length && kapsam === "KISMI" };
+  return { cari: c, eskiler, durum, kapsam, engeller, silinecek, kalacak, is, imza, iysRet: izinGeri.some((i) => i.iysZamani), bos: !silinecek.length && kapsam === "KISMI" };
 }
 export type SilmePlani = NonNullable<Awaited<ReturnType<typeof planYap>>>;
 
@@ -233,21 +247,25 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
     const { cari: c, is, kapsam } = p, simdi = new Date();
     const tam = kapsam === "TAM";
 
-    await tx.cari.update({
-      where: { id },
-      data: {
-        ...Object.fromEntries(is.alanlar.filter((a) => a !== "unvan").map((a) => [a, null])),
-        ...(is.alanlar.includes("unvan") ? { unvan: silinenUnvan(id) } : {}),
-        ...(tam ? { eTebligat: false, kvkkOnay: false, riskLimiti: null } : {}),
-        kisiselSilme: simdi, kisiselKapsam: kapsam,
-      },
-    });
+    for (const x of [{ id, alanlar: is.alanlar }, ...p.eskiler.map((e) => ({ id: e.id, alanlar: is.eskiKartlar.find((y) => y.id === e.id)?.alanlar ?? [] }))]) {
+      await tx.cari.update({
+        where: { id: x.id },
+        data: {
+          ...Object.fromEntries(x.alanlar.filter((a) => a !== "unvan").map((a) => [a, null])),
+          ...(x.alanlar.includes("unvan") ? { unvan: silinenUnvan(x.id) } : {}),
+          ...(tam ? { eTebligat: false, kvkkOnay: false, riskLimiti: null } : {}),
+          kisiselSilme: simdi, kisiselKapsam: kapsam,
+        },
+      });
+    }
+    await tx.cariYetkili.deleteMany({ where: { cariId: id } });
     await tx.teklif.updateMany({ where: { id: { in: is.teklifTam } }, data: { musteriAd: SILINDI, telefon: null, eposta: null, kimlikNo: null, not: null, retNedeni: null } });
     await tx.teklif.updateMany({ where: { id: { in: is.teklifIletisim } }, data: { telefon: null, eposta: null } });
     await tx.surec.updateMany({ where: { id: { in: is.surecler } }, data: { musteriAd: SILINDI, telefon: null, eposta: null, not: null, sonrakiNot: null, kapanisNedeni: null } });
     await tx.surecGecmisi.updateMany({ where: { surecId: { in: is.surecler } }, data: { aciklama: SILINDI } });
 
-    const kimlik = { adlar: [c.unvan], numaralar: [c.tckn, c.vkn], telefonlar: [c.telefon, c.telefon2], epostalar: [c.eposta] };
+    const kartlar = [c, ...p.eskiler];
+    const kimlik = { adlar: kartlar.map((x) => x.unvan), numaralar: kartlar.flatMap((x) => [x.tckn, x.vkn]), telefonlar: kartlar.flatMap((x) => [x.telefon, x.telefon2]), epostalar: kartlar.map((x) => x.eposta) };
     const temiz = (m: string | null) => (m === null ? null : kimlikAyikla(m, kimlik));
     for (const s of await tx.servisKaydi.findMany({ where: { id: { in: is.servisler } }, select: { id: true, onTespit: true, yapilanIslem: true } })) {
       // teknik bilgi aracın geçmişi için kalır, içinden kişiyi gösteren ifadeler çıkarılır
@@ -271,7 +289,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
 
     // izin kaydının kendisi değişmez, geri çekme ayrıca işlenir (izinGeriCek ile aynı alanlar)
     await tx.izinKaydi.updateMany({ where: { id: { in: is.izinler }, geriZamani: null }, data: { geriZamani: simdi, geriNedeni: "Kişisel veriler silindi", geriAlan: k.adSoyad } });
-    await denetimdenAyikla(tx, id);
+    for (const x of kartlar) await denetimdenAyikla(tx, x.id);
 
     if (tam) {
       await tx.personel.updateMany({ where: { cariId: id }, data: { cariId: null } });

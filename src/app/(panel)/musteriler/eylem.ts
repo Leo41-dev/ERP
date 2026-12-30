@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
-import { KULLANILABILIR } from "@/lib/cari";
+import { BIRLESMEMIS, KULLANILABILIR } from "@/lib/cari";
 import { benzerCari, type BenzerCari } from "@/lib/cariAra";
 import { db } from "@/lib/db";
 import { DovizHatasi, cariDovizi, dovizAlani, dovizSecimiOku, islemDovizi, type IslemDovizi } from "@/lib/doviz";
@@ -25,13 +25,14 @@ export async function cariKaydet(id: number | null, _: CariDurum, form: FormData
   // aynı kimlik numarasıyla ikinci kayıt açılmasın
   const kimlik = veri.tckn ? { tckn: veri.tckn } : veri.vkn ? { vkn: veri.vkn } : null;
   if (kimlik) {
-    const var_ = await db.cari.findFirst({ where: { ...kimlik, ...(id ? { NOT: { id } } : {}) }, select: { id: true, unvan: true } });
+    const var_ = await db.cari.findFirst({ where: { ...BIRLESMEMIS, ...kimlik, ...(id ? { NOT: { id } } : {}) }, select: { id: true, unvan: true } });
     if (var_) return { genel: `Bu kimlik numarasıyla kayıtlı bir müşteri var: ${var_.unvan} (no ${var_.id}).` };
   }
   const benzer = id ? null : await benzerCari(veri, form.get("yeniKart"));
   if (benzer) return { benzer };
   const eski = id ? await db.cari.findUnique({ where: { id } }) : null;
   if (eski?.kisiselKapsam === "TAM") return { genel: "Bu müşterinin kişisel verileri silindi, kart yeniden doldurulamaz. Yeni müşteri açın." };
+  if (eski?.birlestigiId) return { genel: "Bu kart başka bir kartla birleştirildi, düzenlenemez. Sayfayı yenileyip kalan kartı açın." };
   let kayit;
   try {
     kayit = id ? await db.$transaction(async (tx) => {
@@ -97,7 +98,7 @@ export async function limitKaydet(cariId: number, _: CariDurum, form: FormData):
   const k = await yetkiIste("cari.limit");
   const l = limitOku(String(form.get("limit") ?? ""), sayi(form.get("limit")));
   if ("hata" in l) return { hatalar: { limit: l.hata } };
-  const eski = await db.cari.findUnique({ where: { id: cariId }, select: { unvan: true, riskLimiti: true } });
+  const eski = await db.cari.findUnique({ where: { id: cariId, ...BIRLESMEMIS }, select: { unvan: true, riskLimiti: true } });
   if (!eski) return { genel: "Müşteri bulunamadı." };
   await db.$transaction([
     db.cari.update({ where: { id: cariId }, data: { riskLimiti: l.limit } }),

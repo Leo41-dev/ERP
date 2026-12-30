@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { BIRLESMEMIS } from "../cari";
 import { Prisma, type TopluYukleme } from "@prisma/client";
 import { db } from "../db";
 import { aracAlisYaz, araclarinBorcunuGeriAl } from "../aracAlis";
@@ -36,7 +37,7 @@ async function aracMevcut(tx: Tx): Promise<AracMevcut> {
     tx.aracModeli.findMany({ orderBy: { id: "asc" }, include: { marka: true, tip: true } }),
     tx.marka.findMany({ select: { ad: true } }),
     tx.konum.findMany({ where: { aktif: true }, select: { id: true, ad: true } }),
-    tx.cari.findMany({ orderBy: { id: "asc" }, select: { id: true, unvan: true, vkn: true, tckn: true, rol: true } }),
+    tx.cari.findMany({ where: BIRLESMEMIS, orderBy: { id: "asc" }, select: { id: true, unvan: true, vkn: true, tckn: true, rol: true } }),
     tx.kdvOrani.findMany({ where: { aktif: true }, select: { oran: true } }),
     tx.otvOrani.findMany({ where: { aktif: true }, select: { oran: true } }),
     tx.aracAlisFaturasi.findMany({ where: acik, select: { tedarikciId: true, faturaNo: true } }),
@@ -53,7 +54,7 @@ async function aracMevcut(tx: Tx): Promise<AracMevcut> {
 
 /** Listeyi veritabanındaki kayıtlarla karşılaştırır; önizleme ve kayıt aynı işlevi kullanır */
 export async function denetle(tx: Tx, tur: YuklemeTuru, satirlar: Satir[], e: Esleme, s: YuklemeSecenek, k: Yetkili): Promise<YuklemeSonucu> {
-  if (tur === "CARI") return { tur, ...carileriDenetle(satirlar, e, await tx.cari.findMany({ orderBy: { id: "asc" }, select: { id: true, unvan: true, tckn: true, vkn: true, telefon: true } })) };
+  if (tur === "CARI") return { tur, ...carileriDenetle(satirlar, e, await tx.cari.findMany({ where: BIRLESMEMIS, orderBy: { id: "asc" }, select: { id: true, unvan: true, tckn: true, vkn: true, telefon: true } })) };
   if (tur === "ARAC") return { tur, ...araclariDenetle(satirlar, e, s, await aracMevcut(tx), { maliyet: yetkiVar(k, "maliyet"), cari: yetkiVar(k, "cari.duzenle") }) };
   const [urunler, gruplar, markalar, kdv] = await Promise.all([
     tx.urun.findMany({ orderBy: { id: "asc" }, select: { kod: true, ad: true, barkod: true, ureticiKodu: true } }),

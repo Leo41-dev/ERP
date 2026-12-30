@@ -3,7 +3,7 @@ import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { IzinListesi } from "@/components/IzinListesi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { DuzeltBagi } from "@/components/DuzeltBagi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
@@ -25,6 +25,9 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
 import { cariRiski } from "@/lib/satis/risk";
 import { limitDurumu } from "@/lib/satis/riskHesap";
+import { benzerCiftler, eskiKartlar } from "@/lib/cariBirles";
+import { EskiKartlar } from "./EskiKartlar";
+import { Yetkililer } from "./Yetkililer";
 import { AcilisBakiyesi } from "./AcilisBakiyesi";
 import { DovizEkstresi, DovizKarti } from "./DovizHesabi";
 import { cariDovizi } from "@/lib/doviz";
@@ -56,9 +59,10 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
       })
     : null;
   if (!c) notFound();
+  if (c.birlestigiId) redirect(`/musteriler/${c.birlestigiId}?eski=${c.id}`);
   // yetkisi olmayana bakiye hiç hesaplanmaz; satış ve teklifler yetkisinin kapsadığı kadar listelenir
   const ekstre = cariBakiyeGorur(k) ? await cariEkstre(c.id) : null;
-  const acilis = ekstre?.satirlar.find((x) => x.acilisCariId);
+  const acilis = ekstre?.satirlar.find((x) => x.acilisCariId === c.id); // birleştirilen kartın açılışı ayrı satırdır, buradan düzeltilmez
   const bakiye = ekstre?.kapanis ?? 0;
   const borcFaturalari = bakiye < -0.004 || (ekstre && c.rol !== "MUSTERI") ? ((await acikFaturalar([c.id])).get(c.id)?.faturalar ?? []) : [];
   const limit = ekstre && c.riskLimiti !== null ? Number(c.riskLimiti) : null;
@@ -90,6 +94,8 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   const no = (x: CariOlayi) => (x.href ? <Link href={x.href} target={x.yeniSekme ? "_blank" : undefined} className="font-medium hover:underline">{x.no}</Link> : x.no);
   // kişisel verileri tümüyle silinen kartta yeni işlem yapılmaz
   const kapali = c.kisiselKapsam === "TAM", perakende = perakendeMi(c);
+  const birlestirir = yetkiVar(k, "cari.birlestir") && !kapali && !perakende;
+  const [eskiler, benzerler, yetkililer] = await Promise.all([eskiKartlar(c.id), birlestirir ? benzerCiftler(c.id) : [], db.cariYetkili.findMany({ where: { cariId: c.id }, orderBy: { id: "asc" }, select: { id: true, ad: true, gorev: true, telefon: true, eposta: true } })]);
   // sağ sütun: kartta yapılabilen bütün işlemler, sık yapılandan seyreğe
   const islemler = [
     !kapali && yetkiVar(k, "satis.arac", "satis.hizli") && { ad: "Satış yap", href: perakende ? "/satislar/yeni" : `/satislar/yeni?cari=${c.id}` },
@@ -102,6 +108,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
     !kapali && !perakende && yetkiVar(k, "finans.islem") && { ad: "Cari fişi", href: `/cari-fis/yeni?cari=${c.id}` },
     !kapali && yetkiVar(k, "cari.duzenle") && { ad: "Düzenle", href: `/musteriler/${c.id}/duzenle` },
     !kapali && !perakende && { ad: "Görev ekle", href: `/gorevler/yeni?cari=${c.id}` },
+    birlestirir && { ad: "Kart birleştir", href: `/musteriler/${c.id}/birlestir` },
     yetkiVar(k, "kvkk.dokum") && { ad: "Kişisel veriler", href: `/musteriler/${c.id}/kisisel-veri` },
   ].filter((x) => !!x);
   const silinir = yetkiVar(k, "kayit.sil"), islemVar = islemler.length > 0 || silinir;
@@ -120,6 +127,12 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   return (
     <>
       <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={(personel || kapali) && <div className="flex gap-2">{personel && <Etiket renk="mavi">Personel</Etiket>}{kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>}</div>} />
+      {eskiler.some((x) => String(x.id) === p.eski) && <p role="status" className="mb-4 rounded-md border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">Müşteri no {p.eski} bu kartla birleştirildi; kayıtları burada.</p>}
+      {benzerler.length > 0 && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          Bu müşteriye benzer {benzerler.length === 1 ? "bir kart" : `${benzerler.length} kart`} daha var. <Link prefetch={false} href={benzerler.length === 1 ? `/musteriler/${c.id}/birlestir?diger=${benzerler[0].a.id === c.id ? benzerler[0].b.id : benzerler[0].a.id}` : `/musteriler/${c.id}/birlestir`} className="font-medium underline">Karşılaştır</Link>
+        </p>
+      )}
       <div className={`esit grid gap-4 ${islemVar ? "xl:grid-cols-[20rem_minmax(0,1fr)_11rem] panelli:grid-cols-[17rem_minmax(0,1fr)] genis:grid-cols-[24rem_minmax(0,1fr)_13rem]" : "xl:grid-cols-[24rem_minmax(0,1fr)]"}`}>
       {islemVar && (
         <Kart baslik="İşlemler" className="xl:sticky xl:top-20 xl:order-last xl:self-start panelli:static panelli:order-first panelli:col-span-full">
@@ -176,6 +189,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
         </dl>
         {c.not && <p className="mt-4 whitespace-pre-line text-sm text-zinc-600">{c.not}</p>}
       </Kart>
+      {(c.tip === "KURUMSAL" || yetkililer.length > 0) && !perakende && <Yetkililer cariId={c.id} liste={yetkililer} duzenler={!kapali && yetkiVar(k, "cari.duzenle")} />}
       {cihazlar.length > 0 && (
         <Kart baslik="Araçları ve cihazları">
           <ul className="max-h-80 divide-y divide-zinc-100 overflow-y-auto text-sm">
@@ -203,6 +217,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
           <Sayfalar yol={yol} p={p} d={surecDilim} ad="gorusme" />
         </Kart>
       )}
+      {eskiler.length > 0 && <EskiKartlar liste={eskiler} yetkili={birlestirir} />}
       </div>
       <div className="min-w-0">
       <nav aria-label="Müşterinin kayıtları" className="mb-4 flex flex-wrap gap-2">

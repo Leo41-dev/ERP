@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { formIzi } from "@/lib/formIzi";
@@ -12,6 +12,7 @@ export default async function MusteriDuzenle({ params }: { params: Promise<{ id:
   const iz = await formIzi("Cari", id); // kayıttan önce okunur
   const cari = Number.isInteger(id) ? await db.cari.findUnique({ where: { id }, omit: { riskLimiti: true } }) : null;
   if (!cari) notFound();
+  if (cari.birlestigiId) redirect(`/musteriler/${cari.birlestigiId}/duzenle`);
   return (
     <>
       <SayfaBaslik baslik={`${cari.unvan} düzenle`} />

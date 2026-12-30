@@ -370,6 +370,22 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Aynı müşteriye açılmış iki kartı birleştirme", yetki: ["cari.birlestir"],
+    adimlar: [
+      <><b>Müşteriler</b> ekranında <b>Benzer kartlar</b>&apos;a basın. Kimlik numarası, telefonu ya da adı tutan kartlar yan yana gelir. Ayrı kişilerse <b>Farklı kişiler</b>&apos;e basın, bir daha önerilmez.</>,
+      <><b>Karşılaştır</b>&apos;a basıp iki kartı, taşınacak kayıtları ve birleşince oluşacak bakiyeyi okuyun. Öbür kart kalsın isterseniz <b>Yerlerini değiştir</b>&apos;e basın.</>,
+      <>Kutuyu işaretleyip <b>Kartları birleştir</b>&apos;e basın. Kayıtlar kalan karta geçer, eski kart kapanır; hiçbir şey silinmez.</>,
+      <>Yanlış birleştirdiyseniz kalan kartın <b>Birleştirilen eski kartlar</b> bölümünde <b>Geri al</b>&apos;a basın. Karta sonradan para hareketi yazıldıysa geri alınamaz.</>,
+    ],
+  },
+  {
+    ad: "Firmada kiminle konuşulacağını yazma", yetki: ["cari.duzenle"],
+    adimlar: [
+      <>Firma müşterisinin kartında <b>Yetkili kişiler</b> bölümünden <b>Kişi ekle</b>&apos;ye basın; adını, görevini ve telefonunu yazın.</>,
+      <>O kişi arayınca adını ya da telefonunu müşteri aramasına yazın, firmanın kartı gelir.</>,
+    ],
+  },
+  {
     ad: "Müşteri kişisel verisini isterse ya da sildirmek isterse", yetki: ["kvkk.dokum"],
     adimlar: [
       <>Müşterinin kartında sağdaki <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
