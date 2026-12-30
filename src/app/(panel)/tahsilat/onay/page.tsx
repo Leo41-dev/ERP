@@ -57,7 +57,7 @@ export default async function OdemeOnayi({ searchParams }: { searchParams: Promi
             <tr key={t.id} className="align-top">
               <Hucre>{t.onay === "BEKLIYOR" && <input key={iz} type="checkbox" name="odeme" value={`${t.id}:${iz}`} aria-label={`${t.cari.unvan} ödemesini seç`} />}</Hucre>
               <Hucre>{islemZamani(t.tarih)}</Hucre>
-              <Hucre className="max-w-36 truncate 2xl:max-w-56" baslik={t.cari.unvan}><CariBagi id={t.cari.id} unvan={t.cari.unvan} className="font-medium" /></Hucre>
+              <Hucre className="max-w-36 truncate genis:max-w-56" baslik={t.cari.unvan}><CariBagi id={t.cari.id} unvan={t.cari.unvan} className="font-medium" /></Hucre>
               <Hucre>
                 {servis ? <Link href={`/servis/${servis.id}`} className="hover:underline">Servis {belgeNoGoster(servis.belgeNo, servis.servisNo)}{t.servis && " · kapora"}</Link> : t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">Satış {belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "Genel tahsilat"}
                 <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="block text-xs text-zinc-500 hover:underline">makbuz {t.belgeNo ?? t.id}</Link>
@@ -84,7 +84,7 @@ export default async function OdemeOnayi({ searchParams }: { searchParams: Promi
               return (
                 <tr key={n.id} className="align-top">
                   <Hucre>{tarihSaat(n.zaman)}</Hucre>
-                  <Hucre className="max-w-36 truncate 2xl:max-w-56" baslik={cari.unvan}><CariBagi id={cari.id} unvan={cari.unvan} className="font-medium" /></Hucre>
+                  <Hucre className="max-w-36 truncate genis:max-w-56" baslik={cari.unvan}><CariBagi id={cari.id} unvan={cari.unvan} className="font-medium" /></Hucre>
                   <Hucre>{n.servis ? <Link href={`/servis/${n.servis.id}`} className="hover:underline">Servis {belgeNoGoster(n.servis.belgeNo, n.servis.servisNo)}</Link> : `Makbuz ${n.tahsilat!.belgeNo ?? n.tahsilatId} · ${n.tahsilat!.tanim.ad} ${tl(n.tahsilat!.tutar)}`}</Hucre>
                   <Hucre className="!whitespace-pre-line">{n.metin}</Hucre>
                   <Hucre>{n.yazan}</Hucre>

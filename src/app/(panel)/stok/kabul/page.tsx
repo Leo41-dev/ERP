@@ -45,11 +45,11 @@ export default async function MalKabuller({ searchParams }: { searchParams: Prom
             {secmeli && <Hucre><input type="checkbox" name="kabul" value={x.id} aria-label={`${x.belgeNo} seç`} /></Hucre>}
             <Hucre><Link href={`/stok/kabul/${x.id}`} className="font-medium hover:underline">{x.belgeNo}</Link></Hucre>
             <Hucre>{tarih(x.tarih)}</Hucre>
-            <Hucre className="max-w-48 truncate" baslik={x.tedarikci.unvan}><CariBagi id={x.tedarikci.id} unvan={x.tedarikci.unvan} /></Hucre>
+            <Hucre className="max-w-48 truncate panelli:max-w-40" baslik={x.tedarikci.unvan}><CariBagi id={x.tedarikci.id} unvan={x.tedarikci.unvan} /></Hucre>
             <Hucre>{x.siparis ? (yetkiVar(k, "stok.siparis") ? <Link href={`/stok/siparis/${x.siparis.id}`} className="hover:underline">{x.siparis.belgeNo}</Link> : x.siparis.belgeNo) : "-"}</Hucre>
             <Hucre>{x.irsaliyeNo ?? "-"}</Hucre>
             <Hucre>{x.stokGiris && yetkiVar(k, "stok.giris") ? <Link href={`/stok/giris/${x.stokGiris.id}`} className="hover:underline">{x.stokGiris.faturaNo ?? `Giriş ${x.stokGiris.girisNo}`}</Link> : x.stokGiris?.faturaNo ?? x.faturaNo ?? "-"}</Hucre>
-            <Hucre className="max-w-40 truncate text-zinc-500 2xl:max-w-80" baslik={urunler}>{urunler}</Hucre>
+            <Hucre className="max-w-40 truncate text-zinc-500 panelli:max-w-32 genis:max-w-80" baslik={urunler}>{urunler}</Hucre>
             <Hucre>{x.durum === "SAYILIYOR" || x.durum === "IPTAL" || (kor && x.durum !== "TAMAMLANDI") ? "-" : eksik ? <span className="text-red-700">{eksik} kalem{x.sonrakiler.length ? " (ek kabul açıldı)" : ""}</span> : "Yok"}</Hucre>
             <Hucre><KabulEtiketi durum={x.durum} faturaBekliyor={bekler} bedelsiz={x.bedelsiz} /></Hucre>
             <Hucre className="text-zinc-500">{x.acan}</Hucre>

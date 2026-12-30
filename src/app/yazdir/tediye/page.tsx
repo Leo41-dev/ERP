@@ -8,6 +8,7 @@ import { tarih, tarihSaat, kimlikTelefon, paraYaz, tl } from "@/lib/bicim";
 import { cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { kurYaz } from "@/lib/doviz/hesap";
+import { kapamalar } from "@/lib/faturaKapama";
 import { para } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { tutarYazi } from "@/lib/sayiYazi";
@@ -16,13 +17,15 @@ export const metadata = { title: "Tediye makbuzu" };
 
 type Belge = { no: string; tarih: Date; tutar: number; odeme: string; aciklama: string | null; kaydeden: string | null; iptal: boolean; birim?: ParaBirimi; karsilik?: string | null; cari: Cari; evraklar: { ad: string; no: string | null; vade: Date | null; tutar: number }[] };
 
+const faturaYazisi = (l: { no: string }[]) => (l.length ? `Fatura ${[...new Set(l.map((x) => x.no))].join(", ")}` : null);
+
 /** Birlikte verilen çek ve senetler tek makbuzda (evrak=1,2,3); hepsi aynı makbuz numarasını taşır */
 async function evrakMakbuzu(idler: number[]): Promise<Belge | null> {
   const l = await db.verilenEvrak.findMany({ where: { id: { in: idler } }, orderBy: [{ vade: "asc" }, { id: "asc" }], include: { cari: true, tanim: { select: { ad: true } }, tahsilat: { select: { cari: { select: { unvan: true } } } } } });
   if (!l.length || l.some((e) => e.belgeNo !== l[0].belgeNo)) return null;
   const e = l[0];
   return {
-    no: e.belgeNo, tarih: e.tarih, tutar: para(l.reduce((t, x) => t + Number(x.tutar), 0)), odeme: e.tahsilatId ? "Müşteri çek / senedi (ciro)" : "Çek / senet", aciklama: e.tahsilatId ? null : e.aciklama, kaydeden: e.kaydeden, iptal: l.every((x) => x.iptalZamani), cari: e.cari,
+    no: e.belgeNo, tarih: e.tarih, tutar: para(l.reduce((t, x) => t + Number(x.tutar), 0)), odeme: e.tahsilatId ? "Müşteri çek / senedi (ciro)" : "Çek / senet", aciklama: [!e.tahsilatId && e.aciklama, faturaYazisi(await kapamalar({ verilenEvrakId: { in: idler } }))].filter(Boolean).join(" · ") || null, kaydeden: e.kaydeden, iptal: l.every((x) => x.iptalZamani), cari: e.cari,
     evraklar: l.map((x) => ({ ad: [x.tanim.ad, x.tahsilat && `(${x.tahsilat.cari.unvan})`, x.iptalZamani && "- iptal"].filter(Boolean).join(" "), no: x.evrakNo ?? (x.tahsilatId ? x.aciklama : null), vade: x.vade, tutar: Number(x.tutar) })),
   };
 }
@@ -32,7 +35,7 @@ async function hareketMakbuzu(id: number): Promise<Belge | null> {
   // çek / senet ödemesinin makbuzu evrak verilirken kesilir
   if (!x || !x.cari || Number(x.cikis) <= 0 || x.verilenEvrakId) return null;
   const d = x.cariHareket?.doviz ? x.cariHareket : null;
-  return { birim: x.hesap.paraBirimi, karsilik: d && `${paraYaz(d.dovizBorc, d.doviz!)} · kur ${kurYaz(Number(d.kur))} · ${tl(d.borc)}`, no: x.belgeSeriNo ?? `T-${x.id}`, tarih: x.tarih, tutar: Number(x.cikis), odeme: `${[x.tanim?.ad, x.hesap.ad].filter(Boolean).join(" · ")}${x.belgeNo ? ` · belge ${x.belgeNo}` : ""}`, aciklama: [x.kategori?.ad, x.aciklama].filter(Boolean).join(" · ") || null, kaydeden: x.kaydeden, iptal: !!x.iptalZamani, cari: x.cari, evraklar: [] };
+  return { birim: x.hesap.paraBirimi, karsilik: d && `${paraYaz(d.dovizBorc, d.doviz!)} · kur ${kurYaz(Number(d.kur))} · ${tl(d.borc)}`, no: x.belgeSeriNo ?? `T-${x.id}`, tarih: x.tarih, tutar: Number(x.cikis), odeme: `${[x.tanim?.ad, x.hesap.ad].filter(Boolean).join(" · ")}${x.belgeNo ? ` · belge ${x.belgeNo}` : ""}`, aciklama: [x.kategori?.ad, x.aciklama, faturaYazisi(await kapamalar({ hesapHareketiId: id }))].filter(Boolean).join(" · ") || null, kaydeden: x.kaydeden, iptal: !!x.iptalZamani, cari: x.cari, evraklar: [] };
 }
 
 /** Kasadan / bankadan cariye yapılan ödemenin belgesi (tedarikçiye ödeme, müşteriye para iadesi dışı ödemeler) */

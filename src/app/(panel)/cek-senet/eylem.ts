@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { DovizHatasi, dovizSecimiOku, islemDovizi, type IslemDovizi } from "@/lib/doviz";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { kapamaSecimi } from "@/lib/faturaKapama";
 import { ODEME_HESABI, PORTFOY } from "@/lib/finans";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -47,7 +48,7 @@ export async function evrakKaydet(_: EvrakDurum, f: FormData): Promise<EvrakDuru
     if (e instanceof DovizHatasi) return { genel: e.message };
     throw e;
   }
-  const ortak = { cari, tarih, aciklama: metin(f, "aciklama") || null, doviz };
+  const ortak = { cari, tarih, aciklama: metin(f, "aciklama") || null, doviz, kapat: kapamaSecimi(f) };
 
   let r: Awaited<ReturnType<typeof evrakVer>>;
   if (ciro) {

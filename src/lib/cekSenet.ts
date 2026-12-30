@@ -4,9 +4,11 @@ import { belgeNoAl } from "./belgeSeri";
 import { tarih } from "./bicim";
 import { evrakBilgisi, type EvrakSatiri } from "./cekSenetHesap";
 import { db } from "./db";
-import { dovizAlani, odemeDovizi, tersDoviz, type IslemDovizi } from "./doviz";
+import { cariKilitle, dovizAlani, odemeDovizi, tersDoviz, type IslemDovizi } from "./doviz";
 import { gunTr } from "./dogrulama/teklif";
+import { kapamaHazirla, kapamaYaz } from "./faturaKapama";
 import { CIRO_EDILEBILIR, ODEME_HESABI } from "./finans";
+import { planiBol } from "./kapamaHesap";
 
 /**
  * Tedarikçiye çek ve senetle ödeme (VerilenEvrak).
@@ -17,7 +19,7 @@ import { CIRO_EDILEBILIR, ODEME_HESABI } from "./finans";
  */
 export type Tx = Prisma.TransactionClient;
 export type Kim = { adSoyad: string; kullaniciAdi: string };
-type Ortak = { cari: { id: number; unvan: string }; tarih: Date; aciklama: string | null; doviz?: IslemDovizi | null };
+type Ortak = { cari: { id: number; unvan: string }; tarih: Date; aciklama: string | null; doviz?: IslemDovizi | null; kapat?: string[] };
 /** İşlemi geri aldıran, kullanıcıya gösterilecek engel */
 export class Engel extends Error {}
 const dec = (n: number) => new Prisma.Decimal(n);
@@ -44,6 +46,15 @@ async function evrakYaz(tx: Tx, k: Kim, data: Prisma.VerilenEvrakUncheckedCreate
   return e.id;
 }
 
+/** Seçilen faturalar evraklara sırayla dağıtılır; cari satırları yazılmadan önce çağrılır */
+async function kapamaPlanla(tx: Tx, o: Ortak, tutarlar: number[]) {
+  if (!o.kapat?.length || o.doviz) return tutarlar.map(() => []);
+  await cariKilitle(tx, o.cari.id);
+  const r = await kapamaHazirla(tx, { cariId: o.cari.id, tutar: tutarlar.reduce((t, x) => t + x, 0), secim: o.kapat, kategorili: false });
+  if ("hata" in r) throw new Engel(r.hata);
+  return planiBol(r.plan, tutarlar);
+}
+
 /** Kendi çekimiz / senedimiz. Aynı hesaptan aynı numaralı ikinci evrak kabul edilmez. */
 export function evrakVer(k: Kim, o: Ortak & { tanim: { id: number; ad: string; tur: "CEK" | "SENET" }; hesapId: number | null; evraklar: EvrakSatiri[] }) {
   return engelle(async (tx) => {
@@ -52,10 +63,11 @@ export function evrakVer(k: Kim, o: Ortak & { tanim: { id: number; ad: string; t
     const nolar = o.evraklar.flatMap((e) => e.evrakNo ?? []);
     const ayni = nolar.length ? await tx.verilenEvrak.findFirst({ where: { tahsilatId: null, iptalZamani: null, yontem: o.tanim.tur, hesapId: o.hesapId, evrakNo: { in: nolar } }, include: { cari: { select: { unvan: true } } } }) : null;
     if (ayni) throw new Engel(`${ayni.evrakNo} numaralı ${o.tanim.ad.toLocaleLowerCase("tr-TR")} daha önce verilmiş (${ayni.cari.unvan}).`);
-    const idler: number[] = [];
+    const idler: number[] = [], paylar = await kapamaPlanla(tx, o, o.evraklar.map((e) => e.tutar));
     for (const e of o.evraklar) {
       idler.push(await evrakYaz(tx, k, { belgeNo, cariId: o.cari.id, tarih: o.tarih, yontem: o.tanim.tur, tanimId: o.tanim.id, tutar: dec(e.tutar), vade: e.vade, evrakNo: e.evrakNo, hesapId: o.hesapId, aciklama: o.aciklama }, `${evrakAdi(o.tanim.ad, e.evrakNo)} verildi`, o.doviz));
     }
+    for (const [i, id] of idler.entries()) await kapamaYaz(tx, { verilenEvrakId: id }, paylar[i]);
     await denetim(tx, k, "EVRAK_VER", idler.join(","), { cariId: o.cari.id, belgeNo, toplam: o.evraklar.reduce((t, e) => t + e.tutar, 0) });
     return idler;
   });
@@ -69,12 +81,13 @@ export function evrakCiroEt(k: Kim, o: Ortak & { tahsilatIdler: number[] }) {
     if (g.count !== idler.length) throw new Engel("Seçilen evraklardan biri artık elinizde değil; sayfayı yenileyip yeniden seçin.");
     const belgeNo = await belgeNoAl(tx, "TEDIYE");
     const evraklar = await tx.tahsilat.findMany({ where: { id: { in: idler } }, orderBy: [{ vade: "asc" }, { id: "asc" }], include: { tanim: { select: { ad: true } }, cari: { select: { unvan: true } } } });
-    const yazilan: number[] = [];
+    const yazilan: number[] = [], paylar = await kapamaPlanla(tx, o, evraklar.map((t) => Number(t.tutar)));
     for (const t of evraklar) {
       if (gunTr(t.tarih) > gunTr(o.tarih)) throw new Engel(`${t.cari.unvan} evrakı ${tarih(t.tarih)} tarihinde alınmış; daha önceki bir tarihle ciro edilemez.`);
       const aciklama = [evrakBilgisi({ evrakBanka: t.evrakBanka, kesideci: t.kesideci }), t.aciklama, o.aciklama].filter(Boolean).join(" · ") || null;
       yazilan.push(await evrakYaz(tx, k, { belgeNo, cariId: o.cari.id, tarih: o.tarih, yontem: t.yontem, tanimId: t.tanimId, tutar: t.tutar, vade: t.vade, evrakNo: t.evrakNo, tahsilatId: t.id, aciklama }, `${evrakAdi(t.tanim.ad, t.evrakNo)} cirosu (${t.cari.unvan})`, o.doviz));
     }
+    for (const [i, id] of yazilan.entries()) await kapamaYaz(tx, { verilenEvrakId: id }, paylar[i]);
     await denetim(tx, k, "EVRAK_CIRO", yazilan.join(","), { cariId: o.cari.id, belgeNo, tahsilatlar: idler });
     return yazilan;
   });

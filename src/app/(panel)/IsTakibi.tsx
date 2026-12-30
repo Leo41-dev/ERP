@@ -132,6 +132,7 @@ export function IsTakibi() {
   if (!sabit && !ustte) return null;
   return (
     <aside
+      data-is-takibi={sabit ? "acik" : "kapali"}
       aria-label="İş takibi"
       className={`${ustte ? "fixed inset-y-0 right-0 z-40 w-[min(92vw,20rem)] shadow-2xl 2xl:sticky 2xl:z-10 2xl:w-72 2xl:shadow-none" : "sticky z-10 hidden w-72 2xl:block"} ${sabit ? "" : "2xl:hidden"} top-0 h-screen shrink-0 overflow-y-auto border-l border-zinc-200 bg-white 2xl:top-[var(--ust-cubuk)] 2xl:h-[calc(100vh-var(--ust-cubuk))]`}
     >

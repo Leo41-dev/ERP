@@ -12,6 +12,41 @@
   --ust-cubuk: 3.25rem; /* üst menünün yüksekliği, IsTakibi.tsx ölçüp günceller (menü iki satıra inebilir) */
 }
 
+/* tablo hücresi genişleyebilir: geniş ekranda, iş takibi paneli (18rem) açıksa daha da geniş ekranda */
+@custom-variant genis {
+  @media (width >= 100rem) {
+    body:not(:has([data-is-takibi="acik"])) & {
+      @slot;
+    }
+  }
+  @media (width >= 118rem) {
+    & {
+      @slot;
+    }
+  }
+}
+
+/* dar yer: küçük ekran ya da açık iş takibi paneli */
+@custom-variant dar {
+  @media (width < 90rem) {
+    @slot;
+  }
+  @media (96rem <= width < 118rem) {
+    body:has([data-is-takibi="acik"]) & {
+      @slot;
+    }
+  }
+}
+
+/* yalnız iş takibi paneli açık ve ekran ona göre dar */
+@custom-variant panelli {
+  @media (96rem <= width < 118rem) {
+    body:has([data-is-takibi="acik"]) & {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -51,6 +86,21 @@ body {
   .tablo tbody > tr:hover {
     background: var(--color-zinc-50);
   }
+  /* satır düğmeleri: tablo ekrana sığmayıp yana kaysa da düğme sütunu sağda durur (ui.tsx Tablo) */
+  .dugmeli tbody > tr {
+    background-color: var(--color-white);
+  }
+  .dugmeli :is(thead, tbody) > tr > :last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: inherit;
+    animation: sag-golge linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+  .dugmeli thead > tr {
+    background-color: var(--color-zinc-100);
+  }
   /* ana ekranda yan yana iki özet kutusu: karşılıklı bölümler de aynı hizada başlar */
   @media (width >= 80rem) {
     .ozet-ikili {
@@ -82,6 +132,16 @@ body {
   }
   .esit > :not(section, .tablo) > :is(section, .tablo):not(.gecmis, :has(~ :is(section, .tablo):not(.gecmis))) {
     flex-grow: 1;
+  }
+}
+
+/* altında yazı kalan sabit düğme sütununun gölgesi; sona kaydırılınca ya da tablo sığınca görünmez */
+@keyframes sag-golge {
+  0%, 99% {
+    box-shadow: -8px 0 8px -8px rgb(0 0 0 / 0.25);
+  }
+  100% {
+    box-shadow: none;
   }
 }
 

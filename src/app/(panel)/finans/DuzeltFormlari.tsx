@@ -2,6 +2,7 @@
 import type { OdemeYontem } from "@prisma/client";
 import { useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
+import { KapanacakFaturalar } from "@/components/KapanacakFaturalar";
 import { sifirlamadan } from "@/components/form";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Secim } from "@/components/ui";
@@ -19,7 +20,7 @@ const DovizNotu = () => <p className="rounded-md bg-amber-50 px-3 py-2 text-sm t
 
 export type HareketKaydi = {
   id: number; iz: string; tur: "GIRIS" | "CIKIS" | "VIRMAN"; hesapId: number; hedefId: number | null; tutar: number; hedefTutar: number | null; gun: string; dovizli: boolean;
-  kategoriId: number | null; tanimId: number | null; kdvOrani: number | null; kdvTutar: number | null; belgeNo: string | null; aciklama: string | null; cari: CariBulunan | null;
+  kategoriId: number | null; tanimId: number | null; kdvOrani: number | null; kdvTutar: number | null; belgeNo: string | null; aciklama: string | null; cari: CariBulunan | null; kapat: string[];
 };
 
 export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOranlari, bugun }: { x: HareketKaydi; hesaplar: Hesap[]; kategoriler: (Secenek & { tur: "GELIR" | "GIDER" })[]; yontemler: Secenek[]; kdvOranlari: number[]; bugun: string }) {
@@ -29,6 +30,7 @@ export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOra
   const [tur, setTur] = useState(x.tur), [hesap, setHesap] = useState(String(x.hesapId)), [hedef, setHedef] = useState(String(x.hedefId ?? ""));
   const [kategori, setKategori] = useState(String(x.kategoriId ?? "")), [tutar, setTutar] = useState(virgul(x.tutar));
   const [oran, setOran] = useState(x.kdvOrani ? String(x.kdvOrani) : ""), [kdv, setKdv] = useState<string | null>(x.kdvTutar ? virgul(x.kdvTutar) : null);
+  const [cariId, setCariId] = useState(x.cari?.id ?? null);
   const birim = (id: string) => hesaplar.find((y) => String(y.id) === id)?.paraBirimi;
   const isaret = (id: string) => (birim(id) === "USD" ? " ($)" : birim(id) === "EUR" ? " (€)" : "");
   const cevirme = virman && birim(hesap) !== birim(hedef);
@@ -67,7 +69,8 @@ export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOra
         </>
       )}
       <Alan etiket="Belge no (dekont, fatura)"><Girdi name="belgeNo" defaultValue={x.belgeNo ?? ""} /></Alan>
-      {!virman && <CariSecici ilk={x.cari} placeholder="Tedarikçi, müşteri..." hata={h.cariId} />}
+      {!virman && <CariSecici ilk={x.cari} placeholder="Tedarikçi, müşteri..." hata={h.cariId} onSec={(c) => setCariId(c?.id ?? null)} />}
+      {tur === "CIKIS" && !x.dovizli && <KapanacakFaturalar cariId={cariId} tutar={tutar} hareketId={x.id} ilk={x.kapat} className="md:col-span-3" />}
       <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" defaultValue={x.aciklama ?? ""} /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-3">{virman ? "İki hesap birlikte değişir." : "Hesabın bakiyesi ve cariye bağlıysa cari hesap birlikte değişir."} Eski ve yeni bilgi geçmişte kalır. Yazdırılmış makbuz ya da fiş varsa yeniden yazdırın.</p>
       <div className="md:col-span-3"><Kaydet bekliyor={bekliyor} /></div>

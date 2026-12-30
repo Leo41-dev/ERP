@@ -40,7 +40,7 @@ export default async function Masraflar({ searchParams }: { searchParams: Promis
       <SuzgecFormu yol={YOL} p={ham} suz={["q", "kategori"]} koru={["sira", "kategori"]} tarih="Tarih" ilk={{ bas, bit }} className="mb-3">
         <Girdi name="q" defaultValue={m.q} placeholder="Açıklama, cari, belge no ya da hesap" className="!w-auto min-w-64 flex-1" />
       </SuzgecFormu>
-      <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] panelli:grid-cols-1">
         <Kart className="self-start">
           <h2 className="mb-2 text-sm font-semibold">Kategoriye göre</h2>
           {!m.gruplar.length && <p className="text-sm text-zinc-500">Bu tarihlerde masraf yok.</p>}
@@ -73,9 +73,9 @@ export default async function Masraflar({ searchParams }: { searchParams: Promis
               return (
                 <tr key={x.anahtar} className={`hover:bg-zinc-50 ${x.iptal ? "text-zinc-500" : ""}`}>
                   <Hucre>{tarih(x.tarih)}</Hucre>
-                  <Hucre className="max-w-40 truncate 2xl:max-w-56" baslik={x.kategori.ad}>{x.kategori.ad}</Hucre>
-                  <Hucre className="max-w-56 truncate 2xl:max-w-md" baslik={[x.aciklama, alt].filter(Boolean).join(" · ")}><span className={ustu}>{x.aciklama ?? "-"}</span>{alt && <span className="block truncate text-xs text-zinc-500">{alt}</span>}</Hucre>
-                  <Hucre className="max-w-40 truncate 2xl:max-w-56">{x.hesap ? <Link href={hesapYolu(x.hesap)} className="hover:underline">{x.hesap.ad}</Link> : <>Sonra ödenecek{x.vade && <span className="block text-xs text-zinc-500">vade {tarih(x.vade)}</span>}</>}</Hucre>
+                  <Hucre className="max-w-40 truncate genis:max-w-56" baslik={x.kategori.ad}>{x.kategori.ad}</Hucre>
+                  <Hucre className="max-w-56 truncate genis:max-w-md" baslik={[x.aciklama, alt].filter(Boolean).join(" · ")}><span className={ustu}>{x.aciklama ?? "-"}</span>{alt && <span className="block truncate text-xs text-zinc-500">{alt}</span>}</Hucre>
+                  <Hucre className="max-w-40 truncate genis:max-w-56">{x.hesap ? <Link href={hesapYolu(x.hesap)} className="hover:underline">{x.hesap.ad}</Link> : <>Sonra ödenecek{x.vade && <span className="block text-xs text-zinc-500">vade {tarih(x.vade)}</span>}</>}</Hucre>
                   <Hucre className={`text-right tabular-nums ${ustu}`}>{x.kdv ? tl(x.kdv) : ""}</Hucre>
                   <Hucre className={`text-right font-medium tabular-nums ${ustu}`}>{paraYaz(x.tutar, x.para)}</Hucre>
                   <Hucre>{!x.iptal && <div className="flex items-center justify-end gap-3"><DuzeltBagi href={duzelt ? (x.hesap ? `/finans/hareket/${x.id}` : `/cari-fis/${x.id}/duzelt`) : null} />{islem && (x.hesap ? <HareketIptalButonu id={x.id} /> : <FisIptalButonu id={x.id} />)}</div>}</Hucre>

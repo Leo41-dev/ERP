@@ -111,7 +111,7 @@ const KONULAR: Konu[] = [
       <><b>Teslim et</b>&apos;e basın; alınacak tutar yazar, müşterinin kaporası varsa düşülmüş olur. Parayı aldıysanız <b>Ödeme notu</b>&apos;na tutarını ve nasıl alındığını, almadıysanız onu yazın.</>,
       <>Kayıt muhasebenin <b>Fatura kesilecekler</b> listesine düşer; faturayı ve ödemeyi muhasebe işler. Teslimden sonra da servis kaydındaki <b>Ödeme notu yaz</b> ile not eklenir.</>,
       <>Tahsilatı teslimde personel kaydetsin isterseniz Ayarlar → Teknik servis → Biten işin ödemesi. O zaman teslimde ödeme yöntemi seçilir, seçince tutar dolar; ödenmeyen kısım onayınızla müşterinin borcuna yazılır.</>,
-      <>Ücretsiz teslim yanlışlıkla yapıldıysa kayıttaki <b>Teslimi geri al</b>&apos;a basın. Ücretli teslim, satışı iptal edilerek geri alınır.</>,
+      <>Ücretsiz teslim yanlışlıkla yapıldıysa kayıttaki <b>Teslimi geri al</b>&apos;a basın; garanti bedeli istendiyse önce garanti talebi iptal edilir. Ücretli teslim, satışı iptal edilerek geri alınır.</>,
       <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın; fişte işlenmiş ödeme, kapora ve kalan borç da yazar. Ödeme muhasebede işlenmeyi beklerken fişe kalan borç yazılmaz.</>,
     ],
   },
@@ -175,7 +175,8 @@ const KONULAR: Konu[] = [
     ad: "Sonra ödenecek masraf, dekont ve cari virman", yetki: ["finans.islem"],
     adimlar: [
       <>Faturası gelen ama parası sonra ödenecek masraf için <b>Kasa → Sonra ödenecek masraf faturası</b>&apos;nı açın; cariyi, tutarı, kategoriyi ve vadeyi yazın. Gider o gün yazılır, borcunuz carinin kartında görünür.</>,
-      <>Parayı verince carinin kartından <b>Ödeme yap</b>&apos;a basın ve kategori seçmeyin; yoksa masraf iki kez sayılır.</>,
+      <>Parayı verince carinin kartındaki <b>Ödenecek faturalar</b>&apos;dan <b>Öde</b>&apos;ye basın. Birden çok faturayı işaretleyebilir, bir kısmını ödeyebilirsiniz; hiçbirini işaretlemezseniz vadesi en eski olandan kapanır.</>,
+      <>Ödenmemiş masraf faturası olan cariye ödemede kategori seçilemez, çünkü o gider fatura girilirken yazıldı. Ödediğiniz ayrı bir giderse önce onun masraf faturasını girin ya da cariyi boş bırakıp kategori seçin.</>,
       <>Kasa ve banka oynamadan bir hesabı artırmak ya da azaltmak için <b>Müşteriler → Cari fişleri</b>&apos;nde borç ya da alacak dekontu, bir carinin borcunu başka cariye geçirmek için virman girin.</>,
       <>Yanlış fişte satırdaki <b>Düzelt</b> ya da <b>İptal</b>&apos;e basın; ikisi de cari hesabı kendiliğinden düzeltir.</>,
     ],

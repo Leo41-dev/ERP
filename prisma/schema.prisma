@@ -525,6 +525,7 @@ model CariFisi {
   iptalEden    String?
   iptalNedeni  String?
   hareketler   CariHareket[]
+  kapamalar OdemeKapama[]
 
   @@index([cariId])
   @@index([karsiCariId])
@@ -715,6 +716,7 @@ model StokGiris {
   iptalNedeni    String?
   iptalEden      String?
   iptalZamani    DateTime?
+  kapamalar OdemeKapama[]
 
   @@index([tedarikciId, faturaNo])
 }
@@ -1060,6 +1062,7 @@ model AracAlisFaturasi {
   iptalNedeni    String?
   iptalEden      String?
   iptalZamani    DateTime?
+  kapamalar OdemeKapama[]
 
   @@index([tedarikciId, faturaNo])
 }
@@ -1298,6 +1301,7 @@ model VerilenEvrak {
   iptalNedeni     String?
   cariHareketleri CariHareket[]
   hareketler      HesapHareketi[]
+  kapamalar OdemeKapama[]
 
   @@index([vade])
   @@index([cariId])
@@ -1725,11 +1729,36 @@ model HesapHareketi {
   tekrarlayanId   Int? // tekrarlayan giderin bu dönemi (YYYY-AA) ödendi
   tekrarlayan     TekrarlayanGider? @relation(fields: [tekrarlayanId], references: [id])
   tekrarDonem     String?
+  kapamalar OdemeKapama[]
 
   @@index([tekrarlayanId])
   @@index([masrafVirmanNo])
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])
+}
+
+/// Cariye yapılan ödemenin (hesap hareketi ya da verilen çek / senet) kullanıcının seçtiği hangi faturayı ne kadar kapattığı.
+/// Yalnız bilgidir, bakiyeyi etkilemez; seçilmeyen ödeme en eski vadeden kapatır (src/lib/faturaKapama.ts).
+model OdemeKapama {
+  id              Int               @id @default(autoincrement())
+  hesapHareketiId Int?
+  hesapHareketi   HesapHareketi?    @relation(fields: [hesapHareketiId], references: [id], onDelete: Cascade)
+  verilenEvrakId  Int?
+  verilenEvrak    VerilenEvrak?     @relation(fields: [verilenEvrakId], references: [id], onDelete: Cascade)
+  cariFisId       Int?
+  cariFis         CariFisi?         @relation(fields: [cariFisId], references: [id], onDelete: Cascade)
+  stokGirisId     Int?
+  stokGiris       StokGiris?        @relation(fields: [stokGirisId], references: [id], onDelete: Cascade)
+  aracAlisId      Int?
+  aracAlis        AracAlisFaturasi? @relation(fields: [aracAlisId], references: [id], onDelete: Cascade)
+  tutar           Decimal           @db.Decimal(14, 2)
+  olusturma       DateTime          @default(now())
+
+  @@index([hesapHareketiId])
+  @@index([verilenEvrakId])
+  @@index([cariFisId])
+  @@index([stokGirisId])
+  @@index([aracAlisId])
 }
 
 /// Kasanın sayılması (gün sonu). beklenen: o anda programdaki bakiye. Fark istenirse kasaya giriş ya da çıkış olarak işlenir.

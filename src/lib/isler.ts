@@ -16,7 +16,7 @@ import { garantiKullaniliyor, TALEPSIZ } from "./garanti";
 import { YANIT_GUNU } from "./garantiHesap";
 import { gunFarki, trKunye } from "./panoHesap";
 import { tekrarlayanlar } from "./tekrar";
-import { odenecekMasraflar } from "./vadeliMasraf";
+import { odenecekMasraflar } from "./faturaKapama";
 import { hatirlatmaSonu, odenmeyenler } from "./tekrarHesap";
 import { gunBasi } from "./randevuHesap";
 import { bakimiGelenler, servisAyarlari } from "./servis";
@@ -167,9 +167,9 @@ async function odenecekEvrak(k: Kisi, simdi: Date): Gruplar {
 /** Sonra ödenecek masraf faturaları: vadesine 3 gün kala, cari hesapta borcu duruyorsa */
 async function odenecekMasraf(k: Kisi, simdi: Date): Gruplar {
   if (!yetkiVar(k, "finans.islem")) return [];
-  const bugun = trKunye(simdi), cari = yetkiVar(k, "cari.gor");
+  const bugun = trKunye(simdi), cari = yetkiVar(k, "cari.bakiye");
   const l = await odenecekMasraflar(new Date(bugun.getTime() + 3 * 86_400_000));
-  return [isGrubu({ kod: "masrafFaturasi", modul: "Kasa", ad: "Masraf faturası ödenecek", href: "/cari-fis", isler: l.map((x) => ({ id: x.id, ad: x.cari.unvan, href: cari ? `/musteriler/${x.cariId}` : "/cari-fis", gec: x.vade < bugun, not: yaz(x.faturaNo ?? x.belgeNo, `vade ${tarih(x.vade)}`) })) })];
+  return [isGrubu({ kod: "masrafFaturasi", modul: "Kasa", ad: "Masraf faturası ödenecek", href: "/cari-fis", isler: l.map((x) => ({ id: Number(x.anahtar.slice(1)), ad: x.cari.unvan, href: cari ? `/finans/hareket?tur=CIKIS&cari=${x.cariId}&fatura=${x.anahtar}` : "/cari-fis", gec: x.vade < bugun, not: yaz(x.no, `vade ${tarih(x.vade)}`) })) })];
 }
 
 /** Kira, abonelik gibi giderler: seçilen gün kadar önceden, dönem dönem */

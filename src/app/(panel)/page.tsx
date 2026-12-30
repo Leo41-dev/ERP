@@ -192,7 +192,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             </Kart>
           </div>
 
-          <div className="esit grid gap-x-6 2xl:grid-cols-2">
+          <div className="esit grid gap-x-6 genis:grid-cols-2">
           <div className="min-w-0">
           <h2 className="mb-2 mt-6 text-sm font-semibold">Model bazında araç satışı</h2>
           <Tablo basliklar={["Model", "Adet", "Ciro", ...(maliyet ? ["Kâr", "Kârlılık"] : []), "Ort. satış süresi"]} bos={!v.markalar.length}>

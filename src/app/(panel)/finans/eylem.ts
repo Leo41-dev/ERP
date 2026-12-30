@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { paraYaz, tarih as tarihYaz } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
-import { DovizHatasi, dovizAcik, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, tersDoviz, type IslemDovizi } from "@/lib/doviz";
+import { DovizHatasi, dovizAcik, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, tersDoviz, type IslemDovizi, cariKilitle } from "@/lib/doviz";
+import { kapamaHazirla, kapamaSecimi, kapamaYaz } from "@/lib/faturaKapama";
 import { yaziliFark } from "@/lib/denetim";
 import { DuzeltmeHatasi, degismisUyarisi } from "@/lib/duzeltme";
 import type { Hatalar } from "@/lib/dogrulama/cari";
@@ -166,6 +167,13 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
     // aynı dönem iki kez ödenmesin
     const engel = tekrarId ? await donemKilitle(tx, tekrarId, tekrarDonem) : null;
     if (engel) return engel;
+    let plan: { anahtar: string; tutar: number }[] = [];
+    if (cari && tur === "CIKIS") {
+      await cariKilitle(tx, cari.id);
+      const r = await kapamaHazirla(tx, { cariId: cari.id, tutar: d ? 0 : tutar!, secim: d ? [] : kapamaSecimi(f), kategorili: !!kategoriId });
+      if ("hata" in r) return r.hata;
+      plan = r.plan;
+    }
     let hareketId: number | null = null;
     if (tur === "VIRMAN") {
       const virmanNo = randomUUID();
@@ -184,6 +192,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
         await tx.cariHareket.create({
           data: { cariId: cari.id, tarih: t, [tur === "GIRIS" ? "alacak" : "borc"]: dec(tl), ...dovizAlani(d, tur === "GIRIS" ? { dovizAlacak: doviz } : { dovizBorc: doviz }), aciklama: `${tur === "GIRIS" ? "Hesaba giriş" : "Hesaptan ödeme"} (${hesap!.ad})${aciklama ? `: ${aciklama}` : ""}`, hesapHareketiId: x.id },
         });
+        await kapamaYaz(tx, { hesapHareketiId: x.id }, plan);
         if (tur === "CIKIS") await mahsupDengele(tx, k, cari.id, tl);
       }
     }

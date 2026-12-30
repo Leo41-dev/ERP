@@ -104,23 +104,23 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
           <Link key={o.ad} href={o.href}><Kart className="h-full hover:border-zinc-400"><p className="text-xs text-zinc-500">{o.ad}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${o.renk ?? ""}`}>{o.deger}</p></Kart></Link>
         ))}
       </div>
-      <SuzgecFormu yol="/servis" p={p} suz={["q", "durum", "teknisyen", "garanti", "cihaz", "tarih"]} koru={["sira"]} tarih={TARIHLER[tarihTuru]}>
-        <Girdi name="q" defaultValue={q} placeholder="Servis no, müşteri, telefon, şase, plaka, model, arıza" className="!w-auto min-w-64 flex-1" />
-        <Secim name="durum" defaultValue={durum} className="!w-48" aria-label="Durum">
+      <SuzgecFormu yol="/servis" p={p} suz={["q", "durum", "teknisyen", "garanti", "cihaz", "tarih"]} koru={["sira"]} tarih={TARIHLER[tarihTuru]} tumu="Tüm günler">
+        <Girdi name="q" defaultValue={q} placeholder="Servis no, müşteri, telefon, şase, plaka, model, arıza" className="!w-auto min-w-32 flex-1" />
+        <Secim name="durum" defaultValue={durum} className="!w-36 2xl:!w-48" aria-label="Durum">
           <option value="HEPSI">Bütün kayıtlar</option>
           <option value="ACIK">Atölyedekiler (açık)</option>
           {Object.entries(HESAPLANAN).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}
           {(Object.keys(SERVIS_DURUM_AD) as ServisDurum[]).map((d) => <option key={d} value={d}>{SERVIS_DURUM_AD[d]}</option>)}
         </Secim>
         {teknisyenler.length > 1 && (
-          <Secim name="teknisyen" defaultValue={String(teknisyenId ?? "")} className="!w-44" aria-label="Teknisyen">
-            <option value="">Tüm teknisyenler</option>
+          <Secim name="teknisyen" defaultValue={String(teknisyenId ?? "")} className="!w-36 2xl:!w-44" aria-label="Teknisyen">
+            <option value="">Teknisyen: hepsi</option>
             {teknisyenler.map((t) => <option key={t.id} value={t.id}>{t.adSoyad}</option>)}
           </Secim>
         )}
-        <Secim name="garanti" defaultValue={garanti === null ? "" : p.garanti} className="!w-36" aria-label="Garanti"><option value="">Garanti: hepsi</option><option value="1">Garantili</option><option value="0">Garanti dışı</option></Secim>
-        {turler.length > 1 && <Secim name="cihaz" defaultValue={p.cihaz ?? ""} className="!w-40" aria-label="Cihaz türü"><option value="">Bütün cihazlar</option>{turler.map((t) => <option key={t.cihaz}>{t.cihaz}</option>)}</Secim>}
-        <Secim name="tarih" defaultValue={tarihTuru} className="!w-40" aria-label="Hangi tarih">{Object.entries(TARIHLER).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
+        <Secim name="garanti" defaultValue={garanti === null ? "" : p.garanti} className="!w-32 2xl:!w-36" aria-label="Garanti"><option value="">Garanti: hepsi</option><option value="1">Garantili</option><option value="0">Garanti dışı</option></Secim>
+        {turler.length > 1 && <Secim name="cihaz" defaultValue={p.cihaz ?? ""} className="!w-28 2xl:!w-40" aria-label="Cihaz türü"><option value="">Cihaz: hepsi</option>{turler.map((t) => <option key={t.cihaz}>{t.cihaz}</option>)}</Secim>}
+        <Secim name="tarih" defaultValue={tarihTuru} className="!w-32 2xl:!w-40" aria-label="Hangi tarih">{Object.entries(TARIHLER).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
       </SuzgecFormu>
       <ListeOzeti d={d} birim="servis kaydı" toplamlar={[toplam && <>ücretli iş toplamı <b className="text-zinc-800">{tl(toplam._sum.tutar ?? 0)}</b></>]}><ExcelBagi ad="servis" k={k} p={p} /></ListeOzeti>
       <Tablo basliklar={["No / kabul", "Müşteri", "Araç / cihaz", "Arıza", "Durum", ...(ucret ? ["Tutar"] : []), "Teknisyen", "Teslim günü", ""]} sirala={{ yol: "/servis", p, sutunlar: SIRALANIR, secili: sira.secili }} bos={!kayitlar.length}>
@@ -129,9 +129,9 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
           return (
             <tr key={s.id} className="hover:bg-zinc-50">
               <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.servisNo)}</Link><span className="block text-xs text-zinc-500">{tarih(s.kabulTarihi)}</span></Hucre>
-              <Hucre className="max-w-44 truncate 2xl:max-w-64" baslik={`${s.cari.unvan} ${telefonGoster(s.cari.telefon)}`}><CariBagi id={s.cari.id} unvan={s.cari.unvan} className="font-medium" /></Hucre>
-              <Hucre baslik={[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}><span className="block max-w-44 truncate 2xl:max-w-72">{[s.marka, s.model].filter(Boolean).join(" ") || s.cihaz}</span><span className="block text-xs text-zinc-500">{s.garanti && <span className="mr-1.5 font-medium text-green-700">Garanti</span>}<span className="font-mono">{s.plaka ?? s.seriNo}</span></span></Hucre>
-              <Hucre className="max-w-36 truncate 2xl:max-w-64" baslik={s.sikayet}>{s.sikayet}</Hucre>
+              <Hucre className="max-w-44 truncate panelli:max-w-36 genis:max-w-64" baslik={`${s.cari.unvan} ${telefonGoster(s.cari.telefon)}`}><CariBagi id={s.cari.id} unvan={s.cari.unvan} className="font-medium" /></Hucre>
+              <Hucre baslik={[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}><span className="block max-w-44 truncate panelli:max-w-36 genis:max-w-72">{[s.marka, s.model].filter(Boolean).join(" ") || s.cihaz}</span><span className="block text-xs text-zinc-500">{s.garanti && <span className="mr-1.5 font-medium text-green-700">Garanti</span>}<span className="font-mono">{s.plaka ?? s.seriNo}</span></span></Hucre>
+              <Hucre className="max-w-36 truncate panelli:max-w-24 genis:max-w-64" baslik={s.sikayet}>{s.sikayet}</Hucre>
               <Hucre><Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket>{s.teslimTarihi && <span className="mt-0.5 block text-xs text-zinc-500">{tarih(s.teslimTarihi)}</span>}</Hucre>
               {ucret && <Hucre>{odemeYazisi(s)}</Hucre>}
               <Hucre className="max-w-28 truncate" baslik={s.teknisyen?.adSoyad}>{s.teknisyen?.adSoyad ?? <span className="text-zinc-400">-</span>}</Hucre>

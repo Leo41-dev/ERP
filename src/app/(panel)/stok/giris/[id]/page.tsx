@@ -65,8 +65,8 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
           <tr key={x.id}>
             <Hucre>{x.sira}</Hucre>
             <Hucre><Link href={`/stok/${x.urunId}`} className="font-mono hover:underline">{x.urun.kod}</Link></Hucre>
-            <Hucre className="max-w-64 truncate 2xl:max-w-96" baslik={x.urun.ad}>{x.urun.ad}</Hucre>
-            <Hucre className="max-w-40 truncate text-zinc-500 2xl:max-w-72" baslik={x.faturaAdi ?? undefined}>{x.faturaAdi && x.faturaAdi !== x.urun.ad ? x.faturaAdi : ""}</Hucre>
+            <Hucre className="max-w-64 truncate genis:max-w-96" baslik={x.urun.ad}>{x.urun.ad}</Hucre>
+            <Hucre className="max-w-40 truncate text-zinc-500 genis:max-w-72" baslik={x.faturaAdi ?? undefined}>{x.faturaAdi && x.faturaAdi !== x.urun.ad ? x.faturaAdi : ""}</Hucre>
             <Hucre className="text-right tabular-nums">{miktar(x.miktar)} {x.urun.birim}</Hucre>
             {maliyet && <><Hucre className="text-right tabular-nums">{tl(x.birimFiyat)}</Hucre>
             <Hucre className="text-right tabular-nums text-zinc-500">{once > 0 ? tl(once) : "-"}</Hucre>

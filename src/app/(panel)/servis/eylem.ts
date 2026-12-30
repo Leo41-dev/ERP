@@ -263,7 +263,7 @@ export async function servisTeslimiGeriAlUcretsiz(id: number, neden: string): Pr
     const s = await tx.servisKaydi.findUnique({ where: { id }, select: { durum: true, satisId: true, servisNo: true } });
     if (!s || s.durum !== "TESLIM") return "Kayıt teslim edilmiş görünmüyor; sayfayı yenileyin.";
     if (s.satisId) return "Bu teslim satış oluşturdu; geri almak için satışı iptal edin.";
-    if (await tx.garantiTalebi.count({ where: { servisId: id, iptalZamani: null, durum: { in: ["GONDERILDI", "KABUL"] } } })) return "Bu kaydın garanti bedeli istenmiş; önce garanti talebini iptal edin.";
+    if (await tx.garantiTalebi.count({ where: { servisId: id, iptalZamani: null, durum: { in: ["GONDERILDI", "KABUL"] } } })) return "Bu kaydın garanti bedeli istenmiş; önce Servis → Garanti talepleri'nden talebi açıp iptal edin; yanıtı işlendiyse önce yanıtı geri alın.";
     await tx.servisKaydi.update({ where: { id }, data: { durum: "HAZIR", teslimTarihi: null, teslimAlan: null } });
     await tx.servisGecmisi.create({ data: { servisId: id, durum: "HAZIR", aciklama: `Teslim geri alındı: ${aciklama}`, kullanici: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_TESLIM_GERI", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: s.servisNo, neden: aciklama } } });
@@ -706,7 +706,7 @@ export async function servisIptal(id: number, _: ServisDurumu, f: FormData): Pro
     const r = await acikKayit(tx, id);
     if ("hata" in r) return r.hata;
     kapora = await servisKaporasi(id, tx);
-    if (await tx.garantiTalebi.count({ where: { servisId: id, iptalZamani: null, durum: { in: ["GONDERILDI", "KABUL"] } } })) return "Bu kaydın garanti bedeli istenmiş; önce garanti talebini iptal edin.";
+    if (await tx.garantiTalebi.count({ where: { servisId: id, iptalZamani: null, durum: { in: ["GONDERILDI", "KABUL"] } } })) return "Bu kaydın garanti bedeli istenmiş; önce Servis → Garanti talepleri'nden talebi açıp iptal edin; yanıtı işlendiyse önce yanıtı geri alın.";
     const kalemler = await tx.servisKalemi.findMany({ where: { servisId: id }, select: { id: true } });
     for (const x of kalemler) await servisKalemStokGeriAl(tx, id, x.id, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} iptali`);
     await tx.servisKaydi.update({ where: { id }, data: { durum: "IPTAL", iptalNedeni: neden } });

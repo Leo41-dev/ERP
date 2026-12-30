@@ -2,16 +2,16 @@ import "server-only";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
+import { acikFaturalar } from "../../faturaKapama";
 import { PORTFOYDE, hesapBakiyeleri } from "../../finans";
 import { hesapYolu } from "../../hesapBolum";
-import { NAKIT_ZAMAN, cariFarki, nakitZamani, vadeliBorc } from "../../nakitHesap";
+import { NAKIT_ZAMAN, cariFarki, nakitZamani } from "../../nakitHesap";
 import { para } from "../../normalize";
 import { trKunye } from "../../panoHesap";
 import { personelBakiyeleri } from "../../personel";
 import { ayAdi } from "../../personelHesap";
 import { beklenenTutar, tekrarlayanlar } from "../../tekrar";
 import { odenmeyenler } from "../../tekrarHesap";
-import { vadeliMasrafFaturalari } from "../../vadeliMasraf";
 import { yetkiVar } from "../../yetki";
 import type { Rapor, Satir } from "../tur";
 import { s0 } from "./ortak";
@@ -45,14 +45,13 @@ const nakitAkisi: Rapor = {
   veri: async ({ k }) => {
     const bugun = trKunye(new Date());
     const CARI = { select: { id: true, unvan: true } } as const, TANIM = { select: { ad: true } } as const;
-    const [kasa, banka, alinan, verilen, satislar, bakiye, cariler, tekrarlar, masrafFaturalari] = await Promise.all([
+    const [kasa, banka, alinan, verilen, satislar, bakiye, cariler, tekrarlar] = await Promise.all([
       hesapBakiyeleri("kasa"), hesapBakiyeleri("banka"),
       db.tahsilat.findMany({ where: PORTFOYDE, include: { cari: CARI, tanim: TANIM } }),
       db.verilenEvrak.findMany({ where: { tahsilatId: null, odemeTarihi: null, iptalZamani: null }, include: { cari: CARI, tanim: TANIM } }),
       acikSatislar(), cariBakiyeleri(),
       db.cari.findMany({ select: { id: true, unvan: true, rol: true } }),
       tekrarlayanlar({ aktif: true }),
-      vadeliMasrafFaturalari(),
     ]);
     const satir = (x: { yol: string; tur: string; cari: string; vade: Date | null; giris?: number; cikis?: number; belge?: string | null; aciklama?: string | null }): Satir => {
       const giris = x.giris ?? 0, cikis = x.cikis ?? 0;
@@ -65,13 +64,14 @@ const nakitAkisi: Rapor = {
     // açık satışlar carinin gerçek bakiyesini tam vermeyebilir (satışa bağlanmamış ödeme, açılış borcu): fark ayrı satıra yazılır
     const satisToplami = new Map<number, number>();
     for (const s of satislar) satisToplami.set(s.cariId, (satisToplami.get(s.cariId) ?? 0) + s.kalan);
+    const acikFatura = await acikFaturalar([...bakiye].filter(([id, b]) => b.bakiye < (satisToplami.get(id) ?? 0)).map(([id]) => id));
     const farklar = cariler.flatMap((c) => {
       const f = cariFarki({ bakiye: bakiye.get(c.id)?.bakiye ?? 0, acikSatis: satisToplami.get(c.id) ?? 0, tedarikci: c.rol !== "MUSTERI" });
       if (!f) return [];
-      // vadesi yazılı masraf faturalarına dağıtılamayan borç tarihsizdir
-      const yol = `/musteriler/${c.id}`, { vadeli, artan } = vadeliBorc(f.cikis ?? 0, masrafFaturalari.filter((m) => m.cariId === c.id));
+      // vadesi yazılı olmayan alış faturaları ve kalan borç tarihsizdir
+      const yol = `/musteriler/${c.id}`, vadeli = f.cikis ? (acikFatura.get(c.id)?.faturalar ?? []).filter((x) => x.vade) : [], artan = para((f.cikis ?? 0) - vadeli.reduce((t, x) => t + x.kalan, 0));
       return [
-        ...vadeli.map(({ fatura: x, kalan }) => satir({ yol, tur: "Masraf faturası", cari: c.unvan, vade: x.vade, belge: x.faturaNo ?? x.belgeNo, cikis: kalan })),
+        ...vadeli.map((x) => satir({ yol, tur: "Masraf faturası", cari: c.unvan, vade: x.vade, belge: x.no, cikis: x.kalan })),
         ...(!f.cikis || artan >= 0.01 ? [satir({ yol, cari: c.unvan, vade: null, ...f, ...(f.cikis ? { cikis: artan } : {}) })] : []),
       ];
     });

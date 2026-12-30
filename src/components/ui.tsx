@@ -95,13 +95,13 @@ function SiraBagi({ baslik, s }: { baslik: string; s: TabloSirasi }) {
   );
 }
 
-/** sagaYasli: başlığı sağa yaslanacak (tutar) sütunların adları. dip: listenin altındaki toplam satırının hücreleri (ToplamHucre) */
+/** sagaYasli: başlığı sağa yaslanacak (tutar) sütunların adları. Son başlık boş ya da "İşlem" ise düğme sütunudur, tablo yana kaysa da görünür kalır. dip: listenin altındaki toplam satırının hücreleri (ToplamHucre) */
 export function Tablo({ basliklar, sagaYasli, sirala, children, bos, dip }: { basliklar: string[]; sagaYasli?: string[]; sirala?: TabloSirasi; children: ReactNode; bos?: boolean; dip?: ReactNode }) {
   return (
-    <div className="tablo overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-xs">
+    <div className={cx("tablo", (basliklar.at(-1) === "" || basliklar.at(-1) === "İşlem") && "dugmeli", "overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-xs")}>
       <table className="w-full text-sm">
         <thead className="border-b border-zinc-200 bg-zinc-100/70 text-left text-xs text-zinc-600">
-          <tr>{basliklar.map((b, i) => <th key={`${i}-${b}`} aria-sort={sirala?.sutunlar[b] ? (sirala.secili === sirala.sutunlar[b] ? "ascending" : sirala.secili === `-${sirala.sutunlar[b]}` ? "descending" : "none") : undefined} className={cx("whitespace-nowrap px-3 py-2 font-medium", sagaYasli?.includes(b) && "text-right")}>{sirala?.sutunlar[b] ? <SiraBagi baslik={b} s={sirala} /> : b}</th>)}</tr>
+          <tr>{basliklar.map((b, i) => <th key={`${i}-${b}`} aria-sort={sirala?.sutunlar[b] ? (sirala.secili === sirala.sutunlar[b] ? "ascending" : sirala.secili === `-${sirala.sutunlar[b]}` ? "descending" : "none") : undefined} className={cx("whitespace-nowrap px-3 py-2 dar:px-2 font-medium", sagaYasli?.includes(b) && "text-right")}>{sirala?.sutunlar[b] ? <SiraBagi baslik={b} s={sirala} /> : b}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-zinc-100">{children}</tbody>
         {dip && !bos && <tfoot className="border-t-2 border-zinc-300 bg-zinc-50 font-semibold"><tr>{dip}</tr></tfoot>}
@@ -113,12 +113,12 @@ export function Tablo({ basliklar, sagaYasli, sirala, children, bos, dip }: { ba
 
 /** baslik: kısaltılan yazının tamamı, üstüne gelince görünür */
 export function Hucre({ children, className, baslik }: { children: ReactNode; className?: string; baslik?: string }) {
-  return <td title={baslik} className={cx("whitespace-nowrap px-3 py-2", className)}>{children}</td>;
+  return <td title={baslik} className={cx("whitespace-nowrap px-3 py-2 dar:px-2", className)}>{children}</td>;
 }
 
 /** Tablo dip satırının hücresi; yazı solda, tutar sağda */
 export function ToplamHucre({ span, sag, children, className }: { span?: number; sag?: boolean; children?: ReactNode; className?: string }) {
-  return <td colSpan={span} className={cx("whitespace-nowrap px-3 py-2", sag && "text-right tabular-nums", className)}>{children}</td>;
+  return <td colSpan={span} className={cx("whitespace-nowrap px-3 py-2 dar:px-2", sag && "text-right tabular-nums", className)}>{children}</td>;
 }
 
 const ETIKET_RENK: Record<string, string> = {

@@ -33,7 +33,7 @@ export default async function Girisler({ searchParams }: { searchParams: Promise
             <Hucre>{tarih(g.tarih)}</Hucre>
             <Hucre className="max-w-64 truncate" baslik={g.tedarikci?.unvan}>{g.tedarikci ? <CariBagi id={g.tedarikci.id} unvan={g.tedarikci.unvan} /> : "-"}</Hucre>
             <Hucre>{g.faturaNo ?? "-"}</Hucre>
-            <Hucre className="max-w-64 truncate text-zinc-500 2xl:max-w-96" baslik={g.kalemler.map((x) => x.urun.ad).join(", ")}>{g.kalemler.map((x) => x.urun.ad).join(", ")}</Hucre>
+            <Hucre className="max-w-64 truncate text-zinc-500 genis:max-w-96" baslik={g.kalemler.map((x) => x.urun.ad).join(", ")}>{g.kalemler.map((x) => x.urun.ad).join(", ")}</Hucre>
             <Hucre className="text-right tabular-nums">{g.kalemler.length}</Hucre>
             <Hucre>{g.iptalZamani ? <Etiket renk="kirmizi">İptal</Etiket> : g.kaynak === "XML" ? "E-fatura" : "Elle"}</Hucre>
             {maliyet && <Hucre className="text-right tabular-nums">{tl(g.genelToplam)}</Hucre>}

@@ -1,7 +1,9 @@
 "use client";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import Link from "next/link";
 import { useState } from "react";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { KapanacakFaturalar } from "@/components/KapanacakFaturalar";
 import { sifirlamadan } from "@/components/form";
 import { DovizSecimi, simge } from "@/components/DovizSecimi";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
@@ -76,7 +78,7 @@ type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
 type HesapSecenegi = Secenek & { tur: HesapTur; paraBirimi?: ParaBirimi };
 
 /** bolum: Kasa ya da Banka'dan açıldıysa giriş ve çıkış yalnız o bölümün hesaplarından; virmanda bütün hesaplar */
-export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, kdvOranlari, hesapId, tur: ilkTur, bugun, cari, tutar: ilkTutar, tekrar }: { tekrar?: { id: number; donem: string; ad: string; kategoriId: string; kdvOrani: string }; doviz?: boolean; bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; kdvOranlari: number[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
+export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, kdvOranlari, hesapId, tur: ilkTur, bugun, cari, tutar: ilkTutar, tekrar, fatura }: { fatura?: string; tekrar?: { id: number; donem: string; ad: string; kategoriId: string; kdvOrani: string }; doviz?: boolean; bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; kdvOranlari: number[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(hareketKaydet);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(ilkTur && ["GIRIS", "CIKIS", "VIRMAN"].includes(ilkTur) ? ilkTur : "CIKIS");
@@ -96,6 +98,9 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
   const aday = hesap || String(yontemHesabi ?? "");
   const secili = cikanlar.some((x) => String(x.id) === aday) ? aday : "";
   const [cariId, setCariId] = useState<number | null>(cari?.id ?? null);
+  const [ilkFatura] = useState(fatura ? [fatura] : []);
+  // carinin gideri yazılmış açık masraf faturası varsa ödeme yeniden gider yazamaz
+  const [masrafVar, setMasrafVar] = useState(false), kategorisiz = tur === "CIKIS" && !!cariId && masrafVar;
   const [hedef, setHedef] = useState(bolum ? tekHesap(hesaplar.filter((x) => x.tur === (bolum === "kasa" ? "BANKA" : "KASA"))) : "");
   // dövizli cari açıksa hesabın parası tutarın yanında yazar; farklı paralı hesaplar arasında iki tutar girilir
   const birimi = (id: string) => (doviz ? hesaplar.find((x) => String(x.id) === id)?.paraBirimi : undefined);
@@ -143,10 +148,11 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
         </Alan>
       ) : (
         <Alan etiket="Kategori" hata={h.kategoriId}>
-          <Secim name="kategoriId" value={kategori} onChange={(e) => setKategori(e.target.value)}>
+          <Secim name="kategoriId" value={kategorisiz ? "" : kategori} disabled={kategorisiz} onChange={(e) => setKategori(e.target.value)}>
             <option value="">Kategorisiz (cariye bağlı)</option>
             {kats.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
           </Secim>
+          {kategorisiz && <span className="mt-1 block text-xs text-amber-700">Bu carinin gideri yazılmış, ödenmemiş faturası var; ödemede kategori seçilmez. Ayrı bir giderse önce faturasını <Link href="/cari-fis/yeni?tur=MASRAF" className="underline">girin</Link> ya da cariyi boş bırakın.</span>}
         </Alan>
       )}
       <Alan etiket={`${cevirme ? "Çıkan tutar" : kesintili ? "POS'tan çıkan toplam" : "Tutar"}${isaret(cikanBirim)}`} hata={h.tutar}><Girdi name="tutar" inputMode="decimal" value={tutar} onChange={(e) => setTutar(e.target.value)} required /></Alan>
@@ -167,7 +173,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
       )}
       <Alan etiket="Tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
       <Alan etiket="Belge no (dekont, fatura)"><Girdi name="belgeNo" /></Alan>
-      {tur === "CIKIS" && kategori && (
+      {tur === "CIKIS" && kategori && !kategorisiz && (
         <>
           <Alan etiket="KDV oranı (isteğe bağlı)">
             <Secim name="kdvOrani" value={oran} onChange={(e) => { setOran(e.target.value); setElleKdv(null); }}>
@@ -180,6 +186,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
         </>
       )}
       {tur !== "VIRMAN" && <CariSecici placeholder="Tedarikçi, müşteri, personel..." hata={h.cariId} ilk={cari ?? null} onSec={(c) => setCariId(c?.id ?? null)} />}
+      {tur === "CIKIS" && <KapanacakFaturalar cariId={cariId} tutar={tutar} onTutar={setTutar} ilk={ilkFatura} onMasraf={setMasrafVar} className="md:col-span-3" />}
       {doviz && tur !== "VIRMAN" && <DovizSecimi cariId={cariId} tutar={!cikanBirim || cikanBirim === "TRY" ? sayi(tutar) : null} className="md:col-span-3" yalnizKur={!!cikanBirim && cikanBirim !== "TRY"} />}
       <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" defaultValue={tekrar?.ad} /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-3">
