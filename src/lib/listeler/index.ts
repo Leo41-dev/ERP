@@ -10,7 +10,11 @@ import { aracExcel } from "./arac";
 import { hareketExcel } from "./hesapHareket";
 import { iadeExcel } from "./iade";
 import { masrafExcel } from "./masraf";
+import { irsaliyeExcel, musteriSiparisExcel } from "./depo";
+import { iadeExcel } from "./iade";
+import { alisIadeExcel, girisExcel, kabulExcel, siparisExcel } from "./satinalma";
 import { satisExcel } from "./satis";
+import { stokExcel, stokHareketExcel } from "./stok";
 import { teklifExcel } from "./teklif";
 
 /**
@@ -35,6 +39,14 @@ export const LISTELER: Record<string, ListeKaynagi> = {
   iadeler: iadeExcel,
   araclar: aracExcel,
   teklifler: teklifExcel,
+  stok: stokExcel,
+  "stok-hareketleri": stokHareketExcel,
+  "stok-girisleri": girisExcel,
+  "alis-iadeleri": alisIadeExcel,
+  siparisler: siparisExcel,
+  "mal-kabul": kabulExcel,
+  irsaliyeler: irsaliyeExcel,
+  "musteri-siparisleri": musteriSiparisExcel,
 };
 
 const gun = (g: string) => g.split("-").reverse().join(".");

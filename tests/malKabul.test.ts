@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { kabulDogrula } from "../src/lib/dogrulama/malKabul";
 import { faturaUrunOku } from "../src/lib/fatura/urunOku";
-import { faturaFarklari, kabulSatirDurumu, maliyetDuzelt, okutmaSatiri, ortalamadanCikar, teslimAlinmayan } from "../src/lib/kabulHesap";
+import { faturaFarklari, kabulEksigi, kabulSatirDurumu, maliyetDuzelt, okutmaSatiri, ortalamadanCikar, teslimAlinmayan } from "../src/lib/kabulHesap";
 
 describe("mal kabul satırı", () => {
   const d = (beklenen: number | null, gelen: number, hasarli = 0, belgeli = true) => kabulSatirDurumu({ beklenen, gelen, hasarli }, belgeli);
@@ -74,4 +74,12 @@ describe("e-irsaliye", () => {
       <cac:DespatchLine><cbc:ID>1</cbc:ID><cbc:DeliveredQuantity unitCode="C62">6</cbc:DeliveredQuantity><cac:Item><cbc:Name>Yağ filtresi</cbc:Name><cac:SellersItemIdentification><cbc:ID>YF-1</cbc:ID></cac:SellersItemIdentification></cac:Item></cac:DespatchLine></DespatchAdvice>`);
     expect(s).toMatchObject({ ok: true, tur: "IRSALIYE", faturaNo: "IRS2026000000007", saticiVkn: "1112223334", saticiUnvan: "Örnek Motor", satirlar: [{ ad: "YAĞ FİLTRESİ", saticiKodu: "YF-1", miktar: 6, birim: "Adet" }] });
   });
+});
+
+it("listedeki eksik: hasarlı gelen de eksiktir; belgede olmayan ve hizmet satırı eksik sayılmaz", () => {
+  const x = (beklenen: string | null, gelen: string, hasarli = "0", tur = "YEDEK_PARCA") => kabulEksigi({ beklenen, gelen, hasarli, urun: { tur } });
+  expect(x("10", "8", "1")).toBe(3);
+  expect(x("10", "12")).toBe(0);
+  expect(x(null, "4")).toBe(0);
+  expect(x("1", "0", "0", "HIZMET")).toBe(0);
 });

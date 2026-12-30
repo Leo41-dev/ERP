@@ -31,7 +31,7 @@ export default async function YeniGiris({ searchParams }: { searchParams: Promis
   return (
     <>
       <SayfaBaslik baslik="Stok girişi" aciklama="Tedarikçiden gelen parça ve aksesuarlar. Kaydedince stok artar, ortalama maliyet güncellenir." />
-      <GirisFormu depolar={await depoSecimi(k)} tedarikciler={tedarikciler} bugun={bugunTr()} kdvOranlari={await kdvOranlari(db)} efatura={p.efatura} ilkUrun={urun ? { urun: urunBulunan(urun), tedarikciId: urun.tedarikciId } : undefined} />
+      <GirisFormu depolar={await depoSecimi(k)} tedarikciler={tedarikciler} bugun={bugunTr()} kdvOranlari={await kdvOranlari(db)} efatura={p.efatura} ilkUrun={urun ? { urun: { ...urunBulunan(urun), ...(maliyetGorur(k) ? { sonAlis: urun.alisFiyati === null ? null : Number(urun.alisFiyati) } : {}) }, tedarikciId: urun.tedarikciId } : undefined} />
     </>
   );
 }
@@ -47,7 +47,7 @@ function kabulFaturasi(l: FaturalanacakKabul[], maliyet: boolean): KabulFaturasi
     if (y) { y.miktar = Math.round((y.miktar + adet) * 1000) / 1000; continue; }
     const fiyat = maliyet ? x.birimFiyat ?? u.alisFiyati : null;
     m.set(u.id, {
-      urun: { id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), satisFiyati: null, kdvOrani: Number(u.kdvOrani), otvOrani: Number(u.otvOrani), barkod: u.barkod },
+      urun: { id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), satisFiyati: null, kdvOrani: Number(u.kdvOrani), otvOrani: Number(u.otvOrani), barkod: u.barkod, ...(maliyet ? { sonAlis: u.alisFiyati === null ? null : Number(u.alisFiyati) } : {}) },
       miktar: adet, fiyat: fiyat === null ? null : Number(fiyat),
     });
   }

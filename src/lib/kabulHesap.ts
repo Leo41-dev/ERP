@@ -68,3 +68,9 @@ export function faturaFarklari(kabul: MiktarSatiri[], fatura: MiktarSatiri[]): {
   ekle(fatura, "fatura");
   return [...m.values()].filter((x) => x.kabul !== x.fatura);
 }
+
+export const KABUL_DURUM_AD = { SAYILIYOR: "Sayılıyor", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal" } as const;
+type Ondalik = { toString(): string };
+/** Kayıttaki satırın teslim alınmayan miktarı */
+export const kabulEksigi = (s: { beklenen: Ondalik | null; gelen: Ondalik; hasarli: Ondalik; urun: { tur: string } | null }) =>
+  teslimAlinmayan({ beklenen: s.beklenen === null ? null : Number(s.beklenen), gelen: Number(s.gelen), hasarli: Number(s.hasarli), hizmet: s.urun?.tur === "HIZMET" });

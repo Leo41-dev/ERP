@@ -3,13 +3,14 @@ import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
-import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { STOK_HAREKET_AD, miktar, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
+import { dilimle, type Suzgecler } from "@/lib/liste";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
-import { kendiDisi, yetkiVar } from "@/lib/yetki";
+import { HAREKET_ICERIK, hareketBelgesi, hareketFiyatlari, hareketKosulu } from "@/lib/listeler/stok";
+import { yetkiVar } from "@/lib/yetki";
 import { kritikDurum, fiyattanKarOrani } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
@@ -20,7 +21,6 @@ import { stokDuzelt } from "../eylem";
 import { modelAdi } from "@/lib/stokTanim";
 import { ResimGalerisi } from "./ResimGalerisi";
 import { StokDuzeltFormu } from "./StokDuzeltFormu";
-import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { BarkodDugmesi } from "./BarkodDugmesi";
 import { DigerIslemler } from "@/components/DigerIslemler";
 
@@ -34,20 +34,23 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   if (!u || u.tur === "ARAC") notFound();
   const maliyet = maliyetGorur(k);
   const yonetebilir = yetkiVar(k, "stok.kart");
-  const kosul = { urunId: id, tarih: tarihKosulu(p) };
+  const kosul = hareketKosulu(id, p);
   const sayfa = dilimle(await db.stokHareketi.count({ where: kosul }), p.sayfa);
-  const [hareketler, satis90, yolda, sonAlislar, talepler] = await Promise.all([
+  const [hareketler, satis90, yolda, sonAlislar, talepler, giris, cikis, turler] = await Promise.all([
     db.stokHareketi.findMany({
       where: kosul,
       orderBy: { id: "desc" },
       skip: sayfa.skip,
       take: sayfa.take,
-      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, irsaliye: { select: { id: true, belgeNo: true, cari: { select: { unvan: true } } } }, iade: { select: { iadeNo: true, belgeNo: true } }, depo: { select: { ad: true } }, transfer: { select: { id: true, belgeNo: true, kaynak: { select: { ad: true } }, hedef: { select: { ad: true } } } } },
+      include: HAREKET_ICERIK,
     }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
     yoldakiler(db, id),
     maliyet ? db.stokGirisKalemi.findMany({ where: { urunId: id, giris: { iptalZamani: null } }, orderBy: [{ giris: { tarih: "desc" } }, { id: "desc" }], take: 5, select: { id: true, miktar: true, birimFiyat: true, giris: { select: { id: true, tarih: true, tedarikci: { select: { id: true, unvan: true } } } } } }) : [],
     urunTalepleri(db, [id]),
+    db.stokHareketi.aggregate({ where: { AND: [kosul, { miktar: { gt: 0 } }] }, _sum: { miktar: true } }),
+    db.stokHareketi.aggregate({ where: { AND: [kosul, { miktar: { lt: 0 } }] }, _sum: { miktar: true } }),
+    db.stokHareketi.groupBy({ by: ["tur"], where: { urunId: id } }),
   ]);
   const m = Number(u.miktar), talep = talepler.get(id);
   const talepYazi = talep && [talep.rafta && `${miktar(talep.rafta)} ${u.birim} müşteriye ayrıldı`, talep.eksik && `${miktar(talep.eksik)} ${u.birim} bekleniyor`].filter(Boolean).join(", ");
@@ -56,24 +59,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const aylikSatis = -Number(satis90._sum.miktar ?? 0) / 3 || 0;
   const marj = u.satisFiyati ? fiyattanKarOrani(Number(u.satisFiyati), u.ortMaliyet === null ? null : Number(u.ortMaliyet), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi)) : null;
 
-  const belge = (h: (typeof hareketler)[number]) => {
-    // satışı göremeyen kullanıcıya yalnız belge numarası yazılır, müşteri adı ve bağlantı verilmez
-    if (h.satis && (!yetkiVar(k, "satis.gor") || kendiDisi(k, h.satis.saticiId))) return `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}`;
-    if (h.satis) return <Link href={`/satislar/${h.satis.id}`} className="hover:underline">Satış {belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}{h.iade ? ` · iade ${belgeNoGoster(h.iade.belgeNo, h.iade.iadeNo)}` : ""} · {h.satis.cari.unvan}</Link>;
-    if (h.servis && !yetkiVar(k, "servis.islem")) return `Servis ${belgeNoGoster(h.servis.belgeNo, h.servis.servisNo)}`;
-    if (h.servis) return <Link href={`/servis/${h.servis.id}`} className="hover:underline">Servis {belgeNoGoster(h.servis.belgeNo, h.servis.servisNo)} · {h.servis.cari.unvan}</Link>;
-    if (h.irsaliye && !yetkiVar(k, "irsaliye")) return `İrsaliye ${h.irsaliye.belgeNo}`;
-    if (h.irsaliye) return <Link href={`/irsaliye/${h.irsaliye.id}`} className="hover:underline">İrsaliye {h.irsaliye.belgeNo}{h.irsaliye.cari ? ` · ${h.irsaliye.cari.unvan}` : ""} · {h.aciklama}</Link>;
-    if (h.stokGiris && !yetkiVar(k, "stok.giris")) return `Giriş ${h.stokGiris.girisNo}`;
-    if (h.stokGiris) return <Link href={`/stok/giris/${h.stokGiris.id}`} className="hover:underline">Giriş {h.stokGiris.girisNo}{h.stokGiris.faturaNo ? ` · fatura ${h.stokGiris.faturaNo}` : ""}{h.stokGiris.tedarikci ? ` · ${h.stokGiris.tedarikci.unvan}` : ""}</Link>;
-    if (h.sayim && !yetkiVar(k, "stok.sayim")) return `Sayım ${h.sayim.sayimNo}`;
-    if (h.sayim) return <Link href={`/stok/sayim/${h.sayim.id}`} className="hover:underline">Sayım {h.sayim.sayimNo}</Link>;
-    if (h.transfer) {
-      const yazi = `Transfer ${h.transfer.belgeNo}${k.cokluDepo ? "" : ` · ${h.transfer.kaynak.ad} → ${h.transfer.hedef.ad}`}`; // depo sütunu varken yön zaten görünür
-      return yetkiVar(k, "stok.transfer") ? <Link href={`/stok/transfer/${h.transfer.id}`} className="hover:underline">{yazi}</Link> : yazi;
-    }
-    return h.aciklama ?? "-";
-  };
+  const fiyatlar = await hareketFiyatlari(k, hareketler);
 
   return (
     <>
@@ -107,8 +93,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         {maliyet && <Bilgi ad="Ortalama maliyet (KDV hariç)" deger={tl(u.ortMaliyet)} ek={marj !== null && <span className="text-xs text-zinc-500">Maliyet üzerine kâr {yuzde(marj)}</span>} />}
         <Bilgi ad="Aylık ortalama satış" deger={`${miktar(Math.round(aylikSatis * 10) / 10)} ${u.birim}`} ek={<span className="text-xs text-zinc-500">son 90 gün</span>} />
       </div>
-      <div className="esit grid gap-4 xl:grid-cols-[26rem_1fr]">
-      <div className="space-y-4">
+      <div className="esit mb-6 grid gap-4 grid-cols-[repeat(auto-fit,minmax(19rem,1fr))]">
       {u.resimler.length > 0 && <ResimGalerisi idler={u.resimler.map((x) => x.id)} ad={u.ad} />}
       {(u.aciklama || u.ozellikler.length > 0) && (
         <Kart baslik="Açıklama ve özellikler">
@@ -163,30 +148,39 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
           <p className="mt-2 text-xs text-zinc-500">Fiyatlar KDV hariç.</p>
         </Kart>
       )}
-      {yonetebilir && u.tur !== "HIZMET" && (
-        <Kart baslik="Stok çıkışı / elle giriş">
-          <StokDuzeltFormu depolar={await depoSecimi(k)} eylem={stokDuzelt.bind(null, u.id)} birim={u.birim} />
-        </Kart>
-      )}
       </div>
-      <div className="min-w-0">
+      {yonetebilir && u.tur !== "HIZMET" && (
+        <details className="mb-6 rounded-xl border border-zinc-200 bg-white shadow-xs">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Stok çıkışı / elle giriş</summary>
+          <div className="max-w-2xl border-t border-zinc-100 p-4"><StokDuzeltFormu depolar={await depoSecimi(k)} eylem={stokDuzelt.bind(null, u.id)} birim={u.birim} /></div>
+        </details>
+      )}
       <div id="hareketler" className="mb-2 flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">Stok hareketleri</h2>
-        <SuzgecFormu yol={`/stok/${u.id}`} p={p} suz={[]} tarih="Tarih" capa="hareketler" className="" />
+        <SuzgecFormu yol={`/stok/${u.id}`} p={p} suz={["tur"]} tarih="Tarih" capa="hareketler" className="">
+          <Secim name="tur" defaultValue={p.tur ?? ""} className="!w-44" aria-label="İşlem türü">
+            <option value="">Tüm işlemler</option>
+            {turler.map((x) => ({ kod: x.tur, ad: STOK_HAREKET_AD[x.tur] })).sort((a, b) => a.ad.localeCompare(b.ad, "tr")).map((x) => <option key={x.kod} value={x.kod}>{x.ad}</option>)}
+          </Secim>
+        </SuzgecFormu>
       </div>
-      <ListeOzeti d={sayfa} birim="hareket" />
-      <Tablo sagaYasli={["Giriş", "Çıkış", "Kalan", "Toplam", "Birim maliyet"]} basliklar={["Tarih", "İşlem", ...(k.cokluDepo ? ["Depo"] : []), "Belge / açıklama", "Giriş", "Çıkış", k.cokluDepo ? "Toplam" : "Kalan", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
+      <ListeOzeti d={sayfa} birim="hareket" toplamlar={[`Giriş ${miktar(giris._sum.miktar)}`, `Çıkış ${miktar(-Number(cikis._sum.miktar ?? 0))}`]}>
+        <ExcelBagi ad="stok-hareketleri" k={k} p={{ ...p, urun: String(u.id) }} />
+      </ListeOzeti>
+      <Tablo sagaYasli={["Giriş", "Çıkış", "Kalan", "Toplam", "Satış fiyatı", "Birim maliyet"]} basliklar={["Tarih", "İşlem", ...(k.cokluDepo ? ["Depo"] : []), "Müşteri / tedarikçi", "Belge / açıklama", "Giriş", "Çıkış", k.cokluDepo ? "Toplam" : "Kalan", "Satış fiyatı", ...(maliyet ? ["Birim maliyet"] : []), "Kaydeden"]} bos={!hareketler.length}>
         {hareketler.map((h) => {
-          const x = Number(h.miktar);
+          const x = Number(h.miktar), b = hareketBelgesi(k, h);
           return (
             <tr key={h.id}>
               <Hucre>{tarihSaat(h.tarih)}</Hucre>
               <Hucre>{STOK_HAREKET_AD[h.tur]}</Hucre>
               {k.cokluDepo && <Hucre className="max-w-40 truncate">{h.depo.ad}</Hucre>}
-              <Hucre className="max-w-44 truncate 2xl:max-w-96">{belge(h)}</Hucre>
+              <Hucre className="max-w-56 truncate 2xl:max-w-80" baslik={b.cari?.unvan}>{b.cari ? <CariBagi id={b.cari.id} unvan={b.cari.unvan} /> : ""}</Hucre>
+              <Hucre className="max-w-56 truncate 2xl:max-w-96" baslik={b.ad}>{b.yol ? <Link href={b.yol} className="hover:underline">{b.ad}</Link> : b.ad}</Hucre>
               <Hucre className="text-right tabular-nums">{x > 0 ? miktar(x) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x < 0 ? miktar(-x) : ""}</Hucre>
               <Hucre className={`text-right tabular-nums ${Number(h.bakiye) < 0 ? "text-red-700" : ""}`}>{miktar(h.bakiye)}</Hucre>
+              <Hucre className="text-right tabular-nums">{fiyatlar.has(h.id) ? tl(fiyatlar.get(h.id)) : ""}</Hucre>
               {maliyet && <Hucre className="text-right tabular-nums">{tl(h.birimMaliyet)}</Hucre>}
               <Hucre className="text-zinc-500">{h.kaydeden ?? ""}</Hucre>
             </tr>
@@ -195,8 +189,6 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       </Tablo>
       <Sayfalar yol={`/stok/${u.id}`} p={p} d={sayfa} capa="hareketler" />
       <KayitGecmisi tablo="Urun" id={u.id} className="mt-6" />
-      </div>
-      </div>
     </>
   );
 }
