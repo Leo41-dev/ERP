@@ -134,7 +134,7 @@ async function tahsilat(k: Kisi, simdi: Date): Gruplar {
     db.tahsilat.findMany({ where: { ...PORTFOYDE, vade: { lte: bugun }, ...(yetkiVar(k, "tahsilat.yonet") ? {} : { kaydeden: k.adSoyad }) }, orderBy: { vade: "asc" }, select: { id: true, yontem: true, vade: true, cari: { select: { unvan: true } } } }),
   ]);
   return [
-    isGrubu({ kod: "senet", modul: "Tahsilat ve cari", ad: "Senet / çek vadesi geldi", isler: senet.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/tahsilat", gec: !!t.vade && t.vade < bugun, not: `${t.yontem === "SENET" ? "senet" : "çek"} · vade ${tarih(t.vade)}` })) }),
+    isGrubu({ kod: "senet", modul: "Tahsilat ve cari", ad: "Senet / çek vadesi geldi", href: "/cek-senet?durum=bekleyen", isler: senet.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/cek-senet?durum=bekleyen", gec: !!t.vade && t.vade < bugun, not: `${t.yontem === "SENET" ? "senet" : "çek"} · vade ${tarih(t.vade)}` })) }),
     isGrubu({ kod: "kalan", modul: "Tahsilat ve cari", ad: "Kalan ödeme alınacak", ...(yetkiVar(k, "satis.gor") ? { href: "/satislar?durum=ODEME" } : {}),
       isler: kalanlar.map((s) => ({ id: s.id, ad: s.unvan, href: `/tahsilat/yeni?satis=${s.id}`, gec: !!s.vade && s.vade < bugun, not: yaz(belgeNoGoster(s.belgeNo, s.formNo), s.vade ? `vade ${tarih(s.vade)}` : sure(s.tarih, simdi)) })) }),
   ];
@@ -160,7 +160,7 @@ async function odenecekEvrak(k: Kisi, simdi: Date): Gruplar {
   if (!yetkiVar(k, "finans.islem")) return [];
   const bugun = trKunye(simdi);
   const l = await db.verilenEvrak.findMany({ where: { tahsilatId: null, odemeTarihi: null, iptalZamani: null, vade: { lte: new Date(bugun.getTime() + 3 * 86_400_000) } }, orderBy: { vade: "asc" }, select: { id: true, yontem: true, evrakNo: true, vade: true, cari: { select: { unvan: true } } } });
-  return [isGrubu({ kod: "verilenEvrak", modul: "Banka", ad: "Çek / senet ödenecek", href: "/cek-senet", isler: l.map((e) => ({ id: e.id, ad: e.cari.unvan, href: "/cek-senet", gec: !!e.vade && e.vade < bugun, not: yaz([e.yontem === "SENET" ? "senet" : "çek", e.evrakNo].filter(Boolean).join(" "), `vade ${tarih(e.vade)}`) })) })];
+  return [isGrubu({ kod: "verilenEvrak", modul: "Banka", ad: "Çek / senet ödenecek", href: "/cek-senet?taraf=verilen", isler: l.map((e) => ({ id: e.id, ad: e.cari.unvan, href: "/cek-senet?taraf=verilen", gec: !!e.vade && e.vade < bugun, not: yaz([e.yontem === "SENET" ? "senet" : "çek", e.evrakNo].filter(Boolean).join(" "), `vade ${tarih(e.vade)}`) })) })];
 }
 
 /** Kira, abonelik gibi giderler: seçilen gün kadar önceden, dönem dönem */

@@ -2,6 +2,7 @@ import "server-only";
 import { belgeNoGoster } from "./belgeSeriHesap";
 import { ARAC_DURUM_AD, miktar, satisDurumAd, tarih, telefonGoster } from "./bicim";
 import { aramaRakami, cariAra } from "./cariAra";
+import { FIS_AD } from "./cariFisHesap";
 import { db } from "./db";
 import { ekranlariBul, type AramaGrubu } from "./genelAramaHesap";
 import { belgeNoAra } from "./liste";
@@ -33,7 +34,7 @@ export async function genelAra(k: Yetkili & { cokluDepo?: boolean }, ham: string
   const satisGorur = yetkiVar(k, "satis.gor", "satis.teslim");
 
   const cariler = yetkiVar(k, "cari.gor") ? bulunan : [];
-  const [araclar, urunler, satislar, servisler, teklifler, siparisler] = await Promise.all([
+  const [araclar, urunler, satislar, servisler, teklifler, siparisler, fisler] = await Promise.all([
     yetkiVar(k, "arac.gor") ? db.arac.findMany({
       where: { OR: [{ sase: { contains: kod } }, { plaka: { contains: bitisik } }, { motorNo: { contains: kod } }, ...buyuk.map((b) => ({ model: { OR: [{ model: { contains: b } }, { altModel: { contains: b } }] } }))] },
       orderBy: { id: "desc" }, take: KAC + 1, select: { id: true, sase: true, plaka: true, durum: true, model: { select: { model: true, altModel: true, marka: { select: { ad: true } } } } },
@@ -55,6 +56,7 @@ export async function genelAra(k: Yetkili & { cokluDepo?: boolean }, ham: string
       where: { OR: [{ belgeNo: { contains: kod } }, { cariId }] },
       orderBy: { id: "desc" }, take: KAC + 1, select: { id: true, belgeNo: true, tarih: true, iptalZamani: true, cari: { select: { unvan: true } }, satirlar: { orderBy: { sira: "asc" }, take: 1, select: { ad: true } } },
     }) : [],
+    yetkiVar(k, "finans.gor") ? db.cariFisi.findMany({ where: { OR: [{ belgeNo: { contains: kod } }, { faturaNo: { contains: kod } }] }, orderBy: { id: "desc" }, take: KAC + 1, select: { belgeNo: true, tur: true, tarih: true, faturaNo: true, cari: { select: { unvan: true } } } }) : [],
   ]);
 
   const grup = <T,>(ad: string, l: T[], tumu: string, satir: (x: T) => AramaGrubu["sonuclar"][number]): AramaGrubu => ({ ad, sonuclar: l.slice(0, KAC).map(satir), ...(l.length > KAC ? { tumu } : {}) });
@@ -70,5 +72,6 @@ export async function genelAra(k: Yetkili & { cokluDepo?: boolean }, ham: string
     grup("Satışlar", satislar, adres("/satislar", q), (s) => ({ ad: `${belgeNoGoster(s.belgeNo, s.formNo)} · ${s.cari.unvan}`, not: yaz(tarih(s.tarih), satisDurumAd(s)), href: `/satislar/${s.id}` })),
     grup("Teklifler", teklifler, adres("/teklifler", q), (t) => ({ ad: `${belgeNoGoster(t.belgeNo, t.teklifNo)} · ${t.musteriAd}`, not: tarih(t.tarih), href: `/teklifler/${t.id}` })),
     grup("Müşteri siparişleri", siparisler, adres("/musteri-siparis", q), (s) => ({ ad: `${s.belgeNo} · ${s.cari.unvan}`, not: yaz(s.satirlar[0]?.ad, tarih(s.tarih), s.iptalZamani && "İptal"), href: `/musteri-siparis/${s.id}` })),
+    grup("Cari fişleri", fisler, adres("/cari-fis", q), (x) => ({ ad: `${x.belgeNo} · ${x.cari.unvan}`, not: yaz(FIS_AD[x.tur], x.faturaNo, tarih(x.tarih)), href: adres("/cari-fis", x.belgeNo) })),
   ].filter((g) => g.sonuclar.length);
 }

@@ -65,6 +65,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/tahsilat/yeni", ad: "Tahsilat al", yetki: ["tahsilat.al"] },
       { href: "/tahsilat/onay", ad: "Ödeme onayı", yetki: ["tahsilat.onay"] },
+      { href: "/cek-senet", ad: "Çek ve senet", yetki: ["tahsilat.al"] },
       { href: "/tahsilat/cariler", ad: "Cari bakiyeler", yetki: ["cari.bakiye"] },
       { href: "/raporlar?modul=tahsilat", ad: "Raporlar", yetki: ["tahsilat.al"] },
     ],
@@ -75,6 +76,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/kasa", ad: "Kasa", yetki: ["finans.gor"] },
     islemler: [
       { href: "/finans/hareket?bolum=kasa&tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
+      { href: "/cari-fis/yeni?tur=MASRAF", ad: "Sonra ödenecek masraf faturası", yetki: ["finans.islem"] },
       { href: "/finans/hareket?bolum=kasa&tur=VIRMAN", ad: "Bankaya yatır", yetki: ["finans.islem"] },
       { href: "/finans/tekrar", ad: "Tekrarlayan giderler", yetki: ["finans.islem"] },
       { href: "/finans/sayim", ad: "Kasayı say (gün sonu)", yetki: ["finans.islem"] },
@@ -88,7 +90,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/finans/hareket?bolum=banka&tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
       { href: "/finans/hareket?bolum=banka&tur=VIRMAN", ad: "Bankadan çek / virman", yetki: ["finans.islem"] },
-      { href: "/cek-senet", ad: "Çek ve senet (verilen)", yetki: ["finans.gor"] },
+      { href: "/cek-senet", ad: "Çek ve senet", yetki: ["finans.gor"] },
       { href: bolumRaporu("banka"), ad: "Banka raporu", yetki: ["finans.gor"] },
     ],
   },
@@ -98,6 +100,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/musteriler", ad: "Müşteriler", yetki: ["cari.gor"] },
     islemler: [
       { href: "/musteriler/yeni", ad: "Yeni müşteri", yetki: ["cari.duzenle"] },
+      { href: "/cari-fis", ad: "Cari fişleri (dekont, virman)", yetki: ["finans.gor"] },
       { href: "/raporlar?modul=cari", ad: "Raporlar", yetki: ["cari.gor"] },
     ],
   },

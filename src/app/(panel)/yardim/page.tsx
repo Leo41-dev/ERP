@@ -156,11 +156,28 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Müşteriden alınan çek ve senet", yetki: ["tahsilat.al"],
+    adimlar: [
+      <>Tahsilatta ya da satışta yöntem olarak çek veya senet seçince vade, numara, banka ve asıl borçlu kutuları açılır. Vade dışındakiler boş kalabilir, sonra tahsilatı düzelterek yazılır.</>,
+      <>Hepsi <b>Tahsilat → Çek ve senet</b> ekranındadır. Bankaya götürdüklerinizi <b>Bankaya ver</b> ile topluca işaretleyip bordrosunu yazdırın; hesaba para bu anda girmez.</>,
+      <>Vadesi gelince satırdaki <b>İşle</b>&apos;ye basıp sonucu seçin: tahsil edildi, karşılıksız çıktı ya da müşteriye iade. Son ikisinde müşterinin borcu geri gelir, hesaba girmiş para geri alınır.</>,
+    ],
+  },
+  {
     ad: "Tedarikçiye ödeme, çek ve senet", yetki: ["finans.islem"],
     adimlar: [
       <>Tedarikçinin kartında sağdaki <b>Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
-      <>Çek verilince borcunuz düşer, banka değişmez. Vadesi gelince <b>Banka → Çek ve senet</b> ekranında <b>Ödendi</b>&apos;ye basın; para o zaman hesaptan çıkar.</>,
+      <>Çek verilince borcunuz düşer, banka değişmez. Vadesi gelince <b>Çek ve senet → Verilen</b> ekranında <b>Ödendi</b>&apos;ye basın; para o zaman hesaptan çıkar.</>,
       <>Ciro ettiğiniz çek karşılıksız çıkarsa aynı ekranda <b>İptal</b>&apos;e basın: borcunuz geri gelir, çek yeniden portföyünüze girer.</>,
+    ],
+  },
+  {
+    ad: "Sonra ödenecek masraf, dekont ve cari virman", yetki: ["finans.islem"],
+    adimlar: [
+      <>Faturası gelen ama parası sonra ödenecek masraf için <b>Kasa → Sonra ödenecek masraf faturası</b>&apos;nı açın; cariyi, tutarı, kategoriyi ve vadeyi yazın. Gider o gün yazılır, borcunuz carinin kartında görünür.</>,
+      <>Parayı verince carinin kartından <b>Ödeme yap</b>&apos;a basın ve kategori seçmeyin; yoksa masraf iki kez sayılır.</>,
+      <>Kasa ve banka oynamadan bir hesabı artırmak ya da azaltmak için <b>Müşteriler → Cari fişleri</b>&apos;nde borç ya da alacak dekontu, bir carinin borcunu başka cariye geçirmek için virman girin.</>,
+      <>Yanlış fişte satırdaki <b>Düzelt</b> ya da <b>İptal</b>&apos;e basın; ikisi de cari hesabı kendiliğinden düzeltir.</>,
     ],
   },
   {
@@ -297,6 +314,23 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Stok → Mal kabul → Yeni mal kabul</b>; tedarikçiyi seçip <b>Kabulü aç ve saymaya başla</b>&apos;ya basın.</>,
       <>Gelenleri okutup sayın, <b>Kabulü tamamla</b>, sonra <b>Tamamla ve stoğa al</b>. Stok ancak o zaman artar.</>,
+    ],
+  },
+  {
+    ad: "Rafları sayma", yetki: ["stok.sayim"],
+    adimlar: [
+      <><b>Stok → Sayım</b>&apos;da sayıma ad verip <b>Sayım başlat</b>&apos;a basın. Barkod okutarak ya da ürünü seçip miktarını yazarak sayın.</>,
+      <>Kâğıtla sayacaksanız <b>Sayılmayanlar</b> sekmesinde rafı seçip <b>Boş sayım kâğıdı yazdır</b>&apos;a basın, sonra yazdıklarınızı girin.</>,
+      <>Kapatmadan önce <b>Sayılmayanlar</b>&apos;a bakın: orada kalan ürünün stoğu değişmez. Rafta hiç yoksa <b>Yok, 0 yaz</b>&apos;a basın.</>,
+      <>Bitince sayımı kapatın; farklar stoğa o zaman işlenir.</>,
+    ],
+  },
+  {
+    ad: "Alış fiyatı değişince satış fiyatını güncelleme", yetki: ["stok.fiyat"],
+    adimlar: [
+      <>Alış faturasını <b>Stok → Stok girişi</b>&apos;nden açın. Her ürünün önceki alış fiyatı ve ne kadar değiştiği yazar (maliyeti görme yetkisi ister).</>,
+      <><b>Satış fiyatlarını değiştir</b>&apos;e basın; yalnız o faturadaki ürünler gelir. Yüzde, tutar ya da tek tek fiyat yazıp kaydedin.</>,
+      <>Yanlış olduysa aynı ekranın altındaki listeden <b>Geri al</b>&apos;a basın.</>,
     ],
   },
   {

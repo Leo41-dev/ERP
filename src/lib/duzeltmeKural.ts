@@ -11,7 +11,7 @@ export function hareketEngeli(x: Hareket): DuzeltmeEngeli {
   if (x.kaynak === "MANUEL" || x.kaynak === "VIRMAN") return null;
   if (x.kaynak === "TAHSILAT") return { neden: "Bu hareket tahsilattan geliyor; tahsilatı düzeltince kendiliğinden düzelir.", yol: `/tahsilat/${x.tahsilatId}/duzelt`, yolAd: "Tahsilatı düzelt" };
   if (x.kaynak === "GERI_ODEME") return { neden: "Bu hareket müşteri iadesinin ödemesi. Yanlışsa satış kartında iadeyi iptal edip doğrusunu girin.", yol: x.geriOdeme ? `/satislar/${x.geriOdeme.iade.satisId}` : undefined, yolAd: "Satışı aç" };
-  if (x.kaynak === "CEK_SENET") return { neden: "Bu hareket verdiğiniz çek ya da senedin ödemesi. Çek ve senet ekranında ödemeyi geri alın, evrakı düzeltin, sonra yeniden ödendi deyin.", yol: "/cek-senet", yolAd: "Çek ve senet" };
+  if (x.kaynak === "CEK_SENET") return { neden: "Bu hareket verdiğiniz çek ya da senedin ödemesi. Çek ve senet ekranında ödemeyi geri alın, evrakı düzeltin, sonra yeniden ödendi deyin.", yol: "/cek-senet?taraf=verilen", yolAd: "Çek ve senet" };
   if (x.kaynak === "PERSONEL") return { neden: "Bu hareket maaş ya da avans ödemesi; Personel bölümünde kişinin kartından düzeltilir.", yol: "/personel", yolAd: "Personel" };
   return { neden: "Bu hareket bankadan otomatik geldi, düzeltilemez." };
 }
@@ -22,7 +22,7 @@ export const hareketDuzeltYolu = (x: { id: number; kaynak: string; tahsilatId: n
 export function tahsilatEngeli(t: { iptalZamani: Date | null; ciroTarihi: Date | null; satis: { durum: string } | null }): DuzeltmeEngeli {
   if (t.iptalZamani) return { neden: "Bu tahsilat iptal edilmiş; doğrusunu yeni tahsilat olarak girin.", yol: "/tahsilat/yeni", yolAd: "Tahsilat al" };
   if (t.satis?.durum === "IPTAL") return { neden: "Bu tahsilatın satışı iptal edildiği için tahsilat da kapandı, düzeltilemez." };
-  if (t.ciroTarihi) return { neden: "Bu çek ya da senet tedarikçiye ciro edilmiş. Önce Çek ve senet ekranından ciroyu iptal edin.", yol: "/cek-senet", yolAd: "Çek ve senet" };
+  if (t.ciroTarihi) return { neden: "Bu çek ya da senet tedarikçiye ciro edilmiş. Önce Çek ve senet ekranının Verilen sekmesinden ciroyu iptal edin.", yol: "/cek-senet?taraf=verilen", yolAd: "Çek ve senet" };
   return null;
 }
 

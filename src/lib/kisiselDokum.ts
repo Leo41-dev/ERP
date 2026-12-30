@@ -3,6 +3,7 @@ import type { ParaBirimi } from "@prisma/client";
 import { izinYazisi, KANAL_AD, SUREC_DURUM_AD } from "./akisHesap";
 import { ARAC_DURUM_AD, paraYaz, satisDurumAd, telefonGoster, teklifDurum, tl } from "./bicim";
 import { belgeNoGoster } from "./belgeSeriHesap";
+import { FIS_AD } from "./cariFisHesap";
 import { db } from "./db";
 import { kurYaz } from "./doviz/hesap";
 import { bagsizKayitlar, izinSuzgeci, ortakKart, saklamaYillari } from "./kisiselVeri";
@@ -60,6 +61,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     db.irsaliye.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } }, eIrsaliyeler: GECERLI_E_IRSALIYE } }),
     db.eIrsaliye.count({ where: { irsaliye: { cariId: id }, durum: { not: "GONDERILMEDI" } } }),
   ]);
+  const fisler = await db.cariFisi.findMany({ where: { OR: [{ cariId: id }, { karsiCariId: id }] }, orderBy: { tarih: "asc" } });
   const istekler = await db.musteriSiparisi.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { satirlar: { orderBy: { sira: "asc" }, select: { ad: true, miktar: true, birim: true, not: true } } } });
   const istekHali = await siparisSatirlari(db, istekler.map((x) => x.id));
   const siparisGelen = await siparisGelenleri(db, siparisler.map((s) => s.id));
@@ -117,6 +119,10 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     {
       ad: "Size verilen çek ve senetler", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["yontem", "Tür"], ["evrak", "Evrak no"], ["vade", "Vade", "tarih"], ["aciklama", "Açıklama"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),
       satirlar: evraklar.map((e) => ({ no: e.belgeNo, tarih: e.tarih, yontem: e.tanim.ad, evrak: e.evrakNo, vade: e.vade, aciklama: e.aciklama, durum: e.iptalZamani ? "İptal" : e.odemeTarihi ? "Ödendi" : e.tahsilatId ? "Ciro" : "Bekliyor", tutar: n(e.tutar) })),
+    },
+    {
+      ad: "Cari fişleri", kolonlar: kolon(["no", "Belge no"], ["tarih", "Tarih", "tarih"], ["tur", "Tür"], ["fatura", "Fatura no"], ["aciklama", "Açıklama"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),
+      satirlar: fisler.map((x) => ({ no: x.belgeNo, tarih: x.tarih, tur: FIS_AD[x.tur], fatura: x.faturaNo, aciklama: x.aciklama, durum: x.iptalZamani ? "İptal" : "Geçerli", tutar: n(x.tutar) })),
     },
     {
       ad: "Cari hesap hareketleri", kolonlar: kolon(["tarih", "Tarih", "tarih"], ["aciklama", "Açıklama"], ["alacak", "Alacak", "tl"], ["borc", "Borç", "tl"], ...(hareketler.some((h) => h.doviz) ? [["doviz", "Döviz"] as [string, string]] : [])),

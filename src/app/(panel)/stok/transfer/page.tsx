@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
-import { tarihSaat } from "@/lib/bicim";
+import { miktar, tarihSaat } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
@@ -25,7 +25,7 @@ export default async function Transferler({ searchParams }: { searchParams: Prom
   };
   const d = dilimle(await db.depoTransfer.count({ where }), p.sayfa);
   const [liste, depolar] = await Promise.all([
-    db.depoTransfer.findMany({ where, orderBy: { id: "desc" }, skip: d.skip, take: d.take, include: { kaynak: { select: { ad: true } }, hedef: { select: { ad: true } }, kalemler: { orderBy: { sira: "asc" }, select: { urun: { select: { ad: true } } } } } }),
+    db.depoTransfer.findMany({ where, orderBy: { id: "desc" }, skip: d.skip, take: d.take, include: { kaynak: { select: { ad: true } }, hedef: { select: { ad: true } }, kalemler: { orderBy: { sira: "asc" }, select: { miktar: true, urun: { select: { ad: true, birim: true } } } } } }),
     db.depo.findMany({ orderBy: [{ varsayilan: "desc" }, { ad: "asc" }], select: { id: true, ad: true } }),
   ]);
   return (
@@ -36,16 +36,17 @@ export default async function Transferler({ searchParams }: { searchParams: Prom
         <Secim name="depo" defaultValue={p.depo ?? ""} className="!w-48" aria-label="Depo"><option value="">Tüm depolar</option>{depolar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}</Secim>
       </SuzgecFormu>
       <ListeOzeti d={d} birim="transfer" />
-      <Tablo basliklar={["No", "Tarih", "Çıkan depo", "Giren depo", "Ürünler", "Durum", "Kaydeden"]} bos={!liste.length}>
+      <Tablo basliklar={["No", "Tarih", "Çıkan depo", "Giren depo", "Ürünler", "Durum", "Kaydeden", "İşlem"]} bos={!liste.length}>
         {liste.map((t) => (
           <tr key={t.id} className={`hover:bg-zinc-50 ${t.iptalZamani ? "text-zinc-400" : ""}`}>
             <Hucre><Link href={`/stok/transfer/${t.id}`} className="font-medium hover:underline">{t.belgeNo}</Link></Hucre>
             <Hucre>{tarihSaat(t.tarih)}</Hucre>
             <Hucre className="max-w-48 truncate">{t.kaynak.ad}</Hucre>
             <Hucre className="max-w-48 truncate">{t.hedef.ad}</Hucre>
-            <Hucre className="max-w-80 truncate">{t.kalemler.map((x) => x.urun.ad).join(", ")}</Hucre>
+            <Hucre className="max-w-80 truncate 2xl:max-w-[36rem]" baslik={t.kalemler.map((x) => `${miktar(x.miktar)} ${x.urun.birim} ${x.urun.ad}`).join(", ")}>{t.kalemler.map((x) => `${miktar(x.miktar)} ${x.urun.birim} ${x.urun.ad}`).join(", ")}</Hucre>
             <Hucre><Etiket renk={t.iptalZamani ? "gri" : "yesil"}>{t.iptalZamani ? "İptal" : "Yapıldı"}</Etiket></Hucre>
             <Hucre className="text-zinc-500">{t.kaydeden}</Hucre>
+            <Hucre><a href={`/yazdir/transfer/${t.id}`} target="_blank" className="text-xs text-blue-700 hover:underline">Yazdır</a></Hucre>
           </tr>
         ))}
       </Tablo>

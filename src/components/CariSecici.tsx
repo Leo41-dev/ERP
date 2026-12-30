@@ -12,8 +12,8 @@ export const cariYeri = (c: CariBulunan) => [c.telefon && telefonGoster(c.telefo
  * Cari arayıp seçen kutu (/musteriler/ara). Seçilen cari gizli "cariId" alanıyla gönderilir;
  * seçilmeden yazılan metin onYazi ile dışarı verilir (ör. yeni müşteri adı olarak kullanmak için).
  */
-export function CariSecici({ etiket = "Cari (isteğe bağlı)", hata, placeholder = "Ad, telefon, kimlik no", ilk = null, onSec, onYazi, odakla }: {
-  etiket?: string; hata?: string; placeholder?: string; ilk?: CariBulunan | null; onSec?: (c: CariBulunan | null) => void; onYazi?: (s: string) => void; odakla?: boolean;
+export function CariSecici({ etiket = "Cari (isteğe bağlı)", hata, placeholder = "Ad, telefon, kimlik no", ilk = null, onSec, onYazi, odakla, ad = "cariId" }: {
+  etiket?: string; hata?: string; placeholder?: string; ilk?: CariBulunan | null; onSec?: (c: CariBulunan | null) => void; onYazi?: (s: string) => void; odakla?: boolean; ad?: string;
 }) {
   const [yazi, setYazi] = useState("");
   const [secili, setSecili] = useState<CariBulunan | null>(ilk);
@@ -32,7 +32,7 @@ export function CariSecici({ etiket = "Cari (isteğe bağlı)", hata, placeholde
   const sec = (c: CariBulunan | null) => { setSecili(c); setListe([]); onSec?.(c); };
   return (
     <Alan etiket={etiket} hata={hata} className="relative">
-      <input type="hidden" name="cariId" value={secili?.id ?? ""} />
+      <input type="hidden" name={ad} value={secili?.id ?? ""} />
       <Girdi value={secili ? secili.unvan : yazi} onChange={(e) => { if (secili) sec(null); setYazi(e.target.value); onYazi?.(e.target.value); }} placeholder={placeholder} autoComplete="off" autoFocus={odakla} />
       {liste.length > 0 && (
         <ul className="absolute z-10 mt-1 w-full rounded-md border border-zinc-200 bg-white text-sm shadow">

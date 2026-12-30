@@ -33,7 +33,7 @@ export default async function TahsilatDuzelt({ params }: { params: Promise<{ id:
             <Kart>
               <TahsilatDuzeltFormu bugun={bugunTr()} yontemler={yontemler} hesaplar={hesaplar} x={{
                 id, iz: kayitIzi(t), cari: { ...t.cari, telefon: null }, satisli: !!t.satisId || !!t.servisId, dovizli: !!t.doviz || !!t.cariHareket?.doviz, tahsilEdildi: !!t.tahsilTarihi, tanimId: t.tanimId, tutar: Number(t.tutar), taksit: t.taksit,
-                vade: t.vade?.toISOString().slice(0, 10) ?? "", hesapId: t.hesapId, gun: gunMetni(t.tarih), aciklama: t.aciklama,
+                vade: t.vade?.toISOString().slice(0, 10) ?? "", hesapId: t.hesapId, gun: gunMetni(t.tarih), aciklama: t.aciklama, evrakNo: t.evrakNo, evrakBanka: t.evrakBanka, kesideci: t.kesideci,
               }} />
             </Kart>
           )}

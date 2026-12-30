@@ -53,6 +53,17 @@ export async function sayimSatirYaz(sayimId: number, _: SayimDurum, form: FormDa
   return { tamam: `${u.ad}: ${Number(s.sayilan).toLocaleString("tr-TR")} ${u.birim}`, anahtar: Date.now() };
 }
 
+/** Rafta bulunamayan ürün: sayıldı ve sıfır çıktı */
+export async function sayimYokYaz(sayimId: number, urunId: number) {
+  await yetkiIste("stok.sayim");
+  // liste açıkken bir başkası saymış olabilir, onun yazdığı ezilmez
+  if (await db.sayimSatiri.findUnique({ where: { sayimId_urunId: { sayimId, urunId } }, select: { id: true } })) return revalidatePath(`/stok/sayim/${sayimId}`);
+  const f = new FormData();
+  f.set("urunId", String(urunId));
+  f.set("miktar", "0");
+  await sayimSatirYaz(sayimId, undefined, f);
+}
+
 export async function sayimSatirSil(sayimId: number, satirId: number) {
   await yetkiIste("stok.sayim");
   await db.$transaction(async (tx) => {

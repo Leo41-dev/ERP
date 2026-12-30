@@ -39,7 +39,7 @@ function DevirSatiri({ tarih: gun, bakiye, belgeli, son }: { tarih: Date; bakiye
       <Hucre className="w-full min-w-40 max-w-0 truncate" baslik="Önceki dönemden devreden">Önceki dönemden devreden</Hucre>
       <Hucre>{null}</Hucre>
       <Hucre>{null}</Hucre>
-      <Hucre className="text-right"><BakiyeTutari tutar={bakiye} /></Hucre>
+      <Hucre className="text-right"><BakiyeTutari dar tutar={bakiye} /></Hucre>
       {son && <Hucre>{null}</Hucre>}
     </tr>
   );
@@ -97,6 +97,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
     !kapali && !perakende && yetkiVar(k, "musteriSiparisi") && { ad: "Sipariş al", href: `/musteri-siparis/yeni?cari=${c.id}` },
     !kapali && yetkiVar(k, "tahsilat.al") && { ad: "Tahsilat al", href: `/tahsilat/yeni?cari=${c.id}` },
     !kapali && yetkiVar(k, "finans.islem") && { ad: "Ödeme yap", href: `/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}` },
+    !kapali && !perakende && yetkiVar(k, "finans.islem") && { ad: "Cari fişi", href: `/cari-fis/yeni?cari=${c.id}` },
     !kapali && yetkiVar(k, "cari.duzenle") && { ad: "Düzenle", href: `/musteriler/${c.id}/duzenle` },
     !kapali && !perakende && { ad: "Görev ekle", href: `/gorevler/yeni?cari=${c.id}` },
     yetkiVar(k, "kvkk.dokum") && { ad: "Kişisel veriler", href: `/musteriler/${c.id}/kisisel-veri` },
@@ -208,7 +209,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
               {ekstre ? <>
                 <Hucre className="text-right tabular-nums">{x.cari?.alacak ? tl(x.cari.alacak) : ""}</Hucre>
                 <Hucre className="text-right tabular-nums">{x.cari?.borc ? tl(x.cari.borc) : ""}</Hucre>
-                <Hucre className="text-right">{x.cari && <BakiyeTutari tutar={x.cari.bakiye} />}</Hucre>
+                <Hucre className="text-right">{x.cari && <BakiyeTutari dar tutar={x.cari.bakiye} />}</Hucre>
               </> : <Hucre className="text-right tabular-nums">{x.tutar == null ? "" : tl(x.tutar)}</Hucre>}
             </tr>
           ))}
@@ -279,7 +280,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
             <Hucre className="w-full min-w-40 max-w-0 truncate" baslik={h.aciklama ?? undefined}>{h.satis ? <Link href={`/satislar/${h.satis.id}`} className="hover:underline">{h.aciklama}</Link> : h.aciklama}{h.vade && <span className="text-xs text-zinc-500"> · vade {tarih(h.vade)}</span>}</Hucre>
             <Hucre className="text-right tabular-nums">{h.alacak ? tl(h.alacak) : ""}</Hucre>
             <Hucre className="text-right tabular-nums">{h.borc ? tl(h.borc) : ""}</Hucre>
-            <Hucre className="text-right"><BakiyeTutari tutar={h.bakiye} /></Hucre>
+            <Hucre className="text-right"><BakiyeTutari dar tutar={h.bakiye} /></Hucre>
             {duzeltir && <Hucre><DuzeltBagi href={duzeltYolu(h)} /></Hucre>}
           </tr>
         ))}

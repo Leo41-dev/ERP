@@ -5,8 +5,15 @@ import type { Deger, Kolon } from "../rapor/tur";
 import { gorevExcel } from "./gorev";
 import { satisExcel } from "./satis";
 import { servisExcel } from "./servis";
+import { bakiyeExcel, cariExcel } from "./cari";
+import { fisExcel } from "./cariFis";
+import { alinanEvrakExcel, verilenEvrakExcel } from "./cekSenet";
+import { alinanOdemeExcel, kalanSatisExcel } from "./tahsilat";
 import { aracExcel } from "./arac";
+import { irsaliyeExcel, musteriSiparisExcel } from "./depo";
 import { iadeExcel } from "./iade";
+import { alisIadeExcel, girisExcel, kabulExcel, siparisExcel } from "./satinalma";
+import { stokExcel, stokHareketExcel } from "./stok";
 import { teklifExcel } from "./teklif";
 
 /**
@@ -21,9 +28,24 @@ export const LISTELER: Record<string, ListeKaynagi> = {
   satislar: satisExcel,
   servis: servisExcel,
   gorevler: gorevExcel,
+  cariler: cariExcel,
+  "cari-fisleri": fisExcel,
+  "cari-bakiyeler": bakiyeExcel,
+  tahsilatlar: alinanOdemeExcel,
+  "kalan-satislar": kalanSatisExcel,
+  "alinan-evrak": alinanEvrakExcel,
+  "verilen-evrak": verilenEvrakExcel,
   iadeler: iadeExcel,
   araclar: aracExcel,
   teklifler: teklifExcel,
+  stok: stokExcel,
+  "stok-hareketleri": stokHareketExcel,
+  "stok-girisleri": girisExcel,
+  "alis-iadeleri": alisIadeExcel,
+  siparisler: siparisExcel,
+  "mal-kabul": kabulExcel,
+  irsaliyeler: irsaliyeExcel,
+  "musteri-siparisleri": musteriSiparisExcel,
 };
 
 const gun = (g: string) => g.split("-").reverse().join(".");

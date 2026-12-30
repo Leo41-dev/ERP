@@ -418,6 +418,8 @@ model Cari {
   verilenEvraklar  VerilenEvrak[]
   kurFarklari      KurFarki[]
   hareketler       CariHareket[]
+  fisler           CariFisi[]         @relation("CariFisi")
+  karsiFisler      CariFisi[]         @relation("CariFisiKarsi")
   garantiler       Garanti[]
   tedarikEdilen    Arac[]             @relation("Tedarikci")
   aracAlislari     AracAlisFaturasi[]
@@ -484,9 +486,49 @@ model CariHareket {
   kurFarki        KurFarki?         @relation(fields: [kurFarkiId], references: [id])
   garantiTalebiId Int? // üreticinin kabul ettiği garanti bedeli (borç); sonuç geri alınınca ters kayıt (alacak)
   garantiTalebi   GarantiTalebi?    @relation(fields: [garantiTalebiId], references: [id])
+  cariFisId       Int? // cari fişi; iptalinde ters kayıt
+  cariFis         CariFisi?         @relation(fields: [cariFisId], references: [id])
 
   @@index([cariId, tarih])
   @@index([satisId])
+  @@index([cariFisId])
+}
+
+enum CariFisTur {
+  BORC // borç dekontu: cari borçlanır
+  ALACAK // alacak dekontu: cari alacaklanır
+  VIRMAN // cariId borçlanır, karsiCariId alacaklanır
+  MASRAF // sonra ödenecek masraf faturası: cari alacaklanır, gider ve KDV yazılır
+}
+
+/// Kasa ve banka oynamadan cari hesaba yazılan fiş (src/lib/cariFis.ts). Silinmez, iptalinde cariye ters kayıt atılır.
+model CariFisi {
+  id           Int             @id @default(autoincrement())
+  belgeNo      String          @unique
+  tur          CariFisTur
+  tarih        DateTime
+  cariId       Int
+  cari         Cari            @relation("CariFisi", fields: [cariId], references: [id])
+  karsiCariId  Int?
+  karsiCari    Cari?           @relation("CariFisiKarsi", fields: [karsiCariId], references: [id])
+  tutar        Decimal         @db.Decimal(14, 2)
+  kategoriId   Int? // seçilirse gelir gider özetine yazılır
+  kategori     FinansKategori? @relation(fields: [kategoriId], references: [id])
+  kdvOrani     Decimal?        @db.Decimal(6, 4)
+  kdvTutar     Decimal?        @db.Decimal(14, 2) // tutarın içindedir
+  faturaNo     String?
+  vade         DateTime?       @db.Date
+  aciklama     String?
+  kaydeden     String?
+  olusturma    DateTime        @default(now())
+  iptalZamani  DateTime?
+  iptalEden    String?
+  iptalNedeni  String?
+  hareketler   CariHareket[]
+
+  @@index([cariId])
+  @@index([karsiCariId])
+  @@index([tarih])
 }
 
 // ---------------------------------------------------------------- stok
@@ -1327,6 +1369,14 @@ model Tahsilat {
   tahsilTarihi  DateTime?      @db.Date // senet / çek tahsil edildiğinde
   ciroTarihi    DateTime? // senet / çek tedarikçiye ciro edildiğinde (portföyden çıkar); ciro geri alınınca boşalır
   cirolar       VerilenEvrak[]
+  evrakNo       String? // senet / çek: üzerindeki numara
+  evrakBanka    String? // çekin bankası ve şubesi
+  kesideci      String? // asıl borçlu, evrakı getiren müşteri değilse
+  evrakYeri     EvrakYeri? // boş: elimizde. Bankaya verilen evrak da portföydedir, para tahsil edilince girer (lib/alinanEvrak.ts)
+  evrakYerId    Int? // verildiği banka hesabı
+  evrakYerHesap FinansHesabi?  @relation("EvrakYeri", fields: [evrakYerId], references: [id])
+  evrakYerTarihi DateTime?     @db.Date
+  evrakSonuc    EvrakSonuc? // iptal edilen (iptalZamani dolu) evrakın nedeni: karşılıksız ya da müşteriye iade
   aciklama      String?
   kaydeden      String?
   iptalNedeni   String?
@@ -1576,6 +1626,7 @@ model FinansHesabi {
   hareketler   HesapHareketi[]
   sayimlar        KasaSayimi[]
   tahsilatlar  Tahsilat[]
+  evraklar     Tahsilat[]      @relation("EvrakYeri")
   geriOdemeler GeriOdeme[]
   verilenler   VerilenEvrak[]
   odemeler     OdemeTanimi[]
@@ -1604,6 +1655,7 @@ model FinansKategori {
   aktif      Boolean         @default(true)
   hareketler HesapHareketi[]
   tekrarlayanlar TekrarlayanGider[]
+  cariFisler CariFisi[]
 
   @@unique([tur, ad])
 }
@@ -1934,6 +1986,17 @@ model ServisGecmisi {
 
 // ---------------------------------------------------------------- belge serileri
 
+/// Müşteriden alınan, henüz tahsil edilmemiş çek / senet nerede
+enum EvrakYeri {
+  TAHSILDE // bankaya tahsile verildi
+  TEMINATTA // bankaya teminata verildi
+}
+
+enum EvrakSonuc {
+  KARSILIKSIZ
+  IADE // müşteriye geri verildi
+}
+
 enum BelgeTur {
   SATIS
   TEKLIF
@@ -1950,6 +2013,7 @@ enum BelgeTur {
   PERSONEL_ODEME // maaş, avans ve avans iadesi makbuzu
   DEPO_TRANSFER
   MUSTERI_SIPARISI
+  CARI_FISI
 }
 
 /// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.

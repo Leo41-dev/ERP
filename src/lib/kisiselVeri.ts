@@ -47,6 +47,8 @@ export async function sonTarihler(tx: Tx, id?: number): Promise<Map<number, SonT
       UNION ALL SELECT "cariId", tarih FROM "CariHareket"
       UNION ALL SELECT "cariId", tarih FROM "HesapHareketi" WHERE "cariId" IS NOT NULL
       UNION ALL SELECT "cariId", GREATEST(tarih, vade) FROM "VerilenEvrak"
+      UNION ALL SELECT "cariId", GREATEST(tarih, vade) FROM "CariFisi"
+      UNION ALL SELECT "karsiCariId", tarih FROM "CariFisi" WHERE "karsiCariId" IS NOT NULL
       UNION ALL SELECT "tedarikciId", tarih FROM "StokGiris" WHERE "tedarikciId" IS NOT NULL
       UNION ALL SELECT "tedarikciId", tarih FROM "AracAlisFaturasi"
       UNION ALL SELECT "tedarikciId", tarih FROM "AracAlisIade"
@@ -126,9 +128,9 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     randevu > 0 && { mesaj: `Bekleyen ${randevu} servis randevusu var. Önce sonucunu işaretleyin ya da iptal edin.`, href: "/servis/randevu" },
     istek > 0 && { mesaj: `Açık ${istek} müşteri siparişi var. Önce teslim edin ya da iptal edin.`, href: "/musteri-siparis?durum=bekleyen" },
     gorev > 0 && { mesaj: `Müşteriyle ilgili açık ${gorev} görev var. Önce bitirin ya da iptal edin.`, href: "/gorevler" },
-    alinan > 0 && { mesaj: `Tahsil edilmemiş ${alinan} senet ya da çek var.`, href: "/tahsilat" },
-    ciro > 0 && { mesaj: `Ciro ettiğiniz ${ciro} çek ya da senedin vadesi gelmedi.`, href: "/cek-senet" },
-    verilen > 0 && { mesaj: `Verdiğiniz ${verilen} çek ya da senet henüz ödenmedi.`, href: "/cek-senet" },
+    alinan > 0 && { mesaj: `Tahsil edilmemiş ${alinan} senet ya da çek var.`, href: "/cek-senet" },
+    ciro > 0 && { mesaj: `Ciro ettiğiniz ${ciro} çek ya da senedin vadesi gelmedi.`, href: "/cek-senet?taraf=verilen" },
+    verilen > 0 && { mesaj: `Verdiğiniz ${verilen} çek ya da senet henüz ödenmedi.`, href: "/cek-senet?taraf=verilen" },
     teklif > 0 && { mesaj: `Süresi dolmamış ${teklif} teklif var. Reddedin ya da silin.`, href: "/teklifler" },
     surec > 0 && { mesaj: `Açık ${surec} satış görüşmesi var. Önce kapatın.`, href: "/akis" },
     iade > 0 && { mesaj: `Tamamlanmamış ${iade} mal kabul var.`, href: "/stok/kabul" },
@@ -278,10 +280,15 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.iade.updateMany({ where: { satis: { cariId: id } }, data: { neden: SILINDI } });
       await tx.iade.updateMany({ where: { satis: { cariId: id }, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
       await tx.geriOdeme.updateMany({ where: { iade: { satis: { cariId: id } } }, data: { aciklama: null } });
-      await tx.tahsilat.updateMany({ where: { cariId: id }, data: { aciklama: null } });
+      await tx.tahsilat.updateMany({ where: { cariId: id }, data: { aciklama: null, kesideci: null, evrakNo: null, evrakBanka: null } });
       await tx.odemeNotu.updateMany({ where: { tahsilat: { cariId: id } }, data: { metin: SILINDI } });
       await tx.tahsilat.updateMany({ where: { cariId: id, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
       await tx.verilenEvrak.updateMany({ where: { cariId: id }, data: { aciklama: null } });
+      // virmanın öbür carideki açıklamasında bu kişinin adı yazar
+      const fisler: Prisma.CariFisiWhereInput = { OR: [{ cariId: id }, { karsiCariId: id }] };
+      await tx.cariHareket.updateMany({ where: { cariFis: fisler, cariId: { not: id } }, data: { aciklama: "Cari virman" } });
+      await tx.cariFisi.updateMany({ where: fisler, data: { aciklama: null } });
+      await tx.cariFisi.updateMany({ where: { AND: [fisler, { iptalNedeni: { not: null } }] }, data: { iptalNedeni: SILINDI } });
       await tx.hesapHareketi.updateMany({ where: { OR: [{ cariId: id }, { tahsilat: { cariId: id } }, { geriOdeme: { iade: { satis: { cariId: id } } } }, { verilenEvrak: { cariId: id } }] }, data: { aciklama: null } });
       await tx.cariHareket.updateMany({ where: { cariId: id, satisId: { not: null } }, data: { aciklama: "Satış işlemi" } });
       await tx.cariHareket.updateMany({ where: { cariId: id, satisId: null, acilisCariId: null }, data: { aciklama: "Ödeme ya da alış işlemi" } });
@@ -306,6 +313,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       OR (${tam} AND tablo = 'Iade' AND "kayitId" IN (SELECT i.id::text FROM "Iade" i JOIN "Satis" s ON s.id = i."satisId" WHERE s."cariId" = ${id}))
       OR (${tam} AND tablo = 'SatinalmaSiparisi' AND "kayitId" IN (SELECT id::text FROM "SatinalmaSiparisi" WHERE "tedarikciId" = ${id}))
       OR (${tam} AND tablo = 'Irsaliye' AND "kayitId" IN (SELECT id::text FROM "Irsaliye" WHERE "cariId" = ${id}))
+      OR (${tam} AND tablo = 'CariFisi' AND "kayitId" IN (SELECT id::text FROM "CariFisi" WHERE "cariId" = ${id} OR "karsiCariId" = ${id}))
       OR (${tam} AND tablo = 'Tahsilat' AND "kayitId" IN (SELECT id::text FROM "Tahsilat" WHERE "cariId" = ${id})))`;
     // işlemin kendi kaydı en az üç yıl saklanır; silinen bilginin kendisi yazılmaz
     const d = await tx.denetimKaydi.create({

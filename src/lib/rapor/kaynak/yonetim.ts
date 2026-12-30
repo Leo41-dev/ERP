@@ -4,7 +4,7 @@ import { denetimAciklamasi } from "../../denetim";
 import type { Rapor, Satir } from "../tur";
 
 export const ISLEM_AD: Record<string, string> = {
-  EKLE: "Ekleme", DUZELT: "Düzeltme", GUNCELLE: "Güncelleme", SIL: "Silme", IPTAL: "İptal", YETKI: "Yetki değişikliği", SATIS: "Satış", HIZLI_SATIS: "Hızlı satış (eski)", FATURA: "Fatura işleme", FATURA_GIRIS: "Faturayla araç girişi", IADE: "İade", IADE_IPTAL: "İade iptali", TAHSILAT: "Tahsilat", SENET_TAHSIL: "Senet / çek tahsili", MAHSUP: "Alacaktan düşme", MAHSUP_IPTAL: "Alacaktan düşmeyi geri alma",
+  EKLE: "Ekleme", DUZELT: "Düzeltme", GUNCELLE: "Güncelleme", SIL: "Silme", IPTAL: "İptal", YETKI: "Yetki değişikliği", SATIS: "Satış", HIZLI_SATIS: "Hızlı satış (eski)", FATURA: "Fatura işleme", FATURA_GIRIS: "Faturayla araç girişi", IADE: "İade", IADE_IPTAL: "İade iptali", TAHSILAT: "Tahsilat", SENET_TAHSIL: "Senet / çek tahsili", SENET_TAHSIL_GERI: "Senet / çek tahsilini geri alma", EVRAK_YER: "Çek / senedi bankaya verme", EVRAK_KARSILIKSIZ: "Karşılıksız çek / senet", EVRAK_IADE: "Çek / senedi müşteriye geri verme", MAHSUP: "Alacaktan düşme", MAHSUP_IPTAL: "Alacaktan düşmeyi geri alma",
   RET: "Teklif reddi", STOK_GIRIS: "Stok girişi", STOK_ACILIS: "Stok açılışı", STOK_CIKIS: "Stok çıkışı", STOK_ALIS: "Stok ekleme", SAYIM_KAPAT: "Sayım kapatma", BARKOD_VER: "Barkod verme", FIYAT: "Toplu fiyat değişikliği", FIYAT_GERI: "Toplu fiyatı geri alma", MAL_KABUL_AC: "Mal kabul açma", MAL_KABUL_TAMAMLA: "Mal kabul tamamlama", MAL_KABUL_IPTAL: "Mal kabul iptali", ALIS_IADE: "Alış iadesi", ALIS_IADE_IPTAL: "Alış iadesi iptali", ALIS_FATURA_IPTAL: "Alış faturası iptali", ARAC_ALIS_IPTAL: "Araç alış faturası iptali",
   SIPARIS_VER: "Satın alma siparişi", SIPARIS_DUZENLE: "Sipariş düzenleme", SIPARIS_KAPAT: "Sipariş kapatma", SIPARIS_IPTAL: "Sipariş iptali", SIPARIS_AC: "Siparişi yeniden açma",
   GARANTI_TALEP: "Garanti bedeli isteme", GARANTI_SONUC: "Garanti yanıtı", GARANTI_GERI: "Garanti yanıtını geri alma", GARANTI_YOK: "Garanti bedeli istenmeyecek işareti", DONEM_ATLA: "Dönem atlama", DONEM_ATLA_GERI: "Atlanan dönemi geri alma",
@@ -14,7 +14,7 @@ export const ISLEM_AD: Record<string, string> = {
   IRSALIYE: "Sevk irsaliyesi", IRSALIYE_IPTAL: "İrsaliye iptali", IRSALIYE_DONDU: "Sevk edilen mal geri geldi", IRSALIYE_BAGLA: "İrsaliyeyi satışa bağlama", IRSALIYE_AYIR: "İrsaliyeyi satıştan ayırma", EIRSALIYE: "E-irsaliye gönderimi", EIRSALIYE_GONDERILMEDI: "E-irsaliye gönderilmedi işareti", EIRSALIYE_KAPAT: "E-irsaliyeyi geçersiz sayma",
   ARAC_YENIDEN_ALIS: "İade edilen aracı yeniden alma",
   CARI_LIMIT: "Risk limiti değişikliği",
-  DOVIZ_CARI: "Cari dövizi değişikliği", DOVIZ_KUR: "Döviz kuru girişi", DOVIZ_AYAR: "Dövizli cari ayarı", KUR_FARKI: "Kur farkı kaydı", KUR_FARKI_IPTAL: "Kur farkı iptali",
+  DOVIZ_CARI: "Cari dövizi değişikliği", DOVIZ_KUR: "Döviz kuru girişi", DOVIZ_AYAR: "Dövizli cari ayarı", KUR_FARKI: "Kur farkı kaydı", KUR_FARKI_IPTAL: "Kur farkı iptali", CARI_FIS: "Cari fişi",
   SAYIM_IPTAL: "Sayım iptali",
   GOREV_BITTI: "Görev yapıldı", GOREV_AC: "Görevi yeniden açma",
   ODEME_ONAY: "Ödeme onayı", ODEME_ONAY_GERI: "Ödeme onayını geri alma", ODEME_SORU: "Ödeme sorusu", ODEME_NOT: "Ödeme notu", ODEME_NOT_GORULDU: "Ödeme notu incelendi", ODEME_ONAY_AYAR: "Ödeme onayı ayarı",
@@ -35,7 +35,7 @@ const TABLO_AD: Record<string, string> = {
   Depo: "Depo", DepoTransfer: "Depo transferi",
   RaporGorunumu: "Rapor görünümü", BelgeDuzeni: "Belge düzeni",
   LisansDurumu: "Lisans", VerilenLisans: "Verilen lisans",
-  DovizKuru: "Döviz kuru", KurFarki: "Kur farkı",
+  DovizKuru: "Döviz kuru", KurFarki: "Kur farkı", CariFisi: "Cari fişi",
   konum: "Konum", otvOrani: "ÖTV oranı", kdvOrani: "KDV oranı", vergiTanimi: "Vergi tanımı", kontrolMaddesi: "Kontrol maddesi", urunGrubu: "Ürün grubu", urunMarkasi: "Ürün markası",
 };
 
