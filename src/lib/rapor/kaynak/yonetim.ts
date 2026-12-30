@@ -14,7 +14,7 @@ export const ISLEM_AD: Record<string, string> = {
   IRSALIYE: "Sevk irsaliyesi", IRSALIYE_IPTAL: "İrsaliye iptali", IRSALIYE_DONDU: "Sevk edilen mal geri geldi", IRSALIYE_BAGLA: "İrsaliyeyi satışa bağlama", IRSALIYE_AYIR: "İrsaliyeyi satıştan ayırma", EIRSALIYE: "E-irsaliye gönderimi", EIRSALIYE_GONDERILMEDI: "E-irsaliye gönderilmedi işareti", EIRSALIYE_KAPAT: "E-irsaliyeyi geçersiz sayma",
   ARAC_YENIDEN_ALIS: "İade edilen aracı yeniden alma",
   CARI_LIMIT: "Risk limiti değişikliği",
-  DOVIZ_CARI: "Cari dövizi değişikliği", DOVIZ_KUR: "Döviz kuru girişi", DOVIZ_AYAR: "Dövizli cari ayarı", KUR_FARKI: "Kur farkı kaydı", KUR_FARKI_IPTAL: "Kur farkı iptali",
+  DOVIZ_CARI: "Cari dövizi değişikliği", DOVIZ_KUR: "Döviz kuru girişi", DOVIZ_AYAR: "Dövizli cari ayarı", KUR_FARKI: "Kur farkı kaydı", KUR_FARKI_IPTAL: "Kur farkı iptali", CARI_FIS: "Cari fişi",
   SAYIM_IPTAL: "Sayım iptali",
   ODEME_ONAY: "Ödeme onayı", ODEME_ONAY_GERI: "Ödeme onayını geri alma", ODEME_SORU: "Ödeme sorusu", ODEME_NOT: "Ödeme notu", ODEME_NOT_GORULDU: "Ödeme notu incelendi", ODEME_ONAY_AYAR: "Ödeme onayı ayarı",
   RAPOR_GORUNUM: "Rapor görünümü kaydetme", RAPOR_GORUNUM_SIL: "Rapor görünümü silme", BELGE_DUZENI: "Yazdırılan belgeyi düzenleme", BELGE_DUZENI_SIL: "Belgeyi program düzenine döndürme",
@@ -33,7 +33,7 @@ const TABLO_AD: Record<string, string> = {
   Depo: "Depo", DepoTransfer: "Depo transferi",
   RaporGorunumu: "Rapor görünümü", BelgeDuzeni: "Belge düzeni",
   LisansDurumu: "Lisans", VerilenLisans: "Verilen lisans",
-  DovizKuru: "Döviz kuru", KurFarki: "Kur farkı",
+  DovizKuru: "Döviz kuru", KurFarki: "Kur farkı", CariFisi: "Cari fişi",
   konum: "Konum", otvOrani: "ÖTV oranı", kdvOrani: "KDV oranı", vergiTanimi: "Vergi tanımı", kontrolMaddesi: "Kontrol maddesi", urunGrubu: "Ürün grubu", urunMarkasi: "Ürün markası",
 };
 

@@ -179,6 +179,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   AracAlisIadeKalemi: "tedarikçiye iade",
   HesapHareketi: "hesap hareketi",
   KurFarki: "kur farkı",
+  CariFisi: "cari fişi",
   Personel: "personel kartı",
   PersonelHareket: "maaş ve ödeme hareketi",
   PersonelIzin: "personel izni",

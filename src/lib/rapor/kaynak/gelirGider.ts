@@ -2,6 +2,7 @@ import "server-only";
 import { aracTabani } from "../../aracKar";
 import { STOK_HAREKET_AD, paraYaz } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
+import { FIS_AD } from "../../cariFisHesap";
 import { db } from "../../db";
 import { hesapYolu } from "../../hesapBolum";
 import { ayAdi } from "../../personelHesap";
@@ -95,6 +96,13 @@ async function kasaBanka(b: Baglam): Promise<Satir[]> {
   });
 }
 
+/** Kategori seçilmiş cari fişleri: sonra ödenecek masraf faturası, vade farkı, iskonto; fişin tarihinde yazılır, ödemesi ayrıca sayılmaz */
+const cariFisleri = async (b: Baglam): Promise<Satir[]> =>
+  (await db.cariFisi.findMany({ where: { iptalZamani: null, kategoriId: { not: null }, tarih: { gte: b.bas, lt: b.bit } }, include: { kategori: true, cari: { select: { unvan: true } } } })).map((x) => {
+    const tutar = s0(x.tutar), kdv = s0(x.kdvTutar), gelirMi = x.kategori!.tur === "GELIR", net = para(tutar - kdv);
+    return satir({ yol: `/cari-fis?q=${encodeURIComponent(x.belgeNo)}`, tarih: x.tarih, bolum: gelirMi ? BOLUM.gelir : BOLUM.gider, kalem: x.kategori!.ad, belge: x.faturaNo ?? x.belgeNo, cari: x.cari.unvan, aciklama: x.aciklama ?? FIS_AD[x.tur], ...(gelirMi ? { gelir: net } : { gider: net }), kdv, toplam: tutar });
+  });
+
 /** Cariye yazılan kur farkı, KDV hariç */
 const kurFarklari = async (b: Baglam): Promise<Satir[]> =>
   (await kurFarkiKayitlari(b)).map(({ x, lehimize, tutar, kdv, matrah, ad }) =>
@@ -124,7 +132,7 @@ async function personelGideri(b: Baglam): Promise<Satir[]> {
 const gelirGider: Rapor = {
   a: "gelir-gider", modul: "finans", ad: "Gelir gider özeti", yetki: ["finans.gor", "satis.tumu", "maliyet"], donem: { ad: "Dönem", varsayilan: "ay" }, sirala: "-tarih", olcu: "gelir",
   aciklama:
-    "Dönemde ne kazanıldı, ne harcandı: satıştan kalan brüt kâr, diğer gelirler ve giderler. Tutarlar KDV hariçtir (araçta ÖTV satışın ve maliyetin içindedir; parça ve serviste bütün vergiler düşülür). Satış ve araç kârı panodakiyle aynıdır, iade satışın gününden düşer (KDV raporu iadeyi kendi gününde gösterir). Gider, kategori seçilerek girilen masraflardır; KDV'si yazılmamış masrafın tamamı gider sayılır. Tedarikçiye borç ödemek, mal ve araç almak gider değildir, maliyet satılınca yazılır. Personel bölümünden yazılan maaş, ödendiği gün değil ait olduğu ayda giderdir; avans ve maaş ödemesi ayrıca sayılmaz. Hem aracın maliyetine hem kasaya masraf olarak yazılan tutar iki kez düşer. Maliyeti kayıtlı olmayan satış ayrı satırdadır, onda kâr yüksek görünür. Mali tablo ya da beyanname yerine geçmez.",
+    "Dönemde ne kazanıldı, ne harcandı: satıştan kalan brüt kâr, diğer gelirler ve giderler. Tutarlar KDV hariçtir (araçta ÖTV satışın ve maliyetin içindedir; parça ve serviste bütün vergiler düşülür). Satış ve araç kârı panodakiyle aynıdır, iade satışın gününden düşer (KDV raporu iadeyi kendi gününde gösterir). Gider, kategori seçilerek girilen masraflar ve sonra ödenecek masraf faturalarıdır; KDV'si yazılmamış masrafın tamamı gider sayılır. Tedarikçiye borç ödemek, mal ve araç almak gider değildir, maliyet satılınca yazılır. Personel bölümünden yazılan maaş, ödendiği gün değil ait olduğu ayda giderdir; avans ve maaş ödemesi ayrıca sayılmaz. Hem aracın maliyetine hem kasaya masraf olarak yazılan tutar iki kez düşer. Maliyeti kayıtlı olmayan satış ayrı satırdadır, onda kâr yüksek görünür. Mali tablo ya da beyanname yerine geçmez.",
   kolonlar: [
     { a: "tarih", ad: "Tarih", tur: "tarih" },
     { a: "bolum", ad: "Bölüm", tur: "metin", suz: true, grup: true, adaGore: true },
@@ -147,7 +155,7 @@ const gelirGider: Rapor = {
     { ad: "Giderler, türüne göre", sorgu: `s_bolum=${BOLUM.gider}&g1=kalem&gor=ozet&sirala=-gider&kol=toplam,kdv,gider` },
     { ad: "Kayıt kayıt döküm", sorgu: "" },
   ],
-  veri: async (b) => (await Promise.all([satislar(b), garantiParcalari(b), stokKayiplari(b), hizmetAlislari(b), kasaBanka(b), kurFarklari(b), garantiGelirleri(b), personelGideri(b)])).flat(),
+  veri: async (b) => (await Promise.all([satislar(b), garantiParcalari(b), stokKayiplari(b), hizmetAlislari(b), kasaBanka(b), cariFisleri(b), kurFarklari(b), garantiGelirleri(b), personelGideri(b)])).flat(),
 };
 
 export const GELIR_GIDER_RAPORLARI = [gelirGider];

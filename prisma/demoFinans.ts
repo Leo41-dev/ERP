@@ -85,6 +85,15 @@ async function main() {
     await db.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: t.tutar, tahsilatId: t.id, aciklama: `Tahsilat (${cek.ad} ${no}, vade ${vade.toISOString().slice(0, 10).split("-").reverse().join(".")})` } });
     if (karsiliksiz) await db.cariHareket.create({ data: { cariId, tarih: gunOnce(2), borc: t.tutar, aciklama: `${cek.ad} ${no} karşılıksız çıktı: ${neden}` } });
   }
+  // sonra ödenecek masraf faturası ve cariler arası virman (cari fişi)
+  if (tedarikci && cekliler.length > 1) {
+    const [borclu, alacakli] = cekliler, kdv = 0.2, tutar = 9_600;
+    const masraf = await db.cariFisi.create({ data: { belgeNo: "DEMO-CFS-1", tur: "MASRAF", tarih: gunOnce(4), cariId: tedarikci.id, tutar: dec(tutar), kategoriId: await kat("Kargo ve nakliye"), kdvOrani: dec(kdv), kdvTutar: dec(Math.round((tutar * kdv * 100) / (1 + kdv)) / 100), faturaNo: "ORN2026000000017", vade: new Date(new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)), aciklama: "Araç nakliyesi", kaydeden: "Demo" } });
+    await db.cariHareket.create({ data: { cariId: tedarikci.id, tarih: masraf.tarih, alacak: masraf.tutar, aciklama: "Masraf faturası DEMO-CFS-1 · Kargo ve nakliye · fatura ORN2026000000017 · Araç nakliyesi", cariFisId: masraf.id } });
+    const virman = await db.cariFisi.create({ data: { belgeNo: "DEMO-CFS-2", tur: "VIRMAN", tarih: gunOnce(3), cariId: borclu.id, karsiCariId: alacakli.id, tutar: dec(1_500), aciklama: "Ortak alınan parçanın payı", kaydeden: "Demo" } });
+    const ortak = { tarih: virman.tarih, cariFisId: virman.id };
+    await db.cariHareket.createMany({ data: [{ ...ortak, cariId: borclu.id, borc: virman.tutar, aciklama: `Cari virman DEMO-CFS-2 · karşı cari ${alacakli.unvan} · Ortak alınan parçanın payı` }, { ...ortak, cariId: alacakli.id, alacak: virman.tutar, aciklama: `Cari virman DEMO-CFS-2 · karşı cari ${borclu.unvan} · Ortak alınan parçanın payı` }] });
+  }
   // hazır verideki eksikler: açıklamasız tahsilat satırları ve vergisi ayrılmamış teklif toplamları (fiyatlar vergiler dahil)
   await db.$executeRaw`UPDATE "CariHareket" h SET aciklama = 'Tahsilat' || coalesce(' (satış ' || s."formNo" || ')', '') FROM "Tahsilat" t LEFT JOIN "Satis" s ON s.id = t."satisId" WHERE t.id = h."tahsilatId" AND h.aciklama IS NULL`;
   await db.$executeRaw`
