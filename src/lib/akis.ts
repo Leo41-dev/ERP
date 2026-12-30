@@ -72,20 +72,24 @@ export type IzinSatiri = Prisma.IzinKaydiGetPayload<{ select: typeof IZIN_OZET }
 export const izinleriBul = (where: Prisma.IzinKaydiWhereInput) => db.izinKaydi.findMany({ where, select: IZIN_OZET, orderBy: { zaman: "desc" } });
 export const izinOzeti = (i: IzinSatiri): IzinOzeti => ({ metinId: i.metinId, tur: i.tur, onay: i.onay, geri: !!i.geriZamani, zaman: i.zaman });
 
-/** Süreçteki kişinin izinleri: cari bağlandıysa carinin, yoksa bu süreçte alınanlar */
-const kisininMi = (i: IzinSatiri, s: { id: number; cariId: number | null }) => (s.cariId ? i.cariId === s.cariId : i.surecId === s.id);
-
-/** Süreçlerin akış görünümü; izinler tek sorguyla okunur */
+/** Süreçlerin akış görünümü; izin, cari bağlandıysa carinin, yoksa bu süreçte alınanlardır; izinler tek sorguyla okunur */
 export async function surecGorunumleri(surecler: SurecTam[]) {
   const [asamalar, izinler] = await Promise.all([
     akisTanimi(),
     surecler.length ? izinleriBul({ OR: [{ surecId: { in: surecler.map((s) => s.id) } }, { cariId: { in: surecler.flatMap((s) => (s.cariId ? [s.cariId] : [])) } }] }) : [],
   ]);
+  // binlerce açık süreçte her süreç için bütün izinler taranmasın
+  const grupla = (alan: "cariId" | "surecId") => {
+    const m = new Map<number, IzinSatiri[]>();
+    for (const i of izinler) { const a = i[alan]; if (a === null) continue; const l = m.get(a); if (l) l.push(i); else m.set(a, [i]); }
+    return m;
+  };
+  const caride = grupla("cariId"), surecte = grupla("surecId");
   return surecler.map((s) => {
-    const kendi = izinler.filter((i) => kisininMi(i, s));
+    const kendi = (s.cariId ? caride.get(s.cariId) : surecte.get(s.id)) ?? [];
     const k: Kayitlar = { isaretli: new Set(s.adimlar.map((a) => a.adimId)), izinler: kendi.map(izinOzeti), teklif: s.teklifler.length > 0, satis: satisOzeti(s) };
     // satış başkasının adına yapıldıysa süreçte alınan izinler o kişinindir, alıcıya sayılmaz
-    return { surec: s, izinler: kendi, baskasinin: izinler.filter((i) => i.surecId === s.id && !kendi.includes(i)), akis: akisGorunumu(asamalar, s.asamaId, k), satis: k.satis };
+    return { surec: s, izinler: kendi, baskasinin: (surecte.get(s.id) ?? []).filter((i) => !kendi.includes(i)), akis: akisGorunumu(asamalar, s.asamaId, k), satis: k.satis };
   });
 }
 

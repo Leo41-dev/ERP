@@ -8,6 +8,7 @@ import { alinacakOdemeler, teslimBekleyenler } from "../isler";
 import { belgeNoAra, siraOku, tarihKosulu, type Suzgecler } from "../liste";
 import type { OturumKullanici } from "../oturum";
 import { para } from "../normalize";
+import { parcaliOku } from "../parcali";
 import { FATURA_BEKLEYEN_SATIS } from "../satis/belge";
 import { buyukHarfler } from "../stokTanim";
 import { satisSuzgeci, yalnizKendi, yetkiVar } from "../yetki";
@@ -71,7 +72,14 @@ export const odemeYazisi = (s: { durum: SatisDurum; genelToplam: Prisma.Decimal;
 export async function satisExcel(k: OturumKullanici, p: Suzgecler): Promise<ListeVerisi | null> {
   if (!yetkiVar(k, "satis.gor", "satis.teslim")) return null;
   const { where, orderBy, kalanlar, tutar } = await satisListesi(k, p);
-  const l = await db.satis.findMany({ where, orderBy, include: { ...SATIS_ICERIK, iadeler: { where: { iptalZamani: null }, select: { tutar: true } } } });
+  const idler = await db.satis.findMany({ where, orderBy, select: { id: true } });
+  const l = await parcaliOku(idler.map((x) => x.id), (p) => db.satis.findMany({
+    where: { id: { in: p } },
+    select: {
+      id: true, belgeNo: true, formNo: true, tarih: true, tur: true, durum: true, fisTarihi: true, faturaNo: true, genelToplam: true, cari: { select: { unvan: true } }, satici: SATIS_ICERIK.satici, tahsilatlar: SATIS_ICERIK.tahsilatlar,
+      kalemler: { select: { aciklama: true, arac: { select: { sase: true } } } }, iadeler: { where: { iptalZamani: null }, select: { tutar: true } },
+    },
+  }));
   // net: ekrandaki toplamla aynı, iptal edilenler ve iadeler düşülmüş
   const net = (s: (typeof l)[number]) => (s.durum === "KAYITLI" || s.durum === "FATURALANDI" ? para(Number(s.genelToplam) - s.iadeler.reduce((t, x) => t + Number(x.tutar), 0)) : null);
   return {

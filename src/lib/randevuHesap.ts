@@ -81,3 +81,6 @@ export function doluluk(l: { durum: RandevuDurum; sureDk: number }[], calisma: n
   return { dakika, yuzde: Math.round((dakika / calisma) * 100) };
 }
 export const sureYazisi = (dk: number) => [dk >= 60 && `${Math.floor(dk / 60)} sa`, (dk % 60 || !dk) && `${dk % 60} dk`].filter(Boolean).join(" ");
+
+/** Kayıtlı müşteri kutusuna yazılan, müşteri bulunamazsa yeni kişinin adı olur; yalnız rakam yazıldıysa telefonu */
+export const aramadanMusteri = <T extends { musteriAd: string; telefon: string }>(yazi: string, x: T): T => (/^[\d\s()+-]+$/.test(yazi) ? { ...x, musteriAd: "", telefon: yazi } : { ...x, musteriAd: yazi });

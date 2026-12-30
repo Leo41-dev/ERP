@@ -61,13 +61,14 @@ export async function kalemMaliyetleri(p: { satisIdler?: number[]; servisIdler?:
   const ekle = (a: string, tutar: number) => m.set(a, (m.get(a) ?? 0) + tutar);
   const oku = async (alan: "satisId" | "servisId", idler: number[]) => {
     // çok uzun dönemlerde bağlanan değer sınırı aşılmasın
-    for (let i = 0; i < idler.length; i += 5000) {
-      const l = await db.stokHareketi.findMany({ where: { [alan]: { in: idler.slice(i, i + 5000) }, birimMaliyet: { not: null } }, select: { satisKalemiId: true, servisKalemiId: true, miktar: true, birimMaliyet: true } });
+    const parcalar = Array.from({ length: Math.ceil(idler.length / 5000) }, (_, i) => idler.slice(i * 5000, (i + 1) * 5000));
+    await Promise.all(parcalar.map(async (parca) => {
+      const l = await db.stokHareketi.findMany({ where: { [alan]: { in: parca }, birimMaliyet: { not: null } }, select: { satisKalemiId: true, servisKalemiId: true, miktar: true, birimMaliyet: true } });
       for (const h of l) {
         const id = alan === "satisId" ? h.satisKalemiId : h.servisKalemiId;
         if (id) ekle(`${alan === "satisId" ? "satis" : "servis"}:${id}`, -s0(h.miktar) * s0(h.birimMaliyet));
       }
-    }
+    }));
   };
   await Promise.all([oku("satisId", p.satisIdler ?? []), oku("servisId", p.servisIdler ?? [])]);
   return m;

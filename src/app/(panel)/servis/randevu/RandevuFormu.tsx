@@ -7,7 +7,7 @@ import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { IstenmeyenHatirlatma } from "@/components/IstenmeyenHatirlatma";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
-import { RANDEVU_SURELERI } from "@/lib/randevuHesap";
+import { RANDEVU_SURELERI, aramadanMusteri } from "@/lib/randevuHesap";
 import { randevuGelmedi, randevuIptal, randevuKaydet } from "./eylem";
 
 export type RandevuFormVerisi = { gun: string; saat: string; sureDk: number; cari: CariBulunan | null; musteriAd: string; telefon: string; cihaz: string; marka: string; model: string; seriNo: string; plaka: string; konu: string; teknisyenId: string };
@@ -18,7 +18,7 @@ export function RandevuFormu({ id, v, cihazlar, teknisyenler }: { id: number | n
   const [d, gonder, bekliyor] = useFormEylemi(randevuKaydet.bind(null, id));
   const h = d?.hatalar ?? {};
   const [cari, setCari] = useState(v.cari);
-  const [yazi, setYazi] = useState(v.cari ? "" : v.musteriAd);
+  const [yeni, setYeni] = useState({ musteriAd: v.cari ? "" : v.musteriAd, telefon: v.telefon });
   const [arac, setArac] = useState<{ anahtar: string; cihaz: string; marka: string; model: string; seriNo: string; plaka: string }>({ anahtar: "", cihaz: v.cihaz, marka: v.marka, model: v.model, seriNo: v.seriNo, plaka: v.plaka });
   const alan = (k: "cihaz" | "marka" | "model" | "seriNo" | "plaka") => ({ name: k, value: arac[k], onChange: (e: { target: { value: string } }) => setArac((x) => ({ ...x, [k]: e.target.value })) });
   return (
@@ -37,14 +37,14 @@ export function RandevuFormu({ id, v, cihazlar, teknisyenler }: { id: number | n
       <div className="esit grid gap-4 md:grid-cols-2">
         <Kart baslik="Müşteri">
           <div className="space-y-3">
-            <CariSecici etiket="Kayıtlı müşteri" ilk={cari} hata={h.musteri} onSec={setCari} onYazi={setYazi} />
+            <CariSecici etiket="Kayıtlı müşteri" ilk={cari} hata={h.musteri} onSec={setCari} onYazi={(s) => setYeni((x) => aramadanMusteri(s, x))} />
             {cari && <MusteriAraclari cariId={cari.id} secili={arac.anahtar}
               onSec={(c) => setArac((x) => ({ anahtar: c.anahtar, cihaz: c.cihaz && cihazlar.includes(c.cihaz) ? c.cihaz : x.cihaz, marka: c.marka ?? "", model: c.model ?? "", seriNo: c.seriNo ?? "", plaka: c.plaka ?? "" }))}
               onBaska={() => setArac((x) => ({ ...x, anahtar: "", marka: "", model: "", seriNo: "", plaka: "" }))} />}
             {!cari && (
               <div className="grid gap-3 md:grid-cols-2">
-                <Alan etiket="Kayıtlı değilse adı soyadı"><Girdi name="musteriAd" defaultValue={yazi} key={yazi ? "y" : "b"} /></Alan>
-                <Alan etiket="Telefon" hata={h.telefon}><Girdi name="telefon" inputMode="tel" defaultValue={v.telefon} placeholder="5xx xxx xx xx" /></Alan>
+                <Alan etiket="Kayıtlı değilse adı soyadı"><Girdi name="musteriAd" value={yeni.musteriAd} onChange={(e) => setYeni({ ...yeni, musteriAd: e.target.value })} /></Alan>
+                <Alan etiket="Telefon" hata={h.telefon}><Girdi name="telefon" inputMode="tel" value={yeni.telefon} onChange={(e) => setYeni({ ...yeni, telefon: e.target.value })} placeholder="5xx xxx xx xx" /></Alan>
                 <p className="text-xs text-zinc-500 md:col-span-2">Müşteri kartı, araç gelip servis kaydı açılınca oluşur.</p>
               </div>
             )}

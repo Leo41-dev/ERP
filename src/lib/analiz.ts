@@ -2,6 +2,7 @@ import "server-only";
 import { aracKari } from "./aracKar";
 import { db } from "./db";
 import { para } from "./normalize";
+import { parcaliOku } from "./parcali";
 import { GECERLI, KALEM_VERGI, iadeEdildi, kalemIadeleri, kalemVergisi } from "./rapor/kaynak/ortak";
 import { analizHesapla, type AracVeri } from "./analizHesap";
 import { ciroTablosu, servisTablolari } from "./servisAnaliz";
@@ -12,7 +13,8 @@ import { gunBasi } from "./randevuHesap";
 export async function analizVerisi(bas: Date, bit: Date) {
   const bugun = new Date(), yil = new Date(gunBasi(bugun).getTime() - 366 * 86_400_000);
   const [araclar, teklifler, satislar, servisler] = await Promise.all([
-    db.arac.findMany({
+    db.arac.findMany({ select: { id: true }, orderBy: { id: "asc" } }).then((x) => parcaliOku(x.map((a) => a.id), (l) => db.arac.findMany({
+      where: { id: { in: l } },
       include: {
         model: { include: { marka: true } },
         konum: true,
@@ -25,7 +27,7 @@ export async function analizVerisi(bas: Date, bit: Date) {
           take: 1,
         },
       },
-    }),
+    }))),
     db.teklif.findMany({ where: { tarih: { gte: bas, lt: bit } }, select: { durum: true, gecerlilik: true, genelToplam: true, retNedeni: true } }),
     db.satis.findMany({ where: { durum: { in: [...GECERLI] }, tarih: { gte: yil } }, select: { tarih: true, tur: true, genelToplam: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true } } } }),
     servisVerisi(),
