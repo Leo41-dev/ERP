@@ -7,6 +7,7 @@ import { depoYetmezse } from "./depo";
 import type { GirisSatiri } from "./dogrulama/stokGiris";
 import { faturaFarklari, kabulSatirDurumu, maliyetDuzelt, ortalamadanCikar } from "./kabulHesap";
 import { kabuluSipariseBagla } from "./siparis";
+import { serbestleriKartaBagla } from "./musteriSiparis";
 import { stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
 import { yetkiVar, type Yetkili } from "./yetki";
@@ -106,11 +107,12 @@ export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not
     if (!urunId) continue;
     if (x.urunId !== urunId) await tx.malKabulSatiri.update({ where: { id: x.id }, data: { urunId } });
     if (x.anahtar && !v.fatura) await tx.urunEsleme.upsert({ where: { anahtar: x.anahtar }, create: { anahtar: x.anahtar, urunId }, update: { urunId } });
+    if (x.siparisSatiriId) await serbestleriKartaBagla(tx, x.siparisSatiriId, urunId); // kartı yokken istenen ürün
     if (x.kabul <= 0) continue;
     // fiyat bilinmiyorsa son alış fiyatı geçici maliyet olur; faturası işlenince düzelir
     const son = x.birimFiyat === null && !kabul.bedelsiz ? (await tx.urun.findUniqueOrThrow({ where: { id: urunId }, select: { alisFiyati: true } })).alisFiyati : x.birimFiyat;
     await stokHareketYaz(tx, {
-      urunId, tur: "ALIS", miktar: x.kabul, birimMaliyet: kabul.bedelsiz ? 0 : son === null ? null : Number(son), depoId: kabul.depoId,
+      urunId, tur: "ALIS", miktar: x.kabul, birimMaliyet: kabul.bedelsiz ? 0 : son === null ? null : Number(son), depoId: kabul.depoId, alisId: kabul.siparisId,
       malKabulId: id, stokGirisId: stokGirisId ?? undefined, aciklama: `Mal kabul ${kabul.belgeNo}${kabul.irsaliyeNo ? ` · irsaliye ${kabul.irsaliyeNo}` : ""}`, kaydeden: k.adSoyad,
     });
   }

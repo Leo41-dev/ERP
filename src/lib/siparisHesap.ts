@@ -40,10 +40,12 @@ export function siparisToplami(satirlar: { miktar: number; birimFiyat: number | 
 /**
  * Sipariş önerisi: stok ile yoldaki miktarın toplamı kritik seviyeye indiyse, kritik seviyenin iki katına ya da
  * kritik seviye + son 30 günlük tüketime (hangisi büyükse) tamamlayacak miktar. Gerek yoksa 0. Tam sayıya yukarı yuvarlanır.
+ * musteri: müşterilerin beklediği miktar; elde sayılmaz. Yalnız müşteri için gereken, kritik seviyesi olmayan ürün tam eksiği kadar istenir.
  */
-export function onerilenMiktar(x: { miktar: number; yolda: number; kritik: number | null; tuketim30: number }): number {
-  const elde = miktarYuvarla(x.miktar + x.yolda);
+export function onerilenMiktar(x: { miktar: number; yolda: number; kritik: number | null; tuketim30: number; musteri?: number }): number {
+  const elde = miktarYuvarla(x.miktar + x.yolda - (x.musteri ?? 0));
   if (elde >= 0 && (x.kritik === null || elde > x.kritik)) return 0;
+  if (x.kritik === null && x.miktar >= 0) return Math.ceil(-elde);
   const kritik = x.kritik ?? 0;
   return Math.max(1, Math.ceil(miktarYuvarla(Math.max(kritik * 2, kritik + Math.max(0, x.tuketim30)) - elde)));
 }

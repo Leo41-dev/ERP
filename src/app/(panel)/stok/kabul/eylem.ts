@@ -11,6 +11,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { formDepo } from "@/lib/depo";
 import { okutmaSatiri, teslimAlinmayan } from "@/lib/kabulHesap";
 import { KOR_SAYIM, KabulHatasi, faturaIslenmis, kabulIptalEt, kabulKilitle, kabulTamamla, korSayimMi } from "@/lib/malKabul";
+import { bekleyenMusteriler } from "@/lib/musteriSiparis";
 import { metin, sayi } from "@/lib/normalize";
 import { okutulanKod } from "@/lib/okutma";
 import { yetkiIste } from "@/lib/oturum";
@@ -230,11 +231,14 @@ export async function kalaniTamSay(kabulId: number): Promise<{ hata?: string }> 
 /* ---------- sonuç ---------- */
 
 export async function kabulBitir(kabulId: number, _: KabulDurumu, f: FormData): Promise<KabulDurumu> {
-  const k = await yetkiIste("stok.kabulTamamla");
+  const k = await yetkiIste("stok.kabulTamamla"), bas = new Date();
   const r = await kuralli(() => db.$transaction((tx) => kabulTamamla(tx, kabulId, { fatura: f.get("fatura") === "on" && yetkiVar(k, "stok.giris"), not: String(f.get("not") ?? "").trim() || null }, k), { timeout: 60_000 }));
   if ("hata" in r) return { genel: r.hata };
   revalidatePath("/stok", "layout");
-  return tamamla(f, `/stok/kabul/${kabulId}`, { mesaj: `${r.belgeNo} tamamlandı, sağlam gelen mal stoğa girdi.`, baglantilar: [{ ad: "Tutanağı yazdır", href: `/yazdir/kabul/${kabulId}`, yeniSekme: true }] });
+  const satirlar = await db.malKabulSatiri.findMany({ where: { kabulId, urunId: { not: null } }, select: { urunId: true } });
+  const adlar = [...new Set((await bekleyenMusteriler(db, { urunIdler: satirlar.map((x) => x.urunId!) })).filter((x) => x.rafta > 0 && x.ayirmaZamani && x.ayirmaZamani >= bas).map((x) => x.siparis.cari.unvan))];
+  const ayrildi = adlar.length ? ` Bekleyen müşteriye ayrıldı: ${adlar.slice(0, 3).join(", ")}${adlar.length > 3 ? ` ve ${adlar.length - 3} kişi daha` : ""}.` : "";
+  return tamamla(f, `/stok/kabul/${kabulId}`, { mesaj: `${r.belgeNo} tamamlandı, sağlam gelen mal stoğa girdi.${ayrildi}`, baglantilar: [...(adlar.length && yetkiVar(k, "musteriSiparisi") ? [{ ad: "Aranacak müşteriler", href: "/musteri-siparis?durum=aranacak" }] : []), { ad: "Tutanağı yazdır", href: `/yazdir/kabul/${kabulId}`, yeniSekme: true }] });
 }
 
 export async function kabulIptal(kabulId: number, neden: string): Promise<{ hata?: string }> {

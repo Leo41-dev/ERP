@@ -14,6 +14,7 @@ import { SATISA_BAGLANABILIR } from "./irsaliye";
 import { anahtar, para } from "./normalize";
 import type { OturumKullanici } from "./oturum";
 import { trKunye } from "./panoHesap";
+import { acikMusteriSiparisleri } from "./musteriSiparis";
 import { bekleyenSiparisler } from "./siparis";
 
 /**
@@ -60,6 +61,7 @@ export async function sonTarihler(tx: Tx, id?: number): Promise<Map<number, SonT
       UNION ALL SELECT "cariId", guncelleme FROM "Surec" WHERE "cariId" IS NOT NULL
       UNION ALL SELECT "cariId", tarih FROM "ServisRandevu" WHERE "cariId" IS NOT NULL
       UNION ALL SELECT "cariId", zaman FROM "IzinKaydi" WHERE "cariId" IS NOT NULL
+      UNION ALL SELECT "cariId", tarih FROM "MusteriSiparisi"
     )
     SELECT c.id, (SELECT MAX(tarih) FROM mali m WHERE m.id = c.id) AS mali, (SELECT MAX(tarih) FROM servis s WHERE s.id = c.id) AS servis,
            (SELECT MAX(tarih) FROM hareket h WHERE h.id = c.id) AS hareket
@@ -109,6 +111,7 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     tx.eIrsaliye.count({ where: { irsaliye: { cariId }, durum: { in: ["GONDERILIYOR", "BELIRSIZ", "BEKLIYOR"] } } }),
   ]);
   const doviz = await dovizDurumlari({ cariId }, tx);
+  const istek = (await acikMusteriSiparisleri(tx, { cariId })).length;
   const bakiye = para(Number(h._sum.borc ?? 0) - Number(h._sum.alacak ?? 0));
   const l: (SilmeEngeli | false)[] = [
     Math.abs(bakiye) >= 0.01 && { mesaj: bakiye > 0 ? "Müşterinin ödenmemiş borcu var. Önce tahsil edin." : "Müşteriye ödenmemiş borcunuz var. Önce ödeyin.", href: `/tahsilat/cariler` },
@@ -119,6 +122,7 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     eIrsaliye > 0 && { mesaj: "Sonucu beklenen e-irsaliye var.", href: "/irsaliye" },
     servis > 0 && { mesaj: `Teslim edilmemiş ${servis} servis kaydı var.`, href: "/servis" },
     randevu > 0 && { mesaj: `Bekleyen ${randevu} servis randevusu var. Önce sonucunu işaretleyin ya da iptal edin.`, href: "/servis/randevu" },
+    istek > 0 && { mesaj: `Açık ${istek} müşteri siparişi var. Önce teslim edin ya da iptal edin.`, href: "/musteri-siparis" },
     alinan > 0 && { mesaj: `Tahsil edilmemiş ${alinan} senet ya da çek var.`, href: "/tahsilat" },
     ciro > 0 && { mesaj: `Ciro ettiğiniz ${ciro} çek ya da senedin vadesi gelmedi.`, href: "/cek-senet" },
     verilen > 0 && { mesaj: `Verdiğiniz ${verilen} çek ya da senet henüz ödenmedi.`, href: "/cek-senet" },
@@ -136,7 +140,7 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
   const c = await tx.cari.findUnique({ where: { id } });
   if (!c) return null;
   const bagsiz = await bagsizKayitlar(tx, c);
-  const [tarihler, teklifler, surecler, servisler, izinler, araclar, randevular] = await Promise.all([
+  const [tarihler, teklifler, surecler, servisler, izinler, araclar, randevular, istekler] = await Promise.all([
     sonTarihler(tx, id),
     tx.teklif.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.teklifler } }] }, select: { id: true, satisId: true, musteriAd: true, telefon: true, eposta: true, kimlikNo: true, not: true, retNedeni: true } }),
     tx.surec.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.surecler } }] }, select: { id: true, musteriAd: true, telefon: true, eposta: true, not: true, sonrakiNot: true, kapanisNedeni: true, _count: { select: { gecmis: { where: { aciklama: { not: SILINDI } } } } } } }),
@@ -145,6 +149,7 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
     // aracın bugünkü sahibi bu müşteriyse plakası onundur; sonradan başkasına satılan araca dokunulmaz
     tx.arac.findMany({ where: { durum: "SATILDI", kalemler: { some: { satis: { cariId: id, durum: "FATURALANDI" } } } }, select: { id: true, plaka: true, ruhsatSeriNo: true, kalemler: { where: { satis: { durum: { in: ["KAYITLI", "FATURALANDI"] } } }, orderBy: { id: "desc" }, take: 1, select: { satis: { select: { cariId: true } } } } } }),
     tx.servisRandevu.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.randevular } }] }, select: { id: true, musteriAd: true } }),
+    tx.musteriSiparisi.findMany({ where: { cariId: id, OR: [{ not: { not: null } }, { aramaNotu: { not: null } }, { AND: [{ iptalNedeni: { not: null } }, { iptalNedeni: { not: SILINDI } }] }, { satirlar: { some: { not: { not: null } } } }] }, select: { id: true } }),
   ]);
   const son = tarihler.get(id)!;
   const durum = saklamaDurumu(son, y);
@@ -171,6 +176,7 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
     surecSil.length ? { ad: `${surecSil.length} satış görüşmesi`, ayrinti: "Ad, telefon, e-posta, görüşme notları ve geçmişi" } : null,
     servisSil.length ? { ad: `Süresi dolan ${servisSil.length} servis kaydı`, ayrinti: "Plaka, teslim alan, şikâyet, notlar, fotoğraflar, fişteki imza ve gönderilen SMS'ler" } : null,
     randevuSil.length ? { ad: `${randevuSil.length} servis randevusu`, ayrinti: "Ad, telefon, plaka ve yazılan konu" } : null,
+    istekler.length ? { ad: `${istekler.length} müşteri siparişi`, ayrinti: "Notlar, arama notu ve iptal nedeni" } : null,
     izinGeri.length ? { ad: `${izinGeri.length} geçerli izin`, ayrinti: "Geri çekilmiş sayılır, artık ileti gönderilmez" } : null,
     durum.tam && son.mali ? { ad: "Eski mali kayıtlar", ayrinti: "Satış notları, ödeme açıklamaları, irsaliyelerdeki adres ve notlar, e-fatura ve e-irsaliye alıcı bilgisi. Tutarlar kalır" } : null,
     aracSil.length ? { ad: `${aracSil.length} araç`, ayrinti: "Plaka ve ruhsat seri no" } : null,
@@ -182,7 +188,7 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
     son.mali && !durum.mali ? { ad: "Tutarlar ve belge numaraları", ayrinti: "Ciro, bakiye ve stok değişmesin diye, kimseye bağlanamadan kalır" } : null,
   ].filter((x) => x !== null);
   const kapsam = durum.tam ? ("TAM" as const) : ("KISMI" as const);
-  const is = { alanlar, teklifTam: teklifTam.map((x) => x.id), teklifIletisim: teklifIletisim.map((x) => x.id), surecler: surecSil.map((x) => x.id), servisler: servisSil.map((x) => x.id), randevular: randevuSil.map((x) => x.id), izinler: izinGeri.map((x) => x.id), araclar: aracSil.map((x) => x.id) };
+  const is = { alanlar, teklifTam: teklifTam.map((x) => x.id), teklifIletisim: teklifIletisim.map((x) => x.id), surecler: surecSil.map((x) => x.id), servisler: servisSil.map((x) => x.id), randevular: randevuSil.map((x) => x.id), istekler: istekler.map((x) => x.id), izinler: izinGeri.map((x) => x.id), araclar: aracSil.map((x) => x.id) };
   const imza = createHash("sha256").update(JSON.stringify([id, kapsam, is, kalacak, c])).digest("hex");
   // TAM kapsamda silinecek alan kalmasa da (ör. süresi yeni dolan belgeler) işlem anlamlıdır
   return { cari: c, durum, kapsam, engeller, silinecek, kalacak, is, imza, iysRet: izinGeri.some((i) => i.iysZamani), bos: !silinecek.length && kapsam === "KISMI" };
@@ -240,6 +246,10 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
     await tx.servisRandevu.updateMany({ where: { id: { in: is.randevular } }, data: { musteriAd: SILINDI, telefon: null, plaka: null, seriNo: null, konu: SILINDI } });
     await tx.servisRandevu.updateMany({ where: { id: { in: is.randevular }, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
 
+    await tx.musteriSiparisi.updateMany({ where: { id: { in: is.istekler } }, data: { not: null, aramaNotu: null } });
+    await tx.musteriSiparisi.updateMany({ where: { id: { in: is.istekler }, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
+    await tx.musteriSiparisSatiri.updateMany({ where: { siparisId: { in: is.istekler } }, data: { not: null } });
+
     // izin kaydının kendisi değişmez, geri çekme ayrıca işlenir (izinGeriCek ile aynı alanlar)
     await tx.izinKaydi.updateMany({ where: { id: { in: is.izinler }, geriZamani: null }, data: { geriZamani: simdi, geriNedeni: "Kişisel veriler silindi", geriAlan: k.adSoyad } });
     await denetimdenAyikla(tx, id);
@@ -272,6 +282,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       (tablo = 'Teklif' AND "kayitId" = ANY(${is.teklifTam.map(String)}))
       OR (tablo = 'ServisKaydi' AND "kayitId" = ANY(${is.servisler.map(String)}))
       OR (tablo = 'ServisRandevu' AND "kayitId" = ANY(${is.randevular.map(String)}))
+      OR (tablo = 'MusteriSiparisi' AND "kayitId" IN (SELECT id::text FROM "MusteriSiparisi" WHERE "cariId" = ${id}))
       OR (${tam} AND tablo = 'Satis' AND "kayitId" IN (SELECT id::text FROM "Satis" WHERE "cariId" = ${id}))
       OR (${tam} AND tablo = 'Iade' AND "kayitId" IN (SELECT i.id::text FROM "Iade" i JOIN "Satis" s ON s.id = i."satisId" WHERE s."cariId" = ${id}))
       OR (${tam} AND tablo = 'SatinalmaSiparisi' AND "kayitId" IN (SELECT id::text FROM "SatinalmaSiparisi" WHERE "tedarikciId" = ${id}))

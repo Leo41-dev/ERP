@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BekleyenMusteriler } from "@/components/BekleyenMusteriler";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
@@ -7,6 +8,7 @@ import { miktar, tarih, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { KABUL_SATIR_AD, kabulSatirDurumu, teslimAlinmayan } from "@/lib/kabulHesap";
 import { korSayimMi } from "@/lib/malKabul";
+import { bekleyenMusteriler } from "@/lib/musteriSiparis";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { siparisGelenleri } from "@/lib/siparis";
 import { siparisKarsilastir } from "@/lib/siparisHesap";
@@ -62,6 +64,9 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
         !acik,
       )
     : null;
+
+  const urunIdler = satirlar.flatMap((y) => (y.s.urunId && (acik || y.kabul > 0) ? [y.s.urunId] : []));
+  const bekleyen = x.durum === "IPTAL" ? [] : (await bekleyenMusteriler(db, { urunIdler, siparisSatirlari: acik ? x.siparis?.satirlar.map((s) => s.id) : [] })).filter((y) => (acik ? y.eksik > 0 : y.rafta > 0));
 
   const ozet = kor
     ? [`${satirlar.filter((y) => y.gelen > 0).length} kalem sayıldı`]
@@ -123,6 +128,11 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
         </div>
       )}
 
+      <BekleyenMusteriler
+        l={bekleyen} kor={kor} baglanti={yetkiVar(k, "musteriSiparisi")} className="mb-4"
+        baslik={acik ? "Bu malı bekleyen müşteri var" : "Müşterilere ayrılanlar"}
+        aciklama={acik ? "Kabul tamamlanınca sağlam gelen mal sırayla bu müşterilere ayrılır. Rafa kaldırmadan kenara koyun." : "Bu ürünler müşterileri için bekliyor; başkasına satılmasın."}
+      />
       {acik ? (
         <KabulSayim
           satirlar={satirlar.map((y): SayimSatiri => ({

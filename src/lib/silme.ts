@@ -61,6 +61,13 @@ export const SILINEBILIR = {
   servisPaketi: { model: "ServisPaketi", ad: "hazır servis işi", yetki: "servis.paket", liste: "/servis/isler" },
   personel: { model: "Personel", ad: "personel kartı", yetki: "personel.duzenle", liste: "/personel" },
   siparis: { model: "SatinalmaSiparisi", ad: "satın alma siparişi", yetki: "stok.siparis", liste: "/stok/siparis" },
+  musteriSiparisi: {
+    model: "MusteriSiparisi",
+    ad: "müşteri siparişi",
+    yetki: "kayit.sil",
+    liste: "/musteri-siparis",
+    engel: async (id) => ((await db.musteriSiparisTeslimi.count({ where: { satir: { siparisId: id } } })) ? "Malı verilmiş sipariş silinemez; kalanı istenmiyorsa iptal edin." : null),
+  },
   akisAsama: { model: "AkisAsama", ad: "aşama", yetki: "ayarlar" },
   akisAdimi: { model: "AkisAdimi", ad: "adım", yetki: "ayarlar" },
   izinMetni: { model: "IzinMetni", ad: "izin metni", yetki: "ayarlar", liste: "/ayarlar/akis" },
@@ -139,6 +146,8 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   AlisIade: "alış iadesi",
   SatinalmaSiparisi: "satın alma siparişi",
   SiparisSatiri: "sipariş satırı",
+  MusteriSiparisi: "müşteri siparişi",
+  MusteriSiparisSatiri: "müşteri siparişi satırı",
   MalKabulSatiri: "mal kabul satırı",
   Satis: "satış",
   Irsaliye: "sevk irsaliyesi",
@@ -180,6 +189,7 @@ const KISISEL: Partial<Record<Prisma.ModelName, readonly string[]>> = {
   Personel: ["adSoyad", "tckn", "dogumTarihi", "telefon", "eposta", "adres", "iban", "acilKisi", "acilTelefon", "cikisNedeni", "not"],
   Teklif: KISISEL_KAYIT_ALANLARI,
   Surec: KISISEL_KAYIT_ALANLARI,
+  MusteriSiparisi: ["not", "aramaNotu", "iptalNedeni"],
   ServisRandevu: [...KISISEL_KAYIT_ALANLARI, "plaka", "seriNo", "konu", "iptalNedeni"],
 };
 

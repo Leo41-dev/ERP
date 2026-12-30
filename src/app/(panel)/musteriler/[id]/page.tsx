@@ -85,6 +85,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
             {!kapali && !perakende && servisGorur && <BaglantiButon href={`/servis/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Servise al</BaglantiButon>}
             {!kapali && !perakende && yetkiVar(k, "servis.randevu") && <BaglantiButon href={`/servis/randevu/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Randevu ver</BaglantiButon>}
             {!kapali && !perakende && teklifGorur && <BaglantiButon href={`/teklifler/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Teklif ver</BaglantiButon>}
+            {!kapali && !perakende && yetkiVar(k, "musteriSiparisi") && <BaglantiButon href={`/musteri-siparis/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Sipariş al</BaglantiButon>}
             {!kapali && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tahsilat al</BaglantiButon>}
             {!kapali && yetkiVar(k, "finans.islem") && (
               <BaglantiButon href={`/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Ödeme yap</BaglantiButon>

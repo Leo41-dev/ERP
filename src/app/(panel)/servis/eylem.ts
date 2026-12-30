@@ -28,6 +28,7 @@ import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { randevuAlinir } from "@/lib/randevuHesap";
 import { servisAyarlari, servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, TAHMINI_UCRET, degisiklikler, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik } from "@/lib/servisHesap";
+import { verileniIsle } from "@/lib/musteriSiparis";
 import { stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { miktarYuvarla } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
@@ -150,6 +151,7 @@ export async function servisKabulDuzelt(id: number, _: ServisDurumu, f: FormData
     if (!fark.length) return { hata: "Değişen bir bilgi yok." };
     const aracId = v.seriNo === s.seriNo ? s.aracId : v.seriNo ? ((await tx.arac.findUnique({ where: { sase: v.seriNo }, select: { id: true } }))?.id ?? null) : null;
     await tx.servisKaydi.update({ where: { id }, data: { ...data, aracId } });
+    if ("cariId" in data && data.cariId !== s.cariId) await tx.musteriSiparisi.updateMany({ where: { servisId: id }, data: { cariId: data.cariId } }); // istenen parçalar da doğru müşteriye geçer
     await tx.servisGecmisi.create({ data: { servisId: id, durum: s.durum, aciklama: `Kabul bilgisi düzeltildi${v.neden ? `: ${v.neden}` : ""}`, degisiklik: degisiklikJson(fark), kullanici: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_DUZELT", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: s.servisNo, neden: v.neden, degisiklik: degisiklikJson(fark) } } });
     return { teslimli, sms: await smsKaydiDuzeltildi(tx, id, s.durum, cari !== s.cari, k.adSoyad, smsAyar) };
@@ -297,6 +299,8 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
         data: { servisId: id, urunId: urun?.id ?? null, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), garanti: v.garanti, tutar: dec(tutar), ekleyen: k.adSoyad },
       });
       if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, depoId: depo.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !eksiOnayli });
+      // bu araç için istenmiş parça takıldıysa müşteri siparişinden düşer
+      await verileniIsle(tx, { cariId: r.s.cariId, servisId: id, kaydeden: k.adSoyad, kalemler: [{ urunId: urun?.id ?? null, ad: v.aciklama, miktar: v.miktar, servisKalemiId: kalem.id }] });
       return null;
     });
   } catch (e) {
