@@ -101,6 +101,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 </div>
               </AcilirPencere>
             )}
+            {!acik && <BaglantiButon href={`/servis/yeni?servis=${s.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Yeniden servise al</BaglantiButon>}
             {s.durum === "TESLIM" && yetkiVar(k, "servis.randevu") && <BaglantiButon href={`/servis/randevu/yeni?servis=${s.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Randevu ver</BaglantiButon>}
             {s.durum === "TESLIM" && ucret && <BaglantiButon href={`/yazdir/servis/${s.id}?tip=teslim`} target="_blank">Teslim fişi</BaglantiButon>}
           </div>

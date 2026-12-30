@@ -1,4 +1,5 @@
 import { SayfaBaslik } from "@/components/ui";
+import { adrestekiCihaz } from "@/lib/cihaz";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { gunKaydir, gunKodu, randevuZamani } from "@/lib/randevuHesap";
@@ -7,14 +8,15 @@ import { randevuListeleri } from "../veri";
 
 export const metadata = { title: "Servis randevusu ver" };
 
-export default async function RandevuVer({ searchParams }: { searchParams: Promise<{ gun?: string; servis?: string }> }) {
+export default async function RandevuVer({ searchParams }: { searchParams: Promise<{ gun?: string; servis?: string; cari?: string; arac?: string; cihaz?: string }> }) {
   await yetkiIste("servis.randevu");
   const p = await searchParams;
   const servisId = Number(p.servis);
   // daha önce servise gelen araca randevu: müşteri ve araç bilgisi o kayıttan gelir
-  const s = Number.isInteger(servisId) && servisId > 0 ? await db.servisKaydi.findUnique({ where: { id: servisId }, include: { cari: { select: { id: true, unvan: true, telefon: true } } } }) : null;
+  const s = Number.isInteger(servisId) && servisId > 0 ? await db.servisKaydi.findUnique({ where: { id: servisId } }) : null;
+  const { cari, cihaz } = await adrestekiCihaz(p);
   const yarin = gunKaydir(gunKodu(new Date()), 1);
-  const liste = await randevuListeleri(s?.cihaz);
+  const liste = await randevuListeleri(s?.cihaz ?? cihaz?.cihaz ?? undefined);
   return (
     <>
       <SayfaBaslik baslik="Servis randevusu ver" />
@@ -23,7 +25,7 @@ export default async function RandevuVer({ searchParams }: { searchParams: Promi
         {...liste}
         v={{
           gun: p.gun && randevuZamani(p.gun, "10:00") ? p.gun : s?.sonrakiBakimTarihi && gunKodu(s.sonrakiBakimTarihi) > yarin ? gunKodu(s.sonrakiBakimTarihi) : yarin, saat: "10:00", sureDk: 60,
-          cari: s?.cari ?? null, musteriAd: "", telefon: "", cihaz: s?.cihaz ?? liste.cihazlar[0] ?? "", marka: s?.marka ?? "", model: s?.model ?? "", seriNo: s?.seriNo ?? "", plaka: s?.plaka ?? "", konu: s?.sonrakiBakimTarihi ? "Periyodik bakım" : "", teknisyenId: "",
+          cari, musteriAd: "", telefon: "", cihaz: cihaz?.cihaz ?? liste.cihazlar[0] ?? "", marka: cihaz?.marka ?? "", model: cihaz?.model ?? "", seriNo: cihaz?.seriNo ?? "", plaka: cihaz?.plaka ?? "", konu: s?.sonrakiBakimTarihi ? "Periyodik bakım" : "", teknisyenId: "",
         }}
       />
     </>

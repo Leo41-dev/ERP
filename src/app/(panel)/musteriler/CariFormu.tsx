@@ -1,5 +1,6 @@
 "use client";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { BenzerMusteriler } from "@/components/BenzerMusteriler";
 import { sifirlamadan } from "@/components/form";
 import type { Cari } from "@prisma/client";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
@@ -72,7 +73,8 @@ export function CariFormu({ eylem, cari, iz }: { eylem: Eylem; iz?: string; cari
       <Kart baslik="Not">
         <MetinAlani name="not" defaultValue={cari?.not ?? ""} />
       </Kart>
-      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt>
+      {durum?.benzer && <BenzerMusteriler b={durum.benzer} />}
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : durum?.benzer ? "Farklı kişi, yeni kart aç" : "Kaydet"}</Buton></FormAlt>
     </form>
   );
 }
