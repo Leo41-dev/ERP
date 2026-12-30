@@ -28,7 +28,7 @@ import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { randevuAlinir } from "@/lib/randevuHesap";
 import { servisAyarlari, servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, TAHMINI_UCRET, degisiklikler, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik } from "@/lib/servisHesap";
-import { verileniIsle } from "@/lib/musteriSiparis";
+import { type Verilen, verileniIsle } from "@/lib/musteriSiparis";
 import { stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { miktarYuvarla } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
@@ -299,7 +299,7 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
         data: { servisId: id, urunId: urun?.id ?? null, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), garanti: v.garanti, tutar: dec(tutar), ekleyen: k.adSoyad },
       });
       if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, depoId: depo.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !eksiOnayli });
-      // bu araç için istenmiş parça takıldıysa müşteri siparişinden düşer
+      // müşterinin ısmarladığı parça takıldıysa müşteri siparişinden düşer
       await verileniIsle(tx, { cariId: r.s.cariId, servisId: id, kaydeden: k.adSoyad, kalemler: [{ urunId: urun?.id ?? null, ad: v.aciklama, miktar: v.miktar, servisKalemiId: kalem.id }] });
       return null;
     });
@@ -340,11 +340,14 @@ export async function servisPaketEkle(id: number, _: ServisDurumu, f: FormData):
     const hata = await db.$transaction(async (tx) => {
       const r = await acikKayit(tx, id);
       if ("hata" in r) return r.hata;
+      const takilan: Verilen[] = [];
       for (const x of eklenen) {
         const fiyat = Number(x.birimFiyat ?? x.urun?.satisFiyati ?? 0), miktar = Number(x.miktar);
         const kalem = await tx.servisKalemi.create({ data: { servisId: id, urunId: x.urunId, aciklama: x.aciklama, miktar: x.miktar, birimFiyat: dec(fiyat), kdvOrani: x.kdvOrani, garanti, tutar: dec(Math.round(miktar * fiyat * 100) / 100), ekleyen: k.adSoyad } });
         if (x.urun && x.urun.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: x.urun.id, tur: "SERVIS", miktar: -miktar, servisId: id, servisKalemiId: kalem.id, depoId: depo.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !(eksiOnaylar && onay) });
+        takilan.push({ urunId: x.urunId, ad: x.aciklama, miktar, servisKalemiId: kalem.id });
       }
+      await verileniIsle(tx, { cariId: r.s.cariId, servisId: id, kaydeden: k.adSoyad, kalemler: takilan });
       return null;
     });
     if (hata) return { genel: hata };
@@ -381,6 +384,10 @@ export async function servisKalemDuzelt(id: number, kalemId: number, _: ServisDu
         // azalan miktar, çıktığı maliyetle geri girer
         await stokHareketYaz(tx, fark > 0 ? { ...ortak, tur: "SERVIS", eksiyeDusme: !eksiOnayli } : { ...ortak, tur: "IPTAL", birimMaliyet: cikis.birimMaliyet === null ? null : Number(cikis.birimMaliyet) });
       }
+      if (fark) {
+        await tx.musteriSiparisTeslimi.deleteMany({ where: { servisKalemiId: kalemId } });
+        await verileniIsle(tx, { cariId: r.s.cariId, servisId: id, kaydeden: k.adSoyad, kalemler: [{ urunId: x.urunId, ad: v.aciklama, miktar: v.miktar, servisKalemiId: kalemId }] });
+      }
       const s = (z: typeof x) => ({ Açıklama: z.aciklama, Miktar: miktarYaz(z.miktar), "Birim fiyat": tl(z.birimFiyat), KDV: yuzde(z.kdvOrani), Garanti: z.garanti ? "evet" : "hayır" });
       const d = yaziliFark(s(x), s(y));
       if (d.degisen) {
@@ -413,6 +420,8 @@ export async function servisKalemSil(id: number, kalemId: number) {
   });
   yenile(id);
 }
+
+class TeslimHatasi extends Error {}
 
 /**
  * Teslim: ücretli kalemlerden SERVIS türünde satış oluşur (cariye borç), girilen ödemeler tahsil edilir
@@ -449,8 +458,9 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   if (hesap && fark < -0.009) return { genel: `Ödemeler tutardan ${tl(Math.abs(fark))} fazla.` };
   // önceden verdiği kapora ya da genel ödeme varsa önce o sayılır
   const mahsup = hesap && fark > 0.009 ? Math.min(fark, await satistanDusulebilir(kayit.cariId)) : 0, borcaKalan = para(fark - mahsup);
-  if (hesap && fark > 0.009 && f.get("acikOnay") !== "1") {
-    return { uyari: `${mahsup >= 0.01 ? `${tl(mahsup)} müşterinin daha önce verdiği paradan (kapora) düşülecek. ` : ""}${borcaKalan >= 0.01 ? `${tl(borcaKalan)} tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. ` : ""}Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
+  // kaporanın düşüleceği ekranda yazar; yalnız borca kalan için onay istenir
+  if (borcaKalan >= 0.01 && f.get("acikOnay") !== "1") {
+    return { uyari: `${mahsup >= 0.01 ? `${tl(mahsup)} müşterinin daha önce verdiği paradan (kapora) düşülecek. ` : ""}${tl(borcaKalan)} tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
   }
 
   const fisli = !!hesap && fisSecimi(f);
@@ -474,7 +484,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     if (hesap) {
       const s = await tx.satis.create({
         data: { belgeNo: await belgeNoAl(tx, "SATIS"),
-          tur: "SERVIS", firmaId: kayit.firmaId, cariId: kayit.cariId, saticiId: k.id, tarih: new Date(), vade: fark > 0.009 ? vade.vade : null, durum: "KAYITLI",
+          tur: "SERVIS", firmaId: kayit.firmaId, cariId: kayit.cariId, saticiId: k.id, tarih: new Date(), vade: borcaKalan >= 0.01 ? vade.vade : null, durum: "KAYITLI",
           araToplam: dec(hesap.matrah), otvToplam: dec(hesap.otv), kdvToplam: dec(hesap.kdv), ekVergiToplam: dec(hesap.ekVergi), kesintiToplam: dec(hesap.kesinti), genelToplam: dec(hesap.genelToplam),
           teslimTarihi: new Date(), not: `Servis ${kayit.belgeNo ?? kayit.servisNo}`,
           kalemler: {
@@ -492,10 +502,10 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.belgeNo ?? kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
         await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.belgeNo ?? kayit.servisNo}`);
       }
-      if (mahsup >= 0.01) await mahsupEt(tx, k, kayit.cariId, { satisId: s.id, enCok: mahsup });
+      if (mahsup >= 0.01 && Math.abs((await mahsupEt(tx, k, kayit.cariId, { satisId: s.id, enCok: mahsup })) - mahsup) > 0.005) throw new TeslimHatasi("Müşterinin bizdeki parası bu sırada değişti. Sayfayı yenileyip yeniden deneyin.");
       if (fisli) {
         const engel = await satisFislendi(tx, s.id, { tarih: new Date(`${bugunTr()}T00:00:00.000Z`), sinir });
-        if (engel) throw new Error(engel);
+        if (engel) throw new TeslimHatasi(engel);
       }
     }
     await tx.servisKaydi.update({ where: { id }, data: { durum: "TESLIM", teslimTarihi, teslimAlan, satisId, hazirTarihi: kayit.hazirTarihi ?? teslimTarihi } });
@@ -507,6 +517,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     return null;
   }).catch((e: unknown) => {
     if (e instanceof LimitHatasi) return e;
+    if (e instanceof TeslimHatasi) return e.message;
     throw e;
   });
   if (hata instanceof LimitHatasi) return hata.onay ? { uyari: hata.message, onayIste: true, limitOnay: hata.onay } : { genel: hata.message };

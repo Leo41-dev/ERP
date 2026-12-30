@@ -96,7 +96,7 @@ export default async function MusteriSiparisDetay({ params }: { params: Promise<
                   const gecersiz = t.satis?.durum === "IPTAL" || t.servisKalemi?.servis.durum === "IPTAL";
                   return (
                     <span key={t.id} className={`block ${gecersiz ? "text-zinc-400 line-through" : ""}`}>
-                      {miktar(t.miktar)} {x.birim} {t.satis ? <>satış {yetkiVar(k, "satis.gor") ? <Link href={`/satislar/${t.satis.id}`} className="underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</> : t.servisKalemi ? "servis kaydına eklendi" : <>elle işaretlendi ({t.kaydeden}){!iptal && <> <IslemButonu eylem={elleVerildiGeriAl.bind(null, t.id)} yazi="Geri al" /></>}</>}
+                      {miktar(t.miktar)} {x.birim} {t.satis ? <>satış {yetkiVar(k, "satis.gor") ? <Link href={`/satislar/${t.satis.id}`} className="underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</> : t.servisKalemi ? <>servis {servisGorur ? <Link href={`/servis/${t.servisKalemi.servis.id}`} className="underline">{belgeNoGoster(t.servisKalemi.servis.belgeNo, t.servisKalemi.servis.servisNo)}</Link> : belgeNoGoster(t.servisKalemi.servis.belgeNo, t.servisKalemi.servis.servisNo)}</> : <>elle işaretlendi ({t.kaydeden}){!iptal && <> <IslemButonu eylem={elleVerildiGeriAl.bind(null, t.id)} yazi="Geri al" /></>}</>}
                     </span>
                   );
                 })}
@@ -104,7 +104,7 @@ export default async function MusteriSiparisDetay({ params }: { params: Promise<
               <Hucre>
                 {bekler && kalan > 0 && (
                   <span className="flex flex-col items-start gap-1">
-                    {servisAcik && servisGorur && x.urunId && eksik === 0 && <IslemButonu eylem={parcayiServiseEkle.bind(null, x.id)} yazi="Servis kaydına ekle" />}
+                    {servisAcik && servisGorur && x.urunId && eksik === 0 && <IslemButonu eylem={parcayiServiseEkle.bind(null, x.id, s.servis!.id)} yazi="Servis kaydına ekle" />}
                     {eksik > 0 && x.bosta > 0 && <IslemButonu eylem={satirAyir.bind(null, x.id)} yazi={`Stoktan ayır (${miktar(x.bosta)} boşta)`} />}
                     {x.rafta > 0 && <IslemButonu eylem={satirBirak.bind(null, x.id)} yazi="Ayırmayı kaldır" />}
                     <VerildiIsaretle satirId={x.id} ad={x.ad} kalan={String(kalan).replace(".", ",")} />

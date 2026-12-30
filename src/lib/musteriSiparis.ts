@@ -127,15 +127,26 @@ export async function talepleriSipariseBagla(tx: Tx): Promise<number> {
   return bag.length;
 }
 
+const SERVISI_ACIK_DEGIL = Prisma.sql`NOT EXISTS (SELECT 1 FROM "ServisKaydi" sk WHERE sk."id" = x."servisId" AND sk."durum" NOT IN ('TESLIM', 'IPTAL'))`;
+
+/** Servis kartında gösterilecek siparişler: bu kayıt için istenenler, buraya takılanlar ve müşterinin servise bağlanmamış açık siparişleri */
+export async function servisinSiparisSatirlari(tx: Tx, s: { id: number; cariId: number; acik: boolean }): Promise<TalepSatiri[]> {
+  return talepSatirlari(tx, Prisma.sql`NOT x.kapali AND (x."servisId" = ${s.id}
+    OR EXISTS (SELECT 1 FROM "MusteriSiparisTeslimi" t JOIN "ServisKalemi" k ON k."id" = t."servisKalemiId" WHERE t."satirId" = x."id" AND k."servisId" = ${s.id})
+    ${s.acik ? Prisma.sql`OR (x."cariId" = ${s.cariId} AND x."miktar" > x.verilen AND ${SERVISI_ACIK_DEGIL})` : Prisma.empty})`);
+}
+
 export type Verilen = { urunId: number | null; ad: string; miktar: number; servisKalemiId?: number };
 /**
  * Satışla ya da servis kaydına eklenerek verilen malı, müşterinin beklediği satırlardan düşer (eski tarihli önce).
- * Satışta, açık servis kaydı için istenen parçalar sayılmaz; serviste yalnız o servis kaydı için istenenler sayılır.
+ * Açık bir servis kaydı için istenen parça yalnız o kayıtta takılınca sayılır. Serviste önce o kayıt için istenenler, sonra
+ * müşterinin servise bağlanmamış siparişleri düşer: parçayı önceden ısmarlayan müşteri aracını mal gelince getirir.
  */
 export async function verileniIsle(tx: Tx, v: { cariId: number; servisId?: number; satisId?: number; kalemler: Verilen[]; kaydeden: string }) {
-  const l = await talepSatirlari(tx, Prisma.sql`${ACIK_TALEP} AND ${v.servisId ? Prisma.sql`x."servisId" = ${v.servisId}` : Prisma.sql`x."cariId" = ${v.cariId} AND NOT EXISTS (SELECT 1 FROM "ServisKaydi" sk WHERE sk."id" = x."servisId" AND sk."durum" NOT IN ('TESLIM', 'IPTAL'))`}`);
+  const l = await talepSatirlari(tx, Prisma.sql`${ACIK_TALEP} AND (${v.servisId ? Prisma.sql`x."servisId" = ${v.servisId} OR` : Prisma.empty} (x."cariId" = ${v.cariId} AND ${SERVISI_ACIK_DEGIL}))`);
   if (!l.length) return;
-  l.sort((a, b) => a.tarih.getTime() - b.tarih.getTime() || a.id - b.id);
+  const burada = (x: TalepSatiri) => (v.servisId && x.servisId === v.servisId ? 0 : 1);
+  l.sort((a, b) => burada(a) - burada(b) || a.tarih.getTime() - b.tarih.getTime() || a.id - b.id);
   const kalan = new Map(l.map((x) => [x.id, miktarYuvarla(x.miktar - x.verilen)]));
   for (const k of v.kalemler) {
     const uygun = l.filter((x) => (x.urunId ? x.urunId === k.urunId : anahtar(x.ad) !== "" && anahtar(x.ad) === anahtar(k.ad)));

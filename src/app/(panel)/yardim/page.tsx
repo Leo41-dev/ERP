@@ -86,7 +86,7 @@ const KONULAR: Konu[] = [
     ad: "Servis: teslim ve ödeme", yetki: ["servis.teslim"],
     adimlar: [
       <>Yapılan işlemi yazın (teslim fişine basılır), durumu <b>Teslime hazır</b> yapın.</>,
-      <><b>Teslim et</b>&apos;e basın; tutar dolu gelir. Ödeme şeklini seçin, iki ayrı şekilde ödeniyorsa <b>Ödeme satırı ekle</b>.</>,
+      <><b>Teslim et</b>&apos;e basın; tutar dolu gelir, müşterinin kaporası varsa düşülmüş olur. Ödeme şeklini seçin, iki ayrı şekilde ödeniyorsa <b>Ödeme satırı ekle</b>.</>,
       <>Müşteri şimdi ödemiyorsa tutarı düşürün; kalan, onayınızla müşterinin borcuna yazılır.</>,
       <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın.</>,
     ],
@@ -229,7 +229,7 @@ const KONULAR: Konu[] = [
       <>Müşteri kapora verdiyse siparişin ekranında <b>Kapora al</b>. Müşteriye fişi <b>Yazdır / PDF</b> ile verin.</>,
       <>Sipariş verilecek ürünler <b>Stok → Sipariş önerisi</b>&apos;nde ve İş takibi&apos;nde görünür. Mal kabul tamamlanınca ürün müşteriye kendiliğinden ayrılır.</>,
       <>İş takibi&apos;ndeki <b>Müşteri aranacak: siparişi geldi</b>&apos;den siparişi açıp müşteriyi arayın, <b>Müşteri arandı</b>&apos;ya basın.</>,
-      <>Müşteri gelince <b>Satışa çevir</b>. Servisteki araç için gelen parçada <b>Kayda ekle</b>. Müşteri vazgeçtiyse <b>İptal et</b>; ayrılan mal sıradaki müşteriye geçer.</>,
+      <>Müşteri gelince <b>Satışa çevir</b>. Servisteki araç için gelen parçada <b>Kayda ekle</b>; servisten önce ısmarlanan parça da servis kaydında görünür. Müşteri vazgeçtiyse <b>İptal et</b>; ayrılan mal sıradaki müşteriye geçer.</>,
     ],
   },
   {
