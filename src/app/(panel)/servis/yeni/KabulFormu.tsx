@@ -3,6 +3,8 @@ import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BenzerMusteriler } from "@/components/BenzerMusteriler";
+import { CariUyarisi } from "@/components/CariUyarisi";
+import { useOkTuslari } from "@/components/okTuslari";
 import { cariYeri, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
 import { MusteriAraclari, servisAra } from "@/components/MusteriAraclari";
@@ -17,6 +19,7 @@ import type { ServisArama } from "../ara/route";
 export type KabulRandevusu = { id: number; cari: CariBulunan | null; musteriAd: string; telefon: string; cihaz: string; marka: string; model: string; seriNo: string; plaka: string; konu: string; teknisyenId: string };
 
 const gun = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
+const SECENEK = "flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-zinc-50";
 const alanlari = (c: Cihaz) => ({ marka: c.marka ?? "", model: c.model ?? "", seriNo: c.seriNo ?? "", plaka: c.plaka ?? "" });
 
 /** sorumluluk: ekranda imzalatılacak metin; ekranda imza kapalıysa null.
@@ -68,7 +71,10 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
   const yeniAlan = (k: keyof typeof yeni) => ({ name: k, value: yeni[k], onChange: (e: { target: { value: string } }) => setYeni((x) => ({ ...x, [k]: e.target.value })) });
   const acik = q.length >= 2 && bulunan.q === q, bos = !bulunan.musteriler.length && !bulunan.cihazlar.length;
   const benzer = d?.benzer && d.benzer !== gizle && !cari ? d.benzer : null;
-  const secenek = "flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-zinc-50";
+  // ok tuşları müşteri, araç ve "yeni müşteri" satırlarında sırayla gezer
+  const secimler = acik ? [...bulunan.musteriler.map((c) => () => cariSec(c)), ...bulunan.cihazlar.map((a) => () => cihazSec(a)), ...(cari ? [] : [yeniMusteri])] : [];
+  const { imlec, tus } = useOkTuslari({ adet: secimler.length, anahtar: bulunan, sec: (i) => secimler[i](), kapat: () => setArama("") });
+  const secenek = (i: number) => `${i === imlec ? "bg-zinc-100 " : ""}${SECENEK}`;
 
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
@@ -79,25 +85,20 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
       <Kart baslik="Müşteri">
         <Alan etiket={cari ? "Başka müşteri ya da araç ara" : "Kayıtlı müşteriyi ya da aracını ara"} hata={h.musteri} className="relative max-w-3xl">
           <Girdi value={arama} onChange={(e) => setArama(e.target.value)} placeholder="Ad, telefon, TCKN / VKN, şase ya da plaka" autoComplete="off" autoFocus={!cari && !randevu}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.preventDefault();
-              // tek sonuç varsa Enter onu seçer
-              if (acik && bulunan.musteriler.length + bulunan.cihazlar.length === 1) { if (bulunan.musteriler[0]) cariSec(bulunan.musteriler[0]); else cihazSec(bulunan.cihazlar[0]); }
-            }} />
+            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); tus(e); }} />
           {acik && (
             <div className="absolute z-10 mt-1 max-h-96 w-full overflow-y-auto rounded-md border border-zinc-200 bg-white text-sm shadow-lg">
               {bulunan.musteriler.length > 0 && <p className="bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-500">Müşteriler</p>}
-              {bulunan.musteriler.map((c) => <button key={c.id} type="button" onClick={() => cariSec(c)} className={secenek}><span className="font-medium">{c.unvan}</span><span className="text-xs text-zinc-500">{cariYeri(c)}</span></button>)}
+              {bulunan.musteriler.map((c, i) => <button key={c.id} type="button" onClick={() => cariSec(c)} className={secenek(i)}><span className="font-medium">{c.unvan}</span><span className="text-xs text-zinc-500">{cariYeri(c)}</span></button>)}
               {bulunan.cihazlar.length > 0 && <p className="bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-500">Araç ve cihazlar</p>}
-              {bulunan.cihazlar.map((a) => (
-                <button key={a.anahtar} type="button" onClick={() => cihazSec(a)} className={secenek}>
+              {bulunan.cihazlar.map((a, i) => (
+                <button key={a.anahtar} type="button" onClick={() => cihazSec(a)} className={secenek(bulunan.musteriler.length + i)}>
                   <span><span className="font-medium">{cihazAdi(a)}</span> <span className="font-mono text-xs text-zinc-500">{[a.seriNo, a.plaka].filter(Boolean).join(" · ")}</span></span>
                   <span className="text-xs text-zinc-500">{a.sahibi?.unvan ?? "stokta"}</span>
                 </button>
               ))}
               {bos && <p className="px-3 py-2 text-zinc-500">Kayıt bulunamadı.</p>}
-              {!cari && <button type="button" onClick={yeniMusteri} className={`${secenek} border-t border-zinc-200 font-medium`}>Yeni müşteri: {q}</button>}
+              {!cari && <button type="button" onClick={yeniMusteri} className={`${secenek(secimler.length - 1)} border-t border-zinc-200 font-medium`}>Yeni müşteri: {q}</button>}
             </div>
           )}
         </Alan>
@@ -109,6 +110,7 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
               {kartGorur && <Link href={`/musteriler/${cari.id}`} target="_blank" className="text-sm text-zinc-600 underline">Müşteri kartı</Link>}
               <button type="button" onClick={() => cariSec(null)} className="text-sm text-zinc-600 underline">Müşteriyi kaldır</button>
             </div>
+            <CariUyarisi metin={cari.uyari} />
             {arac?.sahibi && arac.sahibi.id !== cari.id && (
               <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Bu araç son olarak {arac.sahibi.unvan} adına kayıtlı. <button type="button" onClick={() => setCari(arac.sahibi)} className="font-medium underline">Müşteriyi {arac.sahibi.unvan} yap</button></p>
             )}

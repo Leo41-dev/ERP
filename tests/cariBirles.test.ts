@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { istegeBagli } from "../src/lib/akisHesap";
-import { izinCelisir, kalanKart, kartGeri, kartTamamla, kimlikCelisir, notEki } from "../src/lib/cariBirlesHesap";
+import { izinCelisir, kalanKart, kartGeri, kartTamamla, kimlikCelisir, notEki, uyariEki } from "../src/lib/cariBirlesHesap";
 import { yetkiliDogrula } from "../src/lib/dogrulama/yetkili";
 import { ROL_YETKILERI, gerekliler } from "../src/lib/yetki";
 
@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 
 type Kart = Parameters<typeof kartTamamla>[0];
 const kart = (x: Partial<Kart> = {}): Kart => ({
-  tckn: null, vkn: null, vergiDairesi: null, tckkSeriNo: null, dogumTarihi: null, telefon: null, telefon2: null, eposta: null, il: null, ilce: null, acikAdres: null, not: null,
+  tckn: null, vkn: null, vergiDairesi: null, tckkSeriNo: null, dogumTarihi: null, telefon: null, telefon2: null, eposta: null, il: null, ilce: null, acikAdres: null, not: null, uyari: null,
   rol: "MUSTERI", tip: "BIREYSEL", riskLimiti: null, kvkkOnay: false, eTebligat: false, ...x,
 });
 
@@ -33,9 +33,9 @@ describe("kart birleştirme kuralları", () => {
   });
 
   it("geri alınca kart eski haline döner, sonradan elle değişen alan kalır", () => {
-    const kaynak = { id: 7, ...kart({ vkn: "9", telefon: "5001", not: "eski", rol: "TEDARIKCI", riskLimiti: new Prisma.Decimal(500), kvkkOnay: true }) }, hedef = kart({ not: "yeni" });
+    const kaynak = { id: 7, ...kart({ vkn: "9", telefon: "5001", not: "eski", uyari: "Mal verme", rol: "TEDARIKCI", riskLimiti: new Prisma.Decimal(500), kvkkOnay: true }) }, hedef = kart({ not: "yeni", uyari: "Peşin" });
     const iz = kartTamamla(kaynak, hedef);
-    const son = { ...hedef, vkn: "9", telefon: "5001", not: hedef.not + notEki(7, "eski"), rol: "MUSTERI_TEDARIKCI", tip: "KURUMSAL", riskLimiti: new Prisma.Decimal(500), kvkkOnay: true } as Kart;
+    const son = { ...hedef, vkn: "9", telefon: "5001", not: hedef.not + notEki(7, "eski"), uyari: `Peşin${uyariEki("Mal verme")}`, rol: "MUSTERI_TEDARIKCI", tip: "KURUMSAL", riskLimiti: new Prisma.Decimal(500), kvkkOnay: true } as Kart;
     expect({ ...son, ...kartGeri(iz, kaynak, son) }).toEqual(hedef);
     expect(kartGeri(iz, kaynak, { ...son, telefon: "5009", riskLimiti: new Prisma.Decimal(900) })).not.toHaveProperty("telefon");
   });

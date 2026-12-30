@@ -188,6 +188,8 @@ export const yetkiVar = (k: Pick<Yetkili, "rol" | "yetkiler" | "kapali">, ...her
 
 /** Satış ve teklif sorgularına eklenir: tümünü görme yetkisi yoksa yalnız kendi kayıtları */
 export const yalnizKendi = (k: Yetkili): { saticiId?: number } => (yetkiVar(k, "satis.tumu") ? {} : { saticiId: k.id });
+/** Bekleyen satışlar: herkes kendininkini, bütün satışları gören hepsini */
+export const bekleyenSuzgeci = (k: Yetkili): { kullaniciId?: number } => (yetkiVar(k, "satis.tumu") ? {} : { kullaniciId: k.id });
 export const kendiDisi = (k: Yetkili, saticiId: number | null) => !yetkiVar(k, "satis.tumu") && saticiId !== k.id;
 
 /**

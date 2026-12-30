@@ -5,7 +5,7 @@ import { istegeBagli } from "./akisHesap";
 import { paraYaz } from "./bicim";
 import { cariBakiye } from "./cari";
 import { ACIK, SADE } from "./cariSql";
-import { kartGeri, kartTamamla, izinCelisir, kimlikCelisir, notEki, type Degisen, type Dolan } from "./cariBirlesHesap";
+import { kartGeri, kartTamamla, izinCelisir, kimlikCelisir, notEki, uyariEki, type Degisen, type Dolan } from "./cariBirlesHesap";
 import { db } from "./db";
 import { dovizDurumlari } from "./doviz";
 import { para } from "./normalize";
@@ -54,7 +54,7 @@ const PARA_IZI = {
   eBelge: Prisma.sql`SELECT max(id) FROM "EBelge"`, eIrsaliye: Prisma.sql`SELECT max(id) FROM "EIrsaliye"`,
 };
 type Sinir = Record<keyof typeof PARA_IZI, number>;
-type Iz = { sinir: Sinir; capraz: string[]; dolan: Dolan[]; notEklenir: boolean; degisen: Degisen[]; zincir: number[] };
+type Iz = { sinir: Sinir; capraz: string[]; dolan: Dolan[]; notEklenir: boolean; uyariEklenir: boolean; degisen: Degisen[]; zincir: number[] };
 
 export type Mesaj = { mesaj: string; href?: string };
 
@@ -104,6 +104,7 @@ async function planYap(tx: Tx, kaynakId: number, hedefId: number, k: OturumKulla
   const cift = [giris, aracAlis, masraf.map((x) => ({ tedarikciId: x.cariId, faturaNo: x.faturaNo }))].flatMap((l) => l.filter((x) => x.tedarikciId === kaynakId && l.some((y) => y.tedarikciId === hedefId && y.faturaNo === x.faturaNo)).map((x) => x.faturaNo));
   uyar(cift.length, `${[...new Set(cift)].slice(0, 5).join(", ")} numaralı fatura iki kartta da var, iki kez girilmiş olabilir. Birleştirme bunu düzeltmez; borç iki kez görünür.`);
   uyar(farkli, "Bu iki kart daha önce farklı kişi olarak işaretlenmiş.");
+  uyar(kart.uyariEklenir && `${hedef.uyari}${uyariEki(kaynak.uyari!)}`.length > 200, "İki kartın uyarısı birleşince uzun olur. Birleştirdikten sonra kartı düzenleyip kısaltın.");
   uyar(kaynak.tip !== hedef.tip, "Kartlardan biri kişi, öbürü firma.");
   const limit = hedef.riskLimiti ?? kaynak.riskLimiti, bakiye = para(kb.bakiye + hb.bakiye);
   uyar(kaynak.riskLimiti !== null && hedef.riskLimiti !== null && Number(kaynak.riskLimiti) !== Number(hedef.riskLimiti), `Risk limitleri farklı. Kalan kartın limiti geçerli olur: ${paraYaz(Number(hedef.riskLimiti), "TRY")}.`);
@@ -138,6 +139,7 @@ export async function kartlariBirlestir(kaynakId: number, hedefId: number, imza:
       const l = await tx.$queryRaw<{ id: number }[]>`UPDATE ${tablo(b.model)} SET ${tablo(b.alan)} = ${hedefId} WHERE ${tablo(b.alan)} = ${kaynakId} RETURNING id`;
       if (l.length) tasinan[`${b.model}.${b.alan}`] = l.map((x) => x.id);
     }
+    await taslaklariCevir(tx, tasinan, hedefId);
     const { kaynak, hedef, kart } = p;
     const zincir = (await tx.cari.findMany({ where: { birlestigiId: kaynakId }, select: { id: true } })).map((x) => x.id);
     await tx.cari.updateMany({ where: { id: { in: zincir } }, data: { birlestigiId: hedefId } });
@@ -147,16 +149,21 @@ export async function kartlariBirlestir(kaynakId: number, hedefId: number, imza:
       data: {
         ...Object.fromEntries(kart.dolan.map((d) => [d.alan, kaynak[d.kaynak]])), ...Object.fromEntries(kart.degisen.map((d) => [d.alan, d.sonra])),
         ...(kart.notEklenir ? { not: hedef.not + notEki(kaynakId, kaynak.not!) } : {}),
+        ...(kart.uyariEklenir ? { uyari: hedef.uyari + uyariEki(kaynak.uyari!) } : {}),
       },
     });
     const son = await cariBakiye(hedefId, tx);
     if (Math.abs(son.bakiye - p.bakiye.sonuc) >= 0.005 || (await cariBakiye(kaynakId, tx)).bakiye) throw new Error("Birleştirme sonrası bakiye tutmadı"); // işlem bütünüyle geri döner
-    const iz: Iz = { sinir, capraz, dolan: kart.dolan, notEklenir: kart.notEklenir, degisen: kart.degisen, zincir };
+    const iz: Iz = { sinir, capraz, dolan: kart.dolan, notEklenir: kart.notEklenir, uyariEklenir: kart.uyariEklenir, degisen: kart.degisen, zincir };
     const b = await tx.cariBirlestirme.create({ data: { kaynakId, hedefId, tasinan, iz: iz as unknown as Prisma.InputJsonValue, yapan: k.adSoyad } });
     await gecmiseYaz(tx, "CARI_BIRLESTIR", b, k, `Müşteri no ${kaynakId}, müşteri no ${hedefId} ile birleştirildi (${p.toplam.toLocaleString("tr-TR")} kayıt taşındı)`);
     return { id: b.id, unvan: hedef.unvan, toplam: p.toplam };
   }, ZAMAN);
 }
+
+/** Beklemedeki satış müşteriyi formun saklanan halinde de tutar, satış ekranı oradan okur */
+const taslaklariCevir = (tx: Tx, tasinan: Record<string, number[]>, cariId: number) =>
+  tx.$executeRaw`UPDATE "BekleyenSatis" SET veri = jsonb_set(veri, '{cariId}', to_jsonb(${cariId}::int)) WHERE id = ANY(${tasinan["BekleyenSatis.cariId"] ?? []}) AND "cariId" = ${cariId}`;
 
 const gecmiseYaz = (tx: Tx, islem: string, b: { id: number; kaynakId: number; hedefId: number }, k: OturumKullanici, neden: string) =>
   tx.denetimKaydi.createMany({ data: [b.kaynakId, b.hedefId].map((id) => ({ kullanici: k.kullaniciAdi, islem, tablo: "Cari", kayitId: String(id), detay: { birlestirmeId: b.id, neden } })) });
@@ -191,6 +198,7 @@ export async function birlestirmeyiGeriAl(id: number, neden: string, k: OturumKu
       const l = tasinan[`${x.model}.${x.alan}`];
       if (l) await tx.$executeRaw`UPDATE ${tablo(x.model)} SET ${tablo(x.alan)} = ${kaynakId} WHERE id = ANY(${l}) AND ${tablo(x.alan)} = ${hedefId}`;
     }
+    await taslaklariCevir(tx, tasinan, kaynakId);
     const onceki = new Set(iz.capraz);
     if ((await caprazBaglar(tx, kaynakId, hedefId)).some((x) => !onceki.has(x))) dur("Birleştirmeden sonra iki kartın kayıtları birbirine bağlanmış (ör. bir kartın teklifi öbürünün görüşmesine), geri alınamaz.");
     await tx.cari.updateMany({ where: { id: { in: iz.zincir }, birlestigiId: hedefId }, data: { birlestigiId: kaynakId } });

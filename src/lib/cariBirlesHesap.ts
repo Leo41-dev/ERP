@@ -11,7 +11,7 @@ export const kimlikNo = (c: Kimlik) => c.vkn ?? c.tckn;
 export const kimlikCelisir = (a: Kimlik, b: Kimlik) =>
   (!!a.tckn && !!b.tckn && a.tckn !== b.tckn) || (!!a.vkn && !!b.vkn && a.vkn !== b.vkn) || (!!kimlikNo(a) && !!kimlikNo(b) && !!a.vkn !== !!b.vkn);
 
-export type KartAlani = "tckn" | "vkn" | "vergiDairesi" | "tckkSeriNo" | "dogumTarihi" | "telefon" | "telefon2" | "eposta" | "il" | "ilce" | "acikAdres" | "not";
+export type KartAlani = "tckn" | "vkn" | "vergiDairesi" | "tckkSeriNo" | "dogumTarihi" | "telefon" | "telefon2" | "eposta" | "il" | "ilce" | "acikAdres" | "not" | "uyari";
 export type Dolan = { alan: KartAlani; kaynak: KartAlani };
 /** Kişisel olmayan alanlarda birleştirmenin yazdığı ve geri almada dönülecek değer */
 export type Degisen = { alan: "rol" | "tip" | "riskLimiti" | "kvkkOnay" | "eTebligat"; once: string | number | boolean | null; sonra: string | number | boolean | null };
@@ -24,7 +24,7 @@ const ADRES = ["il", "ilce", "acikAdres"] as const;
  * Kalan kartta boş olan bilgi kapanan karttan tamamlanır; dolu olanın üzerine yazılmaz. Adres bölünmez: ikisi karışıp yeni bir
  * adres oluşmasın. Farklı telefon boş telefon kutusuna geçer. artan: kapanan kartta kalan, taşınamayan bilgiler.
  */
-export function kartTamamla(kaynak: Kart, hedef: Kart): { dolan: Dolan[]; notEklenir: boolean; degisen: Degisen[]; artan: KartAlani[] } {
+export function kartTamamla(kaynak: Kart, hedef: Kart): { dolan: Dolan[]; notEklenir: boolean; uyariEklenir: boolean; degisen: Degisen[]; artan: KartAlani[] } {
   const dolan: Dolan[] = [], artan: KartAlani[] = [];
   for (const a of TEK) {
     if (kaynak[a] === null) continue;
@@ -43,22 +43,26 @@ export function kartTamamla(kaynak: Kart, hedef: Kart): { dolan: Dolan[]; notEkl
     else artan.push(a);
   }
   const notEklenir = !!kaynak.not && !!hedef.not && kaynak.not !== hedef.not;
-  if (kaynak.not && !hedef.not) dolan.push({ alan: "not", kaynak: "not" });
+  // müşteri seçilince kırmızı görünen uyarı: ikisi de kalır
+  const uyariEklenir = !!kaynak.uyari && !!hedef.uyari && kaynak.uyari !== hedef.uyari;
+  for (const a of ["not", "uyari"] as const) if (kaynak[a] && !hedef[a]) dolan.push({ alan: a, kaynak: a });
   const degisen: Degisen[] = [];
   if (kaynak.rol !== hedef.rol && hedef.rol !== "MUSTERI_TEDARIKCI") degisen.push({ alan: "rol", once: hedef.rol, sonra: "MUSTERI_TEDARIKCI" });
   if (dolan.some((d) => d.alan === "vkn") && hedef.tip !== "KURUMSAL") degisen.push({ alan: "tip", once: hedef.tip, sonra: "KURUMSAL" });
   if (kaynak.riskLimiti !== null && hedef.riskLimiti === null) degisen.push({ alan: "riskLimiti", once: null, sonra: Number(kaynak.riskLimiti) });
   for (const a of ["kvkkOnay", "eTebligat"] as const) if (kaynak[a] && !hedef[a]) degisen.push({ alan: a, once: false, sonra: true });
-  return { dolan, notEklenir, degisen, artan };
+  return { dolan, notEklenir, uyariEklenir, degisen, artan };
 }
 
 /** Kapanan karttan eklenen not, geri almada aynı biçimiyle aranıp çıkarılır */
 export const notEki = (kaynakId: number, not: string) => `\nMüşteri no ${kaynakId} kartından: ${not}`;
 
+export const uyariEki = (uyari: string) => ` / ${uyari}`;
+
 const ayni = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b);
 
 /** Geri almada kalan kartta yapılacak değişiklik: yalnız birleştirmenin yazdığı ve o günden beri değişmemiş alanlar eski haline döner */
-export function kartGeri(iz: { dolan: Dolan[]; notEklenir: boolean; degisen: Degisen[] }, kaynak: Kart & { id: number }, hedef: Kart): Record<string, unknown> {
+export function kartGeri(iz: { dolan: Dolan[]; notEklenir: boolean; uyariEklenir: boolean; degisen: Degisen[] }, kaynak: Kart & { id: number }, hedef: Kart): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   for (const d of iz.dolan) if (hedef[d.alan] !== null && ayni(hedef[d.alan], kaynak[d.kaynak])) data[d.alan] = null;
   for (const d of iz.degisen) {
@@ -66,6 +70,7 @@ export function kartGeri(iz: { dolan: Dolan[]; notEklenir: boolean; degisen: Deg
     if (simdi === d.sonra) data[d.alan] = d.once;
   }
   if (iz.notEklenir && kaynak.not && hedef.not?.endsWith(notEki(kaynak.id, kaynak.not))) data.not = hedef.not.slice(0, -notEki(kaynak.id, kaynak.not).length);
+  if (iz.uyariEklenir && kaynak.uyari && hedef.uyari?.endsWith(uyariEki(kaynak.uyari))) data.uyari = hedef.uyari.slice(0, -uyariEki(kaynak.uyari).length);
   return data;
 }
 

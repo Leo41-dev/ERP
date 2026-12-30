@@ -139,6 +139,7 @@ export const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   StokHareketi: "stok hareketi",
   Cari: "birleştirilmiş eski kart",
   CariYetkili: "yetkili kişi",
+  BekleyenSatis: "beklemedeki satış",
   CariBirlestirme: "kart birleştirme kaydı",
   Gorev: "görev",
   ServisKaydi: "servis kaydı",

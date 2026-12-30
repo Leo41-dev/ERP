@@ -1,3 +1,4 @@
+import { CariUyarisi } from "@/components/CariUyarisi";
 import { FATURA_TUR_AD, acikFaturalar } from "@/lib/faturaKapama";
 import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { IzinListesi } from "@/components/IzinListesi";
@@ -133,6 +134,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
           Bu müşteriye benzer {benzerler.length === 1 ? "bir kart" : `${benzerler.length} kart`} daha var. <Link prefetch={false} href={benzerler.length === 1 ? `/musteriler/${c.id}/birlestir?diger=${benzerler[0].a.id === c.id ? benzerler[0].b.id : benzerler[0].a.id}` : `/musteriler/${c.id}/birlestir`} className="font-medium underline">Karşılaştır</Link>
         </p>
       )}
+      <CariUyarisi metin={c.uyari} className="mb-4" />
       <div className={`esit grid gap-4 ${islemVar ? "xl:grid-cols-[20rem_minmax(0,1fr)_11rem] panelli:grid-cols-[17rem_minmax(0,1fr)] genis:grid-cols-[24rem_minmax(0,1fr)_13rem]" : "xl:grid-cols-[24rem_minmax(0,1fr)]"}`}>
       {islemVar && (
         <Kart baslik="İşlemler" className="xl:sticky xl:top-20 xl:order-last xl:self-start panelli:static panelli:order-first panelli:col-span-full">

@@ -5,7 +5,7 @@ import { db } from "./db";
 import { sadeAd } from "./normalize";
 import { PERAKENDE } from "./satis/perakende";
 
-export type CariSatiri = { id: number; unvan: string; telefon: string | null; il: string | null; ilce: string | null };
+export type CariSatiri = { id: number; unvan: string; telefon: string | null; il: string | null; ilce: string | null; uyari?: string | null };
 
 const kalip = (s: string) => s.replace(/[\\%_]/g, "\\$&");
 
@@ -33,7 +33,7 @@ export async function cariAra(q: string, { sinir = 10, iletisim = true, kapali =
     ...(rakam ? [Prisma.sql`c.id IN (SELECT e."birlestigiId" FROM "Cari" e WHERE e."birlestigiId" IS NOT NULL AND (e.telefon LIKE ${tel} OR e.telefon2 LIKE ${tel}))`, Prisma.sql`c.telefon LIKE ${tel}`, Prisma.sql`c.telefon2 LIKE ${tel}`, Prisma.sql`c.tckn LIKE ${`${rakam}%`}`, Prisma.sql`c.vkn LIKE ${`${rakam}%`}`] : []),
   ], " OR ");
   return db.$queryRaw<CariSatiri[]>`
-    SELECT c.id, c.unvan, c.telefon, c.il, c.ilce FROM "Cari" c
+    SELECT c.id, c.unvan, c.telefon, c.il, c.ilce, c.uyari FROM "Cari" c
     WHERE (${kosul}) ${kapali ? Prisma.sql`AND ${BIRLESMEMIS_KART}` : Prisma.sql`AND ${ACIK}`}
     ORDER BY (${SADE} LIKE ${`${kalip(kelimeler.join(" "))}%`}) DESC, c.unvan, c.id LIMIT ${sinir}`;
 }

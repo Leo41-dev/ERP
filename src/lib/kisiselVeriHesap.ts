@@ -48,7 +48,7 @@ export const suresiDoldu = (s: SonTarihler, y: SaklamaYillari, simdi = new Date(
 
 export const KISISEL_ALANLAR = {
   unvan: "Ad soyad / ünvan", tckn: "TCKN", vkn: "VKN", vergiDairesi: "Vergi dairesi", il: "İl", ilce: "İlçe", acikAdres: "Açık adres",
-  telefon: "Cep telefonu", telefon2: "İkinci telefon", eposta: "E-posta", dogumTarihi: "Doğum tarihi", tckkSeriNo: "TCKK seri no", not: "Not",
+  telefon: "Cep telefonu", telefon2: "İkinci telefon", eposta: "E-posta", dogumTarihi: "Doğum tarihi", tckkSeriNo: "TCKK seri no", not: "Not", uyari: "Uyarı",
 } as const;
 /** Teklif ve satış görüşmesindeki kişisel alanlar */
 export const KISISEL_KAYIT_ALANLARI = ["musteriAd", "telefon", "eposta", "kimlikNo", "not", "sonrakiNot", "retNedeni", "kapanisNedeni"] as const;

@@ -14,7 +14,7 @@ import { BirlestirFormu, KartSec } from "./Formlar";
 export const metadata = { title: "Kartları birleştir" };
 
 const ROL = { MUSTERI: "Müşteri", TEDARIKCI: "Tedarikçi", MUSTERI_TEDARIKCI: "Müşteri + tedarikçi" } as const;
-const ALANLAR: KartAlani[] = ["tckn", "vkn", "vergiDairesi", "telefon", "telefon2", "eposta", "il", "ilce", "acikAdres", "dogumTarihi", "tckkSeriNo", "not"];
+const ALANLAR: KartAlani[] = ["tckn", "vkn", "vergiDairesi", "telefon", "telefon2", "eposta", "il", "ilce", "acikAdres", "dogumTarihi", "tckkSeriNo", "uyari", "not"];
 type Deger = string | Date | null;
 const yaz = (a: KartAlani, d: Deger) => (d === null ? "" : d instanceof Date ? tarih(d) : a === "telefon" || a === "telefon2" ? telefonGoster(d) : d);
 
@@ -22,6 +22,7 @@ function Karsilastirma({ p }: { p: BirlestirmePlani }) {
   const { kaynak, hedef, kart, bakiye } = p;
   const dolan = new Map(kart.dolan.map((d) => [d.alan, kaynak[d.kaynak] as Deger]));
   const degisen = new Map<string, unknown>(kart.degisen.map((d) => [d.alan, d.sonra]));
+  const eklenir = (a: KartAlani) => (a === "not" && kart.notEklenir) || (a === "uyari" && kart.uyariEklenir);
   const limit = (x: unknown) => (x === null || x === undefined ? "yok" : tl(Number(x)));
   const satir = (ad: string, a: ReactNode, b: ReactNode, c: ReactNode, yeni: boolean) => (
     <tr key={ad} className="border-t border-zinc-100 align-top">
@@ -43,7 +44,7 @@ function Karsilastirma({ p }: { p: BirlestirmePlani }) {
         <tbody>
           {satir("Ad / ünvan", kaynak.unvan, <b className="font-medium">{hedef.unvan}</b>, hedef.unvan, false)}
           {satir("Tür", ROL[kaynak.rol], ROL[hedef.rol], ROL[(degisen.get("rol") as keyof typeof ROL) ?? hedef.rol], degisen.has("rol"))}
-          {ALANLAR.filter((a) => kaynak[a] || hedef[a]).map((a) => satir(KISISEL_ALANLAR[a], yaz(a, kaynak[a]), yaz(a, hedef[a]), a === "not" && kart.notEklenir ? `${hedef.not}\n+ ${kaynak.not}` : yaz(a, dolan.get(a) ?? hedef[a]), dolan.has(a) || (a === "not" && kart.notEklenir)))}
+          {ALANLAR.filter((a) => kaynak[a] || hedef[a]).map((a) => satir(KISISEL_ALANLAR[a], yaz(a, kaynak[a]), yaz(a, hedef[a]), eklenir(a) ? `${hedef[a]}\n+ ${kaynak[a]}` : yaz(a, dolan.get(a) ?? hedef[a]), dolan.has(a) || eklenir(a)))}
           {(kaynak.riskLimiti !== null || hedef.riskLimiti !== null) && satir("Risk limiti", limit(kaynak.riskLimiti), limit(hedef.riskLimiti), limit(degisen.get("riskLimiti") ?? hedef.riskLimiti), degisen.has("riskLimiti"))}
           <tr className="border-t border-zinc-300 text-base">
             <th scope="row" className="py-2 pr-3 text-left text-sm font-medium">Bakiye</th>

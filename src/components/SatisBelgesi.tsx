@@ -2,8 +2,8 @@
 import { useState } from "react";
 
 /** Satışın belgesi: tik açık gelir, kararı kullanıcı verir; kapatılırsa satış fişlidir. engel: fatura şartsa nedeni, tik kapatılamaz. */
-export function SatisBelgesi({ engel }: { engel: string | null }) {
-  const [acik, setAcik] = useState(true);
+export function SatisBelgesi({ engel, ilk = true }: { engel: string | null; ilk?: boolean }) {
+  const [acik, setAcik] = useState(ilk);
   const fatura = !!engel || acik;
   return (
     <div>
