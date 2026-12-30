@@ -19,12 +19,13 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
   const k = await mevcutKullanici();
   if (!k) return null;
   const bakiye = cariBakiyeGorur(k);
-  const [c, b, acik, son, portfoy] = await Promise.all([
+  const [c, b, acik, son, portfoy, karsiliksiz] = await Promise.all([
     db.cari.findUnique({ where: { id: cariId } }),
     bakiye ? cariBakiye(cariId) : null,
     yetkiVar(k, "satis.gor", "tahsilat.al") ? acikSatislar({ cariId, ...yalnizKendi(k) }) : [],
     !bakiye ? [] : db.cariHareket.findMany({ where: { cariId }, orderBy: [{ tarih: "desc" }, { id: "desc" }], take: 6 }),
     !bakiye ? null : db.tahsilat.aggregate({ where: { cariId, ...PORTFOYDE }, _sum: { tutar: true }, _count: true }),
+    !bakiye ? null : db.tahsilat.aggregate({ where: { cariId, evrakSonuc: "KARSILIKSIZ" }, _sum: { tutar: true }, _count: true }),
   ]);
   if (!c) return null;
   const birim = bakiye ? await cariDovizi(db, cariId) : null, doviz = birim ? await dovizBakiyesi(db, cariId, birim) : null;
@@ -48,6 +49,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
         <p className="mt-0.5 text-xs text-zinc-500">Alacak {tl(b.alacak)} · borç {tl(b.borc)}</p>
         {doviz !== null && c.dovizBirimi && <p className="mt-0.5 text-xs text-zinc-500">Döviz bakiyesi {paraYaz(Math.abs(doviz), c.dovizBirimi)} {doviz > 0.004 ? "borçlu" : doviz < -0.004 ? "alacaklı" : ""}</p>}
         {portfoy && portfoy._count > 0 && <p className="mt-0.5 text-xs text-zinc-500">Vadesi beklenen senet/çek: {tl(portfoy._sum.tutar)} ({portfoy._count})</p>}
+        {karsiliksiz && karsiliksiz._count > 0 && <p className="mt-0.5 text-xs font-medium text-red-600">Daha önce karşılıksız çıkan: {karsiliksiz._count} evrak, {tl(karsiliksiz._sum.tutar)}</p>}
         {limit !== null && <p className={`mt-0.5 text-xs ${limitDurumu(limit, risk) === "Aşıldı" ? "font-medium text-red-600" : "text-zinc-500"}`}>Risk limiti: {tl(limit)}{risk > limit && ` · ${tl(risk - limit)} aşıldı`}</p>}
       </div>}
       {acik.length > 0 && (

@@ -78,6 +78,22 @@ export function Sayfalar({ yol, p, d, ad = "sayfa", capa }: { yol: string; p: Su
   );
 }
 
+/** Ekranın bölümleri arasında geçiş; sayi: bölümdeki kayıt */
+export function Sekmeler({ l, ad = "Bölümler", className = "mb-4" }: { l: { ad: string; href: string; secili: boolean; sayi?: number }[]; ad?: string; className?: string }) {
+  return (
+    <nav aria-label={ad} className={`flex flex-wrap gap-2 ${className}`}>
+      {l.map((x) => <Link key={x.href} href={x.href} aria-current={x.secili ? "page" : undefined} className={`whitespace-nowrap rounded-md border px-3 py-2 text-sm ${x.secili ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{x.ad}{x.sayi !== undefined && ` (${sayi(x.sayi)})`}</Link>)}
+    </nav>
+  );
+}
+
+/** Listenin üstündeki sayı kutusu; href verilirse basınca liste ona göre süzülür */
+export function SayiKutusu({ ad, deger, renk = "", href }: { ad: string; deger: ReactNode; renk?: string; href?: string }) {
+  const ic = <><span className="block text-xs text-zinc-500">{ad}</span><span className={`mt-1 block text-xl font-semibold tabular-nums ${renk}`}>{deger}</span></>;
+  const sinif = "block rounded-xl border border-zinc-200 bg-white p-4 shadow-xs";
+  return href ? <Link href={href} className={`${sinif} hover:border-zinc-400`}>{ic}</Link> : <div className={sinif}>{ic}</div>;
+}
+
 /** Süzülen listenin tamamını (yalnız bu sayfayı değil) Excel olarak indirir; ad: lib/listeler/index.ts anahtarı */
 export function ExcelBagi({ ad, k, p }: { ad: string; k: Yetkili; p: Suzgecler }) {
   if (!yetkiVar(k, "rapor.aktar")) return null;

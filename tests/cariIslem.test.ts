@@ -13,6 +13,10 @@ describe("cari hareketinin adı", () => {
     expect(cariIslemi(h({ ...satis, alacak: 100, tarih: SONRA }), true)).toMatchObject({ tur: "Satış iptali", ters: true });
     expect(cariIslemi(h({ borc: 100, aciklama: "Tahsilat iptali (Nakit): yanlış" }), true)).toMatchObject({ tur: "Tahsilat iptali", ters: true });
   });
+  it("geri dönen çek / senet, satışa bağlı olsa da kendi adıyla yazılır", () => {
+    expect(cariIslemi(h({ ...satis, borc: 100, tarih: SONRA, aciklama: "Çek C-6 karşılıksız çıktı: bankadan döndü" }), true)).toMatchObject({ tur: "Karşılıksız çek / senet", ters: true });
+    expect(cariIslemi(h({ borc: 100, aciklama: "Senet 4 müşteriye iade edildi: nakit ödedi" }), true)).toMatchObject({ tur: "Çek / senet iadesi", ters: true });
+  });
   it("teslimle oluşan satış, servisi görene servistir", () => {
     expect(cariIslemi(h({ ...servis, borc: 100 }), true)).toEqual({ tur: "Servis", belge: "servis8" });
     expect(cariIslemi(h({ ...servis, borc: 100 }), false)).toEqual({ tur: "Satış", belge: "satis5" });

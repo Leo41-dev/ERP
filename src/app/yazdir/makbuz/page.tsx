@@ -5,6 +5,7 @@ import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { belgeDuzeni } from "@/lib/belgeDuzeni";
 import { islemZamani, tarih, kimlikTelefon, paraYaz, tl } from "@/lib/bicim";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
+import { evrakBilgisi } from "@/lib/cekSenetHesap";
 import { db } from "@/lib/db";
 import { kurYaz } from "@/lib/doviz/hesap";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
@@ -45,7 +46,7 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
               sinif: t.iptalZamani ? "text-zinc-400 line-through" : "",
               h: {
                 sekil: `${t.tanim.ad}${t.taksit ? ` · ${t.taksit} taksit` : ""}${t.vade ? ` · vade ${tarih(t.vade)}` : ""}`,
-                aciklama: <>{t.aciklama ?? ""}{t.doviz && t.kur && <span className="block">{paraYaz(t.dovizTutar, t.doviz)} · kur {kurYaz(Number(t.kur))}</span>}</>,
+                aciklama: <>{[evrakBilgisi(t), t.aciklama].filter(Boolean).join(" · ")}{t.doviz && t.kur && <span className="block">{paraYaz(t.dovizTutar, t.doviz)} · kur {kurYaz(Number(t.kur))}</span>}</>,
                 tutar: tl(t.tutar),
               },
             })),

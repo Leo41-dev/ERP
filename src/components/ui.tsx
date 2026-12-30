@@ -116,6 +116,11 @@ export function Hucre({ children, className, baslik }: { children: ReactNode; cl
   return <td title={baslik} className={cx("whitespace-nowrap px-3 py-2", className)}>{children}</td>;
 }
 
+/** Tablo dip satırının hücresi; yazı solda, tutar sağda */
+export function ToplamHucre({ span, sag, children, className }: { span?: number; sag?: boolean; children?: ReactNode; className?: string }) {
+  return <td colSpan={span} className={cx("whitespace-nowrap px-3 py-2", sag && "text-right tabular-nums", className)}>{children}</td>;
+}
+
 const ETIKET_RENK: Record<string, string> = {
   yesil: "bg-green-50 text-green-700 ring-green-200",
   sari: "bg-amber-50 text-amber-700 ring-amber-200",

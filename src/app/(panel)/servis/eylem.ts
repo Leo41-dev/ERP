@@ -27,7 +27,7 @@ import { satisRiski } from "@/lib/satis/riskHesap";
 import { vadeOku } from "@/lib/satis/vade";
 import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
-import { kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
+import { evrakAlanlari, kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { randevuAlinir } from "@/lib/randevuHesap";
 import { servisAyarlari, servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, KONTROL_AD, TAHMINI_UCRET, degisiklikler, kontrolOku, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik, type KontrolSatiri } from "@/lib/servisHesap";
@@ -607,7 +607,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
       if (!(await kaporayiSatisaBagla(tx, id, s.id, kapora))) throw new TeslimHatasi("Bu servisin kaporası bu sırada değişti. Sayfayı yenileyip yeniden deneyin.");
       const onay = await onayAlani(tx, k);
       for (const o of odemeler) {
-        const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad, ...onay } });
+        const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, ...evrakAlanlari(o), aciklama: o.aciklama, kaydeden: k.adSoyad, ...onay } });
         await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.belgeNo ?? kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
         await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.belgeNo ?? kayit.servisNo}`);
       }

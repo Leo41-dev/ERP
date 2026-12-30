@@ -74,6 +74,17 @@ async function main() {
       await db.cariHareket.create({ data: { cariId: tedarikci.id, tarih: e.tarih, borc: e.tutar, aciklama: `${cek.ad} ${e.evrakNo} verildi`, verilenEvrakId: e.id } });
     }
   }
+  // müşterilerden alınmış örnek çekler: elde, vadesi geçmiş, bankada ve karşılıksız çıkmış
+  const cekliler = await db.cari.findMany({ where: { rol: "MUSTERI" }, orderBy: { id: "asc" }, take: 3 });
+  if (cek && cekliler.length) for (const [i, [gun, yer, karsiliksiz]] of ([[20, false, false], [-2, false, false], [6, true, false], [-4, true, true]] as const).entries()) {
+    const cariId = cekliler[i % cekliler.length].id, vade = new Date(new Date(Date.now() + gun * 86_400_000).toISOString().slice(0, 10)), no = `410${i + 1}`, neden = "Bankadan karşılıksız döndü";
+    const t = await db.tahsilat.create({ data: {
+      belgeNo: `DEMO-MKB-${i + 1}`, cariId, tarih: gunOnce(12), yontem: "CEK", tanimId: cek.id, tutar: dec(8_000 + i * 2_500), vade, evrakNo: no, evrakBanka: "Örnek Bankası", kesideci: "Örnek Ticaret Ltd.", kaydeden: "Demo",
+      ...(yer ? { evrakYeri: "TAHSILDE" as const, evrakYerId: banka.id, evrakYerTarihi: gunOnce(8) } : {}), ...(karsiliksiz ? { evrakSonuc: "KARSILIKSIZ" as const, iptalZamani: gunOnce(2), iptalNedeni: neden } : {}),
+    } });
+    await db.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: t.tutar, tahsilatId: t.id, aciklama: `Tahsilat (${cek.ad} ${no}, vade ${vade.toISOString().slice(0, 10).split("-").reverse().join(".")})` } });
+    if (karsiliksiz) await db.cariHareket.create({ data: { cariId, tarih: gunOnce(2), borc: t.tutar, aciklama: `${cek.ad} ${no} karşılıksız çıktı: ${neden}` } });
+  }
   // hazır verideki eksikler: açıklamasız tahsilat satırları ve vergisi ayrılmamış teklif toplamları (fiyatlar vergiler dahil)
   await db.$executeRaw`UPDATE "CariHareket" h SET aciklama = 'Tahsilat' || coalesce(' (satış ' || s."formNo" || ')', '') FROM "Tahsilat" t LEFT JOIN "Satis" s ON s.id = t."satisId" WHERE t.id = h."tahsilatId" AND h.aciklama IS NULL`;
   await db.$executeRaw`

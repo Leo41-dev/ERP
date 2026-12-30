@@ -2,6 +2,9 @@ import "server-only";
 import { gunler, type Suzgecler } from "../liste";
 import type { OturumKullanici } from "../oturum";
 import type { Deger, Kolon } from "../rapor/tur";
+import { bakiyeExcel, cariExcel } from "./cari";
+import { alinanEvrakExcel, verilenEvrakExcel } from "./cekSenet";
+import { alinanOdemeExcel, kalanSatisExcel } from "./tahsilat";
 import { aracExcel } from "./arac";
 import { irsaliyeExcel, musteriSiparisExcel } from "./depo";
 import { iadeExcel } from "./iade";
@@ -20,6 +23,12 @@ export type ListeKaynagi = (k: OturumKullanici, p: Suzgecler) => Promise<ListeVe
 
 export const LISTELER: Record<string, ListeKaynagi> = {
   satislar: satisExcel,
+  cariler: cariExcel,
+  "cari-bakiyeler": bakiyeExcel,
+  tahsilatlar: alinanOdemeExcel,
+  "kalan-satislar": kalanSatisExcel,
+  "alinan-evrak": alinanEvrakExcel,
+  "verilen-evrak": verilenEvrakExcel,
   iadeler: iadeExcel,
   araclar: aracExcel,
   teklifler: teklifExcel,

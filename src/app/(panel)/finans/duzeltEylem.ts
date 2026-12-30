@@ -94,5 +94,5 @@ export async function evrakDuzeltKaydet(id: number, _: DuzeltDurum, f: FormData)
   const r = await dene(() => evrakDuzelt(k, id, f, { tanimId: tanimId!, hesapId: no(f, "hesapId"), cariId: cariId!, tutar, vade: vade!, gun, evrakNo: metin(f, "evrakNo") || null, aciklama: metin(f, "aciklama") || null }));
   if ("hata" in r) return { genel: r.hata };
   yenile(r.sonuc.cariler);
-  return tamamla(f, "/cek-senet", { mesaj: `${r.sonuc.cari.unvan}: çek / senet düzeltildi, ${tl(tutar)}.`, baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?evrak=${id}`, yeniSekme: true }] });
+  return tamamla(f, "/cek-senet?taraf=verilen", { mesaj: `${r.sonuc.cari.unvan}: çek / senet düzeltildi, ${tl(tutar)}.`, baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?evrak=${id}`, yeniSekme: true }] });
 }
