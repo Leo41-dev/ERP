@@ -132,7 +132,7 @@ export function OnayFormu({ id }: { id: number }) {
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
       <Alan etiket="Müşteri onayı nasıl alındı?" hata={d?.hatalar?.onayNotu}><Girdi name="onayNotu" placeholder="Ör. Telefonla aradım, 2.400 TL'ye onay verdi" /></Alan>
-      <div className="flex items-center gap-3"><Buton disabled={bekliyor}>Onayı kaydet</Buton><Sonuc d={d} /></div>
+      <div className="flex items-center gap-3"><Buton tur="ikincil" disabled={bekliyor}>Onayı kaydet</Buton><Sonuc d={d} /></div>
     </form>
   );
 }

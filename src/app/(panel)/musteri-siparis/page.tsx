@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CariBagi } from "@/components/CariBagi";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
-import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
@@ -35,7 +35,7 @@ export default async function MusteriSiparisleri({ searchParams }: { searchParam
         <SuzgecFormu yol="/musteri-siparis" p={p} suz={["q"]} koru={["durum", "sira"]} tarih="Sipariş" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, müşteri, telefon ya da ürün" className="!w-64" /></SuzgecFormu>
       </div>
       <ListeOzeti d={dilim} birim="sipariş" toplamlar={[toplam && `Söylenen fiyatlarla ${tl(toplam)} (iptaller hariç)`]}><ExcelBagi ad="musteri-siparisleri" k={k} p={p} /></ListeOzeti>
-      <Tablo sirala={{ yol: "/musteri-siparis", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Müşteri: "musteri", "Söylenen gün": "soz" } }} sagaYasli={["Tutar"]} basliklar={["No", "Tarih", "Müşteri", "Telefon", "İstenenler", "Tutar", "Söylenen gün", "Durum", "Haber", "Alan", ...(satar || alir ? ["İşlem"] : [])]} bos={!liste.length}>
+      <Tablo sirala={{ yol: "/musteri-siparis", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Müşteri: "musteri", "Söylenen gün": "soz" } }} sagaYasli={["Tutar"]} basliklar={["No", "Tarih", "Müşteri", "Telefon", "İstenenler", "Tutar", "Söylenen gün", "Durum", "Haber", "Alan", ...(satar || alir ? ["İşlem"] : [])]} bos={!liste.length && bosListe(p, ["q", "durum"], "Bekleyen müşteri siparişi yok. Müşteri elde olmayan bir ürün isterse", { ad: "sipariş alın", href: "/musteri-siparis/yeni" })}>
         {liste.map((s) => {
           const d = talepOzeti(hal.get(s.id) ?? [], !!s.iptalZamani), bekler = d !== "VERILDI" && d !== "IPTAL", gec = bekler && !!s.sozTarihi && s.sozTarihi.toISOString().slice(0, 10) < bugun;
           return (

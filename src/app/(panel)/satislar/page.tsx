@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { OdemeNotlari } from "@/components/OdemeNotlari";
 import { CariBagi } from "@/components/CariBagi";
@@ -87,7 +87,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
         basliklar={[...(toplu ? [""] : []), "Form no", "Tarih", "Tür", "Müşteri", "Araç / kalemler", ...(tutar ? ["Tutar", "Ödeme", "Kalan"] : []), ...(faturaListesi ? [] : ["Durum"]), "Satıcı", ...(tutar ? ["İşlem"] : [])]}
         sagaYasli={["Tutar", "Kalan"]}
         sirala={{ yol: "/satislar", p, secili: sira.secili, sutunlar: { "Form no": "no", Tarih: "tarih", "Müşteri": "musteri", ...(tutar ? { Tutar: "tutar" } : {}), "Satıcı": "satici" } }}
-        bos={!satislar.length}
+        bos={!satislar.length && bosListe(p, ["q", "tur", "durum", "satici", "odeme"], "Henüz satış yok.", yetkiVar(k, "satis.arac", "satis.hizli") && { ad: "İlk satışı yapın", href: "/satislar/yeni" })}
       >
         {satislar.map((s) => (
           <tr key={s.id} className="hover:bg-zinc-50">

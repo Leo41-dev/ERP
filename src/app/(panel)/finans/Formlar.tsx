@@ -58,8 +58,8 @@ export function HesapFormu({ eylem, hesap, turler, firmalar, bugun }: { eylem: (
           </Secim>
         </Alan>
       )}
-      <Alan etiket="Açılış bakiyesi" hata={h.acilisBakiye}><Girdi name="acilisBakiye" inputMode="decimal" defaultValue={hesap ? String(hesap.acilisBakiye).replace(".", ",") : ""} placeholder="0" /></Alan>
-      <Alan etiket="Açılış tarihi"><Girdi name="acilisTarihi" type="date" defaultValue={hesap?.acilisTarihi ?? bugun} /></Alan>
+      <Alan etiket={hesap ? "Açılış bakiyesi" : banka ? "Bugün hesaptaki para" : "Bugün kasadaki para"} hata={h.acilisBakiye}><Girdi name="acilisBakiye" inputMode="decimal" defaultValue={hesap ? String(hesap.acilisBakiye).replace(".", ",") : ""} placeholder="0" /></Alan>
+      <Alan etiket={hesap ? "Açılış tarihi" : "Hangi günün parası"}><Girdi name="acilisTarihi" type="date" defaultValue={hesap?.acilisTarihi ?? bugun} /></Alan>
       {hesap && <p className="text-xs text-zinc-500 md:col-span-3">Açılış bakiyesi değişirse hesabın bütün bakiyesi aynı fark kadar değişir. Eski ve yeni değer hesabın geçmişinde kalır.</p>}
       <Alan etiket="Not" className="md:col-span-3"><MetinAlani name="aciklama" rows={2} defaultValue={hesap?.aciklama ?? ""} /></Alan>
       {hesap && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="aktif" defaultChecked={hesap.aktif} /> Aktif (pasif hesap ödeme ekranlarında görünmez)</label>}
@@ -119,7 +119,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
       <HataKutusu mesaj={d?.genel} />
       {tekrar && <><input type="hidden" name="tekrarId" value={tekrar.id} /><input type="hidden" name="tekrarDonem" value={tekrar.donem} /><input type="hidden" name="tur" value="CIKIS" /></>}
       {!tekrar && <div className="flex gap-2 md:col-span-3" role="radiogroup" aria-label="İşlem">
-        {[["CIKIS", "Çıkış (masraf, ödeme)"], ["GIRIS", "Giriş (gelir)"], ["VIRMAN", "Virman (hesaplar arası)"]].map(([k, v]) => (
+        {[["CIKIS", "Çıkış (masraf, ödeme)"], ["GIRIS", "Giriş (gelir)"], ["VIRMAN", "Virman (kasa ve banka arası)"]].map(([k, v]) => (
           <label key={k} className={`cursor-pointer rounded-md border px-3 py-2 text-sm ${tur === k ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white"}`}>
             <input type="radio" name="tur" value={k} checked={tur === k} onChange={() => { setTur(k); setKategori(""); }} className="sr-only" /> {v}
           </label>
@@ -149,7 +149,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
       ) : (
         <Alan etiket="Kategori" hata={h.kategoriId}>
           <Secim name="kategoriId" value={kategorisiz ? "" : kategori} disabled={kategorisiz} onChange={(e) => setKategori(e.target.value)}>
-            <option value="">Kategorisiz (cariye bağlı)</option>
+            <option value="">Seçin (müşteri ya da tedarikçi ödemesinde boş kalır)</option>
             {kats.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
           </Secim>
           {kategorisiz && <span className="mt-1 block text-xs text-amber-700">Bu carinin gideri yazılmış, ödenmemiş faturası var; ödemede kategori seçilmez. Ayrı bir giderse önce faturasını <Link href="/cari-fis/yeni?tur=MASRAF" className="underline">girin</Link> ya da cariyi boş bırakın.</span>}
@@ -190,7 +190,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
       {doviz && tur !== "VIRMAN" && <DovizSecimi cariId={cariId} tutar={!cikanBirim || cikanBirim === "TRY" ? sayi(tutar) : null} className="md:col-span-3" yalnizKur={!!cikanBirim && cikanBirim !== "TRY"} />}
       <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" defaultValue={tekrar?.ad} /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-3">
-        {tur === "VIRMAN" ? (kesintili ? "Kart satışlarının parası hesaba geçince girin: kalan tutar bankaya girer, komisyon masraf yazılır. Virman iptal edilirse komisyon da iptal olur." : "Para bir hesaptan çıkar, öbürüne girer; gelir ya da gider yazılmaz.") : "Cari seçilirse cari hesaba da işlenir: giriş cariyi alacaklandırır, çıkış borçlandırır (ör. tedarikçiye ödeme). Müşteriden satış tahsilatı için Tahsilat ekranını kullanın."}
+        {tur === "VIRMAN" ? (kesintili ? "Kart satışlarının parası hesaba geçince girin: kalan tutar bankaya girer, komisyon masraf yazılır. Virman iptal edilirse komisyon da iptal olur." : "Para bir hesaptan çıkar, öbürüne girer; gelir ya da gider yazılmaz.") : "Müşteri, tedarikçi ya da personel seçerseniz onun hesabından da düşülür (ör. tedarikçiye ödeme). Müşteriden satış parası alıyorsanız Tahsilat ekranını kullanın."}
       </p>
       <div className="md:col-span-3"><FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt></div>
     </form>

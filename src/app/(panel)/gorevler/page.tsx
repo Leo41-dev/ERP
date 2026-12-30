@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CariBagi } from "@/components/CariBagi";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
-import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { GOREV_ICERIK, gorevKisisi, gorevSuzgeci } from "@/lib/gorev";
@@ -33,7 +33,7 @@ export default async function Gorevler({ searchParams }: { searchParams: Promise
         {kisiler.length > 1 && <Secim name="kisi" defaultValue={p.kisi ?? ""} className="!w-44" aria-label="Kime"><option value="">Herkes</option>{kisiler.map((x) => <option key={x.id} value={x.id}>{x.adSoyad}</option>)}</Secim>}
       </SuzgecFormu>
       <ListeOzeti d={d} birim="görev"><ExcelBagi ad="gorevler" k={k} p={p} /></ListeOzeti>
-      <Tablo basliklar={["Görev", "Müşteri", "Kime", "Veren", "Son gün", "Durum", ""]} sirala={{ yol: "/gorevler", p, sutunlar: GOREV_SIRA, secili: sira.secili }} bos={!l.length}>
+      <Tablo basliklar={["Görev", "Müşteri", "Kime", "Veren", "Son gün", "Durum", ""]} sirala={{ yol: "/gorevler", p, sutunlar: GOREV_SIRA, secili: sira.secili }} bos={!l.length && bosListe(p, ["q", "durum", "kisi"], "Görev yok.", { ad: "Yeni görev", href: "/gorevler/yeni" })}>
         {l.map((g) => {
           const x = gorevDurumu(g, bugun), izin = gorevIzni(g, gorevKisisi(k)), acik = !g.bitis && !g.iptalZamani;
           return (

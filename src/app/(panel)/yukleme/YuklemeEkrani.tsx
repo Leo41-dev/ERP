@@ -103,7 +103,7 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
         {!o && (
           <p className="mt-3 text-sm text-zinc-500">
             Şablonu doldurabilir ya da başka programdan aldığınız listeyi olduğu gibi seçebilirsiniz. Önce ne yükleneceğini görürsünüz, siz onaylamadan hiçbir şey yazılmaz.
-            {{ URUN: " Eldeki miktar açılış stoğu olur, tedarikçiye borç yazmaz.", CARI: " Borç ve alacak yüklenmez.", ARAC: " Tedarikçiye borç yazılıp yazılmayacağını dosyayı seçtikten sonra siz belirlersiniz." }[tur]}
+            {{ URUN: " Eldeki miktar açılış stoğu olur, tedarikçiye borç yazmaz.", CARI: " Borç ve alacak yüklenmez; onu sonra müşteri kartında “Açılış bakiyesi gir” ile yazarsınız.", ARAC: " Tedarikçiye borç yazılıp yazılmayacağını dosyayı seçtikten sonra siz belirlersiniz." }[tur]}
           </p>
         )}
       </Kart>

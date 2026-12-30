@@ -124,6 +124,10 @@ body {
       grid-row: 3;
     }
   }
+  /* tarih kutuları yalnız "Gün seçin" seçilince görünür */
+  .gun-secimi:not(:has(option[value="ozel"]:checked)) .gunler {
+    display: none !important;
+  }
   /* yan yana sütunlar aynı hizada biter: kısa sütunun son kutusu (Kart ya da Tablo) aşağı uzar, kayıt geçmişi uzamaz */
   .esit > * {
     display: flex;

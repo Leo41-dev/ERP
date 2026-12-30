@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SuzForm } from "@/components/SuzForm";
 import { Hucre, Kart, SayfaBaslik, Secim, Girdi, Tablo } from "@/components/ui";
 import { KONDISYON_AD, tl } from "@/lib/bicim";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
@@ -44,7 +45,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
   const stokGorur = yetkiVar(k, "stok.gor");
   const teklifGorur = yetkiVar(k, "teklif");
   const tahsilatYol = yetkiVar(k, "tahsilat.al") ? "/tahsilat" : undefined;
-  const [satis, servis, depo, bugun, v, parca] = await Promise.all([satisOzeti(k), servisOzetiBul(k), depoOzeti(k), bugunOzeti(k), panoVerisi({ bas, bit, saticiId: satisRolu ? k.id : undefined, maliyet, oluEsik, dusukMarj: 5 }), kritikStoklar(db, 10)]);
+  const [satisVar, satis, servis, depo, bugun, v, parca] = await Promise.all([satisGorur ? db.satis.findFirst({ select: { id: true } }) : null, satisOzeti(k), servisOzetiBul(k), depoOzeti(k), bugunOzeti(k), panoVerisi({ bas, bit, saticiId: satisRolu ? k.id : undefined, maliyet, oluEsik, dusukMarj: 5 }), kritikStoklar(db, 5)]);
   const o = v.ozet;
   // kutular dönemin ayrıntısını raporda açar; adresteki dönem panodakiyle aynıdır
   const raporda = (ad: string, ek = "") => `/raporlar/${ad}?donem=${donem}${donem === "ozel" ? `&bas=${p.bas ?? ""}&bit=${p.bit ?? ""}` : ""}${ek}`;
@@ -74,7 +75,8 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
     </Secim>
   );
   // teknisyen araç konumunu görür ama stokla ilgilenmez; ana ekranında kendi işleri kalır
-  const aracStogu = aracGorur && (satisGorur || !servis) && <>
+  // hiç araç ya da parça girilmemişse sıfır dolu tablolar gösterilmez
+  const aracStogu = aracGorur && (satisGorur || !servis) && o.stokAdet + o.rezerveAdet > 0 && <>
       <div className="mb-2 mt-6 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Araç stoğu · bugün</h2>
         {!satisGorur && (
@@ -98,7 +100,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
           ))}
         </Tablo>
         <Tablo basliklar={["Ölü stok", "Şase", "Konum", "Kondisyon", "Bekleme", ...(maliyet ? ["Maliyet"] : [])]} bos={!v.olu.length}>
-          {v.olu.slice(0, 15).map((a) => (
+          {v.olu.slice(0, 5).map((a) => (
             <tr key={a.id}>
               <Hucre>{a.ad}</Hucre><Hucre><Link href={`/araclar/${a.id}`} className="font-mono hover:underline">{a.sase}</Link></Hucre><Hucre>{a.konum}</Hucre>
               <Hucre>{KONDISYON_AD[a.kondisyon]}</Hucre><Hucre className={a.gun >= 180 ? "text-red-700" : "text-amber-700"}>{a.gun} gün</Hucre>
@@ -107,9 +109,9 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
           ))}
         </Tablo>
       </div>
-      {v.olu.length > 15 && <p className="mt-1 text-xs text-zinc-500">En uzun bekleyen 15 araç gösteriliyor.</p>}
+      {v.olu.length > 5 && <p className="mt-1 text-right text-xs text-zinc-500">En uzun bekleyen 5 araç. <Link href="/raporlar/araclar" className="text-blue-700 hover:underline">Hepsi araç stok raporunda</Link></p>}
       </>;
-  const parcaStogu = stokGorur && <>
+  const parcaStogu = stokGorur && (parca.deger !== 0 || parca.kritik > 0 || parca.eksi > 0) && <>
       <h2 className="mb-2 mt-6 text-sm font-semibold">Parça ve aksesuar stoğu</h2>
       <div className="grid gap-4 xl:grid-cols-[1fr_2fr]">
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
@@ -128,6 +130,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
           ))}
         </Tablo>
       </div>
+      {parca.kritik > parca.liste.length && <p className="mt-1 text-right text-xs"><Link href="/stok?durum=kritik" className="text-blue-700 hover:underline">Kritik seviyedeki {sayi(parca.kritik)} ürünün hepsi</Link></p>}
       </>;
 
   return (
@@ -142,26 +145,30 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
         </div>
       )}
       {depo && <div className="mb-6"><DepoOzeti v={depo} /></div>}
-      {satisGorur && <h2 className="mb-3 text-base font-semibold">{satisRolu ? "Kendi satışlarınız ve alacaklarınız" : "Pano"}</h2>}
+      {satisVar && <h2 className="mb-3 text-base font-semibold">{satisRolu ? "Kendi satışlarınız ve alacaklarınız" : "Pano"}</h2>}
 
-      {satisGorur && <form role="search" className="mb-5 flex flex-wrap items-end gap-2">
-        <label className="text-xs text-zinc-500">
-          Dönem
-          <Secim name="donem" defaultValue={donem} className="mt-1 w-40">
-            {Object.entries(DONEM_AD).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}
-          </Secim>
-        </label>
-        <label className="text-xs text-zinc-500">Başlangıç<Girdi type="date" name="bas" defaultValue={p.bas} className="mt-1 w-40" /></label>
-        <label className="text-xs text-zinc-500">Bitiş<Girdi type="date" name="bit" defaultValue={p.bit} className="mt-1 w-40" /></label>
-        <label className="text-xs text-zinc-500">
-          Ölü stok eşiği
+      {satisVar && <SuzForm action="/" className="mb-5 flex flex-wrap items-end gap-2">
+        <span className="gun-secimi flex flex-wrap items-end gap-2">
+          <label className="text-xs text-zinc-500">
+            Dönem
+            <Secim name="donem" defaultValue={donem} className="mt-1 block !w-40">
+              {Object.entries(DONEM_AD).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}
+            </Secim>
+          </label>
+          <span className="gunler flex items-end gap-2">
+            <label className="text-xs text-zinc-500">Başlangıç<Girdi type="date" name="bas" defaultValue={p.bas} className="mt-1 block !w-40" /></label>
+            <label className="text-xs text-zinc-500">Bitiş<Girdi type="date" name="bit" defaultValue={p.bit} className="mt-1 block !w-40" /></label>
+            <button className="rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm hover:bg-zinc-50">Uygula</button>
+          </span>
+        </span>
+        {aracStogu && <label className="text-xs text-zinc-500">
+          Ölü stok: kaç gündür satılmayan
           <span className="mt-1 block">{esikSecimi}</span>
-        </label>
-        <button className="rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm hover:bg-zinc-50">Uygula</button>
-        <span className="pb-2 text-xs text-zinc-500">{bas.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} – {new Date(bit.getTime() - 1).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} · Başlangıç/bitiş yalnızca &quot;Özel aralık&quot;ta kullanılır</span>
-      </form>}
+        </label>}
+        <span className="pb-2 text-xs text-zinc-500">{bas.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} – {new Date(bit.getTime() - 1).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</span>
+      </SuzForm>}
 
-      {satisGorur && (
+      {satisVar && (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Gosterge ad={satisRolu ? "Cirom" : "Ciro"} deger={kisa(o.ciro)} alt={`Araç ${kisa(o.aracCiro)} · parça ve hizmet ${kisa(o.hizliCiro)}`} href={raporda("satislar")} />
@@ -192,9 +199,11 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             </Kart>
           </div>
 
+          <details className="mt-6">
+          <summary className="cursor-pointer text-sm font-semibold">{satisRolu ? "Model bazında satışlarım" : "Model ve personel bazında satışlar"}</summary>
           <div className="esit grid gap-x-6 genis:grid-cols-2">
           <div className="min-w-0">
-          <h2 className="mb-2 mt-6 text-sm font-semibold">Model bazında araç satışı</h2>
+          <h2 className="mb-2 mt-4 text-sm font-semibold">Model bazında araç satışı</h2>
           <Tablo basliklar={["Model", "Adet", "Ciro", ...(maliyet ? ["Kâr", "Kârlılık"] : []), "Ort. satış süresi"]} bos={!v.markalar.length}>
             {v.markalar.map((m) => (
               <tr key={m.ad}>
@@ -208,7 +217,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
 
           {!satisRolu && (
             <div className="min-w-0">
-              <h2 className="mb-2 mt-6 text-sm font-semibold">Personel</h2>
+              <h2 className="mb-2 mt-4 text-sm font-semibold">Personel</h2>
               <Tablo basliklar={["Satıcı", "Araç", "Ciro", "Parça ve hizmet", ...(maliyet ? ["Kâr"] : []), "Ort. satış süresi"]} bos={!v.personel.length}>
                 {v.personel.map((x) => (
                   <tr key={x.ad}>
@@ -221,6 +230,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             </div>
           )}
           </div>
+          </details>
 
           {maliyet && v.dusukMarjlar.length > 0 && (
             <>

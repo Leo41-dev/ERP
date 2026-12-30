@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo, ToplamHucre } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo, ToplamHucre } from "@/components/ui";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -29,7 +29,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <SayfaBaslik baslik="Müşteriler" aciklama={bakiyeGorur && "Alacaklar carinin bize, borçlar bizim cariye ödeyeceğimiz tutardır. Tablodaki alacak ve borç carinin kendi hesabına göre yazılır."} sag={yetkiVar(k, "cari.duzenle") && (
+      <SayfaBaslik baslik="Müşteriler" aciklama={bakiyeGorur && "“Borçlu” müşterinin size borcu, “alacaklı” sizin ona borcunuz var demektir."} sag={yetkiVar(k, "cari.duzenle") && (
         <div className="flex gap-2">
           {yetkiVar(k, "cari.birlestir") && <BaglantiButon href="/musteriler/benzer" tur="ikincil">Benzer kartlar</BaglantiButon>}
           <BaglantiButon href="/musteriler/yukle" tur="ikincil">Excel&apos;den yükle</BaglantiButon>
@@ -38,8 +38,8 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
       )} />
       {bakiyeGorur && (
         <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Kart><p className="text-xs text-zinc-500">Alacaklar ({gruplar.borclu.length} cari)</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{tl(alacagimiz)}</p></Kart>
-          <Kart><p className="text-xs text-zinc-500">Borçlar ({gruplar.alacakli.length} cari)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{tl(borcumuz)}</p></Kart>
+          <Kart><p className="text-xs text-zinc-500">Alacaklar: size ödenecek ({gruplar.borclu.length} cari)</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{tl(alacagimiz)}</p></Kart>
+          <Kart><p className="text-xs text-zinc-500">Borçlar: sizin ödeyeceğiniz ({gruplar.alacakli.length} cari)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{tl(borcumuz)}</p></Kart>
           <Kart><p className="text-xs text-zinc-500">Net</p><p className="mt-1 text-lg font-semibold tabular-nums">{tl(alacagimiz - borcumuz)}</p></Kart>
         </div>
       )}
@@ -61,7 +61,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
         basliklar={["Ad soyad / ünvan", "TCKN / VKN", "Telefon", "İl / ilçe", ...(bakiyeGorur ? ["Son hareket", "Alacak", "Borç", "Bakiye"] : ["Satış"]), ...(islem ? [""] : [])]}
         sagaYasli={["Alacak", "Borç", "Bakiye"]}
         sirala={{ yol: "/musteriler", p, secili: sira.secili, sutunlar: { "Ad soyad / ünvan": "ad", ...(bakiyeGorur ? { "Son hareket": "son", Borç: "borc", Alacak: "alacak", Bakiye: "bakiye" } : {}) } }}
-        bos={!cariler.length}
+        bos={!cariler.length && bosListe(p, ["q", "rol", "durum"], "Henüz müşteri yok. Tek tek ekleyin ya da elinizdeki listeyi yükleyin.", yetkiVar(k, "cari.duzenle") && { ad: "Yeni müşteri", href: "/musteriler/yeni" }, yetkiVar(k, "cari.duzenle") && { ad: "Excel'den yükle", href: "/musteriler/yukle" })}
         dip={bakiyeGorur && <><ToplamHucre span={5}>Toplam ({d.toplam.toLocaleString("tr-TR")} cari)</ToplamHucre><ToplamHucre sag>{tl(topla(secilen, "alacak"))}</ToplamHucre><ToplamHucre sag>{tl(topla(secilen, "borc"))}</ToplamHucre><ToplamHucre sag>{bakiyeYaz(topla(secilen))}</ToplamHucre>{islem && <ToplamHucre />}</>}
       >
         {cariler.map((c) => {

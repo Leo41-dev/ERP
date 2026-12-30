@@ -46,7 +46,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
             <SilButonu tur="finansHesabi" id={h.id} ad={h.ad} />
             {h.aktif && h.tur === "KASA" && <BaglantiButon href={`/finans/sayim?hesap=${h.id}`} tur="ikincil">Kasayı say</BaglantiButon>}
             {h.aktif && h.tur === "POS" && <BaglantiButon href={`/finans/hareket?bolum=banka&tur=VIRMAN&hesap=${h.id}`} tur="ikincil">Bankaya geçeni işle</BaglantiButon>}
-            {h.aktif && <BaglantiButon href={`/finans/hareket?bolum=${bolum}&hesap=${h.id}`}>Hareket gir</BaglantiButon>}
+            {h.aktif && <BaglantiButon href={`/finans/hareket?bolum=${bolum}&hesap=${h.id}`}>Masraf ya da gelir gir</BaglantiButon>}
           </div>
         }
       />

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { CariBagi } from "@/components/CariBagi";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
@@ -48,7 +48,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
       </SuzgecFormu>
       <ListeOzeti d={sayfa} birim="teklif" toplamlar={[suzulen._sum.genelToplam && `Toplam ${tl(suzulen._sum.genelToplam)}`]}><ExcelBagi ad="teklifler" k={k} p={p} /></ListeOzeti>
       <Tablo basliklar={["No", "Tarih", "Müşteri", "Kalemler", "Tutar", "Geçerlilik", "Durum", "Satıcı", "İşlem"]} sagaYasli={["Tutar"]}
-        sirala={{ yol: "/teklifler", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", "Müşteri": "musteri", Tutar: "tutar", "Geçerlilik": "gecerlilik", "Satıcı": "satici" } }} bos={!teklifler.length}>
+        sirala={{ yol: "/teklifler", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", "Müşteri": "musteri", Tutar: "tutar", "Geçerlilik": "gecerlilik", "Satıcı": "satici" } }} bos={!teklifler.length && bosListe(p, ["q", "durum", "satici"], "Henüz teklif yok.", { ad: "Yeni teklif", href: "/teklifler/yeni" })}>
         {teklifler.map((t) => {
           const d = teklifDurum(t);
           return (

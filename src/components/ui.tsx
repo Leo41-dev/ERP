@@ -95,8 +95,8 @@ function SiraBagi({ baslik, s }: { baslik: string; s: TabloSirasi }) {
   );
 }
 
-/** sagaYasli: başlığı sağa yaslanacak (tutar) sütunların adları. Son başlık boş ya da "İşlem" ise düğme sütunudur, tablo yana kaysa da görünür kalır. dip: listenin altındaki toplam satırının hücreleri (ToplamHucre) */
-export function Tablo({ basliklar, sagaYasli, sirala, children, bos, dip }: { basliklar: string[]; sagaYasli?: string[]; sirala?: TabloSirasi; children: ReactNode; bos?: boolean; dip?: ReactNode }) {
+/** bos: true "Kayıt yok." yazar; kayıt hiç açılmamışsa ne yapılacağını anlatan yazı verilir (bosListe). sagaYasli: başlığı sağa yaslanacak (tutar) sütunların adları. Son başlık boş ya da "İşlem" ise düğme sütunudur, tablo yana kaysa da görünür kalır. dip: listenin altındaki toplam satırının hücreleri (ToplamHucre) */
+export function Tablo({ basliklar, sagaYasli, sirala, children, bos, dip }: { basliklar: string[]; sagaYasli?: string[]; sirala?: TabloSirasi; children: ReactNode; bos?: ReactNode; dip?: ReactNode }) {
   return (
     <div className={cx("tablo", (basliklar.at(-1) === "" || basliklar.at(-1) === "İşlem") && "dugmeli", "overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-xs")}>
       <table className="w-full text-sm">
@@ -106,9 +106,16 @@ export function Tablo({ basliklar, sagaYasli, sirala, children, bos, dip }: { ba
         <tbody className="divide-y divide-zinc-100">{children}</tbody>
         {dip && !bos && <tfoot className="border-t-2 border-zinc-300 bg-zinc-50 font-semibold"><tr>{dip}</tr></tfoot>}
       </table>
-      {bos && <p className="p-6 text-center text-sm text-zinc-500">Kayıt yok.</p>}
+      {bos && <div className="p-6 text-center text-sm text-zinc-500">{bos === true ? "Kayıt yok." : bos}</div>}
     </div>
   );
+}
+
+/** Boş listede ilk adım: ne yapılacağı ve doğrudan açılan bağlantıları. suz: doluysa kayıt süzgeçten dolayı çıkmıyor olabilir, yalnız o söylenir. */
+export function bosListe(p: Record<string, string | string[] | undefined>, suz: string[], yazi: string, ...baglar: (false | null | undefined | { ad: string; href: string })[]): ReactNode {
+  if ([...suz, "bas", "bit"].some((a) => p[a])) return "Aradığınıza uyan kayıt yok. Süzgeci değiştirin ya da temizleyin.";
+  const l = baglar.filter((x) => !!x);
+  return <>{yazi}{l.map((x, i) => <span key={x.href}>{i ? " · " : " "}<Link href={x.href} className="whitespace-nowrap font-medium text-blue-700 hover:underline">{x.ad}</Link></span>)}</>;
 }
 
 /** baslik: kısaltılan yazının tamamı, üstüne gelince görünür */

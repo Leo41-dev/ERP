@@ -93,7 +93,7 @@ export async function hesapKaydet(id: number | null, _: FinansDurum, f: FormData
   revalidatePath("/kasa", "layout");
   revalidatePath("/banka", "layout");
   const yol = hesapYolu({ id: yeniId!, tur: tur! });
-  if (!id) return tamamla(f, yol, { mesaj: `${ad} açıldı.${baglanan.length ? ` ${baglanan.join(", ")} ödemeleri buraya işlenecek; Ayarlar → Finans'tan değiştirilebilir.` : ""}`, baglantilar: [{ ad: "Hesabı aç", href: yol }] });
+  if (!id) return tamamla(f, yol, { mesaj: `${ad} açıldı.${baglanan.length ? ` ${baglanan.join(", ")} ödemeleri buraya işlenecek; Ayarlar → Finans'tan değiştirilebilir.` : ""}`, baglantilar: [{ ad: "Göster", href: yol }] });
   return f.get("pencere") === "1" ? { bitti: { mesaj: `${ad} düzeltildi.` } } : { tamam: "Kaydedildi." };
 }
 

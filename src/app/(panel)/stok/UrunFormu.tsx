@@ -18,7 +18,8 @@ import { barkodOlustur, type UrunDurum } from "./eylem";
 type Eylem = (d: UrunDurum, f: FormData) => Promise<UrunDurum>;
 type Alanlar = "ad" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" | "kritikStok" | "satisFiyati" | "kdvOrani" | "otvOrani" | "fiyatTipi" | "karOrani" | "alisFiyati" | "not" | "aciklama" | "ureticiKodu" | "esdegerKodlar" | "tedarikciId" | "garantiAy" | "mensei";
 export type UrunVarsayilan = Partial<Record<Alanlar, string>> & { aktif?: boolean; hizmet?: boolean };
-
+/** "Ek bilgiler" altındaki alanlar; hata bunlardan birindeyse bölüm açılır */
+const EK_ALANLAR = ["aciklama", "ozellikler", "resimler", "uyum", "tedarikciId", "yeniUrunId", "garantiAy"] as const;
 
 export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [], depolar, urunTedarikcileri = [], dovizli = false, yeniUrun = null, yerine }: {
   urunTedarikcileri?: FormSatiriTedarikci[];
@@ -50,6 +51,12 @@ export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yen
   const [hizmet, setHizmet] = useState(v.hizmet ?? false);
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
+  const [ekAcik, setEkAcik] = useState(!yeni || !!yerine || !!v.aciklama || !!v.ureticiKodu || ozellikler.length + uyumlar.length + urunTedarikcileri.length > 0);
+  const [islenen, setIslenen] = useState(durum);
+  if (islenen !== durum) {
+    setIslenen(durum);
+    if (EK_ALANLAR.some((a) => h[a])) setEkAcik(true);
+  }
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       {iz && <input type="hidden" name="iz" value={iz} />}
@@ -84,6 +91,19 @@ export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yen
         {h.hizmet && <p className="mt-1 text-xs text-red-600">{h.hizmet}</p>}
         {!yonetici && <p className="mt-2 text-xs text-zinc-500">Listede olmayan grup ve markayı yöneticiye eklettirin.</p>}
       </Kart>
+      </div>
+      <div className="space-y-4">
+      <Kart baslik="Fiyat ve vergiler">
+        <FiyatAlanlari v={v} h={h} maliyetGoster={maliyetGoster} bazMaliyet={bazMaliyet} kdvOranlari={kdvOranlari} otvOranlari={otvOranlari} vergiTanimlari={vergiTanimlari} seciliVergiler={seciliVergiler} />
+      </Kart>
+      {yeni && !hizmet && <Kart baslik="Açılış stoğu"><AcilisStogu depolar={depolar} hatalar={h} alisVar={maliyetGoster} /></Kart>}
+      </div>
+      </div>
+      {/* yeni kartta istenince açılır; dolu gelen ya da hatası olan bölüm açık durur */}
+      <details open={ekAcik} onToggle={(e) => setEkAcik(e.currentTarget.open)}>
+        <summary className="mb-4 cursor-pointer text-sm"><span className="font-semibold">Ek bilgiler</span> <span className="text-zinc-500">fotoğraf, açıklama, uyumlu araçlar, tedarikçi, garanti</span></summary>
+      <div className="esit grid gap-4 xl:grid-cols-2">
+      <div className="space-y-4">
       <Kart baslik="Açıklama ve özellikler">
         <div className="space-y-4">
           <Alan etiket="Ürün açıklaması" hata={h.aciklama}><MetinAlani name="aciklama" rows={5} defaultValue={v.aciklama} placeholder="Ürünün ne olduğu, nerede kullanıldığı, kutu içeriği" /></Alan>
@@ -93,10 +113,6 @@ export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yen
       <Kart baslik="Fotoğraflar"><Fotograflar ilk={resimler} hata={h.resimler} /></Kart>
       </div>
       <div className="space-y-4">
-      <Kart baslik="Fiyat ve vergiler">
-        <FiyatAlanlari v={v} h={h} maliyetGoster={maliyetGoster} bazMaliyet={bazMaliyet} kdvOranlari={kdvOranlari} otvOranlari={otvOranlari} vergiTanimlari={vergiTanimlari} seciliVergiler={seciliVergiler} />
-      </Kart>
-      {yeni && !hizmet && <Kart baslik="Açılış stoğu"><AcilisStogu depolar={depolar} hatalar={h} alisVar={maliyetGoster} /></Kart>}
       {!hizmet && <Kart baslik="Uyumlu araçlar"><UyumluModeller modeller={modeller} ilk={uyumlar} hata={h.uyum} /></Kart>}
       <Kart baslik="Tedarik ve garanti">
         <div className="grid gap-4 md:grid-cols-3">
@@ -117,6 +133,7 @@ export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yen
       </Kart>
       </div>
       </div>
+      </details>
       <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt>
     </form>
   );

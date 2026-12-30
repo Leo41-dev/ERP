@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useRef, useTransition } from "react";
+import { useActionState, useState, useRef, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { FotoSecici } from "@/components/FotoSecici";
 import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
@@ -9,13 +9,14 @@ import { servisFotoEkle, servisFotoSil, servisImzaAl, type ServisDurumu } from "
 
 export function FotoEkle({ id, sinir }: { id: number; sinir: number }) {
   const [d, gonder, bekliyor] = useActionState<ServisDurumu, FormData>(servisFotoEkle.bind(null, id), undefined);
+  const [adet, setAdet] = useState(0);
   // başarılı eklemeden sonra seçici boşalır; hatada seçilenler kalır
   const sira = useRef(0), son = useRef(d);
   if (son.current !== d) { son.current = d; if (d?.tamam) sira.current++; }
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
-      <FotoSecici key={sira.current} sinir={sinir} />
-      <div className="flex items-center gap-3"><Buton tur="ikincil" disabled={bekliyor}>{bekliyor ? "Yükleniyor..." : "Fotoğrafları kaydet"}</Buton><HataKutusu mesaj={d?.genel} />{d?.tamam && <p className="text-sm text-green-700">{d.tamam}</p>}</div>
+      <FotoSecici key={sira.current} sinir={sinir} onAdet={setAdet} />
+      <div className="flex items-center gap-3">{adet > 0 && <Buton disabled={bekliyor}>{bekliyor ? "Yükleniyor..." : "Fotoğrafları kaydet"}</Buton>}<HataKutusu mesaj={d?.genel} />{d?.tamam && <p className="text-sm text-green-700">{d.tamam}</p>}</div>
     </form>
   );
 }

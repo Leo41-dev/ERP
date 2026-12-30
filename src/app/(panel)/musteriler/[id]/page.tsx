@@ -108,10 +108,11 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
     !kapali && yetkiVar(k, "finans.islem") && { ad: "Ödeme yap", href: `/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}` },
     !kapali && !perakende && yetkiVar(k, "finans.islem") && { ad: "Cari fişi", href: `/cari-fis/yeni?cari=${c.id}` },
     !kapali && yetkiVar(k, "cari.duzenle") && { ad: "Düzenle", href: `/musteriler/${c.id}/duzenle` },
-    !kapali && !perakende && { ad: "Görev ekle", href: `/gorevler/yeni?cari=${c.id}` },
-    birlestirir && { ad: "Kart birleştir", href: `/musteriler/${c.id}/birlestir` },
-    yetkiVar(k, "kvkk.dokum") && { ad: "Kişisel veriler", href: `/musteriler/${c.id}/kisisel-veri` },
-  ].filter((x) => !!x);
+    !kapali && !perakende && { ad: "Görev ekle", href: `/gorevler/yeni?cari=${c.id}`, kucuk: true },
+    birlestirir && { ad: "Kart birleştir", href: `/musteriler/${c.id}/birlestir`, kucuk: true },
+    yetkiVar(k, "kvkk.dokum") && { ad: "Kişisel veriler", href: `/musteriler/${c.id}/kisisel-veri`, kucuk: true },
+  ].filter((x): x is { ad: string; href: string; kucuk?: boolean } => !!x);
+  const kucukler = islemler.filter((x) => x.kucuk);
   const silinir = yetkiVar(k, "kayit.sil"), islemVar = islemler.length > 0 || silinir;
   // çalışanımızsa: iş bilgisi personeli, maaş hesabı yalnız maaşı görebilene; yetkisi olmayana hiç okunmaz
   const personel = yetkiVar(k, "personel.gor") ? await db.personel.findUnique({ where: { cariId: c.id }, select: { id: true, gorev: true, bolum: true, istenCikis: true } }) : null;
@@ -126,6 +127,11 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
     ["KVKK aydınlatması", c.kvkkOnay ? "Yapıldı" : "Yapılmadı"],
     ...(c.rol !== "MUSTERI" && c.vadeGun !== null ? [["Alış faturası vadesi", `${c.vadeGun} gün`] as [string, string]] : []),
   ];
+  const acilisGirer = !!ekstre && !kapali && yetkiVar(k, "finans.islem");
+  const acilisBagi = acilisGirer && (
+    <AcilisBakiyesi doviz={await cariDovizi(db, c.id)} cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
+      kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.doviz ? Number(acilis.dovizBorc) || Number(acilis.dovizAlacak) : acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih), dovizle: !!acilis.doviz } : null} />
+  );
   return (
     <>
       <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={(personel || kapali) && <div className="flex gap-2">{personel && <Etiket renk="mavi">Personel</Etiket>}{kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>}</div>} />
@@ -140,9 +146,10 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
       {islemVar && (
         <Kart baslik="İşlemler" className="xl:sticky xl:top-20 xl:order-last xl:self-start panelli:static panelli:order-first panelli:col-span-full">
           <div className="flex flex-wrap gap-2 xl:flex-col panelli:flex-row">
-            {islemler.map((x) => <BaglantiButon key={x.ad} tur={x.ad === "Satış yap" ? "ana" : "ikincil"} href={x.href} className="justify-center">{x.ad}</BaglantiButon>)}
-            {silinir && <SilButonu genis tur="cari" id={c.id} ad={c.unvan} />}
+            {islemler.filter((x) => !x.kucuk).map((x) => <BaglantiButon key={x.ad} tur={x.ad === "Satış yap" ? "ana" : "ikincil"} href={x.href} className="justify-center">{x.ad}</BaglantiButon>)}
           </div>
+          {kucukler.length > 0 && <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-zinc-100 pt-3 text-sm xl:flex-col xl:items-center panelli:flex-row">{kucukler.map((x) => <Link key={x.ad} href={x.href} className="text-zinc-600 hover:underline">{x.ad}</Link>)}</p>}
+          {silinir && <div className="mt-3 flex flex-col"><SilButonu genis tur="cari" id={c.id} ad={c.unvan} /></div>}
         </Kart>
       )}
       <div className="space-y-4 xl:sticky xl:top-20 xl:self-start">
@@ -232,7 +239,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
       {bolum === "hepsi" && <>
         <SuzgecFormu yol={yol} p={p} suz={[]} tarih="Tarih" className="mb-3" />
         <ListeOzeti d={gecmis!.d} birim="kayıt" />
-        <Tablo basliklar={["Tarih", "İşlem", "Ayrıntı", ...(ekstre ? ["Alacak", "Borç", "Bakiye"] : ["Tutar"])]} sagaYasli={["Alacak", "Borç", "Bakiye", "Tutar"]} bos={!gecmis!.liste.length && !devir}>
+        <Tablo basliklar={["Tarih", "İşlem", "Ayrıntı", ...(ekstre ? ["Alacak", "Borç", "Bakiye"] : ["Tutar"])]} sagaYasli={["Alacak", "Borç", "Bakiye", "Tutar"]} bos={!gecmis!.liste.length && !devir && (p.bas || p.bit ? "Bu günlerde işlem yok." : <>Henüz işlem yok.{acilisGirer && <> Eski defterinizden kalan borcu ya da alacağı varsa {acilisBagi}.</>}</>)}>
           {gecmis!.liste.map((x) => (
             <tr key={x.id} className="hover:bg-zinc-50">
               <Hucre>{tarih(x.tarih)}</Hucre>
@@ -296,10 +303,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
         <h2 className="text-sm font-semibold">Cari ekstre</h2>
         <div className="flex flex-wrap items-center gap-4">
           <SuzgecFormu yol={yol} p={p} suz={[]} koru={["bolum"]} tarih="Tarih" capa="ekstre" className="" />
-          {!kapali && yetkiVar(k, "finans.islem") && (
-            <AcilisBakiyesi doviz={await cariDovizi(db, c.id)} cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
-              kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.doviz ? Number(acilis.dovizBorc) || Number(acilis.dovizAlacak) : acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih), dovizle: !!acilis.doviz } : null} />
-          )}
+          {acilisBagi}
         </div>
       </div>
       <ListeOzeti d={ekstreDilim} birim="hareket">

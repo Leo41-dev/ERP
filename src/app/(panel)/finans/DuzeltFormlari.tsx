@@ -52,7 +52,7 @@ export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOra
         <>
           <Alan etiket="Kategori" hata={h.kategoriId}>
             <Secim name="kategoriId" value={kategori} onChange={(e) => setKategori(e.target.value)}>
-              <option value="">Kategorisiz (cariye bağlı)</option>
+              <option value="">Seçin (müşteri ya da tedarikçi ödemesinde boş kalır)</option>
               {kategoriler.filter((y) => y.tur === (tur === "GIRIS" ? "GELIR" : "GIDER")).map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
             </Secim>
           </Alan>

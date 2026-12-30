@@ -4,7 +4,7 @@ import { kucult } from "@/components/resim";
 import { HataKutusu } from "@/components/ui";
 
 /** Fotoğraf seçme ya da telefonla çekme: tarayıcıda küçültülür, formla "foto" alanında gönderilir. Kullanan bileşen, gönderimden sonra key ile boşaltır. */
-export function FotoSecici({ sinir, hata }: { sinir: number; hata?: string }) {
+export function FotoSecici({ sinir, hata, onAdet }: { sinir: number; hata?: string; onAdet?: (adet: number) => void }) {
   const gonderilen = useRef<HTMLInputElement>(null);
   const [liste, setListe] = useState<{ src: string; dosya: File }[]>([]);
   const [isleniyor, setIsleniyor] = useState(false);
@@ -15,7 +15,8 @@ export function FotoSecici({ sinir, hata }: { sinir: number; hata?: string }) {
     const d = new DataTransfer();
     liste.forEach((x) => d.items.add(x.dosya));
     if (gonderilen.current) gonderilen.current.files = d.files;
-  }, [liste]);
+    onAdet?.(liste.length);
+  }, [liste, onAdet]);
   const ekle = async (dosyalar: File[]) => {
     setUyari(null);
     setIsleniyor(true);

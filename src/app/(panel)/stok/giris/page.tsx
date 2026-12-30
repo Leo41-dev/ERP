@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CariBagi } from "@/components/CariBagi";
-import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { bosListe, BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -26,7 +26,7 @@ export default async function Girisler({ searchParams }: { searchParams: Promise
         <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-48" aria-label="Durum"><option value="">Tüm girişler</option><option value="GECERLI">Geçerli</option><option value="FATURASIZ">Fatura no yazılmamış</option><option value="IPTAL">İptal</option></Secim>
       </SuzgecFormu>
       <ListeOzeti d={d} birim="giriş" toplamlar={[toplam && `Toplam ${tl(toplam._sum.genelToplam ?? 0)} (iptaller hariç)`]}><ExcelBagi ad="stok-girisleri" k={k} p={p} /></ListeOzeti>
-      <Tablo sirala={{ yol: "/stok/giris", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Vade: "vade", Tedarikçi: "tedarikci", ...(maliyet ? { "Tutar (KDV dahil)": "tutar" } : {}) } }} sagaYasli={["Kalem", "Tutar (KDV dahil)"]} basliklar={["No", "Tarih", "Tedarikçi", "Fatura no", "Vade", "Ürünler", "Kalem", "Kaynak", ...(maliyet ? ["Tutar (KDV dahil)"] : []), "Kaydeden", "İşlem"]} bos={!girisler.length}>
+      <Tablo sirala={{ yol: "/stok/giris", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Vade: "vade", Tedarikçi: "tedarikci", ...(maliyet ? { "Tutar (KDV dahil)": "tutar" } : {}) } }} sagaYasli={["Kalem", "Tutar (KDV dahil)"]} basliklar={["No", "Tarih", "Tedarikçi", "Fatura no", "Vade", "Ürünler", "Kalem", "Kaynak", ...(maliyet ? ["Tutar (KDV dahil)"] : []), "Kaydeden", "İşlem"]} bos={!girisler.length && bosListe(p, ["q", "durum"], "Henüz stok girişi yok. Tedarikçi faturasıyla gelen malı buradan işleyin.", { ad: "Yeni giriş", href: "/stok/giris/yeni" })}>
         {girisler.map((g) => (
           <tr key={g.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/stok/giris/${g.id}`} className="font-medium hover:underline">{g.girisNo}</Link></Hucre>

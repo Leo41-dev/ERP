@@ -149,7 +149,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
       />
       {kayit && (
         <Kart className="mb-4 border-green-300 !bg-green-50">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="font-medium text-green-900">Satış {belgeNoGoster(kayit.belgeNo, kayit.formNo)} {gunTr(kayit.tarih) !== bugunTr() && `${tarih(kayit.tarih)} tarihiyle `}kaydedildi · {kayit.cari.unvan} · {tl(kayit.genelToplam)}{kayit.vade && ` · vade ${tarih(kayit.vade)}`}</p>
               <p className="mt-1 text-sm text-green-800">

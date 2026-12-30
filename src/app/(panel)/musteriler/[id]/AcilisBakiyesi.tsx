@@ -12,7 +12,7 @@ type Kayit = { yon: "BORC" | "ALACAK"; tutar: string; tarih: string; dovizle?: b
 /** Eski defterden gelen borç / alacak; cari ekstrenin başlığındaki bağlantıdan açılır */
 export function AcilisBakiyesi({ cariId, kayit, tedarikci, bugun, doviz = null }: { doviz?: Birim | null; cariId: number; kayit: Kayit | null; tedarikci: boolean; bugun: string }) {
   return (
-    <AcilirPencere tur="yazi" dugme={kayit ? "Açılış bakiyesini düzelt" : "Açılış bakiyesi gir"} dugmeSinif="text-sm text-zinc-600 hover:underline" baslik="Açılış bakiyesi" genislik="dar">
+    <AcilirPencere tur="yazi" dugme={kayit ? "Açılış bakiyesini düzelt" : "Açılış bakiyesi gir"} dugmeSinif="text-sm font-medium text-blue-700 hover:underline" baslik="Açılış bakiyesi" genislik="dar">
       <Form cariId={cariId} kayit={kayit ?? { yon: tedarikci ? "ALACAK" : "BORC", tutar: "", tarih: bugun, dovizle: !!doviz }} bugun={bugun} doviz={doviz} />
     </AcilirPencere>
   );
@@ -27,8 +27,8 @@ function Form({ cariId, kayit, bugun, doviz }: { cariId: number; kayit: Kayit; b
       <HataKutusu mesaj={d?.genel} />
       <Alan etiket="Bakiye" hata={h.yon}>
         <Secim name="yon" defaultValue={kayit.yon}>
-          <option value="BORC">Alacağımız (cari borçlu)</option>
-          <option value="ALACAK">Borcumuz (cari alacaklı)</option>
+          <option value="BORC">Bize borcu var (alacağımız)</option>
+          <option value="ALACAK">Bizim ona borcumuz var</option>
         </Secim>
       </Alan>
       {doviz && (
