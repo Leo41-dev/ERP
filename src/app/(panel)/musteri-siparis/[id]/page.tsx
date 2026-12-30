@@ -12,6 +12,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { musteriSiparisOku } from "@/lib/musteriSiparis";
 import { TALEP_DURUM, talepEksigi, talepKalani } from "@/lib/musteriSiparisHesap";
 import { yetkiIste } from "@/lib/oturum";
+import { satistanDusulebilir } from "@/lib/satis/mahsup";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, whatsappBaglanti } from "@/lib/servisHesap";
 import { yetkiVar } from "@/lib/yetki";
 import { elleVerildiGeriAl, musteriSiparisIptal, musteriSiparisYenidenAc, parcayiServiseEkle, satirAyir, satirBirak } from "../eylem";
@@ -32,6 +33,7 @@ export default async function MusteriSiparisDetay({ params }: { params: Promise<
   const toplam = s.satirlar.reduce((t, x) => t + x.miktar * (x.fiyat ?? 0), 0);
   const mesaj = `Merhaba ${s.cari.unvan}, ${await uygulamaAdi()}. ${hazir.length ? `Siparişiniz geldi: ${hazir.map((x) => `${x.ad} (${miktar(x.rafta)} ${x.birim})`).join(", ")}. Sizin için ayırdık, ${s.servis ? "servis işleminize devam ediyoruz" : "mağazamızdan alabilirsiniz"}.` : `${s.belgeNo} numaralı siparişiniz için yazıyoruz.`}`;
   const wa = bekler ? whatsappBaglanti(s.cari.telefon, mesaj) : null;
+  const kapora = bekler && yetkiVar(k, "tahsilat.al") ? await satistanDusulebilir(s.cariId) : 0;
   const sayilar = ["İstenen", "Ayrılan", "Verilen", "Söylenen fiyat"];
   return (
     <>
@@ -62,7 +64,7 @@ export default async function MusteriSiparisDetay({ params }: { params: Promise<
       )}
       <Kart className="mb-4">
         <dl className="grid gap-4 text-sm md:grid-cols-5">
-          <Bilgi ad="Müşteri">{yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${s.cariId}`} className="font-medium hover:underline">{s.cari.unvan}</Link> : s.cari.unvan}<span className="block text-zinc-500">{telefonGoster(s.cari.telefon)}</span></Bilgi>
+          <Bilgi ad="Müşteri">{yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${s.cariId}`} className="font-medium hover:underline">{s.cari.unvan}</Link> : s.cari.unvan}<span className="block text-zinc-500">{telefonGoster(s.cari.telefon)}</span>{kapora > 0 && <span className="block text-green-700">Bizdeki parası {tl(kapora)}, satışta düşülür</span>}</Bilgi>
           <Bilgi ad="Sipariş tarihi">{tarih(s.tarih)}</Bilgi>
           <Bilgi ad="Müşteriye söylenen gün"><span className={gec ? "font-medium text-red-700" : ""}>{tarih(s.sozTarihi)}{gec ? " · geçti" : ""}</span></Bilgi>
           <Bilgi ad="Servis kaydı">{s.servis ? <>{servisGorur ? <Link href={`/servis/${s.servis.id}`} className="underline">{belgeNoGoster(s.servis.belgeNo, s.servis.servisNo)}</Link> : belgeNoGoster(s.servis.belgeNo, s.servis.servisNo)}<span className="block text-zinc-500">{[s.servis.marka, s.servis.model].filter(Boolean).join(" ") || s.servis.cihaz} · {SERVIS_DURUM_AD[s.servis.durum]}</span></> : "-"}</Bilgi>

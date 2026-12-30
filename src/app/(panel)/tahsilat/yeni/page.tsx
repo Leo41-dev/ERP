@@ -2,7 +2,9 @@ import Link from "next/link";
 import { CariOzet } from "@/components/CariOzet";
 import { BaglantiButon, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
+import { AlacaktanDus } from "@/components/AlacaktanDus";
 import { acikSatislar } from "@/lib/cari";
+import { satistanDusulebilir } from "@/lib/satis/mahsup";
 import { db } from "@/lib/db";
 import { cariDovizi, satisDovizi } from "@/lib/doviz";
 import { bugunTr } from "@/lib/dogrulama/teklif";
@@ -51,6 +53,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
 
   const acik = await acikSatislar({ cariId: cari.id, ...yalnizKendi(k) });
   const kalemler = await db.satisKalemi.findMany({ where: { satisId: { in: acik.map((s) => s.id) } }, select: { satisId: true, aciklama: true } });
+  const alacak = acik.length ? await satistanDusulebilir(cari.id) : 0;
   const birim = await cariDovizi(db, cari.id);
   const dovizler = new Map(birim ? await Promise.all(acik.map(async (s) => [s.id, await satisDovizi(db, s.id)] as const)) : []);
   return (
@@ -60,6 +63,12 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
         <CariOzet cariId={cari.id} satisId={satisId} sag={<Link replace scroll={false} href="/tahsilat/yeni" className="shrink-0 text-xs text-blue-700 hover:underline">Değiştir</Link>} />
         <div className="space-y-4">
           {!acik.length && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">Bu müşterinin görebildiğiniz ödemesi kalan satışı yok. Kapora ya da genel tahsilat girebilirsiniz.</p>}
+          {alacak > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
+              <p>Müşterinin daha önce verdiği <b>{tl(alacak)}</b> hiçbir satışa sayılmamış.</p>
+              <AlacaktanDus cariId={cari.id} yazi="Açık satışlardan düş" />
+            </div>
+          )}
           <TahsilatFormu hesaplar={await odemeHesapSecenekleri()}
             key={`${cari.id}-${satisId ?? ""}`}
             cariId={cari.id}

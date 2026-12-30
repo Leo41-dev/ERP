@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { CariBagi } from "@/components/CariBagi";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -69,7 +70,7 @@ export default async function Teklifler({ searchParams }: { searchParams: Promis
             <tr key={t.id} className="hover:bg-zinc-50">
               <Hucre><Link href={`/teklifler/${t.id}`} className="font-medium hover:underline">{belgeNoGoster(t.belgeNo, t.teklifNo)}</Link></Hucre>
               <Hucre>{tarih(t.tarih)}</Hucre>
-              <Hucre>{t.musteriAd}{t.telefon && <span className="block text-xs text-zinc-500">{telefonGoster(t.telefon)}</span>}</Hucre>
+              <Hucre><CariBagi id={t.cariId} unvan={t.musteriAd} />{t.telefon && <span className="block text-xs text-zinc-500">{telefonGoster(t.telefon)}</span>}</Hucre>
               <Hucre className="max-w-72 truncate">{t.kalemler.map((x) => x.aciklama).join(", ")}</Hucre>
               <Hucre>{tl(t.genelToplam)}</Hucre>
               <Hucre>{tarih(t.gecerlilik)}</Hucre>

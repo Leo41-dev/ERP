@@ -26,15 +26,16 @@ const ESLESME: Record<string, string> = { kayitli: "önceki eşleme", barkod: "b
 /** Faturası işlenecek mal kabuller: tedarikçi sabittir, satırlar kabul edilen miktarlarla dolu gelir */
 export type KabulFaturasi = { idler: number[]; belgeler: string; tedarikci: { id: number; unvan: string }; faturaNo: string; satirlar: { urun: UrunBulunan; miktar: number; fiyat: number | null }[] };
 
-export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, depolar }: { depolar?: DepoSecimi | null; tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[]; efatura?: string; kabul?: KabulFaturasi }) {
+export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, depolar, ilkUrun }: { ilkUrun?: { urun: UrunBulunan; tedarikciId: number | null } /* ürün kartından açılınca */; depolar?: DepoSecimi | null; tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[]; efatura?: string; kabul?: KabulFaturasi }) {
   const [durum, gonder, bekliyor] = useFormEylemi(girisKaydet);
   const [okunuyor, baslat] = useTransition();
   const [xmlHata, setXmlHata] = useState<string | null>(null);
   const [uyarilar, setUyarilar] = useState<string[]>([]);
   const [satirlar, setSatirlar] = useState<Satir[]>(() => kabul?.satirlar.length
     ? kabul.satirlar.map((x) => ({ ...bos(), urun: x.urun, yazi: `${x.urun.kod} · ${x.urun.ad}`, birim: x.urun.birim, miktar: virgul(x.miktar), fiyat: x.fiyat === null ? "" : virgul(x.fiyat), kdv: String(x.urun.kdvOrani) }))
+    : ilkUrun ? [{ ...bos(), urun: ilkUrun.urun, yazi: `${ilkUrun.urun.kod} · ${ilkUrun.urun.ad}`, birim: ilkUrun.urun.birim, kdv: String(ilkUrun.urun.kdvOrani) }]
     : [bos()]);
-  const [tedarikciId, setTedarikciId] = useState("");
+  const [tedarikciId, setTedarikciId] = useState(ilkUrun?.tedarikciId ? String(ilkUrun.tedarikciId) : "");
   const [yeniTed, setYeniTed] = useState({ unvan: "", vkn: "" });
   const [baslik, setBaslik] = useState({ faturaNo: kabul?.faturaNo ?? "", tarih: bugun, kaynak: "ELLE", anahtar: 0 });
   const h = durum?.hatalar ?? {};

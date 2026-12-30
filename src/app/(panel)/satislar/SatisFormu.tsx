@@ -117,12 +117,15 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
 
   /* ---- ödeme: araçsız satışta tek ödeme satırı toplamı izler; araçta alınan tutar elle yazılır ---- */
   const beklenen = hesap.tahsilEdilecek; // stopaj ve tevkifat alıcıda kalır
+  const [mahsupSec, setMahsupSec] = useState(true);
+  const alacak = mahsupSec && !dovizli ? musteri?.alacak ?? 0 : 0; // müşterinin bizde duran, satışa sayılmamış parası
   const izler = odemeler.length === 1 && !tutarElle && !aracli;
-  const odemeListesi = izler ? [{ ...odemeler[0], tutar: beklenen ? virgul(beklenen) : "" }] : odemeler;
+  const odemeListesi = izler ? [{ ...odemeler[0], tutar: beklenen - alacak >= 0.01 ? virgul(para(beklenen - alacak)) : "" }] : odemeler;
   const vkn = /^\d{10}$/.test((alanlar.kimlikNo ?? "").replace(/\D/g, "")) ? alanlar.kimlikNo : null;
   const fisEngel = durum?.fisEngel ?? fisEngeli({ aracli, vkn, tutar: hesap.genelToplam, sinir: fisSiniri });
   const odemeToplam = para(odemeListesi.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0));
-  const kalan = para(beklenen - odemeToplam);
+  const dusulen = para(Math.min(alacak, Math.max(0, beklenen - odemeToplam)));
+  const kalan = para(beklenen - odemeToplam - dusulen);
   const odemeGuncelle = (a: number, alan: keyof Odeme, d: string) => {
     if (alan === "tutar") setTutarElle(true);
     setOdemeler(odemeListesi.map((o) => (o.anahtar === a ? { ...o, [alan]: d } : o)));
@@ -264,7 +267,13 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
         </div>
 
         <div className="space-y-4">
-          <Kart baslik="Ödeme" sag={<span className={`text-sm ${Math.abs(kalan) >= 0.01 ? "text-amber-600" : "text-zinc-600"}`}>{tl(odemeToplam)} / {tl(beklenen)}</span>}>
+          <Kart baslik="Ödeme" sag={<span className={`text-sm ${Math.abs(kalan) >= 0.01 ? "text-amber-600" : "text-zinc-600"}`}>{tl(para(odemeToplam + dusulen))} / {tl(beklenen)}</span>}>
+            {!!musteri?.alacak && !dovizli && (
+              <label className="mb-3 flex items-start gap-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
+                <input type="checkbox" name="mahsup" value="1" checked={mahsupSec} onChange={(e) => setMahsupSec(e.target.checked)} className="mt-0.5" />
+                <span>Müşterinin bizde {tl(musteri.alacak)} parası var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu satıştan düşülecek.</b> : "Bu satıştan düş."}</span>
+              </label>
+            )}
             <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeListesi} guncelle={odemeGuncelle} sil={(a) => setOdemeler(odemeListesi.filter((x) => x.anahtar !== a))} />
             {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-2">

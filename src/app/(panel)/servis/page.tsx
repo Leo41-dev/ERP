@@ -1,30 +1,45 @@
 import Link from "next/link";
 import type { Prisma, ServisDurum } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
+import { CariBagi } from "@/components/CariBagi";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
 import { tarih, telefonGoster } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { belgeNoAra, dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
+import { belgeNoAra, dilimle, kes, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
-import { servisAyarlari } from "@/lib/servis";
-import { ACIK_DURUMLAR, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, sureDurumu } from "@/lib/servisHesap";
+import { bakimiGelenler, servisAyarlari } from "@/lib/servis";
+import { uygulamaAdi } from "@/lib/belgeAyarlari";
+import { trKunye } from "@/lib/panoHesap";
+import { ACIK_DURUMLAR, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+
+/** Kaydın kendi durumu olmayan, süreye ve teknisyene bakılarak bulunan süzgeçler */
+const HESAPLANAN = { ONARIM: "Bende onarılacaklar", GECIKEN: "Süresi geçenler", YAKIN: "Süresi yaklaşanlar" } as const;
 
 export const metadata = { title: "Teknik servis" };
 
 export default async function ServisListesi({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("servis.islem");
   const p = await searchParams;
-  const durum = p.durum && (p.durum in SERVIS_DURUM_AD || p.durum === "HEPSI") ? p.durum : "ACIK";
+  const durum = p.durum && (p.durum in SERVIS_DURUM_AD || p.durum in HESAPLANAN || p.durum === "HEPSI") ? p.durum : "ACIK";
   const q = (p.q ?? "").trim();
   const teknisyenId = Number(p.teknisyen) || null;
   const rakam = q.replace(/\D/g, "");
   const servisNo = belgeNoAra(q);
+  const bugun = new Date(), gun = trKunye(bugun);
+  const [ayar, acikTum] = await Promise.all([
+    servisAyarlari(),
+    db.servisKaydi.findMany({ where: { durum: { in: ACIK_DURUMLAR } }, select: { id: true, durum: true, kabulTarihi: true, sozTarihi: true } }),
+  ]);
+  // yasal süresi dolan ya da müşteriye söylenen günü geçen kayıt; teslime hazır olanda süre müşteridedir
+  const seviye = (x: (typeof acikTum)[number]) => (x.durum !== "HAZIR" && x.sozTarihi && x.sozTarihi < gun ? "gecikti" : sureDurumu(x, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller)?.seviye);
+  const geciken = acikTum.filter((x) => seviye(x) === "gecikti").map((x) => x.id), yakin = acikTum.filter((x) => seviye(x) === "yakin").map((x) => x.id);
+  const atolye = k.rol === "SERVIS" || k.rol === "YONETICI"; // sahipsiz iş atölyede çalışanın listesindedir (lib/islerHesap.ts servisGrubu)
   const where: Prisma.ServisKaydiWhereInput = {
     kabulTarihi: tarihKosulu(p),
-    ...(durum === "ACIK" ? { durum: { in: ACIK_DURUMLAR } } : durum === "HEPSI" ? {} : { durum: durum as ServisDurum }),
+    ...(durum === "ACIK" ? { durum: { in: ACIK_DURUMLAR } } : durum === "HEPSI" ? {} : durum === "GECIKEN" ? { id: { in: geciken } } : durum === "YAKIN" ? { id: { in: yakin } } : durum === "ONARIM" ? { durum: { in: ["KABUL", "INCELEME", "ONARIMDA"] }, AND: [{ OR: [{ teknisyenId: k.id }, ...(atolye ? [{ teknisyenId: null }] : [])] }] } : { durum: durum as ServisDurum }),
     ...(teknisyenId ? { teknisyenId } : {}),
     ...(q
       ? {
@@ -39,29 +54,23 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         }
       : {}),
   };
-  const bugun = new Date();
-  const otuzGun = new Date(Date.now() + 30 * 86_400_000);
-  const bakimi: Prisma.ServisKaydiWhereInput = { durum: "TESLIM", sonrakiBakimTarihi: { gte: new Date(bugun.toISOString().slice(0, 10)), lte: otuzGun } };
-  const [adet, bakimAdet] = await Promise.all([db.servisKaydi.count({ where }), db.servisKaydi.count({ where: bakimi })]);
+  const [adet, bakimi, firma] = await Promise.all([db.servisKaydi.count({ where }), bakimiGelenler(gun), uygulamaAdi()]);
+  const bakimAdet = bakimi.length;
   const d = dilimle(adet, p.sayfa), bakimSayfasi = dilimle(bakimAdet, p.bakim, 10);
-  const [kayitlar, gruplar, ayar, teknisyenler, bakimlar] = await Promise.all([
+  const [kayitlar, gruplar, teknisyenler] = await Promise.all([
     db.servisKaydi.findMany({ where, orderBy: [{ kabulTarihi: durum === "ACIK" ? "asc" : "desc" }, { id: durum === "ACIK" ? "asc" : "desc" }], skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } } } }),
     db.servisKaydi.groupBy({ by: ["durum"], where: { durum: { in: ACIK_DURUMLAR } }, _count: true }),
-    servisAyarlari(),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
-    db.servisKaydi.findMany({ where: bakimi, orderBy: [{ sonrakiBakimTarihi: "asc" }, { id: "asc" }], skip: bakimSayfasi.skip, take: bakimSayfasi.take, include: { cari: { select: { unvan: true, telefon: true } } } }),
   ]);
   const sayi = (x: ServisDurum) => gruplar.find((g) => g.durum === x)?._count ?? 0;
-  const acikTum = await db.servisKaydi.findMany({ where: { durum: { in: ACIK_DURUMLAR } }, select: { durum: true, kabulTarihi: true } });
-  const geciken = acikTum.filter((x) => sureDurumu(x, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller)?.seviye === "gecikti").length;
-  const yakin = acikTum.filter((x) => sureDurumu(x, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller)?.seviye === "yakin").length;
+  const bakimlar = kes(bakimi, bakimSayfasi);
   const ozet: { ad: string; deger: number; href: string; renk?: string }[] = [
     { ad: "Atölyede", deger: acikTum.length, href: "/servis" },
     { ad: "Onay bekliyor", deger: sayi("ONAY_BEKLIYOR"), href: "/servis?durum=ONAY_BEKLIYOR" },
     { ad: "Parça bekliyor", deger: sayi("PARCA_BEKLIYOR"), href: "/servis?durum=PARCA_BEKLIYOR" },
     { ad: "Teslime hazır", deger: sayi("HAZIR"), href: "/servis?durum=HAZIR" },
-    { ad: "Yasal süre aşıldı", deger: geciken, href: "/servis", renk: geciken ? "text-red-700" : "" },
-    { ad: "Süresi yaklaşan", deger: yakin, href: "/servis", renk: yakin ? "text-amber-700" : "" },
+    { ad: "Süresi geçen", deger: geciken.length, href: "/servis?durum=GECIKEN", renk: geciken.length ? "text-red-700" : "" },
+    { ad: "Süresi yaklaşan", deger: yakin.length, href: "/servis?durum=YAKIN", renk: yakin.length ? "text-amber-700" : "" },
   ];
   return (
     <>
@@ -79,6 +88,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         <Girdi name="q" defaultValue={q} placeholder="Servis no, müşteri, telefon, şase, plaka" className="!w-auto min-w-64 flex-1" />
         <Secim name="durum" defaultValue={durum} className="!w-48" aria-label="Durum">
           <option value="ACIK">Atölyedekiler (açık)</option>
+          {Object.entries(HESAPLANAN).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}
           {(Object.keys(SERVIS_DURUM_AD) as ServisDurum[]).map((d) => <option key={d} value={d}>{SERVIS_DURUM_AD[d]}</option>)}
           <option value="HEPSI">Hepsi</option>
         </Secim>
@@ -97,7 +107,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
             <tr key={s.id} className="hover:bg-zinc-50">
               <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.servisNo)}</Link></Hucre>
               <Hucre>{tarih(s.kabulTarihi)}</Hucre>
-              <Hucre className="max-w-64 truncate" baslik={`${s.cari.unvan} ${telefonGoster(s.cari.telefon)}`}><span className="font-medium">{s.cari.unvan}</span></Hucre>
+              <Hucre className="max-w-64 truncate" baslik={`${s.cari.unvan} ${telefonGoster(s.cari.telefon)}`}><CariBagi id={s.cari.id} unvan={s.cari.unvan} className="font-medium" /></Hucre>
               <Hucre>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}{s.garanti && <span className="ml-2"><Etiket renk="yesil">Garanti</Etiket></span>}{(s.plaka || s.seriNo) && <span className="block font-mono text-xs text-zinc-500">{s.plaka ?? s.seriNo}</span>}</Hucre>
               <Hucre><Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket></Hucre>
               <Hucre>{s.teknisyen?.adSoyad ?? <span className="text-zinc-400">-</span>}</Hucre>
@@ -107,6 +117,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
                     {sure.kalan < 0 ? `${-sure.kalan} gün aşıldı` : `${sure.kalan} gün kaldı`}
                   </span>
                 ) : <span className="text-zinc-400">-</span>}
+                {sure && s.durum !== "HAZIR" && s.sozTarihi && s.sozTarihi < gun && <span className="block text-xs font-medium text-red-700">söz {tarih(s.sozTarihi)}, geçti</span>}
               </Hucre>
             </tr>
           );
@@ -115,12 +126,16 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
       <Sayfalar yol="/servis" p={p} d={d} />
       {bakimAdet > 0 && (
         <div id="bakim" className="mt-6 scroll-mt-24">
-        <Kart baslik={`Önümüzdeki 30 günde bakımı gelenler (${bakimAdet})`}>
+        <Kart baslik={`Bakımı gelen müşteriler (${bakimAdet})`}>
+          <p className="mb-2 text-xs text-zinc-500">Bakım günü önümüzdeki 30 günde olanlar ve son 90 günde geçtiği halde gelmeyenler. Araç yeniden servise alınınca listeden düşer.</p>
           <ul className="divide-y divide-zinc-100 text-sm">
             {bakimlar.map((b) => (
               <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                <span><Link href={`/servis/${b.id}`} className="hover:underline">{b.cari.unvan}</Link> · {[b.cihaz, b.marka, b.model].filter(Boolean).join(" ")}{b.plaka ? ` · ${b.plaka}` : ""}</span>
-                <span className="text-zinc-600">{tarih(b.sonrakiBakimTarihi)}{b.sonrakiBakimSayac ? ` · ${b.sonrakiBakimSayac.toLocaleString("tr-TR")} ${b.sayacBirim}` : ""} · {telefonGoster(b.cari.telefon)}</span>
+                <span><Link href={`/servis/${b.id}`} className="hover:underline">{b.unvan}</Link> · {[b.cihaz, b.marka, b.model].filter(Boolean).join(" ")}{b.plaka ? ` · ${b.plaka}` : ""}</span>
+                <span className="flex flex-wrap items-center gap-x-3 text-zinc-600"><span><span className={b.sonrakiBakimTarihi < gun ? "font-medium text-red-700" : ""}>{tarih(b.sonrakiBakimTarihi)}{b.sonrakiBakimTarihi < gun && " geçti"}</span>{b.sonrakiBakimSayac ? ` · ${b.sonrakiBakimSayac.toLocaleString("tr-TR")} ${b.sayacBirim}` : ""}{b.telefon && ` · ${telefonGoster(b.telefon)}`}</span>
+                  {b.randevu ? <Link href={`/servis/randevu/${b.randevu.id}`} className="text-green-700 hover:underline">Randevu {tarih(b.randevu.tarih)}</Link> : yetkiVar(k, "servis.randevu") && <Link href={`/servis/randevu/yeni?servis=${b.id}`} className="text-blue-700 hover:underline">Randevu ver</Link>}
+                  {whatsappBaglanti(b.telefon, "") && <a href={whatsappBaglanti(b.telefon, `Sayın ${b.unvan}, ${[b.marka, b.model].filter(Boolean).join(" ") || b.cihaz}${b.plaka ? ` (${b.plaka})` : ""} aracınızın bakım zamanı ${b.sonrakiBakimTarihi < gun ? "geçti" : `${tarih(b.sonrakiBakimTarihi)} tarihinde geliyor`}. Randevu için bize yazabilirsiniz. ${firma}`)!} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">WhatsApp</a>}
+                </span>
               </li>
             ))}
           </ul>

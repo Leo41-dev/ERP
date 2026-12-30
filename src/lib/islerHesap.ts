@@ -40,9 +40,9 @@ export const rozetYazisi = (n: number) => (n > 99 ? "99+" : String(n));
 export const SERVIS_GRUP = {
   HAZIR: { ad: "Teslim edilecek", href: "/servis?durum=HAZIR" },
   ONAY: { ad: "Müşteri onayı alınacak", href: "/servis?durum=ONAY_BEKLIYOR" },
-  ONARIM: { ad: "Onarılacak", href: undefined },
-  GECIKEN: { ad: "Süresi geçen servis", href: undefined },
-  PARCA_GELDI: { ad: "Parçası geldi, takılacak", href: undefined },
+  ONARIM: { ad: "Onarılacak", href: "/servis?durum=ONARIM" },
+  GECIKEN: { ad: "Süresi geçen servis", href: "/servis?durum=GECIKEN" },
+  PARCA_GELDI: { ad: "Parçası geldi, takılacak", href: "/servis?durum=PARCA_BEKLIYOR" },
   PARCA: { ad: "Parça bekleniyor", href: "/servis?durum=PARCA_BEKLIYOR" },
 } as const;
 
