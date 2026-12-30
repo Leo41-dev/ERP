@@ -20,7 +20,8 @@ export type CariDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; benz
 
 export async function cariKaydet(id: number | null, _: CariDurum, form: FormData): Promise<CariDurum> {
   const k = await yetkiIste("cari.duzenle");
-  const { veri, hatalar } = cariDogrula(formNesne(form));
+  const { veri: temel, hatalar } = cariDogrula(formNesne(form));
+  const veri = { ...temel, uyari: String(form.get("uyari") ?? "").trim().slice(0, 200) || null };
   if (Object.keys(hatalar).length) return { hatalar };
   // aynı kimlik numarasıyla ikinci kayıt açılmasın
   const kimlik = veri.tckn ? { tckn: veri.tckn } : veri.vkn ? { vkn: veri.vkn } : null;
