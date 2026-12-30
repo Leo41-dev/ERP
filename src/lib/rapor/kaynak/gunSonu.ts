@@ -31,7 +31,7 @@ async function gunSonuSatirlari(b: Baglam): Promise<Satir[]> {
   ]);
   const satir = (bolum: string, kalem: string, x: Partial<Satir>): Satir => ({ bolum, kalem, adet: null, tutar: null, devreden: null, giris: null, cikis: null, kapanis: null, para: "TRY", ...x });
 
-  const dovizli = (ad: string, birim: string) => (birim === "TRY" ? ad : `${ad} (${birim})`);
+  const dovizli = (ad: string, birim: string) => (birim === "TRY" || ad.includes(birim) ? ad : `${ad} (${birim})`);
 
   const turler = (["ARAC", "HIZLI", "SERVIS"] as const).flatMap((t) => { const l = satislar.filter((s) => s.tur === t); return l.length ? [satir(BOLUM.satis, SATIS_TUR_AD[t], { _yol: "/raporlar/satislar", adet: l.length, tutar: para(topla(l, (s) => s.genelToplam)) })] : []; });
   const iade = s0(iadeler._sum.tutar), kalan = para(satislar.reduce((t, s) => t + odemeDokumu(s).kalan, 0)), alinan = para(topla(odemeler, (o) => o._sum.tutar)), geriTutar = s0(geri._sum.tutar);
