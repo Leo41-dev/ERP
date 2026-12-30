@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { akisAyarlari, surecSuzgeci } from "./akis";
 import { iysBekleyen } from "./akisHesap";
 import { belgeNoGoster } from "./belgeSeriHesap";
-import { saat, tarih } from "./bicim";
+import { miktar, saat, tarih } from "./bicim";
 import { acikSatislar } from "./cari";
 import { db } from "./db";
 import { PORTFOYDE } from "./finans";
@@ -17,6 +17,8 @@ import { gunBasi } from "./randevuHesap";
 import { servisAyarlari } from "./servis";
 import { ACIK_DURUMLAR, isGunuEkle, sureDurumu } from "./servisHesap";
 import { olayGecerli, smsAdi } from "./sms/metin";
+import { acikMusteriSiparisleri } from "./musteriSiparis";
+import { talepEksigi } from "./musteriSiparisHesap";
 import { maasBekleyenler } from "./personel";
 import { ayAdi } from "./personelHesap";
 import { bekleyenSiparisler, siparisOnerileri } from "./siparis";
@@ -128,38 +130,53 @@ async function servis(k: Kisi, simdi: Date): Promise<{ gruplar: (IsGrubu | null)
   const [randevular, l, ayar, sms] = await Promise.all([
     // bugünün randevuları ve günü geçip sonucu işaretlenmemiş olanlar
     db.servisRandevu.findMany({ where: { durum: "BEKLIYOR", tarih: { lt: gunBasi(new Date(simdi.getTime() + 86_400_000)) } }, orderBy: { tarih: "asc" }, select: { id: true, tarih: true, musteriAd: true, konu: true } }),
-    db.servisKaydi.findMany({ where: { durum: { in: ACIK_DURUMLAR } }, orderBy: { kabulTarihi: "asc" }, select: { id: true, durum: true, teknisyenId: true, kabulTarihi: true, sozTarihi: true, cihaz: true, marka: true, model: true, cari: { select: { unvan: true } } } }),
+    db.servisKaydi.findMany({ where: { durum: { in: ACIK_DURUMLAR } }, orderBy: { kabulTarihi: "asc" }, select: { id: true, durum: true, teknisyenId: true, kabulTarihi: true, sozTarihi: true, cihaz: true, marka: true, model: true, cari: { select: { unvan: true } }, _count: { select: { musteriSiparisleri: { where: { iptalZamani: null } } } } } }),
     servisAyarlari(),
     // müşterinin beklediği haber gitmedi: onay ve teslime hazır mesajlarının sonuncusu
     db.smsMesaji.findMany({ where: { olay: { in: ["ONAY", "HAZIR"] }, servis: { durum: { in: ["ONAY_BEKLIYOR", "HAZIR"] } } }, orderBy: [{ servisId: "asc" }, { olay: "asc" }, { id: "desc" }], distinct: ["servisId", "olay"], select: { olay: true, taslak: true, durum: true, servis: { select: { id: true, durum: true, cari: { select: { unvan: true } } } } } }),
   ]);
+  // istenen parçaların hepsi gelmiş ya da kayda eklenmiş, durum hâlâ "Parça bekleniyor"
+  const parcaBekler = l.some((s) => s.durum === "PARCA_BEKLIYOR" && s._count.musteriSiparisleri) ? new Set((await acikMusteriSiparisleri(db)).filter((x) => x.durum !== "HAZIR").map((x) => x.servisId)) : new Set<number | null>();
   const gitmeyen = sms.filter((m) => (m.durum === "HATA" || m.durum === "BELIRSIZ") && olayGecerli(m.olay, m.servis.durum));
   const kisi = { id: k.id, atolye: k.rol === "SERVIS" || k.rol === "YONETICI", teslim: yetkiVar(k, "servis.teslim") };
-  const yer: Record<keyof typeof SERVIS_GRUP, Is[]> = { GECIKEN: [], ONARIM: [], ONAY: [], HAZIR: [], PARCA: [] };
+  const yer: Record<keyof typeof SERVIS_GRUP, Is[]> = { GECIKEN: [], ONARIM: [], ONAY: [], HAZIR: [], PARCA: [], PARCA_GELDI: [] };
   for (const s of l) {
     const sozGecti = !!s.sozTarihi && s.sozTarihi < bugun;
     const gec = sozGecti || sureDurumu(s, simdi, ayar.azamiGun, ayar.uyariGun, ayar.tatiller)?.seviye === "gecikti";
-    const g = servisGrubu({ ...s, gec }, kisi);
+    const g = servisGrubu({ ...s, gec, parcaGeldi: s._count.musteriSiparisleri > 0 && !parcaBekler.has(s.id) }, kisi);
     if (g) yer[g].push({ id: s.id, ad: s.cari.unvan, href: `/servis/${s.id}`, gec, not: yaz(sozGecti ? `söz ${tarih(s.sozTarihi)}` : gec ? "yasal süre aşıldı" : sure(s.kabulTarihi, simdi), g === "ONARIM" && s.teknisyenId === null && "teknisyen atanmadı", [s.cihaz, s.marka, s.model].filter(Boolean).join(" ")) });
   }
   const grup = (g: keyof typeof SERVIS_GRUP) => isGrubu({ kod: `servis${g}`, modul: "Teknik servis", ad: SERVIS_GRUP[g].ad, href: SERVIS_GRUP[g].href, isler: yer[g] });
   const smsGrubu = isGrubu({ kod: "servisSms", modul: "Teknik servis", ad: "SMS gitmedi, müşteri aranacak", isler: gitmeyen.map((m) => ({ id: m.servis.id, ad: m.servis.cari.unvan, href: `/servis/${m.servis.id}`, not: smsAdi(m).toLocaleLowerCase("tr-TR") })) });
   const randevuGrubu = isGrubu({ kod: "servisRandevu", modul: "Teknik servis", ad: "Servis randevusu", href: "/servis/randevu", isler: randevular.map((r) => ({ id: r.id, ad: r.musteriAd, href: "/servis/randevu", gec: r.tarih < simdi, not: yaz(r.tarih < gunBasi(simdi) ? tarih(r.tarih) : `bugün ${saat(r.tarih)}`, r.konu) })) });
-  return { gruplar: [randevuGrubu, smsGrubu, grup("GECIKEN"), grup("ONARIM"), grup("ONAY"), grup("HAZIR")], bekleyen: grup("PARCA") };
+  return { gruplar: [randevuGrubu, smsGrubu, grup("GECIKEN"), grup("PARCA_GELDI"), grup("ONARIM"), grup("ONAY"), grup("HAZIR")], bekleyen: grup("PARCA") };
+}
+
+async function musteriSiparisleri(k: Kisi, simdi: Date): Gruplar {
+  if (!yetkiVar(k, "musteriSiparisi")) return [];
+  const bugun = trKunye(simdi), l = await acikMusteriSiparisleri(db);
+  const urunler = (x: (typeof l)[number]) => { const [ilk, ...diger] = x.satirlar; return `${ilk.ad}${diger.length ? ` ve ${diger.length} kalem daha` : ""}`; };
+  const is = (x: (typeof l)[number], ...not: (string | false | null)[]): Is => ({ id: x.id, ad: x.cari.unvan, href: `/musteri-siparis/${x.id}`, gec: !!x.sozTarihi && x.sozTarihi < bugun, not: yaz(...not, urunler(x)) });
+  return [
+    isGrubu({ kod: "musteriSiparisiGeldi", modul: "Satış", ad: "Müşteri aranacak: siparişi geldi", href: "/musteri-siparis?durum=aranacak", isler: l.filter((x) => x.aranacak).map((x) => is(x, !!x.sonArama && (!x.haberZamani || x.sonArama > x.haberZamani) && `${tarih(x.sonArama)} ulaşılamadı`)) }),
+    isGrubu({ kod: "musteriSiparisiSoz", modul: "Satış", ad: "Müşteriye söylenen gün geçti", isler: l.filter((x) => x.durum !== "HAZIR" && x.sozTarihi && x.sozTarihi < bugun).map((x) => is(x, `söz ${tarih(x.sozTarihi)}`)) }),
+  ];
 }
 
 async function stok(k: Kisi, simdi: Date): Gruplar {
   const say = yetkiVar(k, "stok.kabul"), giris = yetkiVar(k, "stok.giris"), sayim = yetkiVar(k, "stok.sayim"), siparis = yetkiVar(k, "stok.siparis");
   const kabul = (where: Prisma.MalKabulWhereInput) => db.malKabul.findMany({ where, orderBy: { tarih: "asc" }, select: { id: true, belgeNo: true, tarih: true, tedarikci: { select: { unvan: true } } } });
   const bugun = trKunye(simdi).toISOString().slice(0, 10);
-  const [sayilan, faturasiz, sayimlar, kritik, oneriler, yolda] = await Promise.all([
+  const [sayilan, faturasiz, sayimlar, kritik, oneriler, yolda, talepler] = await Promise.all([
     say ? kabul({ durum: "SAYILIYOR" }) : [],
     say && giris ? kabul(FATURA_BEKLEYEN) : [],
     sayim ? db.sayim.findMany({ where: { durum: "ACIK" }, orderBy: { id: "asc" }, select: { id: true, aciklama: true, baslangic: true } }) : [],
     giris || siparis ? kritikStoklar(db, 1000) : null,
     giris || siparis ? siparisOnerileri(db) : [],
     siparis ? bekleyenSiparisler(db) : [],
+    siparis ? acikMusteriSiparisleri(db) : [],
   ]);
+  const istenen = talepler.flatMap((s) => s.satirlar.filter((x) => talepEksigi(x) > 0 && x.yolda === 0).map((x) => ({ ...x, s }))), istenenUrun = new Set(istenen.map((x) => x.urunId));
   // siparişi verilmiş ve yolda olan ürün için yeniden sipariş istenmez
   const verilmis = new Set(oneriler.filter((x) => x.oneri === 0).map((x) => x.urunId));
   const geciken = yolda.filter((x) => x.beklenen && x.beklenen < bugun).map((x) => x.id);
@@ -170,7 +187,8 @@ async function stok(k: Kisi, simdi: Date): Gruplar {
     isGrubu({ kod: "alisFatura", modul: "Stok", ad: "Alış faturası işlenecek", href: "/stok/kabul?durum=fatura", isler: faturasiz.map(kabulIsi) }),
     isGrubu({ kod: "siparisGeciken", modul: "Stok", ad: "Geciken sipariş sorulacak", href: "/stok/siparis?durum=geciken", isler: gecikenler.map((x) => ({ id: x.id, ad: x.tedarikci.unvan, href: `/stok/siparis/${x.id}`, gec: true, not: yaz(x.belgeNo, `beklenen ${tarih(x.beklenenTarih)}`) })) }),
     isGrubu({ kod: "sayim", modul: "Stok", ad: "Sayım kapatılacak", isler: sayimlar.map((x) => ({ id: x.id, ad: x.aciklama, href: `/stok/sayim/${x.id}`, not: sure(x.baslangic, simdi) })) }),
-    isGrubu({ kod: "siparis", modul: "Stok", ad: "Sipariş verilecek ürün", ...(siparis ? { href: "/stok/siparis/oneri" } : {}), isler: (kritik?.liste ?? []).filter((u) => !verilmis.has(u.id)).map((u) => ({ id: u.id, ad: u.ad, href: `/stok/${u.id}`, gec: u.miktar < 0, not: `stokta ${u.miktar.toLocaleString("tr-TR")} ${u.birim}` })) }),
+    isGrubu({ kod: "musteriIcinSiparis", modul: "Stok", ad: "Müşteri için sipariş verilecek", isler: istenen.map((x) => ({ id: x.id, ad: x.ad, href: `/stok/siparis/yeni?musteriSiparis=${x.s.id}`, gec: !!x.s.sozTarihi && x.s.sozTarihi < trKunye(simdi), not: yaz(`${miktar(talepEksigi(x))} ${x.birim}`, x.s.belgeNo, x.s.cari.unvan) })) }),
+    isGrubu({ kod: "siparis", modul: "Stok", ad: "Sipariş verilecek ürün", ...(siparis ? { href: "/stok/siparis/oneri" } : {}), isler: (kritik?.liste ?? []).filter((u) => !verilmis.has(u.id) && !istenenUrun.has(u.id)).map((u) => ({ id: u.id, ad: u.ad, href: `/stok/${u.id}`, gec: u.miktar < 0, not: `stokta ${u.miktar.toLocaleString("tr-TR")} ${u.birim}` })) }),
   ];
 }
 
@@ -220,13 +238,13 @@ const dolu = (l: (IsGrubu | null)[]) => l.filter((g): g is IsGrubu => g !== null
 /** Kullanıcının yapacağı işler, başkasından bekledikleri ve okumadığı haberler */
 export async function isleriBul(k: Kisi): Promise<IsVerisi> {
   const simdi = new Date();
-  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, haberler] = await Promise.all([
-    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi),
+  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, istek, haberler] = await Promise.all([
+    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi), musteriSiparisleri(k, simdi),
     db.bildirim.findMany({ where: { kullaniciId: k.id, okundu: null }, orderBy: { id: "desc" }, take: 20, select: { id: true, mesaj: true, href: true, zaman: true } }),
   ]);
   return {
     // satışla ilgisi olmayan servis personelinde servis işleri başta durur
-    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...musteri, ...arac]), ...para, ...evrak, ...calisan, ...teklif, ...sevk, ...mal, ...izin]),
+    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...istek, ...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...istek, ...musteri, ...arac]), ...para, ...evrak, ...calisan, ...teklif, ...sevk, ...mal, ...izin]),
     bekleyenler: dolu([...beklenen, srv.bekleyen]),
     haberler: haberler.map((h) => ({ ...h, zaman: h.zaman.toISOString() })),
   };

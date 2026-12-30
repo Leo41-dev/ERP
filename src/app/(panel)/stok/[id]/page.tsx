@@ -13,6 +13,7 @@ import { kritikDurum, fiyattanKarOrani } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
 import { depoDagilimi, depoSecimi } from "@/lib/depo";
+import { urunTalepleri } from "@/lib/musteriSiparis";
 import { yoldakiler } from "@/lib/siparis";
 import { stokDuzelt } from "../eylem";
 import { modelAdi } from "@/lib/stokTanim";
@@ -33,7 +34,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const yonetebilir = yetkiVar(k, "stok.kart");
   const kosul = { urunId: id, tarih: tarihKosulu(p) };
   const sayfa = dilimle(await db.stokHareketi.count({ where: kosul }), p.sayfa);
-  const [hareketler, satis90, yolda] = await Promise.all([
+  const [hareketler, satis90, yolda, talepler] = await Promise.all([
     db.stokHareketi.findMany({
       where: kosul,
       orderBy: { id: "desc" },
@@ -43,8 +44,10 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
     }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
     yoldakiler(db, id),
+    urunTalepleri(db, [id]),
   ]);
-  const m = Number(u.miktar);
+  const m = Number(u.miktar), talep = talepler.get(id);
+  const talepYazi = talep && [talep.rafta && `${miktar(talep.rafta)} ${u.birim} müşteriye ayrıldı`, talep.eksik && `${miktar(talep.eksik)} ${u.birim} bekleniyor`].filter(Boolean).join(", ");
   const dagilim = k.cokluDepo && u.tur !== "HIZMET" ? ((await depoDagilimi([id])).get(id) ?? []) : null;
   const d = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
   const aylikSatis = -Number(satis90._sum.miktar ?? 0) / 3 || 0;
@@ -72,11 +75,11 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       <SayfaBaslik
         baslik={u.ad}
         aciklama={<><span className="font-mono">{u.kod}</span>{u.tur === "HIZMET" && " · hizmet"}{u.grup ? ` · ${u.grup.ad}` : ""}{u.marka ? ` · ${u.marka.ad}` : ""}{!u.aktif && " · pasif"}</>}
-        sag={<div className="flex flex-wrap gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}{u.tur !== "HIZMET" && yetkiVar(k, "stok.siparis") && <BaglantiButon href={`/stok/siparis/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sipariş ver</BaglantiButon>}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}</div>}
+        sag={<div className="flex flex-wrap gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}{u.tur !== "HIZMET" && u.aktif && yetkiVar(k, "musteriSiparisi") && <BaglantiButon href={`/musteri-siparis/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Müşteri siparişi al</BaglantiButon>}{u.tur !== "HIZMET" && yetkiVar(k, "stok.siparis") && <BaglantiButon href={`/stok/siparis/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sipariş ver</BaglantiButon>}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}</div>}
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Ürün kartı kaydedildi.</p>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Bilgi ad="Stoktaki miktar" deger={u.tur === "HIZMET" ? "Stok tutulmaz" : `${miktar(m)} ${u.birim}`} ek={d && <><Etiket renk={d[0]}>{d[1]}</Etiket>{yolda.get(id) ? <span className="ml-2 text-xs text-zinc-500">yolda {miktar(yolda.get(id))} {u.birim}</span> : null}</>} />
+        <Bilgi ad="Stoktaki miktar" deger={u.tur === "HIZMET" ? "Stok tutulmaz" : `${miktar(m)} ${u.birim}`} ek={d && <><Etiket renk={d[0]}>{d[1]}</Etiket>{yolda.get(id) ? <span className="ml-2 text-xs text-zinc-500">yolda {miktar(yolda.get(id))} {u.birim}</span> : null}{talepYazi && <span className="mt-1 block text-xs text-amber-700">{yetkiVar(k, "musteriSiparisi") ? <Link href={`/musteri-siparis?q=${encodeURIComponent(u.kod)}`} className="underline">{talepYazi}</Link> : talepYazi}</span>}</>} />
         <Bilgi
           ad="Satış fiyatı (vergiler dahil)"
           deger={tl(u.satisFiyati)}

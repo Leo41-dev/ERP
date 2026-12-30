@@ -2,6 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { anahtar } from "./normalize";
 import { aranacakMi, paylastir, satirDurumu, talebeSiparisBul, talepEksigi, talepKalani, talepOzeti } from "./musteriSiparisHesap";
+import { ACIK_DURUMLAR } from "./servisHesap";
 import { miktarYuvarla } from "./stokHesap";
 
 type Tx = Prisma.TransactionClient;
@@ -129,10 +130,10 @@ export async function talepleriSipariseBagla(tx: Tx): Promise<number> {
 export type Verilen = { urunId: number | null; ad: string; miktar: number; servisKalemiId?: number };
 /**
  * Satışla ya da servis kaydına eklenerek verilen malı, müşterinin beklediği satırlardan düşer (eski tarihli önce).
- * Satışta servis için istenen parçalar sayılmaz; serviste yalnız o servis kaydı için istenenler sayılır.
+ * Satışta, açık servis kaydı için istenen parçalar sayılmaz; serviste yalnız o servis kaydı için istenenler sayılır.
  */
 export async function verileniIsle(tx: Tx, v: { cariId: number; servisId?: number; satisId?: number; kalemler: Verilen[]; kaydeden: string }) {
-  const l = await talepSatirlari(tx, Prisma.sql`${ACIK_TALEP} AND ${v.servisId ? Prisma.sql`x."servisId" = ${v.servisId}` : Prisma.sql`x."cariId" = ${v.cariId} AND x."servisId" IS NULL`}`);
+  const l = await talepSatirlari(tx, Prisma.sql`${ACIK_TALEP} AND ${v.servisId ? Prisma.sql`x."servisId" = ${v.servisId}` : Prisma.sql`x."cariId" = ${v.cariId} AND NOT EXISTS (SELECT 1 FROM "ServisKaydi" sk WHERE sk."id" = x."servisId" AND sk."durum" NOT IN ('TESLIM', 'IPTAL'))`}`);
   if (!l.length) return;
   l.sort((a, b) => a.tarih.getTime() - b.tarih.getTime() || a.id - b.id);
   const kalan = new Map(l.map((x) => [x.id, miktarYuvarla(x.miktar - x.verilen)]));
@@ -161,7 +162,7 @@ export async function acikMusteriSiparisleri(tx: Tx, v: { cariId?: number; servi
   const kayitlar = new Map((await tx.musteriSiparisi.findMany({ where: { id: { in: acik.map(([id]) => id) } }, select: { id: true, belgeNo: true, tarih: true, sozTarihi: true, olusturma: true, haberZamani: true, sonArama: true, aramaNotu: true, servisId: true, cari: { select: { id: true, unvan: true, telefon: true } }, servis: { select: { id: true, durum: true } } } })).map((s) => [s.id, s]));
   return acik.flatMap(([id, satirlar]) => {
     const s = kayitlar.get(id);
-    return s ? [{ ...s, satirlar, durum: talepOzeti(satirlar, false), aranacak: aranacakMi({ ...s, satirlar }) }] : [];
+    return s ? [{ ...s, satirlar, durum: talepOzeti(satirlar, false), aranacak: !(s.servis && ACIK_DURUMLAR.includes(s.servis.durum)) && aranacakMi({ ...s, satirlar }) }] /* aracı serviste olan müşteri parça için ayrıca aranmaz */ : [];
   });
 }
 export type AcikMusteriSiparisi = Awaited<ReturnType<typeof acikMusteriSiparisleri>>[number];
@@ -189,7 +190,7 @@ export async function musteriSiparisOku(tx: Tx, id: number) {
     const h = hal.get(x.id)!;
     return { ...x, miktar: Number(x.miktar), fiyat: x.fiyat === null ? null : Number(x.fiyat), ad: x.urun?.ad ?? x.ad, verilen: h.verilen, rafta: h.rafta, yolda: h.yolda, durum: satirDurumu(h, !!s.iptalZamani), bosta: Math.max(0, miktarYuvarla((h.stok ?? 0) - (x.urunId ? (talep.get(x.urunId)?.rafta ?? 0) : 0))) };
   });
-  return { ...s, satirlar, durum: talepOzeti(satirlar, !!s.iptalZamani), aranacak: !s.iptalZamani && aranacakMi({ ...s, satirlar }) };
+  return { ...s, satirlar, durum: talepOzeti(satirlar, !!s.iptalZamani), aranacak: !s.iptalZamani && !(s.servis && ACIK_DURUMLAR.includes(s.servis.durum)) && aranacakMi({ ...s, satirlar }) };
 }
 export type OkunanMusteriSiparisi = NonNullable<Awaited<ReturnType<typeof musteriSiparisOku>>>;
 

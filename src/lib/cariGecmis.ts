@@ -7,6 +7,8 @@ import { SATIS_DURUM_RENK, satisDurumAd, teklifDurum, tl } from "./bicim";
 import { db } from "./db";
 import { IRSALIYE_DURUM } from "./irsaliyeHesap";
 import { dilimle, tarihKosulu, type Suzgecler } from "./liste";
+import { siparisSatirlari } from "./musteriSiparis";
+import { TALEP_DURUM, talepOzeti } from "./musteriSiparisHesap";
 import { cariBakiyeGorur, maliyetGorur, type OturumKullanici } from "./oturum";
 import { RANDEVU_DURUM_AD, RANDEVU_DURUM_RENK } from "./randevuHesap";
 import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK } from "./servisHesap";
@@ -57,6 +59,15 @@ function kaynaklar(k: OturumKullanici, cariId: number, zaman: Tarih, gun: Tarih)
   if (yetkiVar(k, "teklif")) {
     ekle<Prisma.TeklifWhereInput>({ cariId, tarih: zaman, ...kendi }, (a) => db.teklif.count(a), async (where, take) =>
       (await db.teklif.findMany({ where, orderBy: SIRA, take, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } } } })).map((t) => ({ id: `teklif${t.id}`, tarih: t.tarih, tur: "Teklif", no: belgeNoGoster(t.belgeNo, t.teklifNo), href: `/teklifler/${t.id}`, ozet: kisa(t.kalemler.map((x) => x.aciklama)), durum: teklifDurum(t), tutar: Number(t.genelToplam) })));
+  }
+  if (yetkiVar(k, "musteriSiparisi")) {
+    ekle<Prisma.MusteriSiparisiWhereInput>({ cariId, tarih: gun }, (a) => db.musteriSiparisi.count(a), async (where, take) => {
+      const s = await db.musteriSiparisi.findMany({ where, orderBy: SIRA, take, include: { satirlar: { orderBy: { sira: "asc" }, select: { ad: true, urun: { select: { ad: true } } } } } }), hal = await siparisSatirlari(db, s.map((x) => x.id));
+      return s.map((x) => {
+        const [renk, ad] = TALEP_DURUM[talepOzeti(hal.get(x.id) ?? [], !!x.iptalZamani)];
+        return { id: `mustsip${x.id}`, tarih: x.tarih, tur: "Müşteri siparişi", no: x.belgeNo, href: `/musteri-siparis/${x.id}`, ozet: kisa(x.satirlar.map((y) => y.urun?.ad ?? y.ad)), durum: { ad, renk } };
+      });
+    });
   }
   if (bakiye || yetkiVar(k, "tahsilat.al")) {
     // bakiyeyi görmeyen, Tahsilat ekranındaki gibi yalnız kendi aldığını görür

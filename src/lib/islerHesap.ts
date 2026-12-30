@@ -42,18 +42,20 @@ export const SERVIS_GRUP = {
   ONAY: { ad: "Müşteri onayı alınacak", href: "/servis?durum=ONAY_BEKLIYOR" },
   ONARIM: { ad: "Onarılacak", href: undefined },
   GECIKEN: { ad: "Süresi geçen servis", href: undefined },
+  PARCA_GELDI: { ad: "Parçası geldi, takılacak", href: undefined },
   PARCA: { ad: "Parça bekleniyor", href: "/servis?durum=PARCA_BEKLIYOR" },
 } as const;
 
 /**
  * Açık servis kaydı bu kullanıcının listesinde nerede görünür (tek yerde görünür).
  * Teknisyen kendi işini ve henüz kimseye verilmemiş kayıtları, teslim yetkilisi hazır olanları görür;
- * süresi geçen kayıt teslim yetkilisinin de önüne gelir. Parça beklemek iş sayılmaz.
+ * süresi geçen kayıt teslim yetkilisinin de önüne gelir. Parça beklemek iş sayılmaz; istenen parçaların hepsi gelince iş olur.
  */
-export function servisGrubu(s: { durum: ServisDurum; teknisyenId: number | null; gec: boolean }, k: { id: number; atolye: boolean; teslim: boolean }): keyof typeof SERVIS_GRUP | null {
+export function servisGrubu(s: { durum: ServisDurum; teknisyenId: number | null; gec: boolean; parcaGeldi?: boolean }, k: { id: number; atolye: boolean; teslim: boolean }): keyof typeof SERVIS_GRUP | null {
   const benim = s.teknisyenId === k.id || (s.teknisyenId === null && k.atolye);
   if (s.durum === "HAZIR") return k.teslim ? "HAZIR" : null;
   if (s.durum === "ONAY_BEKLIYOR") return k.teslim || benim ? "ONAY" : null;
+  if (s.durum === "PARCA_BEKLIYOR" && s.parcaGeldi && benim) return "PARCA_GELDI";
   if (s.durum === "PARCA_BEKLIYOR") return s.gec && k.teslim ? "GECIKEN" : benim ? "PARCA" : null;
   if (s.durum !== "KABUL" && s.durum !== "INCELEME" && s.durum !== "ONARIMDA") return null;
   return benim ? "ONARIM" : s.gec && k.teslim ? "GECIKEN" : null;

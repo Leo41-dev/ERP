@@ -149,6 +149,7 @@ export async function servisKabulDuzelt(id: number, _: ServisDurumu, f: FormData
     if (!fark.length) return { hata: "Değişen bir bilgi yok." };
     const aracId = v.seriNo === s.seriNo ? s.aracId : v.seriNo ? ((await tx.arac.findUnique({ where: { sase: v.seriNo }, select: { id: true } }))?.id ?? null) : null;
     await tx.servisKaydi.update({ where: { id }, data: { ...data, aracId } });
+    if ("cariId" in data && data.cariId !== s.cariId) await tx.musteriSiparisi.updateMany({ where: { servisId: id }, data: { cariId: data.cariId } }); // istenen parçalar da doğru müşteriye geçer
     await tx.servisGecmisi.create({ data: { servisId: id, durum: s.durum, aciklama: `Kabul bilgisi düzeltildi${v.neden ? `: ${v.neden}` : ""}`, degisiklik: degisiklikJson(fark), kullanici: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_DUZELT", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: s.servisNo, neden: v.neden, degisiklik: degisiklikJson(fark) } } });
     return { teslimli, sms: await smsKaydiDuzeltildi(tx, id, s.durum, cari !== s.cari, k.adSoyad, smsAyar) };

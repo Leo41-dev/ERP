@@ -8,6 +8,8 @@ import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { irsaliyeDepolari, SATISA_BAGLANABILIR } from "@/lib/irsaliye";
 import { urunToplami } from "@/lib/irsaliyeHesap";
+import { musteriSiparisOku } from "@/lib/musteriSiparis";
+import { talepKalani } from "@/lib/musteriSiparisHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { kdvOranlari, otvOranlariYazi } from "@/lib/vergi";
 import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
@@ -24,7 +26,7 @@ const virgul = (n: number, hane = 2) => n.toLocaleString("tr-TR", { maximumFract
 const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
 
 /** Tek satış ekranı: araç, parça ve hizmet aynı satışta. Kaydedince aynı ekranda belge bağlantıları ve yetkisi olana fatura adımı görünür. */
-export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; irsaliye?: string; cari?: string }> }) {
+export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; irsaliye?: string; cari?: string; musteriSiparis?: string }> }) {
   const k = await yetkiIste("satis.arac", "satis.hizli");
   const p = await searchParams;
   const aracSatar = yetkiVar(k, "satis.arac"), urunSatar = yetkiVar(k, "satis.hizli");
@@ -70,7 +72,15 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     const u = x.urun && urunBulunan(x.urun), m = x.urunId ? gidenToplam.get(x.urunId)! : x.miktar;
     return { tur: "URUN", aciklama: x.aciklama, miktar: virgul(m, 3), ...(u ? { urun: { ...u, miktar: u.miktar + m }, kdv: String(u.kdvOrani), otv: String(u.otvOrani), fiyat: u.satisFiyati ? virgul(u.satisFiyati) : "" } : {}) };
   });
-  const ilkKalemler: IlkKalem[] = irsaliyeKalemleri.length ? irsaliyeKalemleri : t
+  // müşteri siparişinden: gelen mal varsa yalnız o, hiçbiri gelmediyse kalanın tamamı; fiyat müşteriye söylenen fiyat
+  const ms = !kayitId && p.musteriSiparis && yetkiVar(k, "musteriSiparisi") ? await musteriSiparisOku(db, Number(p.musteriSiparis)) : null;
+  const msAcik = ms && !ms.iptalZamani ? ms.satirlar.filter((x) => talepKalani(x) > 0) : [], msGelen = msAcik.filter((x) => x.rafta > 0);
+  const msUrunler = new Map((await db.urun.findMany({ where: { id: { in: msAcik.flatMap((x) => x.urunId ?? []) } }, include: URUN_VERGILERI })).map((u) => [u.id, urunBulunan(u)]));
+  const msKalemleri = (msGelen.length ? msGelen : msAcik).map((x): IlkKalem => {
+    const u = x.urunId ? msUrunler.get(x.urunId) : null, fiyat = x.fiyat ?? u?.satisFiyati;
+    return { tur: "URUN", aciklama: x.ad, miktar: virgul(msGelen.length ? x.rafta : talepKalani(x), 3), fiyat: fiyat ? virgul(fiyat) : "", ...(u ? { urun: u, kdv: String(u.kdvOrani), otv: String(u.otvOrani) } : {}) };
+  });
+  const ilkKalemler: IlkKalem[] = irsaliyeKalemleri.length ? irsaliyeKalemleri : msKalemleri.length ? msKalemleri : t
     ? t.kalemler.flatMap((x): IlkKalem[] => {
         const ortak = { fiyat: virgul(Number(x.birimFiyat)), kdv: String(Number(x.kdvOrani)), otv: String(Number(x.otvOrani)), tekliften: true };
         if (x.modelId) return Array.from({ length: Math.max(1, Math.round(Number(x.miktar))) }, () => ({ ...ortak, tur: "ARAC" as const, modelId: x.modelId, modelAd: x.aciklama }));
@@ -94,7 +104,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
   const teklifNo = t && belgeNoGoster(t.belgeNo, t.teklifNo);
   const kaynak = t ?? s;
   // müşteri kartından gelindiyse o müşteri dolu açılır
-  const ilkCariId = giden.length ? irsaliyeler[0].cariId : kaynak ? kaynak.cariId : kayitId ? null : Number(p.cari) || null;
+  const ilkCariId = giden.length ? irsaliyeler[0].cariId : kaynak ? kaynak.cariId : kayitId ? null : msKalemleri.length ? ms!.cariId : Number(p.cari) || null;
   const ilkMusteri = ilkCariId ? await musteriBul({ id: ilkCariId }) : null;
   const ilkAlanlar: Record<string, string> = kaynak ? { unvan: kaynak.musteriAd, telefon: kaynak.telefon ?? "", eposta: kaynak.eposta ?? "", kimlikNo: t?.kimlikNo ?? "" } : {};
   const faturaKeser = yetkiVar(k, "satis.fatura");
@@ -140,7 +150,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
         ? <Kart><p className="text-sm">Bu teklifte araç var; satışa dönüştürmek için araç satma yetkisi gerekir.</p></Kart>
         : (
           <SatisFormu
-            key={[kayitId, teklifId, surecId, aracId, ilkMusteri?.id, ...irsaliyeIdler].join("-")}
+            key={[kayitId, teklifId, surecId, aracId, ilkMusteri?.id, msKalemleri.length ? `ms${ms!.id}` : "", ...irsaliyeIdler].join("-")}
             araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
             otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
             depolar={depolar} gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
@@ -148,7 +158,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             teklif={t ? { id: t.id, no: teklifNo! } : undefined}
             irsaliyeler={giden.length ? irsaliyeler.map((x) => ({ id: x.id, no: x.belgeNo })) : undefined}
             surec={s ? { id: s.id, ad: s.musteriAd } : undefined}
-            ilkNot={t ? [t.odemeKosullari && `Ödeme koşulları: ${t.odemeKosullari}`, t.not].filter(Boolean).join("\n") : undefined}
+            ilkNot={msKalemleri.length ? `Müşteri siparişi ${ms!.belgeNo}` : t ? [t.odemeKosullari && `Ödeme koşulları: ${t.odemeKosullari}`, t.not].filter(Boolean).join("\n") : undefined}
             ilkAksesuar={t?.kalemler.filter((x) => !x.modelId && !(Number(x.birimFiyat) > 0)).map((x) => `${x.aciklama}${Number(x.miktar) !== 1 ? ` x${virgul(Number(x.miktar), 3)}` : ""}`).join(", ")}
           />
         )}

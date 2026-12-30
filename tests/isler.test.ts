@@ -36,6 +36,8 @@ describe("iş takibi", () => {
     expect(servisGrubu(s("ONARIMDA", 4, true), satici)).toBe("GECIKEN");
     expect([servisGrubu(s("HAZIR", 4), teknisyen), servisGrubu(s("HAZIR", 4), satici)]).toEqual([null, "HAZIR"]);
     expect(servisGrubu(s("PARCA_BEKLIYOR", 4), teknisyen)).toBe("PARCA");
+    const geldi = { ...s("PARCA_BEKLIYOR", 4, true), parcaGeldi: true };
+    expect([servisGrubu(geldi, teknisyen), servisGrubu(geldi, satici)]).toEqual(["PARCA_GELDI", "GECIKEN"]);
     expect(servisGrubu(s("TESLIM", 4), satici)).toBeNull();
   });
 });

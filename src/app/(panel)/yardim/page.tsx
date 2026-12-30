@@ -168,6 +168,16 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Elde olmayan parçayı müşteri için isteme", yetki: ["musteriSiparisi"],
+    adimlar: [
+      <><b>Satış → Müşteri siparişleri → Yeni sipariş</b>; müşteriyi ve istediği ürünü yazıp <b>Siparişi kaydet</b>&apos;e basın. Araç servisteyse servis kaydındaki <b>Stokta olmayan parça iste</b>&apos;den başlayın. Stok kartı olmayan ürünün yalnız adını yazabilirsiniz.</>,
+      <>Müşteri kapora verdiyse siparişin ekranında <b>Kapora al</b>. Müşteriye fişi <b>Yazdır / PDF</b> ile verin.</>,
+      <>Sipariş verilecek ürünler <b>Stok → Sipariş önerisi</b>&apos;nde ve İş takibi&apos;nde görünür. Mal kabul tamamlanınca ürün müşteriye kendiliğinden ayrılır.</>,
+      <>İş takibi&apos;ndeki <b>Müşteri aranacak: siparişi geldi</b>&apos;den siparişi açıp müşteriyi arayın, <b>Müşteri arandı</b>&apos;ya basın.</>,
+      <>Müşteri gelince <b>Satışa çevir</b>. Servisteki araç için gelen parçada <b>Kayda ekle</b>. Müşteri vazgeçtiyse <b>İptal et</b>; ayrılan mal sıradaki müşteriye geçer.</>,
+    ],
+  },
+  {
     ad: "Tedarikçiye sipariş verme", yetki: ["stok.siparis"],
     adimlar: [
       <><b>Stok → Satın alma siparişi → Yeni sipariş</b>; tedarikçiyi ve ürünleri yazıp <b>Siparişi kaydet</b>&apos;e basın. Azalan ürünler için <b>Sipariş önerisi</b>&apos;nden başlayabilirsiniz.</>,

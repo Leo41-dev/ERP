@@ -89,7 +89,7 @@ export async function siparisKaydet(id: number | null, _: SiparisDurumu, f: Form
   }, { timeout: 30_000 }));
   if ("hata" in r) return { genel: r.hata };
   revalidatePath("/stok", "layout");
-  return tamamla(f, `/stok/siparis/${r.id}`, { mesaj: `${r.belgeNo} numaralı sipariş kaydedildi.${r.bekleyen ? ` ${r.bekleyen} müşteri isteği bu siparişlere bağlandı; mal gelince kendiliğinden ayrılır.` : ""}`, baglantilar: [{ ad: "Siparişi aç", href: `/stok/siparis/${r.id}` }, { ad: "Yazdır", href: `/yazdir/siparis/${r.id}`, yeniSekme: true }] });
+  return tamamla(f, `/stok/siparis/${r.id}`, { mesaj: `${r.belgeNo} numaralı sipariş kaydedildi.${r.bekleyen ? ` ${r.bekleyen} müşteri isteği satın alma siparişine bağlandı; mal gelince kendiliğinden ayrılır.` : ""}`, baglantilar: [{ ad: "Siparişi aç", href: `/stok/siparis/${r.id}` }, { ad: "Yazdır", href: `/yazdir/siparis/${r.id}`, yeniSekme: true }] });
 }
 
 /** Hiç mal gelmemiş sipariş iptal edilir; bir kısmı gelmişse kalanı kapatılır. Stok ve cari değişmez. */

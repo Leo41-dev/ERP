@@ -236,7 +236,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                     {k.urun && (
                       <p className={`mt-0.5 text-xs ${az ? "text-red-600" : "text-zinc-500"}`}>
                         <span className="font-mono">{k.urun.kod}</span>
-                        {k.urun.tur === "HIZMET" ? " · hizmet" : ` · ${depolar ? `${depolar.depolar.find((d) => d.id === depoId)?.ad} deposunda` : "stokta"} ${depodaki(k.urun, depoId).toLocaleString("tr-TR")} ${k.urun.birim}${az ? " (yetersiz)" : ""}`}
+                        {k.urun.tur === "HIZMET" ? " · hizmet" : ` · ${depolar ? `${depolar.depolar.find((d) => d.id === depoId)?.ad} deposunda` : "stokta"} ${depodaki(k.urun, depoId).toLocaleString("tr-TR")} ${k.urun.birim}${az ? " (yetersiz)" : ""}${k.urun.ayrilan ? `, ${k.urun.ayrilan.toLocaleString("tr-TR")} tanesi bekleyen müşterilere ayrılmış` : ""}`}
                         {k.urun.ekVergiler?.map((v) => ` · ${vergiEtiketi(v)}`)}
                       </p>
                     )}
