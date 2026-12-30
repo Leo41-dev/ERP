@@ -118,7 +118,7 @@ const verilenEvrak: Rapor = {
 
 const kdv: Rapor = {
   a: "kdv", modul: "finans", ad: "KDV ve ÖTV dökümü", yetki: ["satis.tumu", "maliyet"], donem: { ad: "Belge tarihi", varsayilan: "gecenay" }, sirala: "tarih", olcu: "hesaplanan",
-  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok ile araç alış faturalarının indirilecek KDV'si, orana göre. Tedarikçiye iade indirilecek KDV'yi azaltır. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Masraf, girerken KDV'si yazıldıysa ödeme tarihiyle yer alır. KDV'si yazılmamış masrafların ve borcu programa yazılmadan girilmiş araçların KDV'si burada yoktur; beyanname öncesi kontrol içindir. Tevkifatlı satışta ve iadesinde hesaplanan KDV yalnız bizim beyan edeceğimiz kısımdır; alıcının beyan edeceği kısım \"Tevkif edilen KDV\" sütunundadır.",
+  aciklama: "Satışların hesaplanan KDV ve ÖTV'si, iadeler (eksi) ve stok ile araç alış faturalarının indirilecek KDV'si, orana göre. Tedarikçiye iade indirilecek KDV'yi azaltır. Fatura ya da fiş tarihi yazılmışsa o, yoksa satış tarihi kullanılır. Masraf, girerken KDV'si yazıldıysa ödeme tarihiyle, sonra ödenecek masraf faturası fatura tarihiyle yer alır. KDV'si yazılmamış masrafların ve borcu programa yazılmadan girilmiş araçların KDV'si burada yoktur; beyanname öncesi kontrol içindir. Tevkifatlı satışta ve iadesinde hesaplanan KDV yalnız bizim beyan edeceğimiz kısımdır; alıcının beyan edeceği kısım \"Tevkif edilen KDV\" sütunundadır.",
   kolonlar: [
     { a: "tarih", ad: "Belge tarihi", tur: "tarih" },
     { a: "tur", ad: "Belge türü", tur: "metin", suz: true, grup: true },

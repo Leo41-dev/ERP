@@ -172,6 +172,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Sonra ödenecek masraf, dekont ve cari virman", yetki: ["finans.islem"],
+    adimlar: [
+      <>Faturası gelen ama parası sonra ödenecek masraf için <b>Kasa → Sonra ödenecek masraf faturası</b>&apos;nı açın; cariyi, tutarı, kategoriyi ve vadeyi yazın. Gider o gün yazılır, borcunuz carinin kartında görünür.</>,
+      <>Parayı verince carinin kartından <b>Ödeme yap</b>&apos;a basın ve kategori seçmeyin; yoksa masraf iki kez sayılır.</>,
+      <>Kasa ve banka oynamadan bir hesabı artırmak ya da azaltmak için <b>Müşteriler → Cari fişleri</b>&apos;nde borç ya da alacak dekontu, bir carinin borcunu başka cariye geçirmek için virman girin.</>,
+      <>Yanlış fişte satırdaki <b>Düzelt</b> ya da <b>İptal</b>&apos;e basın; ikisi de cari hesabı kendiliğinden düzeltir.</>,
+    ],
+  },
+  {
     ad: "Yanlış açılan kasa ya da banka hesabını düzeltme", yetki: ["finans.duzelt"],
     adimlar: [
       <><b>Kasa</b> ya da <b>Banka</b>&apos;yı açın; hesabın satırında sağdaki <b>Düzelt</b>&apos;e basın.</>,
