@@ -336,7 +336,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Ayarlar → Yazdırılan belgeler</b>&apos;de belgeyi seçin; belgenin yazdırma ekranındaki <b>Bu belgeyi düzenle</b> de buraya getirir.</>,
       <>Bölümün adına basınca alanları açılır. İşareti kaldırılan alan basılmaz; sürükleyerek ya da oklarla yeri, üstüne yazarak adı değişir.</>,
-      <><b>Kendi alanımı ekle</b> ve <b>Kendi bölümümü ekle</b> ile banka hesabı, garanti koşulu gibi bilgiler eklenir. Sağdaki önizlemeye bakıp <b>Kaydet</b>&apos;e basın.</>,
+      <><b>Kendi alanımı ekle</b> ve <b>Kendi bölümümü ekle</b> ile banka hesabı, garanti koşulu gibi bilgiler eklenir. Eklediğiniz bölümün başlığı ve yazısı Word&apos;deki gibi biçimlenir: yazıyı seçip boyutunu, kalın, italik ya da altı çizili olmasını, sola, ortaya, sağa ya da iki yana yaslanmasını seçin. Sağdaki önizlemeye bakıp <b>Kaydet</b>&apos;e basın.</>,
       <>Kilitli alan yasal olarak ya da belge anlaşılsın diye gereklidir, çıkarılamaz. <b>Program düzenine dön</b> ilk hali getirir.</>,
     ],
   },

@@ -81,6 +81,29 @@ describe("belge düzeni", () => {
     expect(h).not.toContain("TELEFON"); // değer verilmeyen alan basılmaz
     expect(duzenOku(teklif, "bozuk", null, yonetici)).toEqual({ bolumler: [] });
   });
+  it("kendi bölümünün yazı ayarları saklanır ve basılır; düz yazı eskisi gibi kalır, bozuk biçim düşer", () => {
+    const oku = (x: object) => duzenOku(teklif, { bolumler: [{ a: "ek1", acik: true, baslik: "BANKA", metin: "eski", ...x }] }, null, yonetici).bolumler[0];
+    const duz = { a: "ek1", acik: true, ek: true, baslik: "BANKA", metin: "eski" };
+    expect(oku({})).toEqual(duz);
+    expect(oku({ bicim: [{ h: "sol", p: [{ t: "eski" }] }], baslikBicim: { h: "sol", k: true, b: 500 } })).toEqual(duz);
+    expect(oku({ bicim: "x", baslikBicim: [] })).toEqual(duz);
+    const b = oku({
+      baslikBicim: { h: "orta", k: false, b: 14 },
+      bicim: [{ p: [] }, { h: "orta", p: [{ t: "Örnek ", k: true }, { t: "Bank", k: true, b: 12 }, { t: "<b>", b: 13, renk: "x" }] }, { p: [] }, { h: "kötü", p: [{ t: "şube", i: true, c: true }] }, null],
+    });
+    expect(b).toEqual({ ...duz, metin: "Örnek Bank<b>\n\nşube", baslikBicim: { h: "orta", k: false, b: 14 }, bicim: [{ h: "orta", p: [{ t: "Örnek ", k: true }, { t: "Bank", k: true, b: 12 }, { t: "<b>" }] }, { p: [] }, { p: [{ t: "şube", i: true, c: true }] }] });
+    expect(oku({ bicim: [{ p: [{ t: "a".repeat(5000), k: true }] }] }).metin).toHaveLength(2000);
+    const d = duzenUygula(teklif, { bolumler: [b] }, yonetici);
+    for (const C of [BelgeGovdesi, RuloGovdesi]) {
+      const h = renderToStaticMarkup(<C duzen={d} degerler={{}} kimlik="" />);
+      expect(h).toMatch(/style="text-align:center;font-weight:400;font-size:14pt">BANKA/);
+      expect(h).toContain('style="text-align:center"><span style="font-weight:700">Örnek </span><span style="font-weight:700;font-size:12pt">Bank</span><span>&lt;b&gt;</span>');
+      expect(h).toContain('<span style="font-style:italic;text-decoration:underline">şube</span>');
+    }
+    const eski = duzenUygula(teklif, { bolumler: [duz as DuzenKaydi["bolumler"][number]] }, yonetici);
+    expect(eski.bolumler.find((x) => x.a === "ek1")).not.toHaveProperty("bicim");
+    expect(renderToStaticMarkup(<BelgeGovdesi duzen={eski} degerler={{}} kimlik="" />)).toMatch(/<td class="[^"]*whitespace-pre-line[^"]*">eski<\/td>/);
+  });
   it("yetkisiz alan gösterilmez, basılmaz; o kişi kaydedince önceki ayarı korunur", () => {
     const once = duzenOku(makbuz, { bolumler: [{ a: "bakiye", acik: true, alanlar: [{ a: "satisKalan", acik: true }, { a: "cariBakiye", acik: false, ad: "BORCUNUZ" }] }] }, null, yonetici);
     const d = duzenUygula(makbuz, once, satis);
