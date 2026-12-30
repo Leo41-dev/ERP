@@ -8,6 +8,7 @@ import { dilimle, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { trKunye } from "@/lib/panoHesap";
 import { izinDurumlari, personelBakiyeleri } from "@/lib/personel";
+import { cariAdaylari } from "@/lib/personelCari";
 import { ayYaz, gecerliUcret } from "@/lib/personelHesap";
 import { yetkiVar } from "@/lib/yetki";
 
@@ -30,6 +31,9 @@ export default async function PersonelListesi({ searchParams }: { searchParams: 
   const [izin, bakiye] = await Promise.all([izinDurumlari(l), maas ? personelBakiyeleri() : null]);
   // toplam, süzülen bütün kişiler içindir
   const odenecek = bakiye ? (await db.personel.findMany({ where, select: { id: true } })).reduce((t, x) => t + Math.max(0, bakiye.get(x.id) ?? 0), 0) : 0;
+  // cari kartı seçilmeyi bekleyenler: çalışanlar ve benzer müşterisi olan ayrılanlar
+  const kartsiz = yetkiVar(k, "personel.duzenle") ? await db.personel.findMany({ where: { cariId: null }, orderBy: { adSoyad: "asc" }, select: { id: true, adSoyad: true, tckn: true, telefon: true, istenCikis: true } }) : [];
+  const secilecek = (await Promise.all(kartsiz.map(async (x) => (!x.istenCikis || x.istenCikis >= bugun || (await cariAdaylari(db, x)).length ? x : null)))).filter((x) => x !== null);
   return (
     <>
       <SayfaBaslik
@@ -45,6 +49,11 @@ export default async function PersonelListesi({ searchParams }: { searchParams: 
         }
       />
       {p.silindi && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Personel kartı silindi.</p>}
+      {secilecek.length > 0 && (
+        <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Müşterileriniz arasında benzeri olan ya da cari kartı bulunmayan {secilecek.length} personel var. Karta girip <b>Cari kartını seç</b>&apos;e basın: {secilecek.slice(0, 10).map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/personel/${x.id}`} className="font-medium underline">{x.adSoyad}</Link></span>)}{secilecek.length > 10 && ` ve ${secilecek.length - 10} kişi daha`}
+        </p>
+      )}
       <SuzgecFormu yol="/personel" p={p} suz={["q", "durum", "bolum"]}>
         <Girdi name="q" defaultValue={p.q} placeholder="Ad ya da görev" className="!w-56" aria-label="Ara" />
         <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-40" aria-label="Durum"><option value="">Çalışanlar</option><option value="ayrilan">Ayrılanlar</option><option value="hepsi">Hepsi</option></Secim>

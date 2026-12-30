@@ -11,15 +11,18 @@ import { formDenetle } from "@/lib/formIzi";
 import { ODEME_HESABI } from "@/lib/finans";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
-import { eposta, para, sayi, tcknGecerli, telefon } from "@/lib/normalize";
+import { eposta, metin as buyukYaz, para, sayi, tcknGecerli, telefon } from "@/lib/normalize";
 import { lisanssizYetkiIste, yetkiIste } from "@/lib/oturum";
+import { KULLANILABILIR } from "@/lib/cari";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { PersonelHatasi, elleMaasGideri, izinAyarlari, personelHareketiYaz, personelKilitle } from "@/lib/personel";
+import { cariAc, personelCarisi, type CariSorusu } from "@/lib/personelCari";
 import { HAREKET_AD, IZIN_AD, ayAdi, ayBasi, ayMi, aySonu, aydaCalisti, ayYaz, izinGunu } from "@/lib/personelHesap";
 import { gunMu } from "@/lib/rapor/donem";
+import { PERAKENDE } from "@/lib/satis/perakende";
 import { yetkiVar } from "@/lib/yetki";
 
-export type PersonelDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; onayGerek?: string } | undefined;
+export type PersonelDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; onayGerek?: string; cariSor?: CariSorusu } | undefined;
 
 const metin = (f: FormData, a: string) => String(f.get(a) ?? "").replace(/[^\S\n]+/g, " ").trim();
 const gun = (s: string) => (gunMu(s) ? new Date(`${s}T00:00:00Z`) : null);
@@ -29,9 +32,12 @@ const EN_COK_TUTAR = 100_000_000;
 const tutarOku = (v: unknown) => { const n = sayi(v); return n !== null && n >= 0 && n < EN_COK_TUTAR ? para(n) : null; };
 const denetim = (tx: Prisma.TransactionClient | typeof db, kullanici: string, islem: string, tablo: string, id: number | string, detay?: object) => tx.denetimKaydi.create({ data: { kullanici, islem, tablo, kayitId: String(id), ...(detay ? { detay } : {}) } });
 const yenile = () => { revalidatePath("/personel", "layout"); revalidatePath("/kasa", "layout"); revalidatePath("/banka", "layout"); };
+const cariYenile = () => revalidatePath("/musteriler", "layout");
+/** Kullanıcıya sorulacak soru işlemi geri alır */
+class CariSor extends Error { constructor(readonly soru: CariSorusu) { super(); } }
 const cakisma = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-const ALAN_AD = { adSoyad: "Ad soyad", gorev: "Görev", bolum: "Bölüm", iseGiris: "İşe giriş", istenCikis: "Ayrılış", kullaniciId: "Kullanıcı", izinDevir: "Devreden izin", izinDevirTarihi: "Devir günü", yillikIzin: "Yıllık izin hakkı", tckn: "Kimlik no", dogumTarihi: "Doğum tarihi", telefon: "Telefon", eposta: "E-posta", adres: "Adres", iban: "IBAN", acilKisi: "Acil durumda aranacak", acilTelefon: "Acil telefon", cikisNedeni: "Ayrılış nedeni", not: "Not" };
+const ALAN_AD = { adSoyad: "Ad soyad", gorev: "Görev", bolum: "Bölüm", iseGiris: "İşe giriş", istenCikis: "Ayrılış", kullaniciId: "Kullanıcı", izinDevir: "Devreden izin", izinDevirTarihi: "Devir günü", yillikIzin: "Yıllık izin hakkı", tckn: "Kimlik no", dogumTarihi: "Doğum tarihi", telefon: "Telefon", eposta: "E-posta", adres: "Adres", iban: "IBAN", acilKisi: "Acil durumda aranacak", acilTelefon: "Acil telefon", cariId: "Cari kartı", cikisNedeni: "Ayrılış nedeni", not: "Not" };
 
 export async function personelKaydet(id: number | null, _: PersonelDurum, f: FormData): Promise<PersonelDurum> {
   const k = await yetkiIste("personel.duzenle");
@@ -69,26 +75,74 @@ export async function personelKaydet(id: number | null, _: PersonelDurum, f: For
   if (Object.keys(h).length) return { hatalar: h };
 
   const data = { adSoyad, gorev: metin(f, "gorev") || null, bolum: metin(f, "bolum") || null, iseGiris: iseGiris!, istenCikis, kullaniciId, izinDevir: izinDevir === null ? null : new Prisma.Decimal(izinDevir), izinDevirTarihi: izinDevir === null ? null : izinDevirTarihi, yillikIzin, ...ozel };
-  let yeniId = id;
+  let yeniId = id, cari: { cariId: number; yeni: boolean } | null = null;
   try {
     await db.$transaction(async (tx) => {
       if (id) await formDenetle(tx, f, "Personel", id);
-      if (id) await tx.personel.update({ where: { id }, data });
-      else yeniId = (await tx.personel.create({ data: { ...(data as Prisma.PersonelUncheckedCreateInput), kaydeden: k.adSoyad } })).id;
+      if (!eski?.cariId) {
+        // kişisel alanları göremeyenin formunda kimlik no ve telefon yoktur; karttakiler kullanılır
+        const c = await personelCarisi(tx, { id: id ?? undefined, adSoyad, tckn: "tckn" in ozel ? (ozel.tckn as string | null) : eski?.tckn, telefon: "telefon" in ozel ? (ozel.telefon as string | null) : eski?.telefon }, { onay: f.get("cariOnay"), secim: f.get("cariSecim") });
+        if ("sor" in c) throw new CariSor(c.sor);
+        cari = c;
+        if (c.yeni) await denetim(tx, k.kullaniciAdi, "EKLE", "Cari", c.cariId);
+      } else if (eski.adSoyad !== adSoyad && yetkiVar(k, "cari.duzenle")) {
+        // cari kartta da aynı ad yazıyorsa birlikte düzelir; elle değiştirilmiş ada dokunulmaz
+        const d = await tx.cari.updateMany({ where: { id: eski.cariId, unvan: buyukYaz(eski.adSoyad), kisiselKapsam: null }, data: { unvan: buyukYaz(adSoyad) } });
+        if (d.count) await denetim(tx, k.kullaniciAdi, "GUNCELLE", "Cari", eski.cariId, { degisen: ["Ad soyad / ünvan"] });
+      }
+      const yaz = { ...data, ...(cari ? { cariId: cari.cariId } : {}) };
+      if (id) await tx.personel.update({ where: { id }, data: yaz });
+      else yeniId = (await tx.personel.create({ data: { ...(yaz as Prisma.PersonelUncheckedCreateInput), kaydeden: k.adSoyad } })).id;
       if (maas) await tx.personelUcret.create({ data: { personelId: yeniId!, gecerli: ayBasi(ayYaz(iseGiris!)), tutar: maas, aciklama: "Karta ilk yazılan maaş", kaydeden: k.adSoyad } });
-      await denetim(tx, k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Personel", yeniId!, degisenler(eski, data, ALAN_AD));
+      await denetim(tx, k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "Personel", yeniId!, degisenler(eski, yaz, ALAN_AD));
       if (maas) await denetim(tx, k.kullaniciAdi, "PERSONEL_UCRET", "Personel", yeniId!);
     });
   } catch (e) {
+    if (e instanceof CariSor) return { cariSor: soruyuKis(k, e.soru) };
     if (e instanceof DuzeltmeHatasi) return { genel: e.message };
     if (cakisma(e)) {
       const alan = String((e as Prisma.PrismaClientKnownRequestError).meta?.target ?? "");
+      if (alan.includes("cariId")) return { genel: "Seçilen müşteri kartı az önce başka bir personele bağlandı. Yeniden kaydedin." };
       return { hatalar: alan.includes("tckn") ? { tckn: "Bu kimlik numarasıyla bir personel kartı var." } : { kullaniciId: "Bu kullanıcı başka bir personel kartına bağlı." } };
     }
     throw e;
   }
   yenile();
-  return tamamla(f, `/personel/${yeniId}`, { mesaj: `${adSoyad} kaydedildi.`, baglantilar: id ? [] : [{ ad: "Kartı aç", href: `/personel/${yeniId}` }] });
+  cariYenile();
+  const bagli = cari as { yeni: boolean } | null; // işlem içinde atandığı için türü burada yeniden yazılır
+  return tamamla(f, `/personel/${yeniId}`, { mesaj: `${adSoyad} kaydedildi${bagli ? (bagli.yeni ? ", cari kartı açıldı" : ", müşteri kartına bağlandı") : ""}.`, baglantilar: id ? [] : [{ ad: "Kartı aç", href: `/personel/${yeniId}` }] });
+}
+
+/** Müşteri kartlarını göremeyen, benzer müşterinin yalnız adını görür */
+const soruyuKis = (k: Parameters<typeof yetkiVar>[0], s: CariSorusu): CariSorusu => (yetkiVar(k, "cari.gor") ? s : { ...s, liste: s.liste.map((c) => ({ ...c, telefon: null, il: null, ilce: null })) });
+
+/** Personelin cari kartını seçer ya da değiştirir. Önceki kart ve kayıtları olduğu gibi kalır, yalnız bağ değişir. */
+export async function personelCariSec(personelId: number, _: PersonelDurum, f: FormData): Promise<PersonelDurum> {
+  const k = await yetkiIste("personel.duzenle");
+  const p = await db.personel.findUnique({ where: { id: personelId }, select: { adSoyad: true, cariId: true } });
+  if (!p) return { genel: "Personel bulunamadı." };
+  const secim = metin(f, "cariSecim"), yeni = secim === "yeni", secilen = no(secim === "ara" ? f.get("cariId") : secim);
+  if (!yeni) {
+    if (!secilen) return { genel: "Bir müşteri kartı ya da yeni kart açmayı seçin." };
+    const c = await db.cari.findUnique({ where: { id: secilen, ...KULLANILABILIR }, select: { unvan: true, personel: { select: { id: true, adSoyad: true } } } });
+    if (!c) return { genel: "Müşteri kartı bulunamadı." };
+    if (c.unvan === PERAKENDE) return { genel: "Perakende müşteri ortak karttır, bir kişiye bağlanamaz." };
+    if (c.personel && c.personel.id !== personelId) return { genel: `Bu müşteri kartı ${c.personel.adSoyad} adlı personele bağlı.` };
+  }
+  try {
+    await db.$transaction(async (tx) => {
+      const cariId = yeni ? (await cariAc(tx, p.adSoyad)).id : secilen;
+      if (yeni) await denetim(tx, k.kullaniciAdi, "EKLE", "Cari", cariId);
+      await tx.personel.update({ where: { id: personelId }, data: { cariId } });
+      if (cariId !== p.cariId) await denetim(tx, k.kullaniciAdi, "GUNCELLE", "Personel", personelId, { degisen: [ALAN_AD.cariId] });
+    });
+  } catch (e) {
+    if (cakisma(e)) return { genel: "Bu müşteri kartı az önce başka bir personele bağlandı." };
+    throw e;
+  }
+  yenile();
+  cariYenile();
+  return tamamla(f, `/personel/${personelId}`, { mesaj: `${p.adSoyad}: ${yeni ? "cari kartı açıldı" : "müşteri kartına bağlandı"}.` });
 }
 
 /** Maaş belirleme ya da zam: yazılan aydan itibaren geçerli yeni satır; aynı aya yeniden yazılırsa o satır değişir */

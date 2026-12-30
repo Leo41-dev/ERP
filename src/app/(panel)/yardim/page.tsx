@@ -373,6 +373,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <>Bölüm kapalı gelir; yönetici <b>Ayarlar → Personel</b>&apos;den <b>Bölümü aç</b>&apos;a basar.</>,
       <><b>Personel → Yeni personel</b>&apos;e basın, ad ve işe giriş gününü yazın. Eskiden beri çalışıyorsa <b>Kalan izin</b>&apos;i ve hangi güne ait olduğunu da yazın.</>,
+      <>Personelin <b>Müşteriler</b>&apos;de cari kartı kendiliğinden açılır. Zaten müşterinizse program sorar, kartını seçin; ikinci kart açılmaz. Maaş ve avans cari bakiyeye karışmaz.</>,
       <>İzin için kartta <b>İzin gir</b>&apos;e basın. Hafta tatili ve resmî tatiller düşülerek gün önerilir. Kayıttan sonra <b>İzin formunu yazdır</b>.</>,
       <>İşten ayrılanda <b>Düzenle</b>&apos;ye basıp son çalıştığı günü yazın; kart ayrılanlar listesine geçer, kayıtları durur.</>,
     ],

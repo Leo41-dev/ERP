@@ -431,6 +431,7 @@ model Cari {
   garantiTalepleri GarantiTalebi[]
   tekrarlayanlar   TekrarlayanGider[]
   musteriSiparisleri MusteriSiparisi[]
+  personel         Personel? // çalışanımızsa personel kartı (src/lib/personelCari.ts)
 
   @@index([tckn])
   @@index([vkn])
@@ -2322,6 +2323,9 @@ model Personel {
   istenCikis      DateTime?         @db.Date // son çalıştığı gün; doluysa ayrılmıştır
   kullaniciId     Int?              @unique
   kullanici       Kullanici?        @relation(fields: [kullaniciId], references: [id], onDelete: SetNull)
+  // müşteri olarak kartı; boşsa aynı adlı ya da telefonlu müşteri vardır, hangisi olduğu seçilmeyi bekler
+  cariId          Int?              @unique
+  cari            Cari?             @relation(fields: [cariId], references: [id], onDelete: Restrict)
   // yıllık izin: programdan önce birikip kalan gün; o günden sonraki yıl dönümleri kendiliğinden eklenir
   izinDevir       Decimal?          @db.Decimal(5, 1)
   izinDevirTarihi DateTime?         @db.Date

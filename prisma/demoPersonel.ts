@@ -1,6 +1,7 @@
 // Örnek personel verisi (`npm run demo:personel`, demoFinans'tan sonra): bölüm açılır, dört uydurma personelin son üç ayı yazılır.
 // Yalnız hiç personel kartı yokken çalışır; deneme ve demo veritabanı içindir.
 import { PrismaClient, type Prisma, type PersonelHareketTur } from "@prisma/client";
+import { personelCarisi } from "../src/lib/personelCari";
 import { ayBasi, ayKaydir, ayYaz, aySonu, izinGunu } from "../src/lib/personelHesap";
 
 const db = new PrismaClient();
@@ -28,6 +29,8 @@ async function main() {
   const gecenAy = ayKaydir(ayYaz(bugun), -1);
   for (const [i, { maas, ...veri }] of kisiler.entries()) {
     const p = await db.personel.create({ data: { ...veri, kaydeden: "Demo", ucretler: { create: { gecerli: ayBasi(ayYaz(veri.iseGiris as Date)), tutar: maas, kaydeden: "Demo" } } } });
+    const cari = await personelCarisi(db, p);
+    if ("cariId" in cari) await db.personel.update({ where: { id: p.id }, data: { cariId: cari.cariId } });
     // son üç ayın maaşı yazılmış, geçen ayınki yalnız ilk iki kişiye ödenmiş
     for (const ay of [ayKaydir(gecenAy, -2), ayKaydir(gecenAy, -1), gecenAy]) {
       const ortak = { personelId: p.id, tarih: aySonu(ay), donem: ayBasi(ay), grup: `demo-${p.id}-${ay}`, kaydeden: "Demo" };
