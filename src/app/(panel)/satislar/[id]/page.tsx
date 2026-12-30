@@ -215,7 +215,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         <h2 className="text-sm font-semibold">
           Ödemeler · {tl(tahsil - geriOdeme)} / {tl(Number(s.genelToplam) - Number(s.kesintiToplam) - iadeToplam + iadeKesinti)}
           {s.durum !== "IPTAL" && kalan >= 0.01 && <span className="ml-2 text-amber-700">kalan {tl(kalan)}</span>}
-          {s.durum !== "IPTAL" && kalan <= -0.01 && <span className="ml-2 text-red-700">müşteriye borç {tl(-kalan)}</span>}
+          {s.durum !== "IPTAL" && kalan <= -0.01 && <span className="ml-2 text-red-700">müşteri alacaklı {tl(-kalan)}</span>}
         </h2>
         <div className="flex gap-4">
           {iadeAlinir && <Link href={`/satislar/${s.id}/iade`} className="text-sm text-zinc-600 hover:underline">İade al</Link>}
@@ -225,7 +225,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       {servisNotlari.length > 0 && <div className="mb-2 rounded-md bg-amber-50 px-3 py-2"><p className="mb-1 text-xs font-semibold text-amber-900">Servisin ödeme notu</p><OdemeNotlari notlar={servisNotlari} /></div>}
       {alacak >= 0.01 && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
-          <p>Müşterinin bizde bu satışa sayılabilecek <b>{tl(alacak)}</b> parası var (kapora, önceki ödeme).</p>
+          <p>Müşterinin bu satışa sayılabilecek <b>{tl(alacak)}</b> alacağı var (kapora, önceki ödeme).</p>
           <AlacaktanDus cariId={s.cariId} satisId={s.id} yazi="Bu satıştan düş" />
         </div>
       )}

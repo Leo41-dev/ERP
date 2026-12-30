@@ -13,7 +13,7 @@ import { buyukHarfler } from "@/lib/stokTanim";
 
 export const metadata = { title: "Satın alma siparişleri" };
 
-const SEKMELER = [["", "Bekleyen"], ["geciken", "Geciken"], ["gelen", "Tamamı gelen"], ["kapali", "Kapatılan ve iptal"], ["hepsi", "Tümü"]] as const;
+const SEKMELER = [["", "Tümü"], ["bekleyen", "Bekleyen"], ["geciken", "Geciken"], ["gelen", "Tamamı gelen"], ["kapali", "Kapatılan ve iptal"]] as const;
 
 export default async function Siparisler({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("stok.siparis");
@@ -22,7 +22,7 @@ export default async function Siparisler({ searchParams }: { searchParams: Promi
   const [bekleyen, oneriler] = await Promise.all([bekleyenSiparisler(db), siparisOnerileri(db)]);
   const idler = bekleyen.map((x) => x.id), geciken = bekleyen.filter((x) => x.beklenen && x.beklenen < bugun).map((x) => x.id);
   const kosul: Prisma.SatinalmaSiparisiWhereInput =
-    p.durum === "geciken" ? { id: { in: geciken } } : p.durum === "gelen" ? { durum: "ACIK", id: { notIn: idler } } : p.durum === "kapali" ? { durum: { not: "ACIK" } } : p.durum === "hepsi" ? {} : { id: { in: idler } };
+    p.durum === "geciken" ? { id: { in: geciken } } : p.durum === "gelen" ? { durum: "ACIK", id: { notIn: idler } } : p.durum === "kapali" ? { durum: { not: "ACIK" } } : p.durum === "bekleyen" ? { id: { in: idler } } : {};
   const where: Prisma.SatinalmaSiparisiWhereInput = {
     AND: [kosul, q ? { OR: buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { tedarikci: { unvan: { contains: b } } }, { satirlar: { some: { OR: [{ ad: { contains: b } }, { urun: { ad: { contains: b } } }, { urun: { kod: { contains: b } } }] } } }]) } : {}],
     tarih: tarihKosulu(p, true),
@@ -31,7 +31,7 @@ export default async function Siparisler({ searchParams }: { searchParams: Promi
   const liste = await db.satinalmaSiparisi.findMany({ where, orderBy: { id: "desc" }, skip: dilim.skip, take: dilim.take, include: { tedarikci: { select: { unvan: true } }, satirlar: true } });
   const gelen = await siparisGelenleri(db, liste.map((x) => x.id));
   const oneri = oneriler.filter((x) => x.oneri > 0).length;
-  const sayac: Record<string, number> = { "": idler.length, geciken: geciken.length };
+  const sayac: Record<string, number> = { bekleyen: idler.length, geciken: geciken.length };
 
   return (
     <>

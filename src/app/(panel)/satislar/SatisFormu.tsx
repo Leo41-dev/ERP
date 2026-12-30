@@ -292,7 +292,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
             {!!musteri?.alacak && !dovizli && (
               <label className="mb-3 flex items-start gap-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
                 <input type="checkbox" name="mahsup" value="1" checked={mahsupSec} onChange={(e) => setMahsupSec(e.target.checked)} className="mt-0.5" />
-                <span>Müşterinin bizde {tl(musteri.alacak)} parası var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu satıştan düşülecek.</b> : "Bu satıştan düş."}</span>
+                <span>Müşterinin {tl(musteri.alacak)} alacağı var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu satıştan düşülecek.</b> : "Bu satıştan düş."}</span>
               </label>
             )}
             <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeListesi} kalan={izler || aracli ? 0 : kalan} guncelle={odemeGuncelle} sil={(a) => setOdemeler(odemeListesi.filter((x) => x.anahtar !== a))} />

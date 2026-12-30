@@ -16,10 +16,10 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
   const k = await yetkiIste("arac.gor");
   const p = await searchParams;
   const q = (p.q ?? "").trim();
-  const durum = (p.durum ?? "STOKTA") as AracDurum | "TUMU" | "TESCIL";
+  const durum = (p.durum || "TUMU") as AracDurum | "TUMU" | "TESCIL";
   const where: Prisma.AracWhereInput = {
     gelisTarihi: tarihKosulu(p, true),
-    ...(durum === "TESCIL" ? tescilBekleyen() : durum !== "TUMU" ? { durum: durum in ARAC_DURUM_AD ? durum : "STOKTA" } : {}),
+    ...(durum === "TESCIL" ? tescilBekleyen() : durum !== "TUMU" ? (durum in ARAC_DURUM_AD ? { durum } : {}) : {}),
     ...(p.konum ? { konumId: Number(p.konum) || -1 } : {}),
     ...(q
       ? { OR: buyukHarfler(q).flatMap((b) => [{ sase: { contains: b } }, { plaka: { contains: b.replace(/\s/g, "") } }, { model: { OR: [{ model: { contains: b } }, { altModel: { contains: b } }, { marka: { ad: { contains: b } } }] } }]) }
@@ -31,7 +31,8 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
   const [araclar, konumlar] = await Promise.all([
     db.arac.findMany({
       where,
-      orderBy: [{ gelisTarihi: "asc" }, { id: "asc" }],
+      // stoktakiler en çok bekleyenden, bütün kayıtlar en yeniden başlar
+      orderBy: durum === "STOKTA" ? [{ gelisTarihi: "asc" }, { id: "asc" }] : [{ gelisTarihi: "desc" }, { id: "desc" }],
       skip: d.skip,
       take: d.take,
       include: { model: { include: { marka: true } }, konum: true, maliyetler: maliyet },

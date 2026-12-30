@@ -122,14 +122,14 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     eIrsaliye > 0 && { mesaj: "Sonucu beklenen e-irsaliye var.", href: "/irsaliye" },
     servis > 0 && { mesaj: `Teslim edilmemiş ${servis} servis kaydı var.`, href: "/servis?durum=ACIK" },
     randevu > 0 && { mesaj: `Bekleyen ${randevu} servis randevusu var. Önce sonucunu işaretleyin ya da iptal edin.`, href: "/servis/randevu" },
-    istek > 0 && { mesaj: `Açık ${istek} müşteri siparişi var. Önce teslim edin ya da iptal edin.`, href: "/musteri-siparis" },
+    istek > 0 && { mesaj: `Açık ${istek} müşteri siparişi var. Önce teslim edin ya da iptal edin.`, href: "/musteri-siparis?durum=bekleyen" },
     alinan > 0 && { mesaj: `Tahsil edilmemiş ${alinan} senet ya da çek var.`, href: "/tahsilat" },
     ciro > 0 && { mesaj: `Ciro ettiğiniz ${ciro} çek ya da senedin vadesi gelmedi.`, href: "/cek-senet" },
     verilen > 0 && { mesaj: `Verdiğiniz ${verilen} çek ya da senet henüz ödenmedi.`, href: "/cek-senet" },
     teklif > 0 && { mesaj: `Süresi dolmamış ${teklif} teklif var. Reddedin ya da silin.`, href: "/teklifler" },
     surec > 0 && { mesaj: `Açık ${surec} satış görüşmesi var. Önce kapatın.`, href: "/akis" },
     iade > 0 && { mesaj: `Tamamlanmamış ${iade} mal kabul var.`, href: "/stok/kabul" },
-    siparis > 0 && { mesaj: `Malı beklenen ${siparis} satın alma siparişi var. Önce kapatın.`, href: "/stok/siparis" },
+    siparis > 0 && { mesaj: `Malı beklenen ${siparis} satın alma siparişi var. Önce kapatın.`, href: "/stok/siparis?durum=bekleyen" },
   ];
   return l.filter((x): x is SilmeEngeli => !!x);
 }

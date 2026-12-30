@@ -23,7 +23,7 @@ function Toplam({ toplam, borc }: { toplam: number; borc: number | null }) {
 export function KendiEvrakFormu({ cariId, tanimlar, hesaplar, borc, tutar, bugun }: { cariId: number; tanimlar: (Hesap & { hesapId: number | null })[]; hesaplar: Hesap[]; borc: number | null; tutar?: string; bugun: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(evrakKaydet);
   const h = d?.hatalar ?? {};
-  const [tanim, setTanim] = useState(String(tanimlar[0]?.id ?? ""));
+  const [tanim, setTanim] = useState(tanimlar.length === 1 ? String(tanimlar[0].id) : "");
   const [hesap, setHesap] = useState<string | null>(null);
   const [satirlar, setSatirlar] = useState<Satir[]>([{ anahtar: 0, vade: "", tutar: tutar?.replace(".", ",") ?? "", no: "" }]);
   const toplam = para(satirlar.reduce((t, s) => t + (sayi(s.tutar) ?? 0), 0));
@@ -37,7 +37,7 @@ export function KendiEvrakFormu({ cariId, tanimlar, hesaplar, borc, tutar, bugun
       <Kart>
         <div className="grid gap-3 md:grid-cols-3">
           <Alan etiket="Tür" hata={h.tanimId}>
-            <Secim name="tanimId" value={tanim} onChange={(e) => setTanim(e.target.value)}>{tanimlar.map((t) => <option key={t.id} value={t.id}>{t.ad}</option>)}</Secim>
+            <Secim name="tanimId" value={tanim} onChange={(e) => setTanim(e.target.value)}>{tanimlar.length !== 1 && <option value="">Seçin</option>}{tanimlar.map((t) => <option key={t.id} value={t.id}>{t.ad}</option>)}</Secim>
           </Alan>
           <Alan etiket="Ödeneceği hesap" hata={h.hesapId}>
             <Secim name="hesapId" value={hesap ?? String(tanimlar.find((t) => String(t.id) === tanim)?.hesapId ?? "")} onChange={(e) => setHesap(e.target.value)}>

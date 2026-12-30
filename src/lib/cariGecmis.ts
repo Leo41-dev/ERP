@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { surecSuzgeci } from "./akis";
 import { SUREC_DURUM_AD, SUREC_DURUM_RENK } from "./akisHesap";
 import { belgeNoGoster } from "./belgeSeriHesap";
-import { SATIS_DURUM_RENK, satisDurumAd, teklifDurum, tl } from "./bicim";
+import { paraYaz, SATIS_DURUM_RENK, satisDurumAd, teklifDurum, tl } from "./bicim";
 import { db } from "./db";
 import { GARANTI_TALEP_DURUM } from "./garantiHesap";
 import { IRSALIYE_DURUM } from "./irsaliyeHesap";
@@ -81,7 +81,12 @@ function kaynaklar(k: OturumKullanici, cariId: number, zaman: Tarih, gun: Tarih)
   }
   if (bakiye) {
     ekle<Prisma.HesapHareketiWhereInput>({ cariId, tahsilatId: null, geriOdemeId: null, verilenEvrakId: null, tarih: zaman }, (a) => db.hesapHareketi.count(a), async (where, take) =>
-      (await db.hesapHareketi.findMany({ where, orderBy: SIRA, take, include: { hesap: { select: { ad: true } } } })).map((x) => ({ id: `hesap${x.id}`, tarih: x.tarih, tur: Number(x.cikis) > 0 ? "Ödeme" : "Para girişi", no: x.belgeSeriNo ?? x.belgeNo ?? "-", ozet: [x.hesap.ad, x.aciklama].filter(Boolean).join(" · "), durum: x.iptalZamani ? IPTAL : undefined, tutar: Number(x.cikis) || Number(x.giris) })));
+      (await db.hesapHareketi.findMany({ where, orderBy: SIRA, take, include: { hesap: { select: { ad: true, paraBirimi: true } }, cariHareket: { select: { borc: true, alacak: true } } } })).map((x) => {
+        const miktar = Number(x.cikis) || Number(x.giris), doviz = x.hesap.paraBirimi !== "TRY";
+        // döviz hesabından ödemenin TL karşılığı carinin hareketindedir; karşılığı yoksa tutar yalnız ayrıntıda, kendi birimiyle yazılır
+        const tutar = doviz ? (x.cariHareket ? Number(x.cariHareket.borc) || Number(x.cariHareket.alacak) : null) : miktar;
+        return { id: `hesap${x.id}`, tarih: x.tarih, tur: Number(x.cikis) > 0 ? "Ödeme" : "Para girişi", no: x.belgeSeriNo ?? x.belgeNo ?? "-", ozet: [doviz && paraYaz(miktar, x.hesap.paraBirimi), x.hesap.ad, x.aciklama].filter(Boolean).join(" · "), durum: x.iptalZamani ? IPTAL : undefined, tutar };
+      }));
     ekle<Prisma.VerilenEvrakWhereInput>({ cariId, tarih: zaman }, (a) => db.verilenEvrak.count(a), async (where, take) =>
       (await db.verilenEvrak.findMany({ where, orderBy: SIRA, take, include: { tanim: { select: { ad: true } } } })).map((x) => ({ id: `evrak${x.id}`, tarih: x.tarih, tur: "Verilen çek / senet", no: x.belgeNo, ozet: [x.tanim.ad, x.tahsilatId && "ciro", x.evrakNo, x.aciklama].filter(Boolean).join(" · "), durum: x.iptalZamani ? IPTAL : x.odemeTarihi ? { ad: "Ödendi", renk: "yesil" } : undefined, tutar: Number(x.tutar) })));
     ekle<Prisma.KurFarkiWhereInput>({ cariId, tarih: zaman }, (a) => db.kurFarki.count(a), async (where, take) =>

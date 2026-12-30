@@ -13,7 +13,7 @@ import { buyukHarfler } from "@/lib/stokTanim";
 
 export const metadata = { title: "Müşteri siparişleri" };
 
-const SEKMELER = [["", "Bekleyen"], ["aranacak", "Müşteri aranacak"], ["hazir", "Geldi, verilecek"], ["siparis", "Sipariş verilecek"], ["verilen", "Verilen"], ["iptal", "İptal"], ["hepsi", "Tümü"]] as const;
+const SEKMELER = [["", "Tümü"], ["bekleyen", "Bekleyen"], ["aranacak", "Müşteri aranacak"], ["hazir", "Geldi, verilecek"], ["siparis", "Sipariş verilecek"], ["verilen", "Verilen"], ["iptal", "İptal"]] as const;
 
 export default async function MusteriSiparisleri({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   await yetkiIste("musteriSiparisi");
@@ -21,9 +21,9 @@ export default async function MusteriSiparisleri({ searchParams }: { searchParam
   const q = p.q?.trim(), rakam = q?.replace(/\D/g, "") ?? "", bugun = bugunTr();
   const acik = await acikMusteriSiparisleri(db);
   const idler = (s: typeof acik) => s.map((x) => x.id);
-  const kume: Record<string, number[]> = { "": idler(acik), aranacak: idler(acik.filter((x) => x.aranacak)), hazir: idler(acik.filter((x) => x.durum === "HAZIR")), siparis: idler(acik.filter((x) => x.durum === "VERILECEK")) };
+  const kume: Record<string, number[]> = { bekleyen: idler(acik), aranacak: idler(acik.filter((x) => x.aranacak)), hazir: idler(acik.filter((x) => x.durum === "HAZIR")), siparis: idler(acik.filter((x) => x.durum === "VERILECEK")) };
   const durum = SEKMELER.some(([d]) => d === p.durum) ? p.durum! : "";
-  const kosul: Prisma.MusteriSiparisiWhereInput = durum === "verilen" ? { iptalZamani: null, id: { notIn: kume[""] } } : durum === "iptal" ? { iptalZamani: { not: null } } : durum === "hepsi" ? {} : { id: { in: kume[durum] } };
+  const kosul: Prisma.MusteriSiparisiWhereInput = durum === "verilen" ? { iptalZamani: null, id: { notIn: kume.bekleyen } } : durum === "iptal" ? { iptalZamani: { not: null } } : durum ? { id: { in: kume[durum] } } : {};
   const where: Prisma.MusteriSiparisiWhereInput = {
     AND: [kosul, q ? { OR: [...buyukHarfler(q).flatMap((b): Prisma.MusteriSiparisiWhereInput[] => [{ belgeNo: { contains: b } }, { cari: { unvan: { contains: b } } }, { satirlar: { some: { OR: [{ ad: { contains: b } }, { urun: { ad: { contains: b } } }, { urun: { kod: { contains: b } } }] } } }]), ...(rakam.length >= 4 ? [{ cari: { telefon: { contains: rakam.replace(/^0/, "") } } }] : [])] } : {}],
     tarih: tarihKosulu(p, true),
