@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { listeAdresi, siraSec, type Suzgecler } from "@/lib/liste";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -82,15 +83,28 @@ export function SayfaBaslik({ baslik, aciklama, sag }: { baslik: string; aciklam
   );
 }
 
-/** sagaYasli: başlığı sağa yaslanacak (tutar) sütunların adları */
-export function Tablo({ basliklar, sagaYasli, children, bos }: { basliklar: string[]; sagaYasli?: string[]; children: ReactNode; bos?: boolean }) {
+/** Başlığa basınca sıralama. sutunlar: başlık → adresteki kod; secili: listenin o anki sırası (lib/liste.ts siraOku) */
+export type TabloSirasi = { yol: string; p: Suzgecler; sutunlar: Record<string, string>; secili: string; ad?: string; sayfaAdi?: string; capa?: string };
+
+function SiraBagi({ baslik, s }: { baslik: string; s: TabloSirasi }) {
+  const kod = s.sutunlar[baslik], azalan = s.secili === `-${kod}`, artan = s.secili === kod;
+  return (
+    <Link href={`${listeAdresi(s.yol, s.p, { [s.ad ?? "sira"]: siraSec(s.secili, kod), [s.sayfaAdi ?? "sayfa"]: "" })}${s.capa ? `#${s.capa}` : ""}`} scroll={false} prefetch={false} title="Sırala" className={cx("hover:text-zinc-900 hover:underline", (azalan || artan) && "font-semibold text-zinc-900")}>
+      {baslik}{azalan ? " ↓" : artan ? " ↑" : ""}
+    </Link>
+  );
+}
+
+/** sagaYasli: başlığı sağa yaslanacak (tutar) sütunların adları. dip: listenin altındaki toplam satırının hücreleri (ToplamHucre) */
+export function Tablo({ basliklar, sagaYasli, sirala, children, bos, dip }: { basliklar: string[]; sagaYasli?: string[]; sirala?: TabloSirasi; children: ReactNode; bos?: boolean; dip?: ReactNode }) {
   return (
     <div className="tablo overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-xs">
       <table className="w-full text-sm">
         <thead className="border-b border-zinc-200 bg-zinc-100/70 text-left text-xs text-zinc-600">
-          <tr>{basliklar.map((b, i) => <th key={`${i}-${b}`} className={cx("whitespace-nowrap px-3 py-2 font-medium", sagaYasli?.includes(b) && "text-right")}>{b}</th>)}</tr>
+          <tr>{basliklar.map((b, i) => <th key={`${i}-${b}`} aria-sort={sirala?.sutunlar[b] ? (sirala.secili === sirala.sutunlar[b] ? "ascending" : sirala.secili === `-${sirala.sutunlar[b]}` ? "descending" : "none") : undefined} className={cx("whitespace-nowrap px-3 py-2 font-medium", sagaYasli?.includes(b) && "text-right")}>{sirala?.sutunlar[b] ? <SiraBagi baslik={b} s={sirala} /> : b}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-zinc-100">{children}</tbody>
+        {dip && !bos && <tfoot className="border-t-2 border-zinc-300 bg-zinc-50 font-semibold"><tr>{dip}</tr></tfoot>}
       </table>
       {bos && <p className="p-6 text-center text-sm text-zinc-500">Kayıt yok.</p>}
     </div>
