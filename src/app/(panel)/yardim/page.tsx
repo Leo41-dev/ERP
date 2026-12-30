@@ -308,6 +308,23 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Rafları sayma", yetki: ["stok.sayim"],
+    adimlar: [
+      <><b>Stok → Sayım</b>&apos;da sayıma ad verip <b>Sayım başlat</b>&apos;a basın. Barkod okutarak ya da ürünü seçip miktarını yazarak sayın.</>,
+      <>Kâğıtla sayacaksanız <b>Sayılmayanlar</b> sekmesinde rafı seçip <b>Boş sayım kâğıdı yazdır</b>&apos;a basın, sonra yazdıklarınızı girin.</>,
+      <>Kapatmadan önce <b>Sayılmayanlar</b>&apos;a bakın: orada kalan ürünün stoğu değişmez. Rafta hiç yoksa <b>Yok, 0 yaz</b>&apos;a basın.</>,
+      <>Bitince sayımı kapatın; farklar stoğa o zaman işlenir.</>,
+    ],
+  },
+  {
+    ad: "Alış fiyatı değişince satış fiyatını güncelleme", yetki: ["stok.fiyat"],
+    adimlar: [
+      <>Alış faturasını <b>Stok → Stok girişi</b>&apos;nden açın. Her ürünün önceki alış fiyatı ve ne kadar değiştiği yazar (maliyeti görme yetkisi ister).</>,
+      <><b>Satış fiyatlarını değiştir</b>&apos;e basın; yalnız o faturadaki ürünler gelir. Yüzde, tutar ya da tek tek fiyat yazıp kaydedin.</>,
+      <>Yanlış olduysa aynı ekranın altındaki listeden <b>Geri al</b>&apos;a basın.</>,
+    ],
+  },
+  {
     ad: "Malı başka depoya taşıma", yetki: ["stok.transfer"], cokluDepo: true,
     adimlar: [
       <><b>Stok → Depo transferi → Yeni transfer</b>; malın çıkacağı ve gireceği depoyu seçin.</>,
