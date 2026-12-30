@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { gunAraligi, raporAraligi } from "../src/lib/rapor/donem";
 import { raporExcel } from "../src/lib/rapor/excel";
-import { hazirUygun, istekOku, istekYaz, izinliKolonlar, raporHesapla, tabloSatirlari, tarihGrubu } from "../src/lib/rapor/hesap";
+import { gorunumUygun, hazirUygun, istekOku, istekYaz, izinliKolonlar, raporHesapla, raporKolonlari, tabloSatirlari, tarihGrubu } from "../src/lib/rapor/hesap";
 import type { Kolon, Satir } from "../src/lib/rapor/tur";
 import type { CalisanRapor } from "../src/lib/rapor";
 
@@ -92,6 +92,37 @@ describe("rapor hesabı", () => {
   });
 });
 
+describe("kullanıcının düzenlediği rapor", () => {
+  const duzenli = (sorgu: string, k: Parameters<typeof izinliKolonlar>[1] = yonetici) => {
+    const p = new URLSearchParams(sorgu), kolonlar = raporKolonlari(p, izinliKolonlar({ kolonlar: KOLONLAR }, k)), istek = istekOku(p, RAPOR, kolonlar);
+    return { kolonlar, istek, s: raporHesapla(RAPOR, VERI, kolonlar, istek) };
+  };
+  it("sütunlar seçilen sırayla ve verilen adla gelir, adres gidiş dönüşte değişmez", () => {
+    const { istek, s, kolonlar } = duzenli("kol=net,tarih,net,satici&ad_net=Ciro&baslik=Özetim&altyazi=not&yon=yatay&boy=buyuk&logo=0&gorunum=12&hesap=net~eksi~kar~Maliyetim");
+    expect(s.gorunen.map((k) => k.ad)).toEqual(["Ciro", "Tarih", "Satıcı"]);
+    expect(istek).toMatchObject({ baslik: "Özetim", altyazi: "not", yon: "yatay", boy: "buyuk", logosuz: true, gorunum: "12" });
+    const p = new URLSearchParams(istekYaz(istek));
+    expect(istekOku(p, RAPOR, raporKolonlari(p, izinliKolonlar({ kolonlar: KOLONLAR }, yonetici)))).toEqual(istek);
+    expect(kolonlar.at(-1)).toMatchObject({ a: "hs1", ad: "Maliyetim", tur: "tl" });
+  });
+  it("hesaplanan sütun: bilinmeyen değer boş kalır, yüzdenin toplamı toplamlardan bulunur", () => {
+    const { s } = duzenli("hesap=net~eksi~kar&hesap=kar~yuzde~net~Oran&hesap=net~bolu~gun&sirala=tarih");
+    expect(s.satirlar.map((x) => x.hs1)).toEqual([90, null, 510.1, 0.2]);
+    expect(s.toplam.hs1).toBe(600.3);
+    expect(s.toplam.hs2).toBeCloseTo((100 / 700.3) * 100, 6);
+    expect(s.satirlar[0].hs3).toBe(10);
+    expect(s.toplam.hs3).toBeUndefined();
+  });
+  it("yetkisiz sütun hesaba katılamaz; ona göre süzülen ya da sıralanan görünüm açılmaz", () => {
+    const { kolonlar, s } = duzenli("hesap=net~eksi~kar~Gizli&hesap=net~bolu~gun~Günlük&kol=hs1,hs2,net", satis);
+    expect(kolonlar.filter((k) => k.hesap).map((k) => k.a)).toEqual(["hs2"]); // sıra numarası kaymaz
+    expect(s.gorunen.map((k) => k.a)).toEqual(["hs2", "net"]);
+    const izinli = izinliKolonlar({ kolonlar: KOLONLAR }, satis);
+    expect(gorunumUygun("kol=net,kar&g1=satici", izinli)).toBe(true);
+    for (const x of ["kol=kar,marj", "sirala=-kar", "s_gizliNot=a", "hesap=net~eksi~kar&sirala=hs1"]) expect(gorunumUygun(x, izinli)).toBe(false);
+  });
+});
+
 describe("rapor dönemi", () => {
   it("hafta pazartesi başlar, çeyrek ve yıl Türkiye takvimindedir", () => {
     expect(tarihGrubu(g("2026-12-27T23:00"), "hafta").ad).toBe("21.12.2026 haftası");
@@ -107,7 +138,7 @@ describe("rapor dönemi", () => {
 describe("Excel", () => {
   it("düz veri ve özet sayfası; sayı, tarih ve süzünce yenilenen toplam", async () => {
     const { istek, s } = calistir("g1=satici&gor=ozet&sirala=tarih");
-    const v = { rapor: { a: "x", ad: "Deneme" }, istek, sonuc: s, ozet: ["Dönem"], grupAdlari: ["Satıcı"], aralik: null } as unknown as CalisanRapor;
+    const v = { rapor: { a: "x", ad: "Deneme" }, baslik: "Deneme", istek, sonuc: s, ozet: ["Dönem"], grupAdlari: ["Satıcı"], aralik: null } as unknown as CalisanRapor;
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await raporExcel(v, "LEO")) as unknown as ArrayBuffer);
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Özet", "Veri"]);
