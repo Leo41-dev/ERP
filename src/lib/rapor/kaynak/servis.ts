@@ -258,4 +258,29 @@ const tekrarGelenler: Rapor = {
   },
 };
 
-export const SERVIS_RAPORLARI = [kayitlar, kalemler, teknisyenler, tekrarGelenler, randevular, bakimlar, garantiler];
+const istenmeyenler: Rapor = {
+  a: "istenmeyen-isler", modul: "servis", ad: "Müşterinin istemediği işler", yetki: ["servis.islem"], donem: { ad: "Önerildiği gün", varsayilan: "365" }, sirala: "-zaman",
+  aciklama: "Serviste önerilip müşterinin yaptırmadığı parça ve işçilikler. Bekleyenler, aranacak müşteri listesi olarak kullanılabilir; araç yeniden servise gelince kayıtta kendiliğinden hatırlatılır.",
+  kolonlar: [
+    { a: "belge", ad: "Servis no", tur: "metin" },
+    { a: "zaman", ad: "Önerildi", tur: "tarih" },
+    { a: "is", ad: "Parça / işçilik", tur: "metin", grup: true },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "telefon", ad: "Telefon", tur: "metin" },
+    { a: "cihaz", ad: "Marka / model", tur: "metin", grup: true },
+    { a: "plaka", ad: "Plaka", tur: "metin" },
+    { a: "neden", ad: "Neden", tur: "metin" },
+    { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
+    { a: "kaydeden", ad: "Yazan", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "miktar", ad: "Miktar", tur: "miktar" },
+    { a: "tutar", ad: "Önerilen tutar", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+  ],
+  hazir: [{ ad: "Bekleyenler", sorgu: "s_durum=Bekliyor" }, { ad: "Hepsi", sorgu: "" }, { ad: "En çok istenmeyen işler", sorgu: "g1=is&gor=ozet" }],
+  veri: async (b) =>
+    (await db.servisIstenmeyen.findMany({ where: { zaman: { gte: b.bas, lt: b.bit } }, include: { servis: { include: ORTAK } } })).map((x): Satir => ({
+      _yol: `/servis/${x.servisId}`, belge: belgeNoGoster(x.servis.belgeNo, x.servis.servisNo), zaman: x.zaman, is: x.aciklama, musteri: x.servis.cari.unvan, telefon: x.servis.cari.telefon ? telefonGoster(x.servis.cari.telefon) : null, cihaz: cihaz(x.servis), plaka: x.servis.plaka,
+      neden: x.neden, durum: !x.kapanma ? "Bekliyor" : x.eklenenKalemId ? "Sonradan yapıldı" : "Kapandı", kaydeden: x.kaydeden, miktar: s0(x.miktar), tutar: para(s0(x.miktar) * s0(x.birimFiyat)),
+    })),
+};
+
+export const SERVIS_RAPORLARI = [kayitlar, kalemler, istenmeyenler, teknisyenler, tekrarGelenler, randevular, bakimlar, garantiler];

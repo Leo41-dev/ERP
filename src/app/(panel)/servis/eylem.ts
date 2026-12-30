@@ -28,9 +28,10 @@ import { vadeOku } from "@/lib/satis/vade";
 import { fisEngeli, fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, satisFislendi } from "@/lib/satis/fatura";
 import { evrakAlanlari, kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
+import { ayniArac, ayniIs, bugunkuFiyat } from "@/lib/istenmeyen";
 import { randevuAlinir } from "@/lib/randevuHesap";
 import { servisAyarlari, servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
-import { ACIK_DURUMLAR, SERVIS_DURUM_AD, KONTROL_AD, TAHMINI_UCRET, degisiklikler, kontrolOku, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik, type KontrolSatiri } from "@/lib/servisHesap";
+import { ACIK_DURUMLAR, KALEM_SIRASI, SERVIS_DURUM_AD, KONTROL_AD, TAHMINI_UCRET, degisiklikler, kontrolOku, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik, type KontrolSatiri } from "@/lib/servisHesap";
 import { type Verilen, verileniIsle } from "@/lib/musteriSiparis";
 import { stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { miktarYuvarla } from "@/lib/stokHesap";
@@ -177,6 +178,9 @@ export async function servisDurumDegistir(id: number, _: ServisDurumu, f: FormDa
   const hata = await db.$transaction(async (tx) => {
     const r = await acikKayit(tx, id);
     if ("hata" in r) return r.hata;
+    // panoda kart eski sütununda kalmış olabilir: başkasının değiştirdiği durumun üstüne yazılmaz
+    const eski = String(f.get("eski") ?? "");
+    if (eski && eski !== r.s.durum) return `Bu kaydın durumu bu sırada değişmiş: ${SERVIS_DURUM_AD[r.s.durum]}.`;
     if (!gecilebilir(r.s.durum).includes(yeni)) return "Bu duruma geçilemez.";
     await tx.servisKaydi.update({ where: { id }, data: { durum: yeni, ...(yeni === "HAZIR" ? { hazirTarihi: new Date() } : {}) } });
     await tx.servisGecmisi.create({ data: { servisId: id, durum: yeni, aciklama, kullanici: k.adSoyad } });
@@ -371,12 +375,23 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
   const k = await yetkiIste("servis.islem");
   const ucret = yetkiVar(k, "servis.ucret");
   if (!ucret) for (const x of ["birimFiyat", "kdvOrani"]) f.delete(x);
+  // müşterinin önce istemediği iş şimdi yapılıyor: satır formdan değil o kayıttan okunur
+  const istenmeyenId = Number(f.get("istenmeyenId")) || null;
+  const istenmeyen = istenmeyenId ? await istenmeyenBul(id, istenmeyenId) : null;
+  if (istenmeyenId && !istenmeyen) return { genel: "Bu iş eklenmiş ya da kapatılmış; sayfayı yenileyin." };
+  if (istenmeyen) {
+    f.set("urunId", String(istenmeyen.urunId ?? ""));
+    f.set("aciklama", istenmeyen.aciklama);
+    f.set("miktar", String(Number(istenmeyen.miktar)).replace(".", ","));
+  }
   const { veri: v, hatalar } = servisKalemDogrula(f);
   if (Object.keys(hatalar).length) return { hatalar };
+  if (!istenmeyen && f.get("istemedi") === "on") return istenmeyenYaz(k, id, v, ucret, String(f.get("neden") ?? ""));
   const urun = v.urunId ? await db.urun.findUnique({ where: { id: v.urunId }, select: { id: true, ad: true, tur: true, miktar: true, birim: true, aktif: true, satisFiyati: true, kdvOrani: true } }) : null;
   if (v.urunId && !urun) return { genel: "Seçilen ürün bulunamadı." };
   // fiyatı göremeyen teknisyende fiyat stok kartından gelir; kartsız satır fiyatsız kalır, ücret yetkilisi tamamlar
   if (!ucret && urun) { v.birimFiyat = Number(urun.satisFiyati ?? 0); v.kdvOrani = Number(urun.kdvOrani); }
+  if (istenmeyen) { v.birimFiyat = bugunkuFiyat(istenmeyen); v.kdvOrani = Number(urun?.kdvOrani ?? istenmeyen.kdvOrani); }
   const stoklu = urun && urun.tur !== "HIZMET" && urun.tur !== "ARAC";
   const eksiOnayli = yetkiVar(k, "stok.eksi") && f.get("eksiOnay") === "1";
   const stokYanit = (mesaj: string): ServisDurumu => {
@@ -393,12 +408,14 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
     hata = await db.$transaction(async (tx) => {
       const r = await acikKayit(tx, id);
       if ("hata" in r) return r.hata;
+      if (istenmeyenId && !(await tx.servisIstenmeyen.count({ where: { id: istenmeyenId, kapanma: null } }))) return "Bu iş bu sırada eklenmiş ya da kapatılmış; sayfayı yenileyin.";
       const kalem = await tx.servisKalemi.create({
         data: { servisId: id, urunId: urun?.id ?? null, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), garanti: v.garanti, tutar: dec(tutar), ekleyen: k.adSoyad, teknisyenId },
       });
       if (stoklu) await stokHareketYaz(tx, { urunId: urun.id, tur: "SERVIS", miktar: -v.miktar, servisId: id, servisKalemiId: kalem.id, depoId: depo.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !eksiOnayli });
       // müşterinin ısmarladığı parça takıldıysa müşteri siparişinden düşer
       await verileniIsle(tx, { cariId: r.s.cariId, servisId: id, kaydeden: k.adSoyad, kalemler: [{ urunId: urun?.id ?? null, ad: v.aciklama, miktar: v.miktar, servisKalemiId: kalem.id }] });
+      await istenmeyenYapildi(tx, id, r.s.durum, kalem, k.adSoyad);
       return null;
     });
   } catch (e) {
@@ -409,6 +426,83 @@ export async function servisKalemEkle(id: number, _: ServisDurumu, f: FormData):
   yenile(id);
   return { tamam: `${v.aciklama} eklendi.` };
 }
+
+/** Kaydın aracına önerilip hâlâ bekleyen satır; başka aracın satırı bu kayda eklenemez */
+async function istenmeyenBul(servisId: number, istenmeyenId: number) {
+  const kayit = await db.servisKaydi.findUnique({ where: { id: servisId }, select: { cariId: true, aracId: true, seriNo: true, plaka: true, cihaz: true, marka: true, model: true } });
+  const x = kayit && (await db.servisIstenmeyen.findFirst({ where: { id: istenmeyenId, kapanma: null, OR: [{ servisId }, { servis: ayniArac(kayit) }] }, include: { urun: { select: { satisFiyati: true } } } }));
+  return x ? { ...x, kayit } : null;
+}
+
+/** Eklenen satır bu araca önce önerilip istenmemiş bir işse hatırlatması kapanır; satır silinirse yeniden açılır (istenmeyeniAc) */
+async function istenmeyenYapildi(tx: Prisma.TransactionClient, servisId: number, durum: ServisDurum, kalem: { id: number; urunId: number | null; aciklama: string }, kapatan: string) {
+  const kayit = await tx.servisKaydi.findUniqueOrThrow({ where: { id: servisId } });
+  const l = await tx.servisIstenmeyen.findMany({ where: { kapanma: null, ...ayniIs(kalem), OR: [{ servisId }, { servis: ayniArac(kayit) }] }, orderBy: { id: "desc" }, select: { id: true } });
+  if (!l.length) return;
+  await tx.servisIstenmeyen.updateMany({ where: { id: { in: l.map((x) => x.id) } }, data: { kapanma: new Date(), kapatan } });
+  await tx.servisIstenmeyen.update({ where: { id: l[0].id }, data: { eklenenKalemId: kalem.id } });
+  await tx.servisGecmisi.create({ data: { servisId, durum, aciklama: `Müşterinin önce istemediği iş eklendi: ${kalem.aciklama}`, kullanici: kapatan } });
+}
+
+/** Hiç eklenmeden, yalnız önerilip istenmeyen iş; stok ve ücret değişmez */
+async function istenmeyenYaz(k: { adSoyad: string }, id: number, v: ReturnType<typeof servisKalemDogrula>["veri"], ucret: boolean, neden: string): Promise<ServisDurumu> {
+  const urun = v.urunId ? await db.urun.findUnique({ where: { id: v.urunId }, select: { satisFiyati: true, kdvOrani: true } }) : null;
+  if (v.urunId && !urun) return { genel: "Seçilen ürün bulunamadı." };
+  if (!ucret && urun) { v.birimFiyat = Number(urun.satisFiyati ?? 0); v.kdvOrani = Number(urun.kdvOrani); }
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
+    await tx.servisIstenmeyen.create({ data: { servisId: id, urunId: v.urunId, aciklama: v.aciklama, miktar: dec(v.miktar), birimFiyat: dec(v.birimFiyat), kdvOrani: dec(v.kdvOrani), neden: neden.trim().slice(0, 300) || null, kaydeden: k.adSoyad } });
+    await tx.servisGecmisi.create({ data: { servisId: id, durum: r.s.durum, aciklama: `Müşteri istemedi: ${v.aciklama}`, kullanici: k.adSoyad } });
+    return null;
+  });
+  if (hata) return { genel: hata };
+  yenile(id);
+  return { tamam: `${v.aciklama} istenmeyen işlere yazıldı.` };
+}
+
+/** Kayıttaki satırı müşteri istemedi: parça stoğa döner, satır ücretten düşer ve sonraki gelişte hatırlatılmak üzere saklanır */
+export async function servisKalemIstemedi(id: number, kalemId: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
+  const k = await yetkiIste("servis.islem");
+  const neden = String(f.get("neden") ?? "").trim().slice(0, 300) || null;
+  let ad = "";
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
+    const x = await tx.servisKalemi.findFirst({ where: { id: kalemId, servisId: id }, include: { istenmeyen: true } });
+    if (!x) return "Satır bulunamadı; bu sırada silinmiş olabilir. Sayfayı yenileyin.";
+    ad = x.aciklama;
+    const satir = { urunId: x.urunId, aciklama: x.aciklama, miktar: x.miktar, birimFiyat: x.birimFiyat, kdvOrani: x.kdvOrani, neden, kaydeden: k.adSoyad, zaman: new Date() };
+    // bu kayıtta zaten istenmemiş, sonra eklenmiş satır ikinci kez yazılmaz
+    if (x.istenmeyen?.servisId === id) await tx.servisIstenmeyen.update({ where: { id: x.istenmeyen.id }, data: { ...satir, neden: neden ?? x.istenmeyen.neden, kapanma: null, kapatan: null, eklenenKalemId: null } });
+    else await tx.servisIstenmeyen.create({ data: { servisId: id, ...satir } });
+    await servisKalemStokGeriAl(tx, id, kalemId, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} müşteri istemedi`);
+    await tx.servisKalemi.delete({ where: { id: kalemId } });
+    await tx.servisGecmisi.create({ data: { servisId: id, durum: r.s.durum, aciklama: `Müşteri istemedi: ${x.aciklama}${neden ? ` (${neden})` : ""}`, kullanici: k.adSoyad } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_ISTEMEDI", tablo: "ServisKalemi", kayitId: String(kalemId), detay: { servisId: id, aciklama: x.aciklama, miktar: Number(x.miktar), tutar: Number(x.tutar) } } });
+    return null;
+  });
+  if (hata) return { genel: hata };
+  yenile(id);
+  return { bitti: { mesaj: `${ad} istenmeyen işlere alındı. Araç yeniden gelince hatırlatılacak.` } };
+}
+
+/** Artık gerekmiyor (başka yerde yaptırdı, araç satıldı): hatırlatma kapanır, kayıt silinmez */
+export async function servisIstenmeyenKapat(servisId: number, istenmeyenId: number): Promise<{ hata?: string }> {
+  const k = await yetkiIste("servis.islem");
+  const x = await istenmeyenBul(servisId, istenmeyenId);
+  if (!x) return { hata: "Bu iş eklenmiş ya da kapatılmış; sayfayı yenileyin." };
+  await db.$transaction([
+    db.servisIstenmeyen.updateMany({ where: { kapanma: null, ...ayniIs(x), OR: [{ servisId }, { servis: ayniArac(x.kayit) }] }, data: { kapanma: new Date(), kapatan: k.adSoyad } }),
+    db.servisGecmisi.create({ data: { servisId, durum: (await db.servisKaydi.findUniqueOrThrow({ where: { id: servisId }, select: { durum: true } })).durum, aciklama: `İstenmeyen iş için hatırlatma kapatıldı: ${x.aciklama}`, kullanici: k.adSoyad } }),
+  ]);
+  yenile(servisId);
+  return {};
+}
+
+/** Eklenen satır kayıttan çıkınca ya da kayıt iptal edilince iş yeniden hatırlatılır; satırlar silinmeden önce çağrılır */
+const istenmeyeniAc = (tx: Prisma.TransactionClient, kalem: Prisma.ServisKalemiWhereInput) =>
+  tx.servisIstenmeyen.updateMany({ where: { eklenenKalem: kalem }, data: { kapanma: null, kapatan: null, eklenenKalemId: null } });
 
 /**
  * Hazır işin bütün parça ve işçiliklerini birlikte ekler. Fiyat işte yazılı değilse stok kartının bugünkü fiyatıdır.
@@ -444,6 +538,7 @@ export async function servisPaketEkle(id: number, _: ServisDurumu, f: FormData):
         const kalem = await tx.servisKalemi.create({ data: { servisId: id, urunId: x.urunId, aciklama: x.aciklama, miktar: x.miktar, birimFiyat: dec(fiyat), kdvOrani: x.kdvOrani, garanti, tutar: dec(Math.round(miktar * fiyat * 100) / 100), ekleyen: k.adSoyad } });
         if (x.urun && x.urun.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: x.urun.id, tur: "SERVIS", miktar: -miktar, servisId: id, servisKalemiId: kalem.id, depoId: depo.id, aciklama: `Servis ${r.s.belgeNo ?? r.s.servisNo}`, kaydeden: k.adSoyad, eksiyeDusme: !(eksiOnaylar && onay) });
         takilan.push({ urunId: x.urunId, ad: x.aciklama, miktar, servisKalemiId: kalem.id });
+        await istenmeyenYapildi(tx, id, r.s.durum, kalem, k.adSoyad);
       }
       await verileniIsle(tx, { cariId: r.s.cariId, servisId: id, kaydeden: k.adSoyad, kalemler: takilan });
       return null;
@@ -506,6 +601,23 @@ export async function servisKalemDuzelt(id: number, kalemId: number, _: ServisDu
   return tamamla(f, `/servis/${id}`, { mesaj: `${v.aciklama} düzeltildi.` });
 }
 
+/** Satırların fişteki sırası. idler: bütün satırlar, istenen sırayla. Teslimden sonra değişmez, satış aynı sırayla oluşur. */
+export async function servisKalemSirala(id: number, idler: number[]): Promise<{ hata?: string }> {
+  await yetkiIste("servis.islem");
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
+    const l = await tx.servisKalemi.findMany({ where: { servisId: id }, select: { id: true } });
+    if (!Array.isArray(idler) || idler.length !== l.length || new Set(idler).size !== l.length || l.some((x) => !idler.includes(x.id))) return "Satırlar bu sırada değişti. Sayfayı yenileyip yeniden sıralayın.";
+    // eksi değer: sonradan eklenen satır (0) sona gelir
+    for (const [i, x] of idler.entries()) await tx.servisKalemi.update({ where: { id: x }, data: { sira: i - idler.length } });
+    return null;
+  });
+  if (hata) return { hata };
+  revalidatePath(`/servis/${id}`);
+  return {};
+}
+
 export async function servisKalemSil(id: number, kalemId: number) {
   const k = await yetkiIste("servis.islem");
   await db.$transaction(async (tx) => {
@@ -514,6 +626,7 @@ export async function servisKalemSil(id: number, kalemId: number) {
     const kalem = await tx.servisKalemi.findFirst({ where: { id: kalemId, servisId: id } });
     if (!kalem) return;
     await servisKalemStokGeriAl(tx, id, kalemId, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} parça çıkarıldı`);
+    await istenmeyeniAc(tx, { id: kalemId });
     await tx.servisKalemi.delete({ where: { id: kalemId } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_KALEM_SIL", tablo: "ServisKalemi", kayitId: String(kalemId), detay: { servisId: id, aciklama: kalem.aciklama, miktar: Number(kalem.miktar), tutar: Number(kalem.tutar) } } });
   });
@@ -543,7 +656,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
 
   const kayit = await db.servisKaydi.findUniqueOrThrow({
     where: { id },
-    include: { kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { otvOrani: true, ...URUN_VERGILERI } } } } },
+    include: { kalemler: { orderBy: KALEM_SIRASI, include: { urun: { select: { otvOrani: true, ...URUN_VERGILERI } } } } },
   });
   if (!ACIK_DURUMLAR.includes(kayit.durum)) return { genel: `Kayıt ${SERVIS_DURUM_AD[kayit.durum].toLocaleLowerCase("tr-TR")}, değiştirilemez.` };
   const ucretli = kayit.kalemler.filter((x) => !x.garanti && Number(x.birimFiyat) > 0);
@@ -583,7 +696,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     const r = await acikKayit(tx, id);
     if ("hata" in r) return r.hata;
     // tutar bu listeden hesaplandı; pencere açıkken parça eklenmiş ya da silinmişse eksik satış kesilmesin
-    const guncel = await tx.servisKalemi.findMany({ where: { servisId: id }, orderBy: { id: "asc" }, select: { id: true } });
+    const guncel = await tx.servisKalemi.findMany({ where: { servisId: id }, orderBy: KALEM_SIRASI, select: { id: true } });
     if (guncel.map((x) => x.id).join() !== kayit.kalemler.map((x) => x.id).join()) return "Parça listesi bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     if (r.s.cariId !== kayit.cariId || r.s.firmaId !== kayit.firmaId) return "Servis kaydının müşterisi ya da firması bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     let satisId: number | null = null;
@@ -709,6 +822,7 @@ export async function servisIptal(id: number, _: ServisDurumu, f: FormData): Pro
     if (await tx.garantiTalebi.count({ where: { servisId: id, iptalZamani: null, durum: { in: ["GONDERILDI", "KABUL"] } } })) return "Bu kaydın garanti bedeli istenmiş; önce Servis → Garanti talepleri'nden talebi açıp iptal edin; yanıtı işlendiyse önce yanıtı geri alın.";
     const kalemler = await tx.servisKalemi.findMany({ where: { servisId: id }, select: { id: true } });
     for (const x of kalemler) await servisKalemStokGeriAl(tx, id, x.id, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} iptali`);
+    await istenmeyeniAc(tx, { servisId: id });
     await tx.servisKaydi.update({ where: { id }, data: { durum: "IPTAL", iptalNedeni: neden } });
     await tx.servisGecmisi.create({ data: { servisId: id, durum: "IPTAL", aciklama: neden, kullanici: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_IPTAL", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: r.s.servisNo, neden } } });

@@ -2,32 +2,52 @@ import Link from "next/link";
 import type { ServisDurum } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { CariBagi } from "@/components/CariBagi";
-import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { ExcelBagi, ListeOzeti, Sayfalar, Sekmeler, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { ONAY_AD } from "@/lib/odemeOnayHesap";
 import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
 import { db } from "@/lib/db";
-import { dilimle, kes, type Suzgecler } from "@/lib/liste";
+import { dilimle, kes, listeAdresi, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
-import { bakimiGelenler } from "@/lib/servis";
+import { bakimiGelenler, servisAyarlari } from "@/lib/servis";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { HESAPLANAN, servisListesi, SIRALANIR, TARIHLER } from "@/lib/listeler/servis";
 import { smsAyarlari } from "@/lib/sms/ayar";
-import { servisAlanlari } from "@/lib/sms/kuyruk";
-import { adYaz, durumOlayi, sablonDoldur, SMS_ALANLARI, type SmsAlanlari } from "@/lib/sms/metin";
+import { adYaz, sablonDoldur, SMS_ALANLARI, type SmsAlanlari } from "@/lib/sms/metin";
 import { AcilirPencere } from "@/components/Pencere";
 import { DurumFormu } from "./[id]/Formlar";
 import { BakimSonucu } from "./BakimSonucu";
+import { haberMetinleri } from "./haberMetinleri";
+import { Pano } from "./Pano";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, gecilebilir, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti, odemeIslenecek } from "@/lib/servisHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Teknik servis" };
 
+async function YasalSure() {
+  const { azamiGun } = await servisAyarlari();
+  return <>Servis kabulünden teslime iş emirleri. Yasal azami tamir süresi {azamiGun} iş günü; süresi yaklaşan ve aşan kayıtlar işaretlenir.</>;
+}
+
 export default async function ServisListesi({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("servis.islem");
   const p = await searchParams;
+  const pano = p.gorunum === "pano", ortak = { q: p.q, teknisyen: p.teknisyen, garanti: p.garanti, cihaz: p.cihaz };
+  const baslik = (
+    <SayfaBaslik
+      baslik="Teknik servis"
+      aciklama={<YasalSure />}
+      sag={
+        <div className="flex flex-wrap items-center gap-2">
+          <Sekmeler ad="Görünüm" className="" l={[{ ad: "Liste", href: listeAdresi("/servis", ortak), secili: !pano }, { ad: "Pano", href: listeAdresi("/servis", ortak, { gorunum: "pano" }), secili: pano }]} />
+          <BaglantiButon href="/servis/yeni">Servis kabul<Tus href="/servis/yeni" /></BaglantiButon>
+        </div>
+      }
+    />
+  );
+  if (pano) return <>{baslik}<Pano k={k} p={p} /></>;
   const { where, sira, orderBy, durum, q, teknisyenId, tarihTuru, garanti, bugun, gun, ayar, acikTum, geciken, yakin } = await servisListesi(k, p);
   const [adet, teslimAdet, bakimi, firma] = await Promise.all([db.servisKaydi.count({ where }), db.servisKaydi.count({ where: { durum: "TESLIM" } }), bakimiGelenler(gun), uygulamaAdi()]);
   const bakimAdet = bakimi.length;
@@ -44,10 +64,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
     db.servisKaydi.groupBy({ by: ["cihaz"], _count: true, orderBy: { cihaz: "asc" } }),
   ]);
   // müşterinin haber beklediği iki durumda satırdan WhatsApp açılır
-  const waMetni = new Map(await Promise.all(kayitlar.filter((s) => s.cari.telefon && (s.durum === "HAZIR" || s.durum === "ONAY_BEKLIYOR")).map(async (s) => {
-    const { alanlar } = await servisAlanlari(db, s.id, durumOlayi(s.durum)!, sms);
-    return [s.id, whatsappBaglanti(s.cari.telefon, sablonDoldur(ayar.whatsapp[s.durum], { ...alanlar, firma: alanlar.firma || firma, tutar: ucret ? alanlar.tutar : "" }))] as const;
-  })));
+  const waMetni = await haberMetinleri(kayitlar, ayar, sms, ucret);
   const bakimAlanlari = (b: (typeof bakimi)[number]): SmsAlanlari => ({
     ...(Object.fromEntries(Object.keys(SMS_ALANLARI).map((a) => [a, ""])) as SmsAlanlari), "müşteri": adYaz(b.unvan), "araç": [b.marka, b.model].filter(Boolean).join(" ") || b.cihaz, marka: b.marka ?? "", model: b.model ?? "", cihaz: b.cihaz, plaka: b.plaka ?? "", "şase": b.seriNo ?? "",
     "sonraki bakım": tarih(b.sonrakiBakimTarihi), "bugün": tarih(bugun), firma: sms.firmaAdi || firma, telefon: sms.telefon,
@@ -94,11 +111,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
   ];
   return (
     <>
-      <SayfaBaslik
-        baslik="Teknik servis"
-        aciklama={`Servis kabulünden teslime iş emirleri. Yasal azami tamir süresi ${ayar.azamiGun} iş günü; süresi yaklaşan ve aşan kayıtlar işaretlenir.`}
-        sag={<BaglantiButon href="/servis/yeni">Servis kabul<Tus href="/servis/yeni" /></BaglantiButon>}
-      />
+      {baslik}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-7">
         {ozet.map((o) => (
           <Link key={o.ad} href={o.href}><Kart className="h-full hover:border-zinc-400"><p className="text-xs text-zinc-500">{o.ad}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${o.renk ?? ""}`}>{o.deger}</p></Kart></Link>

@@ -155,6 +155,7 @@ export const BELGE_TANIMLARI: readonly BelgeTanimi[] = [
       { a: "toplamlar", ad: "Ücret", tur: "toplam", ...Y, alanlar: [al("garanti", "GARANTİ KAPSAMINDA", ""), al("ucret", "MÜŞTERİYE ÜCRET (KDV DAHİL)", "₺350,00", { ...Y, kalin: true })] },
       { ...yaziyla, metin: "Üç yüz elli Türk lirası" },
       { a: "odemeler", ad: "Ödemeler", tur: "toplam", alanlar: [al("liste", "Ödeme satırları", "₺200,00"), al("kalan", "KALAN BORÇ", "₺150,00", { kalin: true })] },
+      { a: "istenmeyen", ad: "Müşterinin istemediği işler", tur: "tablo", baslik: "ÖNERİLEN, MÜŞTERİNİN YAPTIRMAK İSTEMEDİĞİ İŞLER", alanlar: [al("aciklama", "AÇIKLAMA", "ARKA FREN BALATASI", Z), al("miktar", "MİKTAR", "1", S), al("tutar", "TUTAR", "₺850,00", S)] },
       kontrolBolumu(false),
       { a: "bakim", ad: "Sonraki bakım", tur: "metin", metin: "Sonraki bakım: 30.06.2027" },
       sorumluluk, servisImza("TESLİM ALAN (MÜŞTERİ)"),

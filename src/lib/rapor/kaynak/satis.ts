@@ -8,7 +8,7 @@ import { gunFarki } from "../../panoHesap";
 import { aracKari } from "../../aracKar";
 import { ETKIN_MAHSUP, mahsupToplami } from "../../satis/mahsup";
 import { satisKalani } from "../../satis/iade";
-import { servisKalemEsleri } from "../../servisHesap";
+import { KALEM_SIRASI, servisKalemEsleri } from "../../servisHesap";
 import { yalnizKendi } from "../../yetki";
 import type { Baglam, Kolon, Rapor, Satir } from "../tur";
 import { GECERLI, KALEM_VERGI, MODEL, SATIS_TUR_AD, iadeEdildi, kalemIadeleri, kalemMaliyetleri, kalemVergisi, modelYaz, n, s0, satisBelgeNo, satisBelgesi, topla } from "./ortak";
@@ -31,7 +31,7 @@ export async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {})
       cari: { select: { unvan: true, telefon: true, il: true, ilce: true, tip: true } },
       satici: { select: { adSoyad: true } },
       firma: { select: { unvan: true } },
-      servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, garanti: true, birimFiyat: true } } } },
+      servis: { select: { id: true, kalemler: { orderBy: KALEM_SIRASI, select: { id: true, urunId: true, garanti: true, birimFiyat: true } } } },
       iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } }, geriOdemeler: { select: { tutar: true } } } },
       tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true, kurFarki: true, tanim: { select: { ad: true } } } },
       mahsuplar: ETKIN_MAHSUP,
