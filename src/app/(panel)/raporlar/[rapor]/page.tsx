@@ -73,7 +73,7 @@ export default async function RaporSayfasi({ params, searchParams }: { params: P
         }
       />
       <nav aria-label="Hazır görünümler" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        {kayitli.map((g) => <Link key={g.id} href={gorunumAdresi(g)} aria-current={g === acik ? "page" : undefined} title={g.benim ? "Sizin kaydettiğiniz rapor" : `Paylaşan: ${g.sahip ?? "-"}`} className={`${cip} ${g === acik ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-500 bg-white font-medium"}`}>★ {g.ad}{g.ortak ? " (ortak)" : ""}</Link>)}
+        {kayitli.map((g) => <Link key={g.id} href={gorunumAdresi(g)} aria-current={g === acik ? "page" : undefined} title={g.benim ? "Sizin kaydettiğiniz rapor" : `Paylaşan: ${g.sahip ?? "-"}`} className={`${cip} ${g === acik ? "border-marka bg-marka text-white" : "border-zinc-500 bg-white font-medium"}`}>★ {g.ad}{g.ortak ? " (ortak)" : ""}</Link>)}
         {tanim.hazir.map((h) => <Link key={h.ad} href={`${yol}?${h.sorgu || "gorunum=yok"}`} className={`${cip} border-zinc-300 bg-white`}>{h.ad}</Link>)}
       </nav>
       <RaporFormu

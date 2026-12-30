@@ -111,7 +111,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
           <p className="text-sm">{sonuc.eklenen?.length ?? 0} araç stoğa eklendi.{sonuc.atlanan?.length ? ` ${sonuc.atlanan.length} şase zaten stokta olduğu için atlandı: ${sonuc.atlanan.join(", ")}` : ""}</p>
           {!!sonuc.eklenen?.length && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link href={`/yazdir/etiket?id=${sonuc.eklenen.map((x) => x.id).join(",")}`} target="_blank" className="rounded-md bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-zinc-700">QR etiketlerini yazdır</Link>
+              <Link href={`/yazdir/etiket?id=${sonuc.eklenen.map((x) => x.id).join(",")}`} target="_blank" className="rounded-md bg-marka px-3.5 py-2 text-sm font-medium text-white hover:bg-marka-koyu">QR etiketlerini yazdır</Link>
               <Link href="/araclar" className="rounded-md border border-zinc-300 px-3.5 py-2 text-sm">Araç listesine git</Link>
             </div>
           )}

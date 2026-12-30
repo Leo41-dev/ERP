@@ -6,11 +6,13 @@ import { db } from "@/lib/db";
 import { degerliFark, degisenler } from "@/lib/denetim";
 import { ODEME_HESABI } from "@/lib/finans";
 import { kullaniciAdiDuzelt } from "@/lib/girisSiniri";
+import { markaRengi, markaRengiYaz } from "@/lib/gorunum";
 import { kurulumAtlananYaz } from "@/lib/kurulum";
 import { LOGO_BOYUT, resimTuru } from "@/lib/urunDetay";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { lisanssizYetkiIste, yetkiIste } from "@/lib/oturum";
 import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
+import { renkOku } from "@/lib/tema";
 import { sifreKurali, sifreOzetle } from "@/lib/sifre";
 import { vergiDegerOku, type VergiHesapTuru } from "@/lib/vergiHesap";
 import type { BelgeTur } from "@prisma/client";
@@ -130,6 +132,18 @@ export async function logoKaydet(firmaId: number, _: AyarDurum, f: FormData): Pr
   await denetim(k.kullaniciAdi, yeni ? "GUNCELLE" : "SIL", "FirmaLogo", firmaId);
   revalidatePath("/", "layout");
   return { tamam: yeni ? "Logo kaydedildi; bundan sonra yazdırılan belgelerde çıkar." : "Logo kaldırıldı." };
+}
+
+/** Programın rengi (lib/tema.ts); bütün kullanıcılarda değişir */
+export async function renkKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
+  const k = await yetkiIste("ayarlar");
+  const renk = renkOku(f.get("renk"));
+  if (!renk) return { hata: "Renk okunamadı, yeniden seçin." };
+  const eski = await markaRengi();
+  await markaRengiYaz(renk);
+  if (renk !== eski) await denetim(k.kullaniciAdi, "GUNCELLE", "Ayar", "gorunum", degerliFark({ renk: eski }, { renk }, { renk: "Program rengi" }));
+  revalidatePath("/", "layout");
+  return { tamam: "Renk kaydedildi." };
 }
 
 /** Ana ekrandaki ilk kurulum adımları: bir adım, hepsi (KURULUM_HEPSI) ya da geri getirme (null) */
@@ -460,6 +474,7 @@ export async function belgeSeriKaydet(tur: BelgeTur, _: AyarDurum, f: FormData):
     : tur === "SERVIS" ? await db.servisKaydi.count({ where: { belgeNo: sonraki } })
     : tur === "ALIS_IADE" ? (await db.alisIade.count({ where: { belgeNo: sonraki } })) + (await db.aracAlisIade.count({ where: { belgeNo: sonraki } }))
     : tur === "SATINALMA_SIPARISI" ? await db.satinalmaSiparisi.count({ where: { belgeNo: sonraki } })
+    : tur === "MUSTERI_SIPARISI" ? await db.musteriSiparisi.count({ where: { belgeNo: sonraki } })
     : tur === "GIDER_PUSULASI" ? await db.iade.count({ where: { giderPusulasiNo: sonraki } })
     : tur === "IRSALIYE" ? await db.irsaliye.count({ where: { belgeNo: sonraki } })
     : tur === "DEPO_TRANSFER" ? await db.depoTransfer.count({ where: { belgeNo: sonraki } })

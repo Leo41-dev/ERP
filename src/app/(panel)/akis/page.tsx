@@ -88,7 +88,7 @@ export default async function Akis({ searchParams }: { searchParams: Promise<Suz
     </section>
   );
   const sekme = (ad: string, href: string, secili: boolean, adet?: number) => (
-    <Link key={ad} href={href} aria-current={secili ? "page" : undefined} className={`rounded-full px-3 py-1.5 text-sm ${secili ? "bg-zinc-900 text-white" : "border border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && <span className={`ml-1.5 text-xs ${secili ? "text-zinc-300" : "text-zinc-500"}`}>{adet}</span>}</Link>
+    <Link key={ad} href={href} aria-current={secili ? "page" : undefined} className={`rounded-full px-3 py-1.5 text-sm ${secili ? "bg-marka text-white" : "border border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && <span className={`ml-1.5 text-xs ${secili ? "text-zinc-300" : "text-zinc-500"}`}>{adet}</span>}</Link>
   );
 
   return (

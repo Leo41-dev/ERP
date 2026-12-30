@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { BildirimSaglayici } from "@/components/Pencere";
+import { Tema } from "@/components/Tema";
 import { Tus } from "@/components/Tus";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { ROL_AD } from "@/lib/bicim";
@@ -23,33 +24,34 @@ import { SilindiBildirimi } from "./SilindiBildirimi";
 /** pencere: @pencere yuvası; form sayfaları uygulama içinden açılınca burada, alttaki ekranın üstünde görünür */
 export default async function PanelDuzeni({ children, pencere }: { children: ReactNode; pencere: ReactNode }) {
   const k = await yetkiIste();
-  const [isler, cerez, lisans] = await Promise.all([isleriBul(k), cookies(), lisansDurumu()]);
+  const [isler, cerez, lisans, ad] = await Promise.all([isleriBul(k), cookies(), lisansDurumu(), uygulamaAdi()]);
   const ayarYetkisi = yetkiVar(k, "ayarlar");
   const uyari = lisansUyarisi(lisans, ayarYetkisi);
   return (
     <BildirimSaglayici>
       <IsSaglayici ilk={isler} sabitAcik={cerez.get("is_takibi")?.value !== "kapali"}>
       <div className="min-h-screen bg-zinc-50">
-        <header id="ust-cubuk" className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
+        <Tema />
+        <header id="ust-cubuk" className="sticky top-0 z-30 border-b-2 border-marka bg-zinc-950 text-zinc-100">
           {denemeMi() && <p className="bg-amber-400 px-4 py-0.5 text-center text-xs font-semibold text-amber-950">DENEME: örnek veriler. Burada yaptıklarınız gerçek kayıtlarınıza geçmez. Çıkmak için Dosya → Gerçek programa dön.</p>}
           {uyari && (
             <p role="status" className={`px-4 py-1 text-center text-xs font-medium ${uyari.onemli ? "bg-red-600 text-white" : "bg-blue-50 text-blue-900"}`}>
               {uyari.metin} {ayarYetkisi ? <Link href="/ayarlar/lisans" className="underline">Lisans anahtarı gir</Link> : "Yöneticinize haber verin."}
             </p>
           )}
-          <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 lg:flex-nowrap lg:px-6">
-            <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-semibold">{await uygulamaAdi()}</Link>
-            <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k, k.menu)} /></div>
-            <div className="ml-auto flex min-w-0 items-center gap-3 sm:shrink-0">
+          <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 lg:px-6">
+            <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-semibold text-white"><span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-lg bg-marka text-sm font-bold ring-1 ring-inset ring-white/15">{ad.trim().charAt(0).toLocaleUpperCase("tr-TR")}</span>{ad}</Link>
+            <div className="order-last w-full min-w-0"><Menu ogeler={menuOgeleri(k, k.menu)} /></div>
+            <div className="ml-auto flex min-w-0 items-center gap-3 max-sm:w-full max-sm:flex-wrap max-sm:justify-between max-sm:gap-y-2 sm:shrink-0">
               <GenelArama tus={kisayolTusu(`#${GENEL_ARAMA}`)} />
               <IsTakibiDugmesi />
-              {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}<Tus href={YENI_SATIS.href} /></Link>}
+              {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-marka px-3 py-1.5 text-sm font-medium text-white ring-1 ring-inset ring-white/15 hover:bg-marka-koyu">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}<Tus href={YENI_SATIS.href} /></Link>}
               <div className="text-right text-xs leading-tight">
-                <Link href="/hesabim" className="block whitespace-nowrap text-zinc-700 hover:text-zinc-900 hover:underline" title={`${ROL_AD[k.rol]} · Hesabım, şifre değiştirme`}>{k.adSoyad}</Link>
-                <div className="flex flex-wrap justify-end gap-x-2 whitespace-nowrap text-zinc-500 sm:flex-nowrap">
-                  <Link href="/menu" title="Üst menünün sırasını değiştir, kullanmadıklarını kaldır" aria-label="Menüyü düzenle" className="hover:text-zinc-900">Menü<span className="max-sm:hidden">yü düzenle</span></Link>
-                  <Link href="/yardim" title="Kısayollar ve kullanım (F1)" className="hover:text-zinc-900">Yardım</Link>
-                  <form action={cikisEylemi}><button className="hover:text-zinc-900">Çıkış yap</button></form>
+                <Link href="/hesabim" className="block whitespace-nowrap text-zinc-100 hover:text-white hover:underline" title={`${ROL_AD[k.rol]} · Hesabım, şifre değiştirme`}>{k.adSoyad}</Link>
+                <div className="flex flex-wrap justify-end gap-x-2 whitespace-nowrap text-zinc-400 sm:flex-nowrap">
+                  <Link href="/menu" title="Üst menünün sırasını değiştir, kullanmadıklarını kaldır" aria-label="Menüyü düzenle" className="hover:text-white">Menü<span className="max-sm:hidden">yü düzenle</span></Link>
+                  <Link href="/yardim" title="Kısayollar ve kullanım (F1)" className="hover:text-white">Yardım</Link>
+                  <form action={cikisEylemi}><button className="hover:text-white">Çıkış yap</button></form>
                 </div>
               </div>
             </div>

@@ -85,6 +85,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
             {!kapali && !perakende && servisGorur && <BaglantiButon href={`/servis/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Servise al</BaglantiButon>}
             {!kapali && !perakende && yetkiVar(k, "servis.randevu") && <BaglantiButon href={`/servis/randevu/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Randevu ver</BaglantiButon>}
             {!kapali && !perakende && teklifGorur && <BaglantiButon href={`/teklifler/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Teklif ver</BaglantiButon>}
+            {!kapali && !perakende && yetkiVar(k, "musteriSiparisi") && <BaglantiButon href={`/musteri-siparis/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Sipariş al</BaglantiButon>}
             {!kapali && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tahsilat al</BaglantiButon>}
             {!kapali && yetkiVar(k, "finans.islem") && (
               <BaglantiButon href={`/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Ödeme yap</BaglantiButon>
@@ -156,7 +157,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
       <div className="min-w-0">
       <nav aria-label="Müşterinin kayıtları" className="mb-4 flex flex-wrap gap-2">
         {bolumler.map(([kod, ad, adet]) => (
-          <Link key={kod} href={listeAdresi(yol, { bolum: kod === "hepsi" ? "" : kod })} scroll={false} aria-current={bolum === kod ? "page" : undefined} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${bolum === kod ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && ` (${adet.toLocaleString("tr-TR")})`}</Link>
+          <Link key={kod} href={listeAdresi(yol, { bolum: kod === "hepsi" ? "" : kod })} scroll={false} aria-current={bolum === kod ? "page" : undefined} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${bolum === kod ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && ` (${adet.toLocaleString("tr-TR")})`}</Link>
         ))}
       </nav>
 

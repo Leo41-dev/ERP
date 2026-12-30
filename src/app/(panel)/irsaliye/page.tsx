@@ -39,7 +39,7 @@ export default async function Irsaliyeler({ searchParams }: { searchParams: Prom
       <SayfaBaslik baslik="Sevk irsaliyeleri" aciklama="Dışarı gönderilen mal: satışla, faturasından önce, tedarikçiye iade ya da işyerleri arasında." sag={<BaglantiButon href="/irsaliye/yeni">Yeni irsaliye</BaglantiButon>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-1 text-sm">
-          {SEKMELER.map(([d, ad]) => <Link key={d} href={listeAdresi("/irsaliye", { durum: d, q, bas: p.bas, bit: p.bit })} className={`rounded-md px-3 py-1.5 ${(p.durum ?? "") === d ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{d === "bekleyen" && bekleyen ? ` (${bekleyen})` : ""}</Link>)}
+          {SEKMELER.map(([d, ad]) => <Link key={d} href={listeAdresi("/irsaliye", { durum: d, q, bas: p.bas, bit: p.bit })} className={`rounded-md px-3 py-1.5 ${(p.durum ?? "") === d ? "bg-marka text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{d === "bekleyen" && bekleyen ? ` (${bekleyen})` : ""}</Link>)}
         </nav>
         <SuzgecFormu yol="/irsaliye" p={p} suz={["q"]} koru={["durum", "satis"]} tarih="Düzenleme" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, kime, mal ya da plaka" className="!w-64" /></SuzgecFormu>
       </div>

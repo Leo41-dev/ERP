@@ -202,6 +202,18 @@ export const BELGE_TANIMLARI: readonly BelgeTanimi[] = [
     ],
   },
   {
+    a: "musteri-siparisi", ad: "Müşteri siparişi", aciklama: "Elde olmayan ürünü isteyen müşteriye verilen sipariş fişi", yetki: ["musteriSiparisi"], kagit: "A4", baslik: "MÜŞTERİ SİPARİŞİ",
+    bolumler: [
+      { a: "ust", ad: "Üst bilgi", tur: "ust", ...Z, alanlar: [al("no", "Sipariş no", "MSP2026000021", Z), al("tarih", "Tarih", "30.12.2026", Z), al("gelis", "Tahmini geliş", "08.01.2027")] },
+      { a: "musteri", ad: "Müşteri", tur: "alanlar", ...Z, alanlar: [al("unvan", "MÜŞTERİ", MUSTERI, Z), al("telefon", "TELEFON", "0532 000 00 00"), al("servis", "SERVİS KAYDI", "SRV2026000078 · ATV CFMOTO CFORCE 450", G)] },
+      { a: "satirlar", ad: "İstenen ürünler", tur: "tablo", ...Z, alanlar: [al("sira", "#", "1", { dar: true }), al("urun", "İstenen ürün", "DEBRİYAJ BALATASI", Z), al("miktar", "Miktar", "1 TAKIM", { ...S, ...Z }), al("not", "Not", ""), al("birimFiyat", "Birim fiyat", "₺3.600,00", S), al("tutar", "Tutar", "₺3.600,00", S)] },
+      { a: "toplamlar", ad: "Toplam", tur: "toplam", alanlar: [al("genel", "TOPLAM (vergiler dahil)", "₺3.600,00", { kalin: true })] },
+      { a: "not", ad: "Sipariş notu", tur: "metin", metin: "" },
+      { a: "bilgi", ad: "Bilgi yazısı", tur: "metin", metin: "Ürün geldiğinde yukarıdaki telefondan aranırsınız." },
+      { a: "imza", ad: "İmzalar", tur: "imza", alanlar: [al("alan", "SİPARİŞİ ALAN", "ALİ DEMİR"), al("musteri", "MÜŞTERİ", MUSTERI)] },
+    ],
+  },
+  {
     a: "siparis", ad: "Satın alma siparişi", aciklama: "Tedarikçiye verilen sipariş formu", yetki: ["stok.siparis"], kagit: "A4", baslik: "SATIN ALMA SİPARİŞİ",
     bolumler: [
       { a: "ust", ad: "Üst bilgi", tur: "ust", ...Z, alanlar: [al("no", "Sipariş no", "SIP2026000014", Z), al("tarih", "Tarih", "30.12.2026", Z), al("teslim", "İstenen teslim", "08.01.2027")] },

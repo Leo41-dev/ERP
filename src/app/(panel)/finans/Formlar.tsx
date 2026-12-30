@@ -110,7 +110,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
       {tekrar && <><input type="hidden" name="tekrarId" value={tekrar.id} /><input type="hidden" name="tekrarDonem" value={tekrar.donem} /><input type="hidden" name="tur" value="CIKIS" /></>}
       {!tekrar && <div className="flex gap-2 md:col-span-3" role="radiogroup" aria-label="İşlem">
         {[["CIKIS", "Çıkış (masraf, ödeme)"], ["GIRIS", "Giriş (gelir)"], ["VIRMAN", "Virman (hesaplar arası)"]].map(([k, v]) => (
-          <label key={k} className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm ${tur === k ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>
+          <label key={k} className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm ${tur === k ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white"}`}>
             <input type="radio" name="tur" value={k} checked={tur === k} onChange={() => { setTur(k); setKategori(""); }} className="sr-only" /> {v}
           </label>
         ))}

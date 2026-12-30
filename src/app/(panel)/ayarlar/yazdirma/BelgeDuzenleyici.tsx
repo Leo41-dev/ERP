@@ -151,7 +151,7 @@ export function BelgeDuzenleyici({ v }: { v: Veri }) {
       </div>
       <div ref={cerceve} className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-auto rounded-md border border-zinc-200 bg-zinc-200 p-4">
         <p className="mb-2 text-center text-xs text-zinc-600">Önizleme (örnek bilgilerle)</p>
-        <div style={{ zoom: olcek }} className={`mx-auto bg-white shadow ${kagit}`} aria-label="Belge önizlemesi">
+        <div style={{ zoom: olcek }} className={`kagit-yazisi mx-auto bg-white shadow ${kagit}`} aria-label="Belge önizlemesi">
           {d.kagit === "rulo"
             ? <RuloGovdesi duzen={onizleme} degerler={degerler} kimlik={<RuloKimligi kimlik={v.kimlik} logo={d.logo} />} />
             : <BelgeGovdesi duzen={onizleme} degerler={degerler} kimlik={<KimlikGorunumu kimlik={v.kimlik} boy={d.kagit === "A5" ? "kucuk" : "normal"} logo={d.logo} />} />}

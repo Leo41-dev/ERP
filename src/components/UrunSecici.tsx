@@ -112,7 +112,7 @@ export function UrunSecici({
               >
                 <span className="min-w-0 truncate"><span className="font-mono text-xs text-zinc-500">{u.kod}</span> {u.ad}{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-1.5 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}</span>
                 <span className={`shrink-0 text-xs tabular-nums ${u.tur === "ARAC" ? "font-medium text-blue-700" : u.tur === "HIZMET" || u.tur === "SERBEST" ? "text-zinc-400" : depodaki(u, depoId) <= 0 ? "text-red-600" : "text-zinc-500"}`}>
-                  {u.tur === "ARAC" ? "araç" : u.tur === "HIZMET" ? "hizmet" : u.tur === "SERBEST" ? "önceki teklif" : `${depodaki(u, depoId).toLocaleString("tr-TR")} ${u.birim}`}
+                  {u.tur === "ARAC" ? "araç" : u.tur === "HIZMET" ? "hizmet" : u.tur === "SERBEST" ? "önceki teklif" : `${depodaki(u, depoId).toLocaleString("tr-TR")} ${u.birim}${u.ayrilan ? ` (${u.ayrilan.toLocaleString("tr-TR")} ayrılmış)` : ""}`}
                 </span>
               </button>
             </li>

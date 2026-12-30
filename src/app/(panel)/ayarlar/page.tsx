@@ -1,10 +1,12 @@
 import { SilButonu } from "@/components/SilButonu";
 import { Alan, Buton, Girdi, Kart, MetinAlani } from "@/components/ui";
 import { db } from "@/lib/db";
+import { markaRengi } from "@/lib/gorunum";
 import { kurulumAtlanan } from "@/lib/kurulum";
-import { firmaKaydet, kurulumAtla, logoKaydet } from "./eylem";
+import { firmaKaydet, kurulumAtla, logoKaydet, renkKaydet } from "./eylem";
 import { AyarFormu } from "./Formlar";
 import { LogoFormu } from "./LogoFormu";
+import { RenkFormu } from "./RenkFormu";
 import { BelgeAyarKarti } from "./ortak";
 import { yetkiIste } from "@/lib/oturum";
 
@@ -12,7 +14,7 @@ export const metadata = { title: "Ayarlar · Genel" };
 
 export default async function GenelAyarlar() {
   await yetkiIste("ayarlar");
-  const [firmalar, atlanan] = await Promise.all([db.firma.findMany({ orderBy: { id: "asc" }, include: { logo: { select: { id: true } } } }), kurulumAtlanan()]);
+  const [firmalar, atlanan, renk] = await Promise.all([db.firma.findMany({ orderBy: { id: "asc" }, include: { logo: { select: { id: true } } } }), kurulumAtlanan(), markaRengi()]);
   return (
     <>
       <p className="mb-4 text-sm text-zinc-500">Firma bilgileri ve bütün belgelerde ortak olan alanlar. Kullanılmayan tanım silinebilir; işlem görmüş olan silinmez, pasif yapılır ki eski kayıtlar bozulmasın.</p>
@@ -39,6 +41,7 @@ export default async function GenelAyarlar() {
           ))}
         </Kart>
         <div className="space-y-4">
+          <Kart baslik="Görünüm"><RenkFormu eylem={renkKaydet} kayitli={renk} /></Kart>
           <BelgeAyarKarti baslik="Belgelerde ortak" anahtarlar={["belge.baslik"]} />
           {atlanan.size > 0 && (
             <Kart baslik="İlk kurulum adımları">

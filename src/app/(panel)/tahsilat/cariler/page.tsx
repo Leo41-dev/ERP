@@ -35,7 +35,7 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
   const gosterilen = kes(suzulen, d);
   const firma = await uygulamaAdi();
   const sekme = (y: string, ad: string, n: number) => (
-    <Link href={listeAdresi("/tahsilat/cariler", { yon: y, q })} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
+    <Link href={listeAdresi("/tahsilat/cariler", { yon: y, q })} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
   );
   return (
     <>
