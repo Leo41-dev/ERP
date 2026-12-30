@@ -1,22 +1,21 @@
 import Link from "next/link";
 import type { HesapTur } from "@prisma/client";
-import { DuzeltBagi } from "@/components/DuzeltBagi";
 import { AcilirPencere } from "@/components/Pencere";
-import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
-import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
-import { paraYaz, tarih } from "@/lib/bicim";
+import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { ExcelBagi, ListeOzeti, SayiKutusu, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { paraYaz, tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
-import { hareketDuzeltYolu } from "@/lib/duzeltmeKural";
-import { duzeltilenler } from "@/lib/finansDuzelt";
-import { bolumHareketleri, hesapBakiyeleri } from "@/lib/finans";
+import { bugunkuHareket, hesapBakiyeleri } from "@/lib/finans";
 import { HESAP_TUR_AD, bolumRaporu, bolumTurleri, hesapYolu, type HesapBolumu } from "@/lib/hesapBolum";
 import type { Suzgecler } from "@/lib/liste";
+import { HAREKET_SUZ, bolumKapsami, hareketSayfasi } from "@/lib/listeler/hesapHareket";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { dovizAcik } from "@/lib/doviz";
 import { hesapKaydet } from "./eylem";
 import { HesapFormu } from "./Formlar";
+import { HareketSuzgeci, HareketTablosu } from "./HareketTablosu";
 import { HesapDuzelt } from "./HesapDuzelt";
 
 const METIN = {
@@ -28,14 +27,14 @@ const METIN = {
 export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgecler }) {
   const k = await yetkiIste("finans.gor");
   const islem = yetkiVar(k, "finans.islem"), duzelt = yetkiVar(k, "finans.duzelt"), kurlar = yetkiVar(k, "doviz.islem") && (await dovizAcik());
-  const [hesaplar, hareketler, firmalar] = await Promise.all([hesapBakiyeleri(bolum), bolumHareketleri(bolum, p), db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } })]);
-  const { d, toplamlar, liste } = hareketler;
-  const duzeltilmis = await duzeltilenler("HesapHareketi", liste.map((x) => x.id)), tahsilatDuzelt = yetkiVar(k, "tahsilat.duzelt");
-  const suzgecli = !!(p.q || p.bas || p.bit);
+  const bugun = bugunTr();
+  const [hesaplar, hareketler, firmalar, bugunku] = await Promise.all([hesapBakiyeleri(bolum), hareketSayfasi(k, bolumKapsami(bolum), p), db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: { id: "asc" } }), bugunkuHareket(bolum)]);
+  const { d, toplamlar } = hareketler;
+  const suzgecli = [...HAREKET_SUZ, "bas", "bit"].some((a) => p[a]);
   const yol = `/${bolum}`;
   const m = METIN[bolum];
   const banka = bolum === "banka";
-  const aktif = hesaplar.filter((h) => h.aktif);
+  const aktif = hesaplar.filter((h) => h.aktif), pos = aktif.find((h) => h.tur === "POS");
   // tür ve para birimine göre toplamlar
   const ozet = new Map<string, { tur: HesapTur; para: (typeof aktif)[number]["paraBirimi"]; toplam: number; adet: number }>();
   for (const h of aktif) {
@@ -56,6 +55,8 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
             {aktif.length > 0 && (
               <>
                 {!banka && <BaglantiButon href="/finans/sayim" tur="ikincil">Kasayı say</BaglantiButon>}
+                {pos && <BaglantiButon href={`/finans/hareket?bolum=banka&tur=VIRMAN&hesap=${pos.id}`} tur="ikincil">POS&apos;tan bankaya geçen</BaglantiButon>}
+                <BaglantiButon href="/finans/masraflar" tur="ikincil">Masraflar</BaglantiButon>
                 <BaglantiButon href={`/finans/hareket?bolum=${bolum}&tur=VIRMAN`} tur="ikincil">{m.virman}</BaglantiButon>
                 <BaglantiButon href={`/finans/hareket?bolum=${bolum}`}>Hareket gir</BaglantiButon>
               </>
@@ -68,6 +69,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
           {[...ozet.values()].map((x) => (
             <Kart key={x.tur + x.para}><p className="text-xs text-zinc-500">{banka ? HESAP_TUR_AD[x.tur] : "Kasadaki para"} ({x.adet})</p><p className={`mt-1 text-lg font-semibold tabular-nums ${x.toplam < 0 ? "text-red-700" : ""}`}>{paraYaz(x.toplam, x.para)}</p></Kart>
           ))}
+          {([["giris", "Bugün giren", "text-green-700"], ["cikis", "Bugün çıkan", "text-red-700"]] as const).map(([yon, ad, renk]) => <SayiKutusu key={yon} ad={ad} deger={<span className="text-lg">{tl(bugunku[yon])}</span>} renk={renk} href={`${yol}?${new URLSearchParams({ yon, bas: bugun, bit: bugun })}#hareketler`} />)}
         </div>
       )}
       <Tablo basliklar={banka ? ["Hesap", "Tür", "Banka / IBAN", "Son hareket", "Bakiye", ...(duzelt ? [""] : [])] : ["Kasa", "Son hareket", "Bakiye", ...(duzelt ? [""] : [])]} sagaYasli={["Bakiye"]} bos={!hesaplar.length}>
@@ -88,34 +90,12 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
             <h2 className="text-sm font-semibold">Hareketler</h2>
             <Link href={bolumRaporu(bolum)} className="text-sm text-zinc-600 hover:underline">Rapor</Link>
           </div>
-          <SuzgecFormu yol={yol} p={p} suz={["q"]} tarih="Tarih" capa="hareketler" className="mb-2"><Girdi name="q" defaultValue={p.q} placeholder="Açıklama, cari, kategori ya da belge no" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
-          <ListeOzeti d={d} birim="hareket" toplamlar={toplamlar.map(([birim, t]) => `Giriş ${paraYaz(t.giris, birim)}, çıkış ${paraYaz(t.cikis, birim)}`)} />
-          <Tablo basliklar={["Tarih", "Hesap", "Açıklama", "Kategori / cari", "Giriş", "Çıkış", ...(duzelt ? [""] : [])]} sagaYasli={["Giriş", "Çıkış"]} bos={!liste.length}>
-            {liste.map((x) => (
-              <tr key={x.id}>
-                <Hucre>{tarih(x.tarih)}</Hucre>
-                <Hucre><Link href={hesapYolu(x.hesap)} className="hover:underline">{x.hesap.ad}</Link></Hucre>
-                <Hucre>{x.aciklama}</Hucre>
-                <Hucre className="max-w-64 truncate"><HareketIlgisi x={x} /></Hucre>
-                <Hucre className="text-right tabular-nums text-green-700">{x.giris ? paraYaz(x.giris, x.hesap.paraBirimi) : ""}</Hucre>
-                <Hucre className="text-right tabular-nums text-red-700">{x.cikis ? paraYaz(x.cikis, x.hesap.paraBirimi) : ""}</Hucre>
-                {duzelt && <Hucre><div className="flex items-center justify-end gap-2"><DuzeltBagi duzeltildi={duzeltilmis.has(x.id)} href={x.kaynak !== "TAHSILAT" || tahsilatDuzelt ? hareketDuzeltYolu(x) : null} /></div></Hucre>}
-              </tr>
-            ))}
-          </Tablo>
+          <SuzgecFormu yol={yol} p={p} suz={HAREKET_SUZ} koru={["sira"]} tarih="Tarih" capa="hareketler" className="mb-2"><HareketSuzgeci s={hareketler} hesaplar={hesaplar} /></SuzgecFormu>
+          <ListeOzeti d={d} birim="hareket" toplamlar={toplamlar.length > 1 ? toplamlar.map(([birim, t]) => `Giriş ${paraYaz(t.giris, birim)}, çıkış ${paraYaz(t.cikis, birim)}`) : []}><ExcelBagi ad="hesap-hareketleri" k={k} p={{ ...p, bolum }} /></ListeOzeti>
+          <HareketTablosu k={k} s={hareketler} yol={yol} p={p} capa="hareketler" hesapli />
           <Sayfalar yol={yol} p={p} d={d} capa="hareketler" />
         </>
       )}
     </>
   );
-}
-
-/** Hareketin kategorisi, carisi ve virmanda öbür hesap */
-export function HareketIlgisi({ x }: { x: { giris: number; kategori: { ad: string } | null; cari: { id: number; unvan: string } | null; karsi: { id: number; ad: string; tur: HesapTur } | null } }) {
-  const parcalar = [
-    x.kategori?.ad,
-    x.cari && <Link key="c" href={`/musteriler/${x.cari.id}`} className="hover:underline">{x.cari.unvan}</Link>,
-    x.karsi && <span key="k">{x.giris ? "Gelen: " : "Giden: "}<Link href={hesapYolu(x.karsi)} className="hover:underline">{x.karsi.ad}</Link></span>,
-  ].filter(Boolean);
-  return <>{parcalar.reduce<React.ReactNode[]>((a, y, i) => (i ? [...a, " · ", y] : [y]), [])}</>;
 }

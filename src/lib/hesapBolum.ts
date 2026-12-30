@@ -1,10 +1,13 @@
-import type { HesapTur } from "@prisma/client";
+import type { HareketKaynak, HesapTur } from "@prisma/client";
 
 /**
  * Kasa ve Banka iki ayrı bölümdür; ikisi de aynı FinansHesabi tablosunu kullanır, bölümü hesabın türü belirler.
  * POS ve kredi kartı parası bankadan geçtiği için Banka bölümündedir. Saf modüldür (istemcide de kullanılır).
  */
 export const HESAP_TUR_AD: Record<HesapTur, string> = { KASA: "Kasa", BANKA: "Banka hesabı", POS: "POS", KREDI_KARTI: "Kredi kartı" };
+
+/** Hareketin nereden geldiği */
+export const KAYNAK_AD: Record<HareketKaynak, string> = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi", PERSONEL: "Personel" };
 
 export const HESAP_BOLUMLERI = {
   kasa: { ad: "Kasa", turler: ["KASA"] },
