@@ -21,6 +21,7 @@ import { LimitHatasi, limitDenetle } from "@/lib/satis/risk";
 import { satisRiski } from "@/lib/satis/riskHesap";
 import { tarih as tarihYaz, tl } from "@/lib/bicim";
 import { servisTeslimiGeriAl } from "@/lib/servis";
+import { verileniIsle } from "@/lib/musteriSiparis";
 import { satisStoguGeriAl, stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
@@ -233,7 +234,7 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
           })),
         },
       },
-      include: { kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, miktar: true } } },
+      include: { kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, miktar: true, aciklama: true } } },
     });
     const no = String(s.belgeNo ?? s.formNo);
     // ürünler hep aynı sırayla kilitlenir; aynı parçaları satan iki kişi birbirini beklerken kilitlenmez
@@ -241,6 +242,8 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       const u = urunler.find((y) => y.id === x.urunId);
       if (u && u.tur !== "HIZMET") await stokHareketYaz(tx, { urunId: u.id, tur: "SATIS", miktar: -Number(x.miktar), satisId: s.id, satisKalemiId: x.id, depoId, tarih: s.tarih, kaydeden: k.adSoyad, eksiyeDusme });
     }
+    // müşterinin beklediği parça bu satışla verildiyse siparişinden düşer
+    await verileniIsle(tx, { cariId, satisId: s.id, kaydeden: k.adSoyad, kalemler: s.kalemler.map((x) => ({ urunId: x.urunId, ad: x.aciklama, miktar: Number(x.miktar) })) });
     if (irsaliyeler.length) await irsaliyeSatisaYaz(tx, k, irsaliyeler, s.id);
     await tx.cariHareket.create({ data: { cariId, tarih: s.tarih, borc: dec(h.tahsilEdilecek), aciklama: `Satış ${no}`, satisId: s.id, ...dovizAlani(d, { borc: h.tahsilEdilecek }) } });
     if (teklifId) {

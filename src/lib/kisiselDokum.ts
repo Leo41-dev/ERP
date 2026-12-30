@@ -14,6 +14,8 @@ import type { OturumKullanici } from "./oturum";
 import { RANDEVU_DURUM_AD } from "./randevuHesap";
 import type { Kolon, KolonTur, Satir } from "./rapor/tur";
 import { SERVIS_DURUM_AD } from "./servisHesap";
+import { siparisSatirlari } from "./musteriSiparis";
+import { TALEP_DURUM, talepOzeti } from "./musteriSiparisHesap";
 import { siparisGelenleri } from "./siparis";
 import { SIPARIS_DURUM, siparisDurumu } from "./siparisHesap";
 import { smsAdi, SMS_DURUM_AD } from "./sms/metin";
@@ -57,6 +59,8 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     db.irsaliye.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } }, eIrsaliyeler: GECERLI_E_IRSALIYE } }),
     db.eIrsaliye.count({ where: { irsaliye: { cariId: id }, durum: { not: "GONDERILMEDI" } } }),
   ]);
+  const istekler = await db.musteriSiparisi.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { satirlar: { orderBy: { sira: "asc" }, select: { ad: true, miktar: true, birim: true, not: true } } } });
+  const istekHali = await siparisSatirlari(db, istekler.map((x) => x.id));
   const siparisGelen = await siparisGelenleri(db, siparisler.map((s) => s.id));
   const smsler = servisler.flatMap((s) => s.smsler.map((m) => ({ ...m, servis: belgeNoGoster(s.belgeNo, s.servisNo) })));
   const giden = smsler.filter((m) => m.durum === "GONDERILDI" || m.durum === "BELIRSIZ").length;
@@ -132,6 +136,10 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     {
       ad: "Sizden gelen araçlar", kolonlar: kolon(["sase", "Şase no"], ["tarih", "Geliş", "tarih"], ["fatura", "Fatura no"], ["durum", "Durum"]),
       satirlar: araclar.map((a) => ({ sase: a.sase, tarih: a.gelisTarihi, fatura: a.alisFaturaNo, durum: ARAC_DURUM_AD[a.durum] })),
+    },
+    {
+      ad: "Bizden istedikleriniz (müşteri siparişi)", kolonlar: kolon(["no", "Sipariş no"], ["tarih", "Tarih", "tarih"], ["urun", "Ürünler"], ["not", "Not"], ["haber", "Haber verildi", "zaman"], ["durum", "Durum"]),
+      satirlar: istekler.map((s) => ({ no: s.belgeNo, tarih: s.tarih, urun: s.satirlar.map((x) => `${x.ad} (${Number(x.miktar).toLocaleString("tr-TR")} ${x.birim})`).join(" · "), not: [s.not, ...s.satirlar.map((x) => x.not), s.aramaNotu, s.iptalNedeni].filter(Boolean).join(" · ") || null, haber: s.haberZamani, durum: TALEP_DURUM[talepOzeti(istekHali.get(s.id) ?? [], !!s.iptalZamani)][1] })),
     },
     {
       ad: "Teklifler", kolonlar: kolon(["no", "Teklif no"], ["tarih", "Tarih", "tarih"], ["ad", "Kime"], ["telefon", "Telefon"], ["urun", "Kalemler"], ["not", "Not"], ["durum", "Durum"], ["tutar", "Tutar", "tl"]),

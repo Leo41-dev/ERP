@@ -10,6 +10,7 @@ export const BELGE_TUR_AD: Record<BelgeTur, string> = {
   MAL_KABUL: "Mal kabul",
   ALIS_IADE: "Alış iadesi",
   SATINALMA_SIPARISI: "Satın alma siparişi",
+  MUSTERI_SIPARISI: "Müşteri siparişi",
   GIDER_PUSULASI: "Gider pusulası",
   KUR_FARKI: "Kur farkı",
   IRSALIYE: "Sevk irsaliyesi",

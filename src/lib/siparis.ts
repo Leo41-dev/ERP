@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { urunTalepleri } from "./musteriSiparis";
 import { siparisKalani, onerilenMiktar } from "./siparisHesap";
 import { miktarYuvarla } from "./stokHesap";
 
@@ -80,26 +81,28 @@ export async function kabuluSipariseBagla(tx: Tx, kabulId: number) {
   }
 }
 
-export type SiparisOnerisi = { urunId: number; kod: string; ad: string; birim: string; miktar: number; yolda: number; kritik: number | null; tuketim30: number; oneri: number; tedarikciId: number | null; tedarikci: string | null };
+export type SiparisOnerisi = { urunId: number; kod: string; ad: string; birim: string; miktar: number; yolda: number; kritik: number | null; tuketim30: number; musteri: number; oneri: number; tedarikciId: number | null; tedarikci: string | null };
 
-/** Kritik seviyenin altındaki ürünlerden sipariş önerisi. Tedarikçi: ürün kartındaki, yoksa malın son alındığı firma. */
+/** Kritik seviyenin altındaki ve müşterilerin beklediği ürünlerden sipariş önerisi. musteri: müşterilere ayrılmış ya da hâlâ bulunması gereken miktar. Tedarikçi: ürün kartındaki, yoksa malın son alındığı firma. */
 export async function siparisOnerileri(tx: Tx): Promise<SiparisOnerisi[]> {
   // tarih saat dilimsiz UTC saklanır
   const bas = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 23);
+  const talep = await urunTalepleri(tx);
+  const istenen = Prisma.sql`(SELECT * FROM unnest(${[...talep.keys()]}::int[], ${[...talep.values()].map((x) => miktarYuvarla(x.rafta + x.eksik))}::float[]) AS t("urunId", musteri))`;
   const [urunler, yolda] = await Promise.all([
     tx.$queryRaw<(Omit<SiparisOnerisi, "yolda" | "oneri">)[]>`
       SELECT u."id" AS "urunId", u."kod", u."ad", u."birim", u."miktar"::float AS miktar, u."kritikStok"::float AS kritik,
         greatest(coalesce((SELECT -sum(h."miktar") FROM "StokHareketi" h WHERE h."urunId" = u."id" AND h."tarih" >= ${bas}::timestamp AND (h."satisId" IS NOT NULL OR h."servisId" IS NOT NULL)), 0), 0)::float AS "tuketim30",
-        c."id" AS "tedarikciId", c."unvan" AS tedarikci
-      FROM "Urun" u
+        coalesce(t.musteri, 0)::float AS musteri, c."id" AS "tedarikciId", c."unvan" AS tedarikci
+      FROM "Urun" u LEFT JOIN ${istenen} t ON t."urunId" = u."id"
       LEFT JOIN "Cari" c ON c."id" = coalesce(u."tedarikciId", (SELECT g."tedarikciId" FROM "StokGirisKalemi" x JOIN "StokGiris" g ON g."id" = x."girisId" WHERE x."urunId" = u."id" AND g."iptalZamani" IS NULL AND g."tedarikciId" IS NOT NULL ORDER BY g."tarih" DESC, g."id" DESC LIMIT 1))
-      WHERE u."aktif" AND u."tur" NOT IN ('ARAC', 'HIZMET') AND (u."miktar" < 0 OR (u."kritikStok" IS NOT NULL AND u."miktar" <= u."kritikStok"))
+      WHERE u."aktif" AND u."tur" NOT IN ('ARAC', 'HIZMET') AND (u."miktar" - coalesce(t.musteri, 0) < 0 OR (u."kritikStok" IS NOT NULL AND u."miktar" - coalesce(t.musteri, 0) <= u."kritikStok"))
       ORDER BY c."unvan" NULLS LAST, u."ad"`,
     yoldakiler(tx),
   ]);
   return urunler.map((u) => {
     const y = yolda.get(u.urunId) ?? 0;
-    return { ...u, yolda: y, oneri: onerilenMiktar({ miktar: u.miktar, yolda: y, kritik: u.kritik, tuketim30: u.tuketim30 }) };
+    return { ...u, yolda: y, oneri: onerilenMiktar({ miktar: u.miktar, yolda: y, kritik: u.kritik, tuketim30: u.tuketim30, musteri: u.musteri }) };
   });
 }
 

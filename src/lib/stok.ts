@@ -1,5 +1,6 @@
 import { Prisma, type StokHareketTur } from "@prisma/client";
 import { cokluDepoAcik, depoStokEkle, varsayilanDepoId, yazilacakDepo } from "./depo";
+import { stokAyir } from "./musteriSiparis";
 import { kodOner, miktarYuvarla, yeniOrtalama } from "./stokHesap";
 
 type Tx = Prisma.TransactionClient;
@@ -24,6 +25,8 @@ export type HareketGirdisi = {
   /** Verilmezse varsayılan depo. Geri alma hareketlerinde asıl hareketin deposu verilir. */
   depoId?: number;
   transferId?: number;
+  /** Malı getiren satın alma siparişi: önce o siparişi bekleyen müşterilere ayrılır */
+  alisId?: number | null;
   aciklama?: string | null;
   kaydeden?: string;
   /** Çıkış stoğu eksiye düşürecekse yazılmaz, StokYetmedi atılır. Ekrandaki denetimden sonra başka biri aynı ürünü satmış olabilir. */
@@ -57,7 +60,7 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
   if (h.miktar > 0 && birimMaliyet !== null) ort = yeniOrtalama(eski, eskiOrt, h.miktar, birimMaliyet);
   if (birimMaliyet === null) birimMaliyet = eskiOrt;
   await tx.urun.update({ where: { id: h.urunId }, data: { miktar: dec(bakiye), ortMaliyet: ort === null ? null : dec(Math.round(ort * 10000) / 10000) } });
-  return tx.stokHareketi.create({
+  const hareket = await tx.stokHareketi.create({
     data: {
       urunId: h.urunId,
       tur: h.tur,
@@ -82,6 +85,9 @@ export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
       kaydeden: h.kaydeden,
     },
   });
+  // gelen mal onu bekleyen müşterilere kendiliğinden ayrılır. Depolar arası taşıma mal getirmez; iptalde mal geldiği yere döner, sırası bozulmaz.
+  if (h.miktar > 0 && h.tur !== "TRANSFER" && h.tur !== "IPTAL") await stokAyir(tx, h.urunId, { enCok: h.miktar, alisId: h.alisId });
+  return hareket;
 }
 
 /**

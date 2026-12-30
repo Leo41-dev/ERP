@@ -9,6 +9,7 @@ import { siparisDogrula, type SiparisSatirVeri } from "@/lib/dogrulama/siparis";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
+import { talepleriSipariseBagla } from "@/lib/musteriSiparis";
 import { SiparisHatasi, siparisGelenleri, siparisKilitle } from "@/lib/siparis";
 
 type Tx = Prisma.TransactionClient;
@@ -82,12 +83,13 @@ export async function siparisKaydet(id: number | null, _: SiparisDurumu, f: Form
     } else {
       s = await tx.satinalmaSiparisi.create({ data: { ...ust, belgeNo: await belgeNoAl(tx, "SATINALMA_SIPARISI"), olusturan: k.adSoyad, satirlar: { create: satirlar.map((x) => x.data) } } });
     }
+    const bekleyen = await talepleriSipariseBagla(tx); // bu ürünleri bekleyen müşteriler siparişe bağlanır
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: eski ? "SIPARIS_DUZENLE" : "SIPARIS_VER", tablo: "SatinalmaSiparisi", kayitId: String(s.id), detay: { belgeNo: s.belgeNo, satir: satirlar.length } } });
-    return { id: s.id, belgeNo: s.belgeNo };
+    return { id: s.id, belgeNo: s.belgeNo, bekleyen };
   }, { timeout: 30_000 }));
   if ("hata" in r) return { genel: r.hata };
   revalidatePath("/stok", "layout");
-  return tamamla(f, `/stok/siparis/${r.id}`, { mesaj: `${r.belgeNo} numaralı sipariş kaydedildi.`, baglantilar: [{ ad: "Siparişi aç", href: `/stok/siparis/${r.id}` }, { ad: "Yazdır", href: `/yazdir/siparis/${r.id}`, yeniSekme: true }] });
+  return tamamla(f, `/stok/siparis/${r.id}`, { mesaj: `${r.belgeNo} numaralı sipariş kaydedildi.${r.bekleyen ? ` ${r.bekleyen} müşteri isteği bu siparişlere bağlandı; mal gelince kendiliğinden ayrılır.` : ""}`, baglantilar: [{ ad: "Siparişi aç", href: `/stok/siparis/${r.id}` }, { ad: "Yazdır", href: `/yazdir/siparis/${r.id}`, yeniSekme: true }] });
 }
 
 /** Hiç mal gelmemiş sipariş iptal edilir; bir kısmı gelmişse kalanı kapatılır. Stok ve cari değişmez. */
@@ -118,6 +120,7 @@ export async function siparisYenidenAc(id: number): Promise<{ hata?: string }> {
       const s = await siparisKilitle(tx, id);
       if (s.durum === "ACIK") throw new SiparisHatasi("Sipariş zaten açık.");
       await tx.satinalmaSiparisi.update({ where: { id }, data: { durum: "ACIK", kapanisNedeni: null, kapatan: null, kapanisZamani: null } });
+      await talepleriSipariseBagla(tx);
       await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SIPARIS_AC", tablo: "SatinalmaSiparisi", kayitId: String(id), detay: { belgeNo: s.belgeNo, oncekiDurum: s.durum, oncekiNeden: s.kapanisNedeni } } });
     });
     return {};

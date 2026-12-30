@@ -26,6 +26,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/satislar", ad: "Satışlar", yetki: ["satis.gor", "satis.teslim"] },
     islemler: [
       { href: "/satislar/yeni", ad: "Yeni satış", yetki: ["satis.arac", "satis.hizli"] },
+      { href: "/musteri-siparis", ad: "Müşteri siparişleri", yetki: ["musteriSiparisi"] },
       { href: "/satislar?durum=KAYITLI", ad: "Fatura kesilecekler", yetki: ["satis.fatura"] },
       { href: "/irsaliye", ad: "Sevk irsaliyeleri", yetki: ["irsaliye"] },
       { href: "/raporlar?modul=satis", ad: "Raporlar", yetki: ["satis.gor"] },
@@ -39,6 +40,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/servis/yeni", ad: "Servis kabul", yetki: ["servis.islem"] },
       { href: "/servis/randevu", ad: "Randevular", yetki: ["servis.islem"] },
+      { href: "/musteri-siparis", ad: "Müşteri siparişleri", yetki: ["musteriSiparisi"] },
       { href: "/servis?durum=HAZIR", ad: "Teslime hazırlar", yetki: ["servis.islem"] },
       { href: "/raporlar?modul=servis", ad: "Raporlar", yetki: ["servis.islem"] },
     ],
@@ -111,6 +113,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/stok", ad: "Stok", yetki: ["stok.gor"] },
     islemler: [
       { href: "/stok/siparis", ad: "Satın alma siparişi", yetki: ["stok.siparis"] },
+      { href: "/musteri-siparis", ad: "Müşteri siparişleri", yetki: ["musteriSiparisi"] },
       { href: "/stok/kabul", ad: "Mal kabul", yetki: ["stok.kabul"] },
       { href: "/stok/giris/yeni", ad: "Stok girişi", yetki: ["stok.giris"] },
       { href: "/stok/alis-iade", ad: "Alış iadeleri", yetki: ["alis.iade"] },
