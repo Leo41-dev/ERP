@@ -209,7 +209,7 @@ export const whatsappBaglanti = (telefon: string | null | undefined, mesaj: stri
 
 /**
  * Teslim edilen işin ödemesi muhasebede işlenmeyi mi bekliyor? Bu sırada "kalan borç" denmez: personel parayı almış, notunu yazmış olabilir.
- * Tahsilat ya da vade işlenince, notlar incelenip faturası kesilince bekleme biter.
+ * Tahsilat ya da vade işlenince, notlar incelenip faturası kesilince bekleme biter. Teslimden önce alınan kapora (servisId dolu) bu ödeme değildir.
  */
-export const odemeIslenecek = (s: { durum: string; vade: Date | null; tahsilatlar: unknown[] }, muhasebede: boolean, bekleyenNot: boolean) =>
-  muhasebede && !s.vade && !s.tahsilatlar.length && (s.durum === "KAYITLI" || (s.durum === "FATURALANDI" && bekleyenNot));
+export const odemeIslenecek = (s: { durum: string; vade: Date | null; tahsilatlar: { servisId: number | null }[] }, muhasebede: boolean, bekleyenNot: boolean) =>
+  muhasebede && !s.vade && s.tahsilatlar.every((t) => t.servisId) && (s.durum === "KAYITLI" || (s.durum === "FATURALANDI" && bekleyenNot));

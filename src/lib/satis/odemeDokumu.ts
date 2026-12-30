@@ -5,21 +5,21 @@ import { satisKalani } from "./iade";
 /** odemeDokumu için satışla birlikte okunacaklar */
 export const SATIS_ODEMESI = {
   mahsuplar: { where: { iptalZamani: null }, select: { tutar: true } },
-  tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, select: { tutar: true, kurFarki: true, taksit: true, tanim: { select: { ad: true } } } },
+  tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, select: { tutar: true, kurFarki: true, taksit: true, servisId: true, tanim: { select: { ad: true } } } },
   iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, geriOdemeler: { select: { tutar: true } } } },
 } as const satisfies Prisma.SatisInclude;
 
 type Satis = {
   genelToplam: unknown; kesintiToplam: unknown;
   mahsuplar: { tutar: unknown }[];
-  tahsilatlar: { tutar: unknown; kurFarki: unknown; taksit: number | null; tanim: { ad: string } }[];
+  tahsilatlar: { tutar: unknown; kurFarki: unknown; taksit: number | null; servisId: number | null; tanim: { ad: string } }[];
   iadeler: { tutar: unknown; kesintiToplam: unknown; geriOdemeler: { tutar: unknown }[] }[];
 };
 const topla = (l: { tutar: unknown }[]) => l.reduce((t, x) => t + Number(x.tutar), 0);
 
 /** Belgeye yazılacak ödemeler ve bugünkü kalan. Satırların toplamı ile kalan, satış tutarını verir. */
 export function odemeDokumu(s: Satis): { satirlar: [string, number][]; kalan: number } {
-  const alinan = s.tahsilatlar.map((t): [string, number] => [`Alınan · ${t.tanim.ad}${t.taksit ? ` · ${t.taksit} taksit` : ""}`, para(Number(t.tutar) - Number(t.kurFarki))]);
+  const alinan = s.tahsilatlar.map((t): [string, number] => [`${t.servisId ? "Kapora" : "Alınan"} · ${t.tanim.ad}${t.taksit ? ` · ${t.taksit} taksit` : ""}`, para(Number(t.tutar) - Number(t.kurFarki))]);
   const mahsup = para(topla(s.mahsuplar));
   const tahsil = para(alinan.reduce((t, x) => t + x[1], 0) + mahsup);
   const kalan = para(satisKalani({

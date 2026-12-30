@@ -67,7 +67,7 @@ async function musteriTakibi(k: Kisi, simdi: Date): Gruplar {
 }
 
 const faturaBekleyenler = (where: Prisma.SatisWhereInput) =>
-  db.satis.findMany({ where: { AND: [FATURA_BEKLEYEN_SATIS, where] }, orderBy: { tarih: "asc" }, select: { id: true, formNo: true, belgeNo: true, tarih: true, cari: { select: { unvan: true } }, satici: { select: { adSoyad: true } }, _count: { select: { tahsilatlar: { where: { iptalZamani: null } } } }, servis: { select: { _count: { select: { odemeNotlari: { where: { gorulme: null, soru: false } } } } } } } });
+  db.satis.findMany({ where: { AND: [FATURA_BEKLEYEN_SATIS, where] }, orderBy: { tarih: "asc" }, select: { id: true, formNo: true, belgeNo: true, tarih: true, cari: { select: { unvan: true } }, satici: { select: { adSoyad: true } }, _count: { select: { tahsilatlar: { where: { iptalZamani: null, servisId: null } } } }, servis: { select: { _count: { select: { odemeNotlari: { where: { gorulme: null, soru: false } } } } } } } });
 
 async function faturaKesilecek(k: Kisi, simdi: Date): Gruplar {
   if (!yetkiVar(k, "satis.fatura")) return [];
@@ -117,7 +117,7 @@ export async function alinacakOdemeler(k: Yetkili, simdi = new Date()) {
   // ödemesi muhasebede işlenecek servis işi Fatura kesilecekler'de (ya da incelenecek notlarda) bekler; müşteri parayı vermiş olabilir, aranmaz
   const [hepsi, islenecek] = await Promise.all([
     acikSatislar(yalnizKendi(k)),
-    db.satis.findMany({ where: { tur: "SERVIS", vade: null, durum: { in: ["KAYITLI", "FATURALANDI"] } }, select: { id: true, durum: true, vade: true, tahsilatlar: { where: { iptalZamani: null }, select: { id: true }, take: 1 }, servis: { select: { _count: { select: { odemeNotlari: { where: { gorulme: null, soru: false } } } } } } } }),
+    db.satis.findMany({ where: { tur: "SERVIS", vade: null, durum: { in: ["KAYITLI", "FATURALANDI"] } }, select: { id: true, durum: true, vade: true, tahsilatlar: { where: { iptalZamani: null }, select: { servisId: true } }, servis: { select: { _count: { select: { odemeNotlari: { where: { gorulme: null, soru: false } } } } } } } }),
   ]);
   const { odemeMuhasebede } = await servisAyarlari(), bekleyen = new Set(islenecek.filter((s) => odemeIslenecek(s, odemeMuhasebede, !!s.servis?._count.odemeNotlari)).map((s) => s.id));
   const acik = hepsi.filter((s) => !bekleyen.has(s.id));
@@ -141,7 +141,7 @@ async function tahsilat(k: Kisi, simdi: Date): Gruplar {
 
 /** Muhasebe: onaylanacak ödemeler ve notlar. Ödemeyi alan: muhasebenin yanıt bekleyen sorusu. */
 async function odemeOnayi(k: Kisi, simdi: Date): Gruplar {
-  const onaylar = yetkiVar(k, "tahsilat.onay"), sec = { id: true, belgeNo: true, tarih: true, kaydeden: true, cari: { select: { unvan: true } }, tanim: { select: { ad: true } }, satis: { select: { servis: { select: { id: true } } } } } as const;
+  const onaylar = yetkiVar(k, "tahsilat.onay"), sec = { id: true, belgeNo: true, tarih: true, kaydeden: true, cari: { select: { unvan: true } }, tanim: { select: { ad: true } }, satis: { select: { servis: { select: { id: true } } } }, servis: { select: { id: true } } } as const;
   const [bekleyen, notlar, sorular] = await Promise.all([
     onaylar ? db.tahsilat.findMany({ where: { iptalZamani: null, onay: "BEKLIYOR" }, orderBy: { tarih: "asc" }, select: sec }) : [],
     onaylar ? db.odemeNotu.findMany({ where: incelenecekNot(k), orderBy: { id: "asc" }, select: { id: true, yazan: true, zaman: true, servis: { select: { cari: { select: { unvan: true } } } }, tahsilat: { select: { cari: { select: { unvan: true } } } } } }) : [],
@@ -149,7 +149,7 @@ async function odemeOnayi(k: Kisi, simdi: Date): Gruplar {
   ]);
   return [
     isGrubu({ kod: "odemeSoru", modul: "Tahsilat ve cari", ad: "Muhasebenin ödeme sorusu", isler: sorular.map((t) => ({ id: t.id, ad: t.cari.unvan, href: soruYolu(t), gec: true, not: yaz(t.tanim.ad, `makbuz ${t.belgeNo ?? t.id}`) })) }),
-    isGrubu({ kod: "odemeOnay", modul: "Tahsilat ve cari", ad: "Ödeme onaylanacak", href: "/tahsilat/onay", isler: bekleyen.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/tahsilat/onay", not: yaz(t.tanim.ad, t.satis?.servis && "servis", t.kaydeden, sure(t.tarih, simdi)) })) }),
+    isGrubu({ kod: "odemeOnay", modul: "Tahsilat ve cari", ad: "Ödeme onaylanacak", href: "/tahsilat/onay", isler: bekleyen.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/tahsilat/onay", not: yaz(t.tanim.ad, t.servis ? "servis kaporası" : t.satis?.servis && "servis", t.kaydeden, sure(t.tarih, simdi)) })) }),
     isGrubu({ kod: "odemeNotu", modul: "Tahsilat ve cari", ad: "Ödeme notu incelenecek", href: "/tahsilat/onay#notlar", isler: notlar.map((n) => ({ id: n.id, ad: (n.servis ?? n.tahsilat)!.cari.unvan, href: "/tahsilat/onay#notlar", not: yaz(n.yazan, sure(n.zaman, simdi)) })) }),
   ];
 }

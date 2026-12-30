@@ -17,6 +17,7 @@ import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "./personel";
 import type { OdemeSatiri } from "./satis/hesap";
 import { satisKilitle } from "./satis/fatura";
 import { mahsupDengele } from "./satis/mahsup";
+import { kaporaAyrili } from "./servisKapora";
 
 /**
  * Girilmiş para hareketlerini yerinde düzeltme. Kayıt ve makbuz numarası aynı kalır; hesap, cari hesap ve satışın kalanı
@@ -171,6 +172,7 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
     const dovizli = !!t.doviz || !!ch?.doviz;
     if (dovizli && (o.tutar !== Number(t.tutar) || y.gun !== gunTr(t.tarih) || y.cariId !== t.cariId)) dur(DOVIZLI_ENGEL);
     if (t.satisId && y.cariId !== t.cariId) dur("Satışa bağlı tahsilatın müşterisi değiştirilemez; tahsilatı iptal edip doğru satıştan yeniden girin.");
+    if (t.servisId && y.cariId !== t.cariId) dur("Servis kaporasının müşterisi değiştirilemez; tahsilatı iptal edip doğru servis kaydından yeniden girin.");
     const cari = y.cariId === t.cariId ? t.cari : (await cariSec(tx, y.cariId)) ?? dur("Müşteri seçilmeli.");
     const portfoy = PORTFOY.includes(o.yontem), tahsil = t.tahsilTarihi;
     if (tahsil && !portfoy) dur("Tahsil edilmiş çek ya da senedin yöntemi çek ya da senet kalmalı.");
@@ -184,10 +186,10 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
 
     const zamani = zaman(t.tarih, y.gun);
     const yeni = await tx.tahsilat.update({ where: { id }, data: { cariId: cari.id, tarih: zamani, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, hesapId: hesap?.id ?? null, aciklama: y.aciklama, ...(t.onay ? { onay: "BEKLIYOR" as const, onayEden: null, onayZamani: null } : {}) } }); // düzeltilen ödeme yeniden onaylanır
-    const metin = `Tahsilat (${o.ad})${t.satis ? `, satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}` : ""}`;
+    const metin = `${t.servisId ? "Servis kaporası" : "Tahsilat"} (${o.ad})${t.satis ? `, satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}` : ""}`;
     if (ch) await tx.cariHareket.update({ where: { id: ch.id }, data: { cariId: cari.id, tarih: zamani, alacak: dec(o.tutar), aciklama: metin } });
 
-    if (!dovizli && !t.satisId) await mahsupDengele(tx, k, t.cariId, Number(t.tutar) - (cari.id === t.cariId ? o.tutar : 0));
+    if (!dovizli && !t.satisId && !(await kaporaAyrili(tx, t.servisId))) await mahsupDengele(tx, k, t.cariId, Number(t.tutar) - (cari.id === t.cariId ? o.tutar : 0));
 
     const eskiHareket = t.hesapHareketi;
     if (hesap) {

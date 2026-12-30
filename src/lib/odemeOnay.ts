@@ -36,14 +36,15 @@ export async function satisOdemeOnayi(tx: Prisma.TransactionClient, k: Yetkili &
 
 export const ONAY_BEKLEYEN = { iptalZamani: null, onay: { in: ["BEKLIYOR", "SORU"] } } satisfies Prisma.TahsilatWhereInput;
 
-/** Ödeme satırının yanında gösterilenler: kendi notları ve doğduğu servis kaydının notları */
+/** Ödeme satırının yanında gösterilenler: kendi notları ve doğduğu servis kaydının notları. Kaporada servisin notları gelmez: onlar teslimdeki ödemenindir. */
 export const ONAY_ICIN = {
   notlar: { orderBy: { id: "asc" } },
+  servis: { select: { id: true, servisNo: true, belgeNo: true } },
   satis: { select: { id: true, formNo: true, belgeNo: true, servis: { select: { id: true, servisNo: true, belgeNo: true, odemeNotlari: { orderBy: { id: "asc" } } } } } },
 } as const satisfies Prisma.TahsilatInclude;
 
-export const odemeninNotlari = <N extends { id: number }>(t: { notlar: N[]; satis: { servis: { odemeNotlari: N[] } | null } | null }): N[] =>
-  [...t.notlar, ...(t.satis?.servis?.odemeNotlari ?? [])].sort((a, b) => a.id - b.id);
+export const odemeninNotlari = <N extends { id: number }>(t: { servisId: number | null; notlar: N[]; satis: { servis: { odemeNotlari: N[] } | null } | null }): N[] =>
+  [...t.notlar, ...((!t.servisId && t.satis?.servis?.odemeNotlari) || [])].sort((a, b) => a.id - b.id);
 
 /**
  * İncelenmemiş notlar. Aynı iş iki yerde beklemesin: onay bekleyen ödemenin notu ödemenin satırında, faturası kesilmemiş
@@ -53,7 +54,7 @@ export const incelenecekNot = (k: Yetkili) => ({
   gorulme: null, soru: false,
   AND: [
     { OR: [{ tahsilatId: null }, { tahsilat: { NOT: ONAY_BEKLEYEN } }] },
-    { OR: [{ servisId: null }, { servis: { satisId: null } }, { servis: { satis: { tahsilatlar: { none: ONAY_BEKLEYEN } } } }] },
+    { OR: [{ servisId: null }, { servis: { satisId: null } }, { servis: { satis: { tahsilatlar: { none: { ...ONAY_BEKLEYEN, servisId: null } } } } }] },
     ...(yetkiVar(k, "satis.fatura") ? [{ OR: [{ servisId: null }, { servis: { satisId: null } }, { servis: { satis: { NOT: FATURA_BEKLEYEN_SATIS } } }] }] : []),
   ],
 }) satisfies Prisma.OdemeNotuWhereInput;
@@ -63,11 +64,14 @@ export const satisinServisNotlari = (k: Yetkili, satisId: number | null) =>
   satisId && yetkiVar(k, "tahsilat.onay", "servis.ucret") ? db.odemeNotu.findMany({ where: { servis: { satisId } }, orderBy: { id: "asc" } }) : Promise.resolve([]);
 
 /** Muhasebenin sorusunu gösteren ekran: servisin ödemesi servis kaydında, diğerleri tahsilat listesinde */
-export const soruYolu = (t: { satis: { servis: { id: number } | null } | null }) => (t.satis?.servis ? `/servis/${t.satis.servis.id}` : "/tahsilat?onay=SORU");
+export const soruYolu = (t: { servis: { id: number } | null; satis: { servis: { id: number } | null } | null }) => {
+  const s = t.servis ?? t.satis?.servis;
+  return s ? `/servis/${s.id}` : "/tahsilat?onay=SORU";
+};
 
 /** Not yazılınca muhasebenin sorusu yanıtlanmış sayılır, ödeme yeniden onaya düşer. Muhasebenin kendi notu inceleme beklemez. */
 export async function odemeNotuYaz(tx: Prisma.TransactionClient, k: Yetkili & { adSoyad: string }, n: { servisId?: number; tahsilatId?: number; metin: string }) {
   const muhasebe = yetkiVar(k, "tahsilat.onay");
   await tx.odemeNotu.create({ data: { ...n, yazan: k.adSoyad, ...(muhasebe ? { goren: k.adSoyad, gorulme: new Date() } : {}) } });
-  await tx.tahsilat.updateMany({ where: { onay: "SORU", iptalZamani: null, ...(n.tahsilatId ? { id: n.tahsilatId } : { satis: { servis: { id: n.servisId } } }) }, data: { onay: "BEKLIYOR" } });
+  await tx.tahsilat.updateMany({ where: { onay: "SORU", iptalZamani: null, ...(n.tahsilatId ? { id: n.tahsilatId } : { servisId: null, satis: { servis: { id: n.servisId } } }) }, data: { onay: "BEKLIYOR" } });
 }

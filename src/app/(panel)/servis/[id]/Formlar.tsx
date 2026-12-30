@@ -191,13 +191,13 @@ export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number })
 }
 
 /** Teslim: ödeme alınır (bölünebilir); tahsil edilmeyen kısım müşterinin hesabına yazılır */
-/** alacak: müşterinin bizde duran parası (kapora); ödeme onu düşerek önerilir, kasiyer tamamını alırsa kapora müşterinin hesabında kalır */
-export function TeslimFormu({ muhasebede, sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { muhasebede: boolean; sorumluluk: string | null; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
+/** kapora: bu servis için alınan para, ücretten kendiliğinden düşer. alacak: müşterinin satışa sayılmamış başka parası; ödeme onu düşerek önerilir, kasiyer tamamını alırsa kapora müşterinin hesabında kalır */
+export function TeslimFormu({ kapora, muhasebede, sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { kapora: number; muhasebede: boolean; sorumluluk: string | null; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
-  const h = d?.hatalar ?? {};
-  const [odemeler, setOdemeler] = useState<Odeme[]>(() => (!muhasebede && tutar - alacak >= 0.01 ? [yeniOdeme()] : []));
+  const h = d?.hatalar ?? {}, borc = para(Math.max(0, tutar - kapora));
+  const [odemeler, setOdemeler] = useState<Odeme[]>(() => (!muhasebede && borc - alacak >= 0.01 ? [yeniOdeme()] : []));
   const toplam = para(odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0));
-  const dusulen = Math.max(0, Math.min(alacak, para(tutar - toplam))), kalan = para(tutar - toplam - dusulen);
+  const dusulen = Math.max(0, Math.min(alacak, para(borc - toplam))), kalan = para(borc - toplam - dusulen);
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
       <HataKutusu mesaj={d?.genel} />
@@ -206,9 +206,10 @@ export function TeslimFormu({ muhasebede, sorumluluk, id, tutar, alacak, vkn, fi
       <Alan etiket="Teslim alan" hata={h.teslimAlan} className="max-w-sm"><Girdi name="teslimAlan" defaultValue={musteri} /></Alan>
       {tutar > 0 ? (
         <>
-          <p className="text-sm">Müşteriden alınacak: <b>{tl(alacak ? Math.max(0, para(tutar - alacak)) : tutar)}</b>{alacak > 0 && <span className="ml-2 text-zinc-600">(servis ücreti {tl(tutar)})</span>}{!muhasebede && Math.abs(kalan) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
+          <p className="text-sm">Müşteriden alınacak: <b>{tl(Math.max(0, para(borc - alacak)))}</b>{(alacak > 0 || kapora > 0) && <span className="ml-2 text-zinc-600">(servis ücreti {tl(tutar)})</span>}{!muhasebede && Math.abs(kalan) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
           {!muhasebede && !toplam && kalan >= 0.01 && <p className="text-xs text-zinc-500">Ödemeyi aldıysanız yöntemini seçin, tutar kendiliğinden dolar. Alınmadıysa boş bırakın; tutar müşterinin borcuna yazılır.</p>}
-          {alacak > 0 && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">Müşterinin {tl(alacak)} alacağı var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu servisten düşülecek.</b> : "Ücretin tamamı ayrıca alınıyor; bu para müşterinin hesabında kalır."}</p>}
+          {kapora > 0 && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">Bu servis için alınan <b>{tl(Math.min(kapora, tutar))}</b> kapora ücretten düşüldü.{kapora - tutar >= 0.01 && ` Fazlası ${tl(para(kapora - tutar))}, müşterinin alacağı olarak kalır.`}</p>}
+          {alacak > 0 && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">Müşterinin {tl(alacak)} alacağı var (önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu servisten düşülecek.</b> : "Ücretin tamamı ayrıca alınıyor; bu para müşterinin hesabında kalır."}</p>}
           {!muhasebede && <><OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} kalan={kalan} guncelle={(a, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, ...v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
           <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme()])}>Ödeme satırı ekle</Buton></>}
           {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}

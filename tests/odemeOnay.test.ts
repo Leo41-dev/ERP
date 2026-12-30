@@ -29,7 +29,8 @@ describe("ödeme onayı", () => {
     expect(odemeIslenecek({ ...s, durum: "FATURALANDI" }, true, true)).toBe(true); // faturası kesildi, notu incelenmedi
     expect(odemeIslenecek({ ...s, durum: "FATURALANDI" }, true, false)).toBe(false);
     expect(odemeIslenecek({ ...s, durum: "IPTAL" }, true, true)).toBe(false);
-    expect(odemeIslenecek({ ...s, tahsilatlar: [{}] }, true, true)).toBe(false);
+    expect(odemeIslenecek({ ...s, tahsilatlar: [{ servisId: null }] }, true, true)).toBe(false);
+    expect(odemeIslenecek({ ...s, tahsilatlar: [{ servisId: 5 }] }, true, false)).toBe(true); // yalnız kapora alınmış, kalanı işlenecek
     expect(odemeIslenecek({ ...s, vade: new Date() }, true, true)).toBe(false);
   });
   it("tahsilat oluşturan her işlem onay alanını yazar", () => {
