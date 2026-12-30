@@ -50,5 +50,24 @@ export function listeAdresi(yol: string, p: Suzgecler, ek: Suzgecler = {}) {
   return s ? `${yol}?${s}` : yol;
 }
 
+/** Adresteki sıralama ("tutar" artan, "-tutar" azalan); listede olmayan kod varsayılana döner */
+export function siraOku<K extends string>(istenen: string | undefined, kodlar: readonly K[], varsayilan: K | `-${K}`): { secili: string; kod: K; yon: "asc" | "desc" } {
+  const secili = kodlar.includes((istenen ?? "").replace(/^-/, "") as K) ? istenen! : varsayilan;
+  return { secili, kod: secili.replace(/^-/, "") as K, yon: secili.startsWith("-") ? "desc" : "asc" };
+}
+
+/** Başlığa basınca önce azalan (en yüksek tutar, en yeni tarih), ikinci basışta artan sıra */
+export const siraSec = (secili: string, kod: string) => (secili === `-${kod}` ? kod : `-${kod}`);
+
+/** Bellekteki listenin sıralaması: yazı Türkçe, boş değer her iki yönde de sonda */
+export function sirala<T>(l: T[], deger: (x: T) => string | number | Date | null | undefined, yon: "asc" | "desc"): T[] {
+  const c = yon === "asc" ? 1 : -1;
+  return [...l].sort((a, b) => {
+    const [x, y] = [deger(a), deger(b)];
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return typeof x === "string" ? c * x.localeCompare(String(y), "tr") : c * (Number(x) - Number(y));
+  });
+}
+
 /** Numara sütununda aranabilecek sayı; telefon ve kimlik numarası tamsayı sütununa sığmaz, null döner */
 export const belgeNoAra = (q: string) => (/^\d{1,9}$/.test(q) ? Number(q) : null);
