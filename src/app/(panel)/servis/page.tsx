@@ -8,7 +8,7 @@ import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { ONAY_AD } from "@/lib/odemeOnayHesap";
 import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
 import { db } from "@/lib/db";
-import { belgeNoAra, dilimle, kes, tarihKosulu, type Suzgecler } from "@/lib/liste";
+import { belgeNoAra, dilimle, kes, siraOku, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { bakimiGelenler, servisAyarlari } from "@/lib/servis";
@@ -28,6 +28,16 @@ const HESAPLANAN = { ONARIM: "Bende onarılacaklar", GECIKEN: "Süresi geçenler
 
 /** Tarih aralığının hangi güne uygulanacağı */
 const TARIHLER = { kabul: "Kabul tarihi", teslim: "Teslim tarihi", soz: "Söz verilen gün" } as const;
+
+/** Başlığa basınca sıralanan sütunlar */
+const SIRALANIR = { "No / kabul": "kabul", "Müşteri": "musteri", "Araç / cihaz": "cihaz", "Durum": "durum", "Teknisyen": "teknisyen", "Teslim günü": "soz" };
+const siraKosulu = (sira: string): Prisma.ServisKaydiOrderByWithRelationInput[] => {
+  const yon = sira.startsWith("-") ? "desc" : "asc", bos = { sort: yon, nulls: "last" } as const;
+  const sutun: Record<string, Prisma.ServisKaydiOrderByWithRelationInput[]> = {
+    kabul: [{ kabulTarihi: yon }], musteri: [{ cari: { unvan: yon } }], cihaz: [{ marka: bos }, { model: bos }], durum: [{ durum: yon }], teknisyen: [{ teknisyen: { adSoyad: yon } }], soz: [{ sozTarihi: bos }],
+  };
+  return [...sutun[sira.replace("-", "")], { id: yon }];
+};
 
 export const metadata = { title: "Teknik servis" };
 
@@ -72,11 +82,12 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         }
       : {}),
   };
+  const sira = siraOku(p.sira, Object.values(SIRALANIR), durum === "ACIK" ? "kabul" : "-kabul");
   const [adet, teslimAdet, bakimi, firma] = await Promise.all([db.servisKaydi.count({ where }), db.servisKaydi.count({ where: { durum: "TESLIM" } }), bakimiGelenler(gun), uygulamaAdi()]);
   const bakimAdet = bakimi.length;
   const d = dilimle(adet, p.sayfa), bakimSayfasi = dilimle(bakimAdet, p.bakim, 10);
   const [kayitlar, gruplar, teknisyenler] = await Promise.all([
-    db.servisKaydi.findMany({ where, orderBy: [{ kabulTarihi: durum === "ACIK" ? "asc" : "desc" }, { id: durum === "ACIK" ? "asc" : "desc" }], skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } }, kalemler: { select: { miktar: true, birimFiyat: true, garanti: true } }, satis: { include: { ...SATIS_ODEMESI, tahsilatlar: { ...SATIS_ODEMESI.tahsilatlar, select: { ...SATIS_ODEMESI.tahsilatlar.select, onay: true } } } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 } } }),
+    db.servisKaydi.findMany({ where, orderBy: siraKosulu(sira.secili), skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } }, kalemler: { select: { miktar: true, birimFiyat: true, garanti: true } }, satis: { include: { ...SATIS_ODEMESI, tahsilatlar: { ...SATIS_ODEMESI.tahsilatlar, select: { ...SATIS_ODEMESI.tahsilatlar.select, onay: true } } } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 } } }),
     db.servisKaydi.groupBy({ by: ["durum"], where: { durum: { in: ACIK_DURUMLAR } }, _count: true }),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
   ]);
@@ -166,7 +177,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         <Secim name="tarih" defaultValue={tarihTuru} className="!w-40" aria-label="Hangi tarih">{Object.entries(TARIHLER).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
       </SuzgecFormu>
       <ListeOzeti d={d} birim="servis kaydı" toplamlar={[toplam && <>ücretli iş toplamı <b className="text-zinc-800">{tl(toplam._sum.tutar ?? 0)}</b></>]} />
-      <Tablo basliklar={["No / kabul", "Müşteri", "Araç / cihaz", "Arıza", "Durum", ...(ucret ? ["Tutar"] : []), "Teknisyen", "Teslim günü", ""]} bos={!kayitlar.length}>
+      <Tablo basliklar={["No / kabul", "Müşteri", "Araç / cihaz", "Arıza", "Durum", ...(ucret ? ["Tutar"] : []), "Teknisyen", "Teslim günü", ""]} sirala={{ yol: "/servis", p, sutunlar: SIRALANIR, secili: sira.secili }} bos={!kayitlar.length}>
         {kayitlar.map((s) => {
           const sure = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
           return (
