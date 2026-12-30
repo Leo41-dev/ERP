@@ -15,7 +15,7 @@ export default async function ServisAyarlari() {
     <>
       <p className="mb-4 text-sm text-zinc-500">Servis kayıtlarının süre takibi, kabulde seçilen cihaz türleri ve servis fişlerinin metinleri. İşçilik kalemleri Stok&apos;ta hizmet kartı olarak açılır (ör. &quot;Saat işçilik&quot;, &quot;Periyodik bakım&quot;).</p>
       <div className="grid gap-4 lg:grid-cols-2">
-        <BelgeAyarKarti baslik="Süre ve tanımlar" anahtarlar={["belge.servisAzamiGun", "belge.servisUyariGun", "belge.servisSozGun", "belge.servisBakimAy", "belge.servisTatiller", "belge.servisCihazlar", "belge.servisKontrol"]} />
+        <BelgeAyarKarti baslik="Süre ve tanımlar" anahtarlar={["belge.servisAzamiGun", "belge.servisUyariGun", "belge.servisSozGun", "belge.servisMesai", "belge.servisMola", "belge.servisBakimAy", "belge.servisTatiller", "belge.servisCihazlar", "belge.servisKontrol"]} />
         <BelgeAyarKarti baslik="Servis fişleri" anahtarlar={["belge.servisKabulBaslik", "belge.servisTeslimBaslik", "belge.servisIsEmriBaslik", "belge.servisTeklifBaslik", "belge.servisTeklifNotu", "belge.servisSorumluluk"]} />
         <div className="lg:col-span-2">
           <BelgeAyarKarti baslik="WhatsApp mesajları" anahtarlar={["belge.waKabul", "belge.waOnay", "belge.waParca", "belge.waHazir", "belge.waTeslim", "belge.waBakim"]} />

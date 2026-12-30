@@ -53,6 +53,16 @@ export function sonrakiDurum(durum: ServisDurum, onayGerekli: boolean): ServisDu
   return adim[durum];
 }
 
+/** Kaydın şimdiki durumuna girdiği an. gecmis: en yenisi önde; notlar da o anki durumla yazıldığı için ilk farklı duruma kadar gidilir. */
+export function durumaGiris(durum: ServisDurum, gecmis: { durum: ServisDurum; zaman: Date }[]): Date | null {
+  let giris: Date | null = null;
+  for (const g of gecmis) {
+    if (g.durum !== durum) break;
+    giris = g.zaman;
+  }
+  return giris;
+}
+
 /** Her yıl aynı güne düşen ulusal bayram ve genel tatiller (AA-GG). Dini bayramlar ayarlardan girilir. */
 export const SABIT_TATILLER = ["01-01", "04-23", "05-01", "05-19", "07-15", "08-30", "10-29"] as const;
 

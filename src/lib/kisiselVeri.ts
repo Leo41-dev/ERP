@@ -254,6 +254,8 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.servisKaydi.update({ where: { id: s.id }, data: { sikayet: SILINDI, onTespit: temiz(s.onTespit), yapilanIslem: temiz(s.yapilanIslem), plaka: null, teslimAlan: null, teslimAlinanlar: null, gorselDurum: null, onayNotu: null, iptalNedeni: null, bakimNotu: null, bakimAraTarihi: null, bakimKapandi: true } });
     }
     await tx.servisGecmisi.updateMany({ where: { servisId: { in: is.servisler } }, data: { aciklama: null, degisiklik: Prisma.DbNull } });
+    await tx.servisIstenmeyen.updateMany({ where: { servisId: { in: is.servisler } }, data: { neden: null } });
+    await tx.servisIstenmeyen.updateMany({ where: { servisId: { in: is.servisler }, kapanma: null }, data: { kapanma: new Date(), kapatan: k.adSoyad } });
     await tx.odemeNotu.updateMany({ where: { servisId: { in: is.servisler } }, data: { metin: SILINDI } });
     await tx.smsMesaji.updateMany({ where: { servisId: { in: is.servisler } }, data: { telefon: "", metin: SILINDI, tutar: null } });
     await tx.servisFoto.deleteMany({ where: { servisId: { in: is.servisler } } });

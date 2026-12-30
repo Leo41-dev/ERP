@@ -20,7 +20,7 @@ import { NOT_SINIRI } from "@/lib/odemeOnayHesap";
 import { para, sayi } from "@/lib/normalize";
 import { KONTROL_AD, type KontrolSatiri, type KontrolSonucu } from "@/lib/servisHesap";
 import { secenekli } from "@/lib/vergi";
-import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemDuzelt, servisKalemEkle, servisKalemSil, servisKontrolKaydet, servisNotEkle, servisOnayKaydet, servisPaketEkle, servisSmsGonder, servisSmsVazgec, servisTeslimEt, type ServisDurumu } from "../eylem";
+import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemDuzelt, servisKalemEkle, servisKalemIstemedi, servisKalemSil, servisKontrolKaydet, servisNotEkle, servisOnayKaydet, servisPaketEkle, servisSmsGonder, servisSmsVazgec, servisTeslimEt, type ServisDurumu } from "../eylem";
 
 type Eylem = (d: ServisDurumu, f: FormData) => Promise<ServisDurumu>;
 const Sonuc = ({ d }: { d: ServisDurumu }) => (
@@ -146,10 +146,11 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret, depolar,
   const [miktar, setMiktar] = useState("1");
   const [kdv, setKdv] = useState("0.2");
   const [garanti, setGaranti] = useState(garantiVarsayilan);
+  const [istemedi, setIstemedi] = useState(false);
   const tutar = (sayi(miktar) ?? 0) * (sayi(fiyat) ?? 0);
   // eklenen satırdan sonra form boşalır; hata ya da onay isteğinde yazılanlar kalır
   useEffect(() => {
-    if (d?.tamam) { setAd(""); setUrun(null); setFiyat(""); setMiktar("1"); setKdv("0.2"); setGaranti(garantiVarsayilan); }
+    if (d?.tamam) { setAd(""); setUrun(null); setFiyat(""); setMiktar("1"); setKdv("0.2"); setGaranti(garantiVarsayilan); setIstemedi(false); }
   }, [d, garantiVarsayilan]);
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
@@ -172,13 +173,15 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret, depolar,
         <Secim name="kdvOrani" value={kdv} onChange={(e) => setKdv(e.target.value)} aria-label="KDV">
           {secenekli(kdvOranlari, kdv).map((o) => <option key={o} value={o}>{yuzde(Number(o))}</option>)}
         </Secim></>}
-        <Buton disabled={bekliyor}>{d?.onayIste ? "Onayla ve ekle" : "Ekle"}</Buton>
+        <Buton disabled={bekliyor}>{istemedi ? "Yaz" : d?.onayIste ? "Onayla ve ekle" : "Ekle"}</Buton>
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
-        <label className="flex items-center gap-2"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında (müşteriye ücret yansımaz)</label>
-        <Yapan teknisyenler={teknisyenler} />
-        {urun && urun.tur !== "HIZMET" && <span className={depodaki(urun, depoId) < (sayi(miktar) ?? 0) ? "text-red-600" : "text-zinc-500"}>{depolar ? "Bu depoda" : "Stokta"} {depodaki(urun, depoId).toLocaleString("tr-TR")} {urun.birim}{urun.ayrilan ? `, ${urun.ayrilan.toLocaleString("tr-TR")} tanesi bekleyen müşterilere ayrılmış` : ""} · eklenince stoktan düşer</span>}
-        {ucret && tutar > 0 && <span className="text-zinc-600">Satır: {tl(tutar)}{garanti ? " (garanti)" : ""}</span>}
+        {!istemedi && <><label className="flex items-center gap-2"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında (müşteriye ücret yansımaz)</label>
+        <Yapan teknisyenler={teknisyenler} /></>}
+        <label className="flex items-center gap-2"><input type="checkbox" name="istemedi" checked={istemedi} onChange={(e) => setIstemedi(e.target.checked)} /> Önerildi, müşteri istemedi</label>
+        {istemedi && <><Girdi name="neden" maxLength={300} placeholder="Neden (isteğe bağlı)" aria-label="Müşteri neden istemedi" className="!w-56" /><span className="text-zinc-500">Ücrete ve stoğa yansımaz, araç yeniden gelince hatırlatılır.</span></>}
+        {!istemedi && urun && urun.tur !== "HIZMET" && <span className={depodaki(urun, depoId) < (sayi(miktar) ?? 0) ? "text-red-600" : "text-zinc-500"}>{depolar ? "Bu depoda" : "Stokta"} {depodaki(urun, depoId).toLocaleString("tr-TR")} {urun.birim}{urun.ayrilan ? `, ${urun.ayrilan.toLocaleString("tr-TR")} tanesi bekleyen müşterilere ayrılmış` : ""} · eklenince stoktan düşer</span>}
+        {!istemedi && ucret && tutar > 0 && <span className="text-zinc-600">Satır: {tl(tutar)}{garanti ? " (garanti)" : ""}</span>}
       </div>
       {(h.aciklama || h.miktar || h.birimFiyat || h.kdvOrani) && <p className="text-xs text-red-600">{h.aciklama ?? h.miktar ?? h.birimFiyat ?? h.kdvOrani}</p>}
       <Sonuc d={d} />
@@ -236,6 +239,39 @@ function KalemDuzeltFormu({ id, x, kdvOranlari, ucret, stoklu, teknisyenler }: P
       {teknisyenler.length > 1 && <Alan etiket="Yapan"><Yapan teknisyenler={teknisyenler} deger={x.yapanId} /></Alan>}
       <p className="text-xs text-zinc-500">{stoklu ? "Miktar değişirse fark stoktan düşer ya da stoğa döner. " : ""}Parçanın kendisi yanlışsa satırı silip doğrusunu ekleyin.</p>
       <FormAlt><Buton disabled={bekliyor}>{d?.onayIste ? "Onayla ve kaydet" : "Kaydet"}</Buton></FormAlt>
+    </form>
+  );
+}
+
+/** Müşterinin istemediği satır: silinmez, istenmeyen işlere geçer */
+export function KalemIstemedi({ id, kalemId, ad, stoklu }: { id: number; kalemId: number; ad: string; stoklu: boolean }) {
+  return (
+    <AcilirPencere dugme="İstemedi" tur="yazi" dugmeSinif="text-xs text-zinc-700 underline-offset-2 hover:underline" genislik="dar" baslik="Müşteri istemedi">
+      <IstemediFormu id={id} kalemId={kalemId} ad={ad} stoklu={stoklu} />
+    </AcilirPencere>
+  );
+}
+function IstemediFormu({ id, kalemId, ad, stoklu }: Parameters<typeof KalemIstemedi>[0]) {
+  const [d, gonder, bekliyor] = useFormEylemi<NonNullable<ServisDurumu>>(servisKalemIstemedi.bind(null, id, kalemId));
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
+      <HataKutusu mesaj={d?.genel} />
+      <p className="text-sm"><b>{ad}</b> ücretten düşer{stoklu ? ", parça stoğa döner" : ""}. Teslim fişinde istenmeyen iş olarak yazar, araç yeniden gelince hatırlatılır.</p>
+      <Alan etiket="Neden (isteğe bağlı)"><Girdi name="neden" maxLength={300} placeholder="Ör. Pahalı buldu, gelecek bakımda yaptıracak" /></Alan>
+      <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Müşteri istemedi"}</Buton></FormAlt>
+    </form>
+  );
+}
+
+/** İstenmeyen işi bu kayda satır olarak ekler; fiyatı bugünkü fiyattır */
+export function IstenmeyenEkle({ id, istenmeyenId }: { id: number; istenmeyenId: number }) {
+  const [d, gonder, bekliyor] = useActionState(servisKalemEkle.bind(null, id) as Eylem, undefined);
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="inline-flex flex-wrap items-center justify-end gap-2">
+      <input type="hidden" name="istenmeyenId" value={istenmeyenId} />
+      {d?.onayIste && <input type="hidden" name="eksiOnay" value="1" />}
+      {(d?.uyari || d?.genel) && <span role="alert" className="whitespace-normal text-xs text-red-700">{d.uyari?.replace("tekrar Ekle'ye basın", "yeniden basın") ?? d.genel}</span>}
+      <button disabled={bekliyor} className="text-xs text-blue-700 hover:underline disabled:opacity-50">{d?.onayIste ? "Onayla ve ekle" : "Kayda ekle"}</button>
     </form>
   );
 }

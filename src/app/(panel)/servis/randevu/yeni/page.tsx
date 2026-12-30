@@ -8,7 +8,7 @@ import { randevuListeleri } from "../veri";
 
 export const metadata = { title: "Servis randevusu ver" };
 
-export default async function RandevuVer({ searchParams }: { searchParams: Promise<{ gun?: string; servis?: string; cari?: string; arac?: string; cihaz?: string }> }) {
+export default async function RandevuVer({ searchParams }: { searchParams: Promise<{ gun?: string; saat?: string; teknisyen?: string; servis?: string; cari?: string; arac?: string; cihaz?: string }> }) {
   await yetkiIste("servis.randevu");
   const p = await searchParams;
   const servisId = Number(p.servis);
@@ -24,8 +24,8 @@ export default async function RandevuVer({ searchParams }: { searchParams: Promi
         id={null}
         {...liste}
         v={{
-          gun: p.gun && randevuZamani(p.gun, "10:00") ? p.gun : s?.sonrakiBakimTarihi && gunKodu(s.sonrakiBakimTarihi) > yarin ? gunKodu(s.sonrakiBakimTarihi) : yarin, saat: "10:00", sureDk: 60,
-          cari, musteriAd: "", telefon: "", cihaz: cihaz?.cihaz ?? liste.cihazlar[0] ?? "", marka: cihaz?.marka ?? "", model: cihaz?.model ?? "", seriNo: cihaz?.seriNo ?? "", plaka: cihaz?.plaka ?? "", konu: s?.sonrakiBakimTarihi ? "Periyodik bakım" : "", teknisyenId: "",
+          gun: p.gun && randevuZamani(p.gun, "10:00") ? p.gun : s?.sonrakiBakimTarihi && gunKodu(s.sonrakiBakimTarihi) > yarin ? gunKodu(s.sonrakiBakimTarihi) : yarin, saat: p.saat && randevuZamani(yarin, p.saat) ? p.saat : "10:00", sureDk: 60,
+          cari, musteriAd: "", telefon: "", cihaz: cihaz?.cihaz ?? liste.cihazlar[0] ?? "", marka: cihaz?.marka ?? "", model: cihaz?.model ?? "", seriNo: cihaz?.seriNo ?? "", plaka: cihaz?.plaka ?? "", konu: s?.sonrakiBakimTarihi ? "Periyodik bakım" : "", teknisyenId: liste.teknisyenler.some((t) => String(t.id) === p.teknisyen) ? p.teknisyen! : "",
         }}
       />
     </>

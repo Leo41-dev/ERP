@@ -590,6 +590,7 @@ model Urun {
   depoStoklari    DepoStok[]
   transferler     DepoTransferKalemi[]
   musteriSiparisSatirlari MusteriSiparisSatiri[]
+  istenmeyenler ServisIstenmeyen[]
 
   @@index([barkod])
   @@index([ad])
@@ -1834,6 +1835,7 @@ model ServisKaydi {
   guncelleme         DateTime        @updatedAt
   garantiTalepleri GarantiTalebi[]
   kalemler           ServisKalemi[]
+  istenmeyenler      ServisIstenmeyen[]
   gecmis             ServisGecmisi[]
   stokHareketleri    StokHareketi[]
   smsler             SmsMesaji[]
@@ -1907,9 +1909,34 @@ model ServisKalemi {
   teknisyen  Kullanici?  @relation("KalemTeknisyeni", fields: [teknisyenId], references: [id], onDelete: SetNull)
   olusturma  DateTime    @default(now())
   musteriTeslimleri MusteriSiparisTeslimi[]
+  istenmeyen ServisIstenmeyen? // müşteri önce istememişti, sonra yaptırdı
 
   @@index([servisId])
   @@index([teknisyenId])
+}
+
+/// Müşteriye önerilip istenmeyen parça ya da işçilik (src/lib/istenmeyen.ts). Stoğu ve ücreti etkilemez;
+/// kapanma boş olduğu sürece araç yeniden gelince hatırlatılır.
+model ServisIstenmeyen {
+  id             Int           @id @default(autoincrement())
+  servisId       Int
+  servis         ServisKaydi   @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  urunId         Int?
+  urun           Urun?         @relation(fields: [urunId], references: [id], onDelete: SetNull)
+  aciklama       String
+  miktar         Decimal       @db.Decimal(14, 3)
+  birimFiyat     Decimal       @db.Decimal(14, 2) // vergiler dahil, önerildiği gündeki
+  kdvOrani       Decimal       @db.Decimal(6, 4)
+  neden          String?
+  kaydeden       String
+  zaman          DateTime      @default(now())
+  kapanma        DateTime? // sonradan yapıldı (eklenenKalemId dolu) ya da artık gerekmiyor
+  kapatan        String?
+  eklenenKalemId Int?          @unique
+  eklenenKalem   ServisKalemi? @relation(fields: [eklenenKalemId], references: [id], onDelete: SetNull)
+
+  @@index([servisId])
+  @@index([urunId])
 }
 
 /// Hazır servis işi: birlikte eklenen parça ve işçilikler ("10.000 km bakımı"). Servis kaydına eklenince satırları kopyalanır.
