@@ -1,4 +1,5 @@
 import { oran, sayi } from "../normalize";
+import { indirimli, indirimOku } from "../satis/indirim";
 import type { OdemeSatiri } from "../satis/hesap";
 import type { Hatalar } from "./cari";
 
@@ -6,7 +7,7 @@ import type { Hatalar } from "./cari";
 export type YontemSecenegi = { id: number; ad: string; tur: OdemeSatiri["yontem"] };
 
 /** Satış satırı: araç (aracId), stok kartı (urunId) ya da serbest yazılan ürün/hizmet. Birim fiyat vergiler dahildir. */
-export type SatisKalemVeri = { aracId: number | null; urunId: number | null; aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani: number };
+export type SatisKalemVeri = { aracId: number | null; urunId: number | null; aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani: number; iskontoOrani?: number /* kesir; birimFiyat indirim düşülmüş fiyattır */ };
 
 export type SatisVeri = {
   firmaId: number | null;
@@ -29,7 +30,7 @@ export function satisDogrula(f: FormData, yontemSecenekleri: YontemSecenegi[]): 
   const s = (k: string) => String(f.get(k) ?? "").trim();
   const dizi = (k: string) => f.getAll(k).map((x) => String(x).trim());
   const turler = dizi("kalem_tur"), araclar = dizi("kalem_arac"), urunler = dizi("kalem_urun"), adlar = dizi("kalem_aciklama");
-  const miktarlar = dizi("kalem_miktar"), fiyatlar = dizi("kalem_fiyat"), kdvler = dizi("kalem_kdv"), otvler = dizi("kalem_otv");
+  const miktarlar = dizi("kalem_miktar"), fiyatlar = dizi("kalem_fiyat"), kdvler = dizi("kalem_kdv"), otvler = dizi("kalem_otv"), indirimler = dizi("kalem_indirim");
   const kalemler: SatisKalemVeri[] = [];
   turler.forEach((tur, i) => {
     const arac = tur === "ARAC";
@@ -40,15 +41,17 @@ export function satisDogrula(f: FormData, yontemSecenekleri: YontemSecenegi[]): 
     const birimFiyat = sayi(fiyatlar[i]);
     const kdvOrani = oran(kdvler[i] ?? "");
     const otvOrani = (otvler[i] ?? "") === "" ? null : oran(otvler[i]);
+    const indirim = indirimOku(indirimler[i] ?? "");
     const no = `${i + 1}. satırda`;
     if (arac && !aracId) h.kalemler ??= `${no} araç seçilmeli.`;
     else if (!arac && !aciklama) h.kalemler ??= `${no} ürün/hizmet adı yazılmalı.`;
     else if (!miktar || miktar <= 0) h.kalemler ??= `${no} adet geçersiz.`;
     else if (!birimFiyat || birimFiyat <= 0) h.kalemler ??= `${no} fiyat geçersiz.`;
+    else if (indirim === null) h.kalemler ??= `${no} indirim yüzdesi geçersiz.`;
     else if (kdvOrani === null) h.kalemler ??= `${no} KDV oranı geçersiz.`;
     else if (arac && otvOrani === null) h.kalemler ??= `${no} ÖTV oranı seçilmeli (ÖTV yoksa %0).`;
     else if (aracId && kalemler.some((k) => k.aracId === aracId)) h.kalemler ??= `${no} aynı araç ikinci kez seçilmiş.`;
-    else kalemler.push({ aracId, urunId: arac ? null : Number(urunler[i]) || null, aciklama, miktar, birimFiyat, kdvOrani, otvOrani: otvOrani ?? 0 });
+    else kalemler.push({ aracId, urunId: arac ? null : Number(urunler[i]) || null, aciklama, miktar, birimFiyat: indirimli(birimFiyat, indirim), kdvOrani, otvOrani: otvOrani ?? 0, ...(indirim ? { iskontoOrani: indirim / 100 } : {}) });
   });
   if (!kalemler.length) h.kalemler ??= "En az bir araç, ürün ya da hizmet girilmeli.";
 

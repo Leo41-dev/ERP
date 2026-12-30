@@ -1,7 +1,7 @@
 "use client";
-import { toplamaEsitle } from "@/lib/satis/indirim";
+import { indirimli, indirimOku, toplamaEsitle } from "@/lib/satis/indirim";
 import { DovizSecimi } from "@/components/DovizSecimi";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
@@ -14,25 +14,30 @@ import { depodaki } from "@/lib/depoHesap";
 import { yuzde } from "@/lib/bicim";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { anahtar, para, sayi } from "@/lib/normalize";
+import { aracKari } from "@/lib/aracKar";
 import { fisEngeli } from "@/lib/satis/belge";
 import { kalemHesapla } from "@/lib/satis/hesap";
 import { secenekli } from "@/lib/vergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
-import { musteriBul, satisKaydet, type FormMusterisi } from "./eylem";
+import { musteriBul, satirBilgisi, satisKaydet, type FormMusterisi, type SatirBilgisi } from "./eylem";
 
-export type SatisAraci = { id: number; modelId: number | null; sase: string; ad: string; kdv: string; otv: string };
+export type SatisAraci = { id: number; modelId: number | null; sase: string; ad: string; kdv: string; otv: string; fiyat: string };
 /** Tek satır tipi: araç satırında arac ve modelId (tekliften gelen model), diğerlerinde urun ya da serbest ad */
 export type IlkKalem = { tur: "ARAC" | "URUN"; aracId?: string; modelId?: number | null; modelAd?: string; urun?: UrunBulunan | null; aciklama?: string; miktar?: string; fiyat?: string; kdv?: string; otv?: string; tekliften?: boolean };
-type Kalem = { anahtar: number; tur: "ARAC" | "URUN"; aracId: string; modelId: number | null; modelAd: string; aciklama: string; miktar: string; fiyat: string; kdv: string; otv: string; tekliften: boolean; urun: UrunBulunan | null };
+type Kalem = { anahtar: number; tur: "ARAC" | "URUN"; aracId: string; modelId: number | null; modelAd: string; aciklama: string; miktar: string; fiyat: string; indirim: string; kdv: string; otv: string; tekliften: boolean; urun: UrunBulunan | null };
 
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 2, useGrouping: false });
 const yeniKalem = (x: Partial<IlkKalem> = {}): Kalem => ({
-  anahtar: Date.now() + Math.random(), tur: "URUN", aracId: "", modelId: null, modelAd: "", aciklama: "", miktar: "1", fiyat: "", kdv: "0.2", tekliften: false, urun: null, ...x, otv: x.otv ?? (x.tur === "ARAC" ? "" : "0"),
+  anahtar: Date.now() + Math.random(), tur: "URUN", aracId: "", modelId: null, modelAd: "", aciklama: "", miktar: "1", fiyat: "", indirim: "", kdv: "0.2", tekliften: false, urun: null, ...x, otv: x.otv ?? (x.tur === "ARAC" ? "" : "0"),
 });
+/** Satırın indirimi düşülmüş birim fiyatı */
+const netFiyat = (k: Kalem) => indirimli(sayi(k.fiyat) ?? 0, indirimOku(k.indirim) ?? 0);
+const KAR_ANAHTARI = "satis.karGoster";
 const SUTUNLAR = "md:grid-cols-[minmax(0,1fr)_4.5rem_8.5rem_6rem_5.5rem_7.5rem_3.5rem]";
 
-export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun, depolar, irsaliyeler }: {
+export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun, depolar, irsaliyeler, maliyetGorur }: {
+  maliyetGorur: boolean;
   depolar?: DepoSecimi | null; // birden fazla depo açıksa malın çıkacağı depo
   araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; fisSiniri: number | null;
   ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string; gecmisGirer: boolean; bugun: string; irsaliyeler?: { id: number; no: string }[];
@@ -82,16 +87,16 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
 
   /* ---- satırlar ---- */
   const hesap = kalemHesapla(
-    kalemler.map((k) => ({ aciklama: k.aciklama, miktar: k.tur === "ARAC" ? 1 : sayi(k.miktar) ?? 0, birimFiyat: sayi(k.fiyat) ?? 0, kdvOrani: Number(k.kdv), otvOrani: k.urun ? k.urun.otvOrani : Number(k.otv) || 0, ekler: k.urun?.ekVergiler ?? [] })).filter((k) => k.miktar > 0 && k.birimFiyat > 0),
+    kalemler.map((k) => ({ anahtar: k.anahtar, aciklama: k.aciklama, miktar: k.tur === "ARAC" ? 1 : sayi(k.miktar) ?? 0, birimFiyat: netFiyat(k), kdvOrani: Number(k.kdv), otvOrani: k.urun ? k.urun.otvOrani : Number(k.otv) || 0, ekler: k.urun?.ekVergiler ?? [] })).filter((k) => k.miktar > 0 && k.birimFiyat > 0),
   );
   /* ---- indirim: anlaşılan toplam ya da yüzde, satır fiyatlarına dağıtılır ---- */
   const [indirim, setIndirim] = useState<{ tip: "TOPLAM" | "YUZDE"; deger: string } | null>(null);
   const indirimUygula = () => {
-    const n = sayi(indirim?.deger), l = kalemler.map((k) => ({ anahtar: k.anahtar, miktar: k.tur === "ARAC" ? 1 : sayi(k.miktar) ?? 0, birimFiyat: sayi(k.fiyat) ?? 0 })).filter((k) => k.miktar > 0 && k.birimFiyat > 0);
+    const n = sayi(indirim?.deger), l = kalemler.map((k) => ({ anahtar: k.anahtar, miktar: k.tur === "ARAC" ? 1 : sayi(k.miktar) ?? 0, birimFiyat: netFiyat(k) })).filter((k) => k.miktar > 0 && k.birimFiyat > 0);
     const hedef = n === null ? 0 : indirim!.tip === "TOPLAM" ? n : para(hesap.genelToplam * (1 - n / 100));
     if (!(hedef > 0) || !l.length) return;
     const f = new Map(toplamaEsitle(l, hedef).map((x, i) => [l[i].anahtar, x]));
-    setKalemler((a) => a.map((k) => (f.has(k.anahtar) ? { ...k, fiyat: virgul(f.get(k.anahtar)!) } : k)));
+    setKalemler((a) => a.map((k) => (f.has(k.anahtar) ? { ...k, fiyat: virgul(f.get(k.anahtar)!), indirim: "" } : k)));
     setIndirim(null);
   };
   const guncelle = (a: number, d: Partial<Kalem>) => setKalemler((l) => l.map((k) => (k.anahtar === a ? { ...k, ...d } : k)));
@@ -99,7 +104,8 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
   const aracDegerleri = (k: Kalem, a: SatisAraci | undefined): Partial<Kalem> => ({
     tur: "ARAC", urun: null, aciklama: "", miktar: "1", aracId: a ? String(a.id) : "",
     // tekliften gelen satırda fiyat ve vergi oranları tekliften kalır
-    ...(a && !k.tekliften ? { kdv: a.kdv, otv: a.otv } : {}),
+    // fiyat aracın kartından; önceki aracın kart fiyatı yeni araçta kalmaz, elle yazılan kalır
+    ...(a && !k.tekliften ? { kdv: a.kdv, otv: a.otv, indirim: "", fiyat: a.fiyat || (k.aracId && k.fiyat === araclar.find((x) => String(x.id) === k.aracId)?.fiyat ? "" : k.fiyat) } : {}),
   });
   // Seçim yapılınca bilgiler karttan gelir; aynı ürün başka satırdaysa onun adedi artar. Boş satır kalmayınca yenisi açılır,
   // barkod okuyucuyla arka arkaya okutulabilir.
@@ -109,7 +115,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
       const diger = l.find((k) => k.urun?.id === u.id && k.anahtar !== a);
       return bosSatirli(diger
         ? l.map((k) => (k === diger ? { ...k, miktar: String((sayi(k.miktar) ?? 0) + 1).replace(".", ",") } : k.anahtar === a ? { ...k, aciklama: "", urun: null } : k))
-        : l.map((k) => (k.anahtar === a ? { ...k, urun: u, aciklama: u.ad, fiyat: k.tekliften && k.fiyat ? k.fiyat : u.satisFiyati ? virgul(u.satisFiyati) : k.fiyat, kdv: String(u.kdvOrani), otv: String(u.otvOrani) } : k)));
+        : l.map((k) => (k.anahtar === a ? { ...k, urun: u, aciklama: u.ad, indirim: k.tekliften ? k.indirim : "", fiyat: k.tekliften && k.fiyat ? k.fiyat : u.satisFiyati ? virgul(u.satisFiyati) : k.fiyat, kdv: String(u.kdvOrani), otv: String(u.otvOrani) } : k)));
     });
   const secilenler = kalemler.map((k) => k.aracId).filter(Boolean);
   /** Şase, marka, model, renk ya da araç etiketindeki QR ile stoktaki araç */
@@ -120,11 +126,35 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
     return araclar
       .filter((a) => !secilenler.includes(String(a.id)) && (qr ? String(a.id) === qr : kelimeler.length > 0 && kelimeler.every((w) => anahtar(`${a.sase} ${a.ad}`).includes(w))))
       .slice(0, 8)
-      .map((a) => ({ id: a.id, kod: a.sase, ad: a.ad, birim: "Adet", tur: "ARAC", miktar: 1, satisFiyati: null, kdvOrani: Number(a.kdv), otvOrani: Number(a.otv) || 0, barkod: qr ? q : null }));
+      .map((a) => ({ id: a.id, kod: a.sase, ad: a.ad, birim: "Adet", tur: "ARAC", miktar: 1, satisFiyati: sayi(a.fiyat), kdvOrani: Number(a.kdv), otvOrani: Number(a.otv) || 0, barkod: qr ? q : null }));
   };
   const aracSecenekleri = (liste: SatisAraci[], secili: string) => liste.map((a) => (
     <option key={a.id} value={a.id} disabled={String(a.id) !== secili && secilenler.includes(String(a.id))}>{a.sase} · {a.ad}</option>
   ));
+
+  /* ---- satır altı bilgisi: müşteriye son fiyat, yetkisi olana maliyet ve kâr (müşteri ekranı görebilir, kâr isteyince açılır) ---- */
+  const [bilgi, setBilgi] = useState<SatirBilgisi | null>(null);
+  const [karGoster, setKarGoster] = useState(false);
+  useEffect(() => { setKarGoster(maliyetGorur && localStorage.getItem(KAR_ANAHTARI) === "1"); }, [maliyetGorur]);
+  const urunIdler = [...new Set(kalemler.flatMap((k) => (k.urun ? [k.urun.id] : [])))].sort((a, b) => a - b).join(",");
+  const cariId = musteri?.id ?? null, aracIdler = secilenler.join(",");
+  useEffect(() => {
+    if (!(cariId && urunIdler) && !(maliyetGorur && (urunIdler || aracIdler))) return setBilgi(null);
+    let gecerli = true;
+    const no = (s: string) => (s ? s.split(",").map(Number) : []);
+    satirBilgisi({ cariId, urunler: no(urunIdler), araclar: no(aracIdler) }).then((b) => { if (gecerli) setBilgi(b); }, () => {});
+    return () => { gecerli = false; };
+  }, [cariId, urunIdler, aracIdler, maliyetGorur]);
+  /** Satırın KDV hariç kârı; maliyeti bilinmiyorsa null */
+  const satirKari = (k: Kalem): number | null => {
+    const s = hesap.satirlar.find((x) => x.anahtar === k.anahtar);
+    if (!s || !bilgi) return null;
+    if (k.tur === "ARAC") return aracKari({ net: s.tutar, kdvOrani: s.kdvOrani, maliyetler: bilgi.aracMaliyet[Number(k.aracId)] ?? [] })?.kar ?? null;
+    const m = k.urun ? bilgi.maliyet[k.urun.id] : 0;
+    return m ? para(s.matrah - m * s.miktar) : null;
+  };
+  const karlar = karGoster ? kalemler.filter((k) => hesap.satirlar.some((x) => x.anahtar === k.anahtar)).map(satirKari) : [];
+  const bilinenKar = karlar.filter((x) => x !== null);
 
   /* ---- ödeme: araçsız satışta tek ödeme satırı, yöntemi seçilince toplamı izler; araçta alınan tutar elle yazılır ---- */
   const beklenen = hesap.tahsilEdilecek; // stopaj ve tevkifat alıcıda kalır
@@ -189,7 +219,8 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
             <div className="space-y-2">
               {kalemler.map((k, i) => {
                 const arac = k.tur === "ARAC";
-                const tutar = (arac ? 1 : sayi(k.miktar) ?? 0) * (sayi(k.fiyat) ?? 0);
+                const tutar = (arac ? 1 : sayi(k.miktar) ?? 0) * netFiyat(k);
+                const son = k.urun ? bilgi?.son[k.urun.id] : undefined, kar = karGoster ? satirKari(k) : null, hataliIndirim = indirimOku(k.indirim) === null;
                 const az = k.urun && k.urun.tur !== "HIZMET" && (sayi(k.miktar) ?? 0) > depodaki(k.urun, depoId);
                 const uygun = k.modelId ? araclar.filter((a) => a.modelId === k.modelId) : [];
                 const diger = k.modelId ? araclar.filter((a) => a.modelId !== k.modelId) : araclar;
@@ -225,7 +256,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                             autoFocus={!k.aciklama && (i === 0 || i === kalemler.length - 1)}
                             yerelAra={aracAra}
                             depoId={depoId}
-                            onYazi={(d) => guncelle(k.anahtar, { aciklama: d, urun: null, ...(k.urun ? { otv: "0" } : {}) })}
+                            onYazi={(d) => guncelle(k.anahtar, { aciklama: d, urun: null, ...(k.urun ? { otv: "0", indirim: "" } : {}) })}
                             onSec={(u) => satirSec(k.anahtar, u)}
                           />
                           <Girdi name="kalem_miktar" inputMode="decimal" value={k.miktar} onChange={(e) => guncelle(k.anahtar, { miktar: e.target.value })} aria-label="Adet" />
@@ -246,14 +277,23 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                       <span className="self-center text-right text-sm tabular-nums">{tutar ? tl(tutar) : "-"}</span>
                       <Buton type="button" tur="ikincil" onClick={() => setKalemler((l) => l.filter((x) => x.anahtar !== k.anahtar))} disabled={kalemler.length === 1} className="!px-2">Sil</Buton>
                     </div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-4">
                     {arac && k.aracId && <p className="mt-1 text-xs text-zinc-600">{araclar.find((a) => String(a.id) === k.aracId)?.ad}</p>}
                     {k.urun && (
                       <p className={`mt-0.5 text-xs ${az ? "text-red-600" : "text-zinc-500"}`}>
                         <span className="font-mono">{k.urun.kod}</span>
                         {k.urun.tur === "HIZMET" ? " · hizmet" : ` · ${depolar ? `${depolar.depolar.find((d) => d.id === depoId)?.ad} deposunda` : "stokta"} ${depodaki(k.urun, depoId).toLocaleString("tr-TR")} ${k.urun.birim}${az ? " (yetersiz)" : ""}${k.urun.ayrilan ? `, ${k.urun.ayrilan.toLocaleString("tr-TR")} tanesi bekleyen müşterilere ayrılmış` : ""}`}
+                        {k.urun.raf && ` · raf ${k.urun.raf}`}
                         {k.urun.ekVergiler?.map((v) => ` · ${vergiEtiketi(v)}`)}
+                        {son && <> · <button type="button" onClick={() => guncelle(k.anahtar, { fiyat: virgul(son.fiyat), indirim: "" })} title="Bu fiyatı satıra yaz" className="text-blue-700 hover:underline">bu müşteriye son {tl(son.fiyat)} ({son.tarih})</button></>}
                       </p>
                     )}
+                    <span className={`ml-auto mt-1 flex items-center gap-1.5 text-xs text-zinc-500 ${sayi(k.fiyat) ? "" : "hidden"}`}>
+                      {kar !== null && <span className={`mr-2 ${kar < 0 ? "font-medium text-red-700" : "text-zinc-700"}`}>Kâr {tl(kar)}</span>}
+                      {!!k.indirim && !hataliIndirim && `İndirimli birim ${tl(netFiyat(k))}`}
+                      <label className="flex items-center gap-1">İndirim %<input name="kalem_indirim" inputMode="decimal" value={k.indirim} onChange={(e) => guncelle(k.anahtar, { indirim: e.target.value })} className={`w-14 rounded border bg-white px-1.5 py-0.5 text-right text-xs focus:outline-none ${hataliIndirim ? "border-red-500" : "border-zinc-300 focus:border-zinc-700"}`} /></label>
+                    </span>
+                    </div>
                   </div>
                 );
               })}
@@ -282,6 +322,8 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                 {hesap.vergiOzeti.filter((v) => !v.kesinti).map((v) => ` · ${v.ad} ${tl(v.tutar)}`)} · KDV {tl(hesap.kdv)}
                 {hesap.vergiOzeti.filter((v) => v.kesinti).map((v) => ` · ${v.ad} −${tl(v.tutar)}`)}
                 {hesap.kesinti > 0 && ` · Tahsil edilecek ${tl(beklenen)}`}
+                {bilinenKar.length > 0 && <b className={bilinenKar.reduce((t, x) => t + x, 0) < 0 ? "text-red-700" : "text-zinc-800"}> · Kâr {tl(para(bilinenKar.reduce((t, x) => t + x, 0)))}{bilinenKar.length < karlar.length && " (maliyeti bilinen satırlar)"}</b>}
+                {maliyetGorur && <button type="button" onClick={() => { localStorage.setItem(KAR_ANAHTARI, karGoster ? "0" : "1"); setKarGoster(!karGoster); }} className="ml-2 text-blue-700 hover:underline">{karGoster ? "Kârı gizle" : "Kârı göster"}</button>}
               </span>
             </div>
           </Kart>

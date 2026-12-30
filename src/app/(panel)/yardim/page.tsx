@@ -133,6 +133,8 @@ const KONULAR: Konu[] = [
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
       <>Dünkü satışı giriyorsanız <b>Satış tarihi</b>&apos;ni seçin. Kutu yoksa bu yetki sizde değildir.</>,
       <>Pazarlık yaptıysanız <b>İndirim</b>&apos;e basıp anlaşılan toplamı ya da yüzdeyi yazın; satır fiyatları aynı oranda değişir.</>,
+      <>Yalnız bir satıra indirim için satırın altındaki <b>İndirim %</b> kutusunu kullanın. Aynı yerde ürünün rafı ve bu müşteriye verdiğiniz son fiyat yazar; fiyata basınca satıra gelir.</>,
+      <>Araç kartına <b>Satış fiyatı</b> yazdıysanız satışa ve teklife kendiliğinden gelir. Aynı modelin hepsine birden yazmak için araç formundaki kutuyu işaretleyin.</>,
       <>Aynı parçaları yeniden alan müşteri için eski satışın sayfasında <b>Tekrarla</b>&apos;ya basın (görünmüyorsa <b>Diğer işlemler</b>&apos;de); ürünler bugünkü fiyatla gelir.</>,
     ],
   },

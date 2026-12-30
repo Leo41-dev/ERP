@@ -10,7 +10,7 @@ import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
 import type { EkVergi } from "@/lib/vergiHesap";
 
 export type UrunBulunan = {
-  id: number; kod: string; ad: string; birim: string; tur: string; miktar: number; satisFiyati: number | null; kdvOrani: number; otvOrani: number; barkod: string | null; alisFiyati?: number | null; sonAlis?: number | null /* son alış fiyatı, siparişte önerilir */; ureticiKodu?: string | null;
+  id: number; kod: string; ad: string; birim: string; tur: string; miktar: number; satisFiyati: number | null; kdvOrani: number; otvOrani: number; barkod: string | null; alisFiyati?: number | null; sonAlis?: number | null /* son alış fiyatı, siparişte önerilir */; ureticiKodu?: string | null; raf?: string | null;
   ayrilan?: number; // müşteri siparişi için ayrılmış, miktarın içinde
   depolar?: Record<number, number>; // depo id → miktar; yalnız birden fazla depo açıkken
   ekVergiler?: EkVergi[]; // satış önizlemesi için; kayıtta sunucu ürün kartından yeniden okur
