@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fotolariOku, kabulDuzeltDogrula, servisImzaOku, servisKabulDogrula, servisKalemDogrula } from "../src/lib/dogrulama/servis";
-import { TAHMINI_UCRET, degisiklikOku, durumMesaji, gecerliImza, imzadanSonra, gecilebilir, kabulFarki, kabulOzeti, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
+import { TAHMINI_UCRET, degisiklikOku, kontrolOku, kontrolSatirlari, teklifMesaji, WA_METNI, gecerliImza, imzadanSonra, gecilebilir, kabulFarki, kabulOzeti, isGunuEkle, servisKalemEsleri, SABIT_TATILLER, tatilKumesi, isGunuFarki, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "../src/lib/servisHesap";
+import { alanHatasi, sablonDoldur, SMS_ALANLARI } from "../src/lib/sms/metin";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -68,12 +69,35 @@ describe("satış ve servis kalemi eşleme", () => {
 
 describe("bildirim", () => {
   it("hazır mesajında tutar yazar, WhatsApp bağlantısı 90'la başlar", () => {
-    const m = durumMesaji({ firma: "KARTEPE ATV", servisNo: 12, cihaz: "CFMOTO CFORCE 625", durum: "HAZIR", tutar: 2400 });
+    const m = sablonDoldur(WA_METNI.HAZIR, { ...SMS_ALANLARI, firma: "KARTEPE ATV", "servis no": "12", tutar: "2.400 TL" });
     expect(m).toContain("12 numaralı");
     expect(m).toContain("teslime hazır");
     expect(m).toMatch(/2\.400/);
     expect(whatsappBaglanti("5321234567", m)).toMatch(/^https:\/\/wa\.me\/905321234567\?text=/);
     expect(whatsappBaglanti(null, m)).toBeNull();
+    // ücret yoksa tutar cümlesi yazılmaz
+    expect(sablonDoldur(WA_METNI.HAZIR, { ...SMS_ALANLARI, tutar: "" })).not.toContain("tutar");
+  });
+  it("program metinlerindeki bütün alanlar tanınır", () => {
+    for (const m of Object.values(WA_METNI)) expect(alanHatasi(m)).toBeNull();
+    expect(alanHatasi("Merhaba {musteri adi}")).toContain("Bilinmeyen alan");
+  });
+  it("onarım teklifinde garantili satır toplama girmez, döküm yoksa tahmini ücret yazılır", () => {
+    const ortak = { firma: "KARTEPE ATV", servisNo: "SRV1", cihaz: "CFORCE 450" };
+    const m = teklifMesaji({ ...ortak, tahmini: 9000, kalemler: [{ aciklama: "BUJİ", miktar: 2, birimFiyat: 350, garanti: false }, { aciklama: "REGÜLATÖR", miktar: 1, birimFiyat: 1200, garanti: true }] });
+    expect(m).toContain("BUJİ (2): ₺700,00");
+    expect(m).toContain("REGÜLATÖR: garanti kapsamında");
+    expect(m).toContain("Toplam (KDV dahil): ₺700,00");
+    expect(teklifMesaji({ ...ortak, tahmini: 9000, kalemler: [] })).toContain("₺9.000,00");
+  });
+});
+
+describe("kontrol listesi", () => {
+  it("bozuk veriyi atar, ayardan yeni eklenen maddeyi alta koyar", () => {
+    const l = kontrolOku([{ ad: "Fren", sonuc: "DIKKAT", not: "Balata %30" }, { ad: "Akü", sonuc: "YOK" }, { sonuc: "IYI" }, null]);
+    expect(l).toEqual([{ ad: "Fren", sonuc: "DIKKAT", not: "Balata %30" }, { ad: "Akü", sonuc: null, not: null }]);
+    expect(kontrolSatirlari(l, ["Lastik", "Fren"]).map((x) => x.ad)).toEqual(["Fren", "Akü", "Lastik"]);
+    expect(kontrolOku(null)).toEqual([]);
   });
 });
 

@@ -68,6 +68,7 @@ const CIHAZ: AlanTanimi[] = [
   al("sayac", "KM / SAAT", "2.450 km"), al("garanti", "GARANTİ", "Garanti dışı (ücretli)"),
 ];
 const servisImza = (musteri: string): BolumTanimi => ({ a: "imza", ad: "İmzalar", tur: "imza", ...Y, alanlar: [al("yetkili", "SERVİS YETKİLİSİ", "MEHMET USTA", Y), al("musteri", musteri, MUSTERI, Y)] });
+const kontrolBolumu = (bos: boolean): BolumTanimi => ({ a: "kontrol", ad: "Kontrol listesi", tur: "tablo", baslik: "KONTROL LİSTESİ", alanlar: [al("madde", "MADDE", "Fren balataları ve hidroliği", Z), al("sonuc", "SONUÇ", bos ? "" : "Dikkat", Z), al("not", "AÇIKLAMA", bos ? "" : "Ön balata %30")] });
 const sorumluluk: BolumTanimi = { a: "sorumluluk", ad: "Yükümlülük metni", tur: "metin", stil: "italik", ayar: "belge.servisSorumluluk", ...Y };
 
 export const BELGE_TANIMLARI: readonly BelgeTanimi[] = [
@@ -154,8 +155,36 @@ export const BELGE_TANIMLARI: readonly BelgeTanimi[] = [
       { a: "toplamlar", ad: "Ücret", tur: "toplam", ...Y, alanlar: [al("garanti", "GARANTİ KAPSAMINDA", ""), al("ucret", "MÜŞTERİYE ÜCRET (KDV DAHİL)", "₺350,00", { ...Y, kalin: true })] },
       { ...yaziyla, metin: "Üç yüz elli Türk lirası" },
       { a: "odemeler", ad: "Ödemeler", tur: "toplam", alanlar: [al("liste", "Ödeme satırları", "₺200,00"), al("kalan", "KALAN BORÇ", "₺150,00", { kalin: true })] },
+      kontrolBolumu(false),
       { a: "bakim", ad: "Sonraki bakım", tur: "metin", metin: "Sonraki bakım: 30.06.2027" },
       sorumluluk, servisImza("TESLİM ALAN (MÜŞTERİ)"),
+    ],
+  },
+  {
+    a: "servis-teklif", ad: "Onarım teklifi", aciklama: "Onaydan önce müşteriye verilen parça ve işçilik dökümü", yetki: ["servis.ucret"], kagit: "A4", baslik: "ONARIM TEKLİFİ", baslikAyari: "belge.servisTeklifBaslik",
+    bolumler: [
+      { a: "ust", ad: "Üst bilgi", tur: "ust", ...Z, alanlar: [al("no", "Servis No", "SRV2026000078", Z), al("tarih", "Tarih", "31.12.2026", Z), al("soz", "Tahmini teslim", "05.01.2027")] },
+      { a: "musteri", ad: "Müşteri", tur: "alanlar", baslik: "MÜŞTERİ", ...Z, alanlar: [al("unvan", "AD SOYAD / ÜNVAN", MUSTERI, { ...Z, ...G }), al("telefon", "TELEFON", "0532 000 00 00"), al("kimlik", "TCKN / VKN", "11111111110", { gizli: true }), al("adres", "ADRES", ADRES, { ...G, gizli: true })] },
+      { a: "cihaz", ad: "Araç / cihaz", tur: "alanlar", baslik: "ARAÇ / CİHAZ", ...Z, alanlar: CIHAZ.map((x) => (x.zorunlu ? { ...x, zorunlu: "belge" as const } : x)) },
+      { a: "ariza", ad: "Arıza ve tespit", tur: "alanlar", baslik: "ARIZA VE TESPİT", alanlar: [al("sikayet", "BİLDİRİLEN ARIZA", "Soğukken zor çalışıyor", G), al("tespit", "TESPİT", "Buji ve hava filtresi değişmeli", G)] },
+      { a: "kalemler", ad: "Parça ve işçilik", tur: "tablo", baslik: "PARÇA VE İŞÇİLİK", ...Z, alanlar: [al("sira", "#", "1", { dar: true }), al("aciklama", "AÇIKLAMA", "BUJİ", Z), al("miktar", "MİKTAR", "1", S), al("birimFiyat", "BİRİM FİYAT", "₺350,00", S), al("kdv", "KDV", "%20", S), al("tutar", "TUTAR", "₺350,00", { ...S, ...Z })] },
+      { a: "toplamlar", ad: "Ücret", tur: "toplam", ...Z, alanlar: [al("garanti", "GARANTİ KAPSAMINDA", ""), al("ucret", "TOPLAM (KDV DAHİL)", "₺350,00", { ...Z, kalin: true })] },
+      { ...yaziyla, metin: "Üç yüz elli Türk lirası" },
+      { a: "altmetin", ad: "Alt metin", tur: "metin", stil: "italik", ayar: "belge.servisTeklifNotu" },
+      { a: "imza", ad: "İmzalar", tur: "imza", alanlar: [al("yetkili", "SERVİS YETKİLİSİ", "MEHMET USTA"), al("musteri", "ONAYLAYAN (MÜŞTERİ)", MUSTERI)] },
+    ],
+  },
+  {
+    a: "servis-is-emri", ad: "Servis iş emri", aciklama: "Atölyede cihazın yanında duran, fiyat yazmayan iş kâğıdı", yetki: ["servis.islem"], kagit: "A4", baslik: "SERVİS İŞ EMRİ", baslikAyari: "belge.servisIsEmriBaslik",
+    bolumler: [
+      { a: "ust", ad: "Üst bilgi", tur: "ust", ...Z, alanlar: [al("no", "Servis No", "SRV2026000078", Z), al("kabul", "Kabul", "30.12.2026 10:15"), al("soz", "Söz verilen", "05.01.2027")] },
+      { a: "is", ad: "Müşteri ve teknisyen", tur: "alanlar", alanlar: [al("unvan", "MÜŞTERİ", MUSTERI), al("teknisyen", "TEKNİSYEN", "MEHMET USTA")] },
+      { a: "cihaz", ad: "Araç / cihaz", tur: "alanlar", baslik: "ARAÇ / CİHAZ", ...Z, alanlar: CIHAZ.map((x) => (x.zorunlu ? { ...x, zorunlu: "belge" as const } : x)) },
+      { a: "ariza", ad: "Arıza ve tespit", tur: "alanlar", baslik: "ARIZA VE TESPİT", ...Z, alanlar: [al("sikayet", "BİLDİRİLEN ARIZA", "Soğukken zor çalışıyor", { ...Z, ...G, yuksek: true }), al("alinanlar", "TESLİM ALINANLAR", "Anahtar", G), al("durum", "KABULDEKİ DURUM", "Sol çamurlukta çizik", G), al("tespit", "TESPİT", "", { ...G, yuksek: true })] },
+      { a: "kalemler", ad: "Parça ve işçilik", tur: "tablo", baslik: "PARÇA VE İŞÇİLİK", alanlar: [al("aciklama", "AÇIKLAMA", "BUJİ", Z), al("miktar", "MİKTAR", "1", { ...S, dar: true }), al("yapan", "YAPAN", "MEHMET USTA", { gizli: true }), al("yapildi", "YAPILDI", "☐", { dar: true })] },
+      kontrolBolumu(true),
+      { a: "not", ad: "Teknisyen notu", tur: "metin", baslik: "TEKNİSYEN NOTU", stil: "kutu", metin: "" },
+      { a: "imza", ad: "İmzalar", tur: "imza", alanlar: [al("teknisyen", "TEKNİSYEN", "MEHMET USTA"), al("kontrol", "SON KONTROL", "")] },
     ],
   },
   {

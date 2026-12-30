@@ -23,8 +23,7 @@ export default async function ServisKabul({ searchParams }: { searchParams: Prom
   ]);
   // müşteri, araç ya da eski servis kaydından gelindiyse form dolu açılır
   const { cari, cihaz } = randevuId ? { cari: null, cihaz: null } : await adrestekiCihaz(p);
-  // söz verilen gün önerisi: yasal sürenin dörtte biri; müşteriye gerçekçi bir gün söylenir, yasal sınırın gerisinde kalınır
-  const soz = isGunuEkle(new Date(), Math.max(1, Math.ceil(ayar.azamiGun / 4)), ayar.tatiller).toISOString().slice(0, 10);
+  const soz = isGunuEkle(new Date(), ayar.sozGun, ayar.tatiller).toISOString().slice(0, 10);
   const randevu: KabulRandevusu | null = r && randevuAlinir(r.durum)
     ? { id: r.id, cari: r.cari, musteriAd: r.musteriAd, telefon: r.telefon ?? "", cihaz: r.cihaz, marka: r.marka ?? "", model: r.model ?? "", seriNo: r.seriNo ?? "", plaka: r.plaka ?? "", konu: r.konu, teknisyenId: String(r.teknisyenId ?? "") }
     : null;

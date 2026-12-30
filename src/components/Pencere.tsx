@@ -101,8 +101,8 @@ export function RotaPenceresi({ genislik = "genis", children }: { genislik?: Pen
 }
 
 /** Sayfa içi pencere: düğmeye basınca açılır, adres değişmez. İçerik yalnızca açıkken kurulur. */
-export function AcilirPencere({ dugme, dugmeSinif, tur, baslik, genislik = "orta", children }: { dugme: string; dugmeSinif?: string; tur?: "ana" | "ikincil" | "tehlike" | "yazi"; baslik: string; genislik?: PencereGenislik; children: ReactNode }) {
-  const [acik, setAcik] = useState(false);
+export function AcilirPencere({ acik: ilk = false, dugme, dugmeSinif, tur, baslik, genislik = "orta", children }: { acik?: boolean /* sayfa açılınca pencere de açılsın */; dugme: string; dugmeSinif?: string; tur?: "ana" | "ikincil" | "tehlike" | "yazi"; baslik: string; genislik?: PencereGenislik; children: ReactNode }) {
+  const [acik, setAcik] = useState(ilk);
   const router = useRouter();
   const bildir = useContext(BildirimBaglami);
   const kapat = useCallback(() => setAcik(false), []);

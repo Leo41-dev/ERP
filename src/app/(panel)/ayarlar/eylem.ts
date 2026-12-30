@@ -15,6 +15,7 @@ import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
 import { lisanssizYetkiIste, yetkiIste } from "@/lib/oturum";
 import { duzenlemeEngeli, gecerliYetkiler, rolVarsayilani, vermeEngeli, yetkiTemizle } from "@/lib/yetki";
 import { renkOku } from "@/lib/tema";
+import { alanHatasi } from "@/lib/sms/metin";
 import { sifreKurali, sifreOzetle } from "@/lib/sifre";
 import { vergiDegerOku, type VergiHesapTuru } from "@/lib/vergiHesap";
 import type { BelgeTur } from "@prisma/client";
@@ -390,6 +391,11 @@ export async function aktiflikDegistir(tablo: "finansKategori" | "konum" | "otvO
 
 export async function belgeAyarKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
   const k = await yetkiIste("ayarlar");
+  // yanlış yazılmış alan müşteriye giden mesajda boş çıkmasın
+  for (const [a, v] of f) {
+    const bozuk = a.startsWith("belge.wa") && String(v).trim() ? alanHatasi(String(v)) : null;
+    if (bozuk) return { hata: `${BELGE_AYARLARI[a as BelgeAyarAnahtari]?.ad}: ${bozuk}` };
+  }
   const once = await belgeAyarlari();
   // her bölüm yalnızca kendi alanlarını gönderir; formda olmayan anahtara dokunulmaz
   for (const anahtar of Object.keys(BELGE_AYARLARI).filter((x) => f.has(x))) {
