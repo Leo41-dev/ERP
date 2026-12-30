@@ -1,7 +1,7 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { KULLANILABILIR } from "@/lib/cari";
+import { BIRLESMEMIS, KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { DuzeltmeHatasi } from "@/lib/duzeltme";
 import { formDenetle } from "@/lib/formIzi";
@@ -54,9 +54,9 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
   const secilen = secilenId ? await db.cari.findUnique({ where: { id: secilenId, ...KULLANILABILIR }, select: { id: true } }) : null;
   if (secilenId && !secilen) return { genel: "Seçilen müşteri bulunamadı, yeniden seçin." };
   const cari = secilen ?? (v.kimlikNo
-    ? await db.cari.findFirst({ where: v.kimlikNo.length === 11 ? { tckn: v.kimlikNo } : { vkn: v.kimlikNo } })
+    ? await db.cari.findFirst({ where: { ...BIRLESMEMIS, ...(v.kimlikNo.length === 11 ? { tckn: v.kimlikNo } : { vkn: v.kimlikNo }) } })
     : v.telefon
-      ? await db.cari.findFirst({ where: { telefon: v.telefon }, orderBy: { id: "asc" } })
+      ? await db.cari.findFirst({ where: { ...BIRLESMEMIS, telefon: v.telefon }, orderBy: { id: "asc" } })
       : null);
   const istenen = teklifId ? null : Number(form.get("surecId")) || null;
   const surec = istenen ? await db.surec.findFirst({ where: { id: istenen, durum: "ACIK", ...surecSuzgeci(k) }, select: { id: true } }) : null;

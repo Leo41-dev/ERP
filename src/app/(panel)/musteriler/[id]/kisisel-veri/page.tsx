@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Etiket, Kart, SayfaBaslik } from "@/components/ui";
 import { tarih, tarihSaat } from "@/lib/bicim";
@@ -19,8 +19,9 @@ const dugme = "inline-flex items-center rounded-md px-3.5 py-2 text-sm font-medi
 export default async function KisiselVeri({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("kvkk.dokum");
   const id = Number((await params).id);
-  const c = Number.isInteger(id) ? await db.cari.findUnique({ where: { id }, select: { unvan: true, tckn: true, vkn: true } }) : null;
+  const c = Number.isInteger(id) ? await db.cari.findUnique({ where: { id }, select: { unvan: true, tckn: true, vkn: true, birlestigiId: true } }) : null;
   if (!c) notFound();
+  if (c.birlestigiId) redirect(`/musteriler/${c.birlestigiId}/kisisel-veri`);
   const silebilir = yetkiVar(k, "kvkk.sil");
   const [plan, gecmis, dokumler] = await Promise.all([
     silebilir ? silmePlani(id) : null,

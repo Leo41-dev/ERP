@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { ACIK, SADE } from "./cariSql";
+import { ACIK, BIRLESMEMIS_KART, SADE, SADE_YETKILI } from "./cariSql";
 import { db } from "./db";
 import { sadeAd } from "./normalize";
 import { PERAKENDE } from "./satis/perakende";
@@ -19,7 +19,8 @@ const telefonKismi = (r: string) => (r.length === 12 && r.startsWith("90") ? r.s
 
 /**
  * Müşteri arama, bütün ekranlarda aynı: adın her kelimesi ayrı aranır (sırası ve Türkçe harfleri önemsiz), sayı yazılırsa
- * iki telefon ve kimlik no. iletisim kapalıysa yalnız ad. kapali: kişisel verisi silinmiş kartlar da gelir.
+ * iki telefon ve kimlik no. Firmanın yetkilisinin adı ve telefonuyla firma, birleştirilip kapanan eski kartın telefonuyla kalan kart
+ * bulunur. iletisim kapalıysa yalnız ad. kapali: kişisel verisi silinmiş kartlar da gelir.
  */
 export async function cariAra(q: string, { sinir = 10, iletisim = true, kapali = false } = {}): Promise<CariSatiri[]> {
   const kelimeler = sadeAd(q).split(" ").filter(Boolean);
@@ -28,11 +29,12 @@ export async function cariAra(q: string, { sinir = 10, iletisim = true, kapali =
   const tel = `%${telefonKismi(rakam)}%`;
   const kosul = Prisma.join([
     Prisma.sql`(${Prisma.join(kelimeler.map((k) => Prisma.sql`${SADE} LIKE ${`%${kalip(k)}%`}`), " AND ")})`,
-    ...(rakam ? [Prisma.sql`c.telefon LIKE ${tel}`, Prisma.sql`c.telefon2 LIKE ${tel}`, Prisma.sql`c.tckn LIKE ${`${rakam}%`}`, Prisma.sql`c.vkn LIKE ${`${rakam}%`}`] : []),
+    ...(iletisim ? [Prisma.sql`c.id IN (SELECT y."cariId" FROM "CariYetkili" y WHERE ${Prisma.join(kelimeler.map((k) => Prisma.sql`${SADE_YETKILI} LIKE ${`%${kalip(k)}%`}`), " AND ")}${rakam ? Prisma.sql` OR y.telefon LIKE ${tel}` : Prisma.empty})`] : []),
+    ...(rakam ? [Prisma.sql`c.id IN (SELECT e."birlestigiId" FROM "Cari" e WHERE e."birlestigiId" IS NOT NULL AND (e.telefon LIKE ${tel} OR e.telefon2 LIKE ${tel}))`, Prisma.sql`c.telefon LIKE ${tel}`, Prisma.sql`c.telefon2 LIKE ${tel}`, Prisma.sql`c.tckn LIKE ${`${rakam}%`}`, Prisma.sql`c.vkn LIKE ${`${rakam}%`}`] : []),
   ], " OR ");
   return db.$queryRaw<CariSatiri[]>`
     SELECT c.id, c.unvan, c.telefon, c.il, c.ilce, c.uyari FROM "Cari" c
-    WHERE (${kosul}) ${kapali ? Prisma.empty : Prisma.sql`AND ${ACIK}`}
+    WHERE (${kosul}) ${kapali ? Prisma.sql`AND ${BIRLESMEMIS_KART}` : Prisma.sql`AND ${ACIK}`}
     ORDER BY (${SADE} LIKE ${`${kalip(kelimeler.join(" "))}%`}) DESC, c.unvan, c.id LIMIT ${sinir}`;
 }
 

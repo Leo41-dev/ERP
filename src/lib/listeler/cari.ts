@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { acikSatislar, cariBakiyeleri } from "../cari";
+import { BIRLESMEMIS, acikSatislar, cariBakiyeleri } from "../cari";
 import { cariAra } from "../cariAra";
 import { db } from "../db";
 import { siraOku, sirala, type Suzgecler } from "../liste";
@@ -21,6 +21,7 @@ export async function cariListesi(k: OturumKullanici, p: Suzgecler) {
   const personelGorur = yetkiVar(k, "personel.gor"), yalnizPersonel = personelGorur && p.durum === "personel";
   const rol = p.rol === "musteri" || p.rol === "tedarikci" ? p.rol : "";
   const aranan: Prisma.CariWhereInput = {
+    ...BIRLESMEMIS,
     ...(q ? { id: { in: (await cariAra(q, { sinir: 20_000, kapali: true })).map((c) => c.id) } } : {}),
     ...(rol ? { rol: { in: [...ROLLER[rol]] } } : {}),
   };
