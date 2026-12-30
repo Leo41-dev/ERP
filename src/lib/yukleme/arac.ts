@@ -151,6 +151,7 @@ export function araclariDenetle(satirlar: Satir[], e: Esleme, s: AracSecenek, m:
     const kondisyon = secim("kondisyon", "Kondisyon", KONDISYON, "SIFIR", "Sıfır, 2. el ya da Konsinye");
     const tescilDurum = secim("tescil", "Tescil durumu", TESCIL, y("plaka") ? "TESCILLI" : "TESCILSIZ", "Tescilsiz, Başvuruda ya da Tescilli");
 
+    const satisFiyati = tutar("satis", "Satış fiyatı");
     const { veri: v, hatalar: h1 } = aracDogrula({
       sase: kodu("sase", "Şase no"), motorNo: kodu("motor", "Motor no"), yil: y("yil"), renk: y("renk"), euroStandart: y("euro"), kondisyon, gelisTarihi: gunu("gelis", "Geliş tarihi"),
       alisFaturaNo: kodu("faturaNo", "Alış fatura no"), alisSekli: y("alisSekli"), kdvOrani: String(kdvOrani), otvOrani: otvOrani === null ? "" : String(otvOrani),
@@ -180,7 +181,7 @@ export function araclariDenetle(satirlar: Satir[], e: Esleme, s: AracSecenek, m:
     if (izin.maliyet && !hatalar.length && otvMasrafiEksik({ kondisyon, otvOrani, maliyetler: [{ tur: "ALIS", tutar: alis ?? 0 }, { tur: "OTV", tutar: otvTutari ?? 0 }] })) uyarilar.push("ÖTV tutarı yok; alış fiyatı ÖTV hariçse kâr olduğundan fazla görünür.");
 
     const veri: AracSatiri = {
-      ...v, modelId: kayitli?.id ?? null, konumId: konum?.id ?? null, tedarikciId: ted?.id ?? null, yeniModel, yeniTedarikci,
+      ...v, satisFiyati, modelId: kayitli?.id ?? null, konumId: konum?.id ?? null, tedarikciId: ted?.id ?? null, yeniModel, yeniTedarikci,
       modelAd: kayitli ? modelAdi(kayitli) : ma ? modelAdi(yeniModel ?? yazilan) : null, konumAd: konum?.ad ?? (konumYazi || null), tedarikciAd: ted?.unvan ?? (tedYazi || null), alis, otvTutari, masraf, borc,
     };
 

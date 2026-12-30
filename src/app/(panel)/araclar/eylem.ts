@@ -17,7 +17,7 @@ import { tamamla, type Bitti } from "@/lib/pencere";
 /** İşlem geçmişinde adı geçen alanlar */
 const ARAC_ALANLARI = {
   sase: "Şase", motorNo: "Motor no", modelId: "Model", yil: "Yıl", renk: "Renk", euroStandart: "Euro standardı", kondisyon: "Kondisyon", durum: "Durum", konumId: "Konum", gelisTarihi: "Geliş tarihi", tedarikciId: "Tedarikçi",
-  alisFaturaNo: "Alış fatura no", alisSekli: "Alış şekli", kdvOrani: "KDV oranı", otvOrani: "ÖTV oranı", tescilDurum: "Tescil durumu", plaka: "Plaka", ruhsatSeriNo: "Ruhsat seri no", tescilTarihi: "Tescil tarihi", not: "Not",
+  alisFaturaNo: "Alış fatura no", alisSekli: "Alış şekli", kdvOrani: "KDV oranı", otvOrani: "ÖTV oranı", satisFiyati: "Satış fiyatı", tescilDurum: "Tescil durumu", plaka: "Plaka", ruhsatSeriNo: "Ruhsat seri no", tescilTarihi: "Tescil tarihi", not: "Not",
 };
 
 export type AracDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
@@ -50,7 +50,8 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
     if (e instanceof DovizHatasi) return { genel: e.message };
     throw e;
   }
-  const data = { ...veri, kdvOrani: dec(veri.kdvOrani), otvOrani: dec(veri.otvOrani) };
+  const data = { ...veri, kdvOrani: dec(veri.kdvOrani), otvOrani: dec(veri.otvOrani), satisFiyati: dec(veri.satisFiyati) };
+  let ayniModel = 0;
   const maliyetYaz = maliyetGorur(k);
   let arac;
   try {
@@ -75,6 +76,13 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
         await tx.aracMaliyet.createMany({ data: maliyetler.map((m) => ({ aracId: a.id, tur: m.tur, tutar: new Prisma.Decimal(m.tutar) })) });
       }
       if (!yeniden) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Arac", kayitId: String(a.id), detay: degisenler(eski, data, ARAC_ALANLARI) } });
+      // fiyatı aynı model, yıl ve kondisyondaki stoktaki diğer araçlara da yaz
+      if (g.ayniModel && a.modelId && data.satisFiyati) {
+        const digerleri = await tx.arac.findMany({ where: { id: { not: a.id }, durum: "STOKTA", modelId: a.modelId, yil: a.yil, kondisyon: a.kondisyon, OR: [{ satisFiyati: null }, { satisFiyati: { not: data.satisFiyati } }] }, select: { id: true, satisFiyati: true } });
+        await tx.arac.updateMany({ where: { id: { in: digerleri.map((x) => x.id) } }, data: { satisFiyati: data.satisFiyati } });
+        await tx.denetimKaydi.createMany({ data: digerleri.map((x) => ({ kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "Arac", kayitId: String(x.id), detay: degisenler(x, { satisFiyati: data.satisFiyati }, ARAC_ALANLARI) })) });
+        ayniModel = digerleri.length;
+      }
       return a;
     });
   } catch (e) {
@@ -82,7 +90,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
     throw e;
   }
   revalidatePath("/", "layout");
-  return tamamla(form, `/araclar/${arac.id}`, { mesaj: yeniden ? `${arac.sase} yeniden stoğa alındı, eski iade kaydı duruyor.` : `${arac.sase} kaydedildi.`, baglantilar: id ? undefined : [{ ad: "Aracı aç", href: `/araclar/${arac.id}` }] });
+  return tamamla(form, `/araclar/${arac.id}`, { mesaj: yeniden ? `${arac.sase} yeniden stoğa alındı, eski iade kaydı duruyor.` : `${arac.sase} kaydedildi.${ayniModel ? ` Fiyat aynı model ${ayniModel} araca daha yazıldı.` : ""}`, baglantilar: id ? undefined : [{ ad: "Aracı aç", href: `/araclar/${arac.id}` }] });
 }
 
 export async function konumDegistir(aracId: number, form: FormData) {

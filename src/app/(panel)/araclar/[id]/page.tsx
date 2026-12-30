@@ -51,6 +51,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
   const toplamMaliyet = a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0);
   const borc = a.alisKalemi && !a.alisKalemi.fatura.iptalZamani ? a.alisKalemi : null;
   const satilir = a.durum === "STOKTA" && yetkiVar(k, "satis.arac"), serviseAlinir = a.durum !== "IADE" && yetkiVar(k, "servis.islem");
+  const beklenen = maliyet && a.satisFiyati && a.durum === "STOKTA" ? aracKari({ net: Number(a.satisFiyati), kdvOrani: a.kdvOrani ?? 0.2, maliyetler: a.maliyetler }) : null;
   const bilgi: [string, ReactNode][] = [
     ...(sahibi ? [["Sahibi", <CariBagi key="sahibi" id={sahibi.id} unvan={sahibi.unvan} className="font-medium" />], ["Sahibinin telefonu", telefonGoster(sahibi.telefon)]] as [string, ReactNode][] : []),
     ["Marka / model", a.model ? `${a.model.marka.ad} ${[a.model.model, a.model.altModel].filter(Boolean).join(" ")}` : "-"],
@@ -61,6 +62,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
     ["Geliş tarihi", tarih(a.gelisTarihi)],
     ...(alis ? [["Tedarikçi", a.tedarikci ? <CariBagi key="tedarikci" id={a.tedarikci.id} unvan={a.tedarikci.unvan} /> : "-"], ["Alış fatura no", a.alisFaturaNo ?? "-"]] as [string, ReactNode][] : []),
     ["KDV / ÖTV", `${yuzde(a.kdvOrani)} / ${yuzde(a.otvOrani)}`],
+    ["Satış fiyatı (vergiler dahil)", a.satisFiyati ? <b key="fiyat">{tl(a.satisFiyati)}</b> : "Girilmemiş"],
     ["Tescil", `${TESCIL_AD[a.tescilDurum]}${a.plaka ? ` · ${a.plaka}` : ""}`],
     ["Garanti", a.garanti ? `${tarih(a.garanti.baslangic)} – ${tarih(a.garanti.bitis)}` : "-"],
   ];
@@ -120,6 +122,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
             {a.maliyetler.map((m) => <div key={m.id}><dt className="text-xs text-zinc-500">{MALIYET_AD[m.tur]}</dt><dd>{tl(m.tutar)}</dd></div>)}
           </dl>
           {!a.maliyetler.length && <p className="text-sm text-zinc-500">Maliyet girilmemiş.</p>}
+          {beklenen && <p className="mt-3 text-sm">Satış fiyatından satılırsa kâr: <b className={beklenen.kar < 0 ? "text-red-700" : ""}>{tl(beklenen.kar)}</b> <span className="text-zinc-500">(KDV hariç)</span></p>}
           {otvMasrafiEksik(a) && (
             <p className="mt-3 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
               ÖTV masrafı girilmemiş. Alış tutarı ÖTV hariçse satıştaki ÖTV kâr gibi görünür.{yetkiVar(k, "arac.yonet") && <Link href={`/araclar/${a.id}/duzenle`} className="ml-1 font-medium underline">ÖTV&apos;yi gir</Link>}

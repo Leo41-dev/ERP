@@ -4,8 +4,11 @@ import type { OturumKullanici } from "../oturum";
 import type { Deger, Kolon } from "../rapor/tur";
 import { bakiyeExcel, cariExcel } from "./cari";
 import { alinanEvrakExcel, verilenEvrakExcel } from "./cekSenet";
-import { satisExcel } from "./satis";
 import { alinanOdemeExcel, kalanSatisExcel } from "./tahsilat";
+import { aracExcel } from "./arac";
+import { iadeExcel } from "./iade";
+import { satisExcel } from "./satis";
+import { teklifExcel } from "./teklif";
 
 /**
  * Excel'e aktarılan listeler. Anahtar, components/Liste.tsx ExcelBagi'nin "ad"ıdır (/liste-excel/<ad>).
@@ -23,6 +26,9 @@ export const LISTELER: Record<string, ListeKaynagi> = {
   "kalan-satislar": kalanSatisExcel,
   "alinan-evrak": alinanEvrakExcel,
   "verilen-evrak": verilenEvrakExcel,
+  iadeler: iadeExcel,
+  araclar: aracExcel,
+  teklifler: teklifExcel,
 };
 
 const gun = (g: string) => g.split("-").reverse().join(".");

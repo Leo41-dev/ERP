@@ -11,14 +11,16 @@ export const modelEtiket = (m: { marka: { ad: string }; model: string; altModel:
 
 /** Teklif formunun seçenekleri: araç modelleri (stok adediyle), ÖTV oranları, önceki kalem adları, firmalar */
 export async function formVerisi() {
-  const [modeller, stok, otv, oncekiler, firmalar, ayar] = await Promise.all([
+  const [modeller, stok, fiyatli, otv, oncekiler, firmalar, ayar] = await Promise.all([
     db.aracModeli.findMany({ include: { marka: true, tip: true }, orderBy: [{ marka: { ad: "asc" } }, { model: "asc" }, { altModel: "asc" }] }),
     db.arac.groupBy({ by: ["modelId"], where: { durum: "STOKTA" }, _count: true }),
+    db.arac.findMany({ where: { durum: "STOKTA", satisFiyati: { not: null } }, orderBy: [{ gelisTarihi: { sort: "asc", nulls: "first" } }, { id: "asc" }], select: { modelId: true, satisFiyati: true } }),
     db.otvOrani.findMany({ where: { aktif: true }, orderBy: { oran: "asc" } }),
     db.teklifKalemi.findMany({ where: { modelId: null, urunId: null }, distinct: ["aciklama"], orderBy: { id: "desc" }, take: 200, select: { aciklama: true } }),
     db.firma.findMany({ where: { aktif: true }, orderBy: { id: "asc" }, select: { id: true, unvan: true, varsayilan: true } }),
     belgeAyarlari(),
   ]);
+  const fiyatlar = new Map(fiyatli.map((a) => [a.modelId, Number(a.satisFiyati)])); // modelin stoktaki en yeni aracının fiyatı
   const gun = Math.max(1, Number(ayar["belge.teklifGun"]) || 7);
   const gecerlilik = new Date(Date.parse(bugunTr()) + gun * 86_400_000).toISOString().slice(0, 10);
   return {
@@ -27,6 +29,7 @@ export async function formVerisi() {
       id: m.id,
       etiket: modelEtiket(m),
       otv: m.tip?.varsayilanOtvOrani ? Number(m.tip.varsayilanOtvOrani) : null,
+      fiyat: fiyatlar.get(m.id) ?? null,
       stok: stok.find((s) => s.modelId === m.id)?._count ?? 0,
     })),
     otvOranlari: otv.map((o) => Number(o.oran)),

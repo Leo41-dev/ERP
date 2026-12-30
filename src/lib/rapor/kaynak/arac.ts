@@ -6,7 +6,7 @@ import { MALIYET_TURLERI } from "../../dogrulama/arac";
 import { gunFarki } from "../../panoHesap";
 import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
-import { MODEL, modelYaz, s0, topla } from "./ortak";
+import { MODEL, modelYaz, n, s0, topla } from "./ortak";
 
 const MALIYET_AD: Record<string, string> = Object.fromEntries(MALIYET_TURLERI);
 
@@ -31,6 +31,7 @@ const araclar: Rapor = {
     { a: "gelis", ad: "Geliş tarihi", tur: "tarih" },
     { a: "gun", ad: "Bekleme", tur: "gun", top: "ort" },
     { a: "yas", ad: "Bekleme aralığı", tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "satisFiyati", ad: "Satış fiyatı", tur: "tl", top: "toplam" },
     { a: "alis", ad: "Alış", tur: "tl", top: "toplam", yetki: "maliyet", gizli: true },
     { a: "otv", ad: "ÖTV", tur: "tl", top: "toplam", yetki: "maliyet", gizli: true },
     { a: "diger", ad: "Diğer maliyetler", tur: "tl", top: "toplam", yetki: "maliyet", gizli: true },
@@ -52,7 +53,7 @@ const araclar: Rapor = {
       return {
         _yol: `/araclar/${a.id}`, sase: a.sase, motor: a.motorNo, marka: a.model?.marka.ad ?? null, model: modelYaz(a.model), tip: a.model?.tip?.ad ?? null, yil: a.yil === null ? null : String(a.yil), renk: a.renk, kondisyon: KONDISYON_AD[a.kondisyon],
         durum: ARAC_DURUM_AD[a.durum], konum: a.konum?.ad ?? null, tescil: TESCIL_AD[a.tescilDurum], plaka: a.plaka, tedarikci: a.tedarikci?.unvan ?? null, alisFatura: a.alisFaturaNo, gelis: a.gelisTarihi, gun,
-        yas: gun === null ? null : YAS_KOVALARI.find(([x, y]) => gun >= x && gun <= y)?.[2] ?? null, alis, otv, diger: toplam - alis - otv, maliyet: toplam,
+        yas: gun === null ? null : YAS_KOVALARI.find(([x, y]) => gun >= x && gun <= y)?.[2] ?? null, satisFiyati: n(a.satisFiyati), alis, otv, diger: toplam - alis - otv, maliyet: toplam,
       };
     }),
 };
