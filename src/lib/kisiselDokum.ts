@@ -46,7 +46,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     db.cariHareket.findMany({ where: { cariId: id }, orderBy: [{ tarih: "asc" }, { id: "asc" }] }),
     db.teklif.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.teklifler } }] }, orderBy: { tarih: "asc" }, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } } } }),
     db.surec.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.surecler } }] }, orderBy: { id: "asc" }, include: { gecmis: { orderBy: { id: "asc" } } } }),
-    db.servisKaydi.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { smsler: { orderBy: { id: "asc" } }, odemeNotlari: { orderBy: { id: "asc" } }, imzalar: { select: { teslim: true } }, _count: { select: { fotolar: true } } } }),
+    db.servisKaydi.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { smsler: { orderBy: { id: "asc" } }, odemeNotlari: { orderBy: { id: "asc" } }, istenmeyenler: { orderBy: { id: "asc" } }, imzalar: { select: { teslim: true } }, _count: { select: { fotolar: true } } } }),
     db.izinKaydi.findMany({ where: izinSuzgeci(id, bagsiz.surecler), orderBy: { id: "asc" }, omit: { imza: true, belge: true, icerik: true } }),
     db.garanti.findMany({ where: { cariId: id }, include: { arac: { select: { sase: true } } } }),
     db.arac.findMany({ where: { tedarikciId: id }, orderBy: { id: "asc" }, select: { sase: true, durum: true, gelisTarihi: true, alisFaturaNo: true } }),
@@ -174,7 +174,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
       ad: "Servis kayıtları", aciklama: "Fotoğraf ve imzaların kopyası ayrıca istenebilir.", kolonlar: kolon(["no", "Servis no"], ["kabul", "Kabul", "tarih"], ["teslim", "Teslim", "tarih"], ["cihaz", "Araç / cihaz"], ["sikayet", "Bildirdiğiniz arıza"], ["islem", "Yapılan işlem"], ["diger", "Diğer notlar"], ["durum", "Durum"]),
       satirlar: servisler.map((s) => ({
         no: belgeNoGoster(s.belgeNo, s.servisNo), kabul: s.kabulTarihi, teslim: s.teslimTarihi, cihaz: [s.cihaz, s.marka, s.model, s.seriNo, s.plaka].filter(Boolean).join(" "), sikayet: s.sikayet, islem: [s.onTespit, s.yapilanIslem].filter(Boolean).join(" · ") || null,
-        diger: [s.teslimAlinanlar && `Bırakılanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Görünüm: ${s.gorselDurum}`, s.onayNotu && `Onay: ${s.onayNotu}`, s.teslimAlan && `Teslim alan: ${s.teslimAlan}`, ...s.odemeNotlari.map((x) => `Ödeme notu: ${x.metin}`), s._count.fotolar > 0 && `${s._count.fotolar} fotoğraf`, s.imzalar.some((i) => !i.teslim) && "Kabul fişinde ekran imzası", s.imzalar.some((i) => i.teslim) && "Teslim fişinde ekran imzası"].filter(Boolean).join(" · ") || null, durum: SERVIS_DURUM_AD[s.durum],
+        diger: [s.teslimAlinanlar && `Bırakılanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Görünüm: ${s.gorselDurum}`, s.onayNotu && `Onay: ${s.onayNotu}`, s.teslimAlan && `Teslim alan: ${s.teslimAlan}`, ...s.odemeNotlari.map((x) => `Ödeme notu: ${x.metin}`), ...s.istenmeyenler.map((x) => `İstemediğiniz iş: ${x.aciklama}${x.neden ? ` (${x.neden})` : ""}`), s._count.fotolar > 0 && `${s._count.fotolar} fotoğraf`, s.imzalar.some((i) => !i.teslim) && "Kabul fişinde ekran imzası", s.imzalar.some((i) => i.teslim) && "Teslim fişinde ekran imzası"].filter(Boolean).join(" · ") || null, durum: SERVIS_DURUM_AD[s.durum],
       })),
     },
     {

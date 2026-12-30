@@ -47,9 +47,27 @@ const KONULAR: Konu[] = [
   {
     ad: "Servis: randevu", yetki: ["servis.randevu"],
     adimlar: [
-      <>Üst menüde <b>Servis → Randevular</b>&apos;ı açın, <b>Randevu ver</b>&apos;e ya da günün yanındaki <b>+</b> işaretine basın.</>,
+      <>Üst menüde <b>Servis → Randevular</b>&apos;ı açın. Takvimde boş bir saate basın ya da <b>Randevu ver</b>&apos;i kullanın.</>,
+      <><b>Gün</b> görünümünde her teknisyenin randevuları ve doluluğu yan yana durur. <b>Hafta</b>&apos;da bütün günler, <b>Liste</b>&apos;de randevular düğmeleriyle görünür.</>,
       <>Araç gelince <b>Servise al</b>&apos;a basın; kabul formu randevudaki bilgilerle dolu açılır.</>,
-      <>Müşteri gelmediyse <b>Gelmedi</b>&apos;ye, vazgeçtiyse <b>İptal</b>&apos;e basın. Gününü değiştirmek için müşterinin adına basın.</>,
+      <>Müşteri gelmediyse <b>Gelmedi</b>&apos;ye, vazgeçtiyse <b>İptal</b>&apos;e basın. Gününü ya da saatini değiştirmek için randevuyu sürükleyin ya da üstüne basın.</>,
+      <>Çalışma saatlerini ve molayı yönetici <b>Ayarlar → Teknik servis</b>&apos;ten değiştirir.</>,
+    ],
+  },
+  {
+    ad: "Servis: pano", yetki: ["servis.islem"],
+    adimlar: [
+      <><b>Servis → Servis panosu</b>&apos;nu açın. Atölyedeki işler durumlarına göre sütunlarda durur, süresi geçen iş kırmızı yazılır.</>,
+      <>İşin durumu değişince kartı öbür sütuna sürükleyin ya da karttaki <b>Durum</b>&apos;a basın.</>,
+      <><b>Günün işlerini yazdır</b> o günün randevularını ve atölyedeki işleri teknisyene göre tek kâğıda döker. Kâğıtta ücret yazmaz.</>,
+    ],
+  },
+  {
+    ad: "Servis: müşterinin istemediği iş", yetki: ["servis.islem"],
+    adimlar: [
+      <>Önerdiğiniz işi müşteri istemediyse satırı eklerken <b>Önerildi, müşteri istemedi</b>&apos;yi işaretleyin. Eklenmiş satırda <b>İstemedi</b>&apos;ye basın; parça stoğa geri döner.</>,
+      <>Bu işler teslim fişine yazılır, ücrete girmez.</>,
+      <>Araç yeniden gelince kaydın üstünde hatırlatılır. Müşteri kabul ederse <b>Kayda ekle</b>&apos;ye, gerek kalmadıysa <b>Artık gerekmiyor</b>&apos;a basın.</>,
     ],
   },
   {

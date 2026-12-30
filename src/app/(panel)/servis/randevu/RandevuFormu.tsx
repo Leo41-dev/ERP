@@ -4,6 +4,7 @@ import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
 import { MusteriAraclari } from "@/components/MusteriAraclari";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { IstenmeyenHatirlatma } from "@/components/IstenmeyenHatirlatma";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import { RANDEVU_SURELERI } from "@/lib/randevuHesap";
@@ -59,6 +60,7 @@ export function RandevuFormu({ id, v, cihazlar, teknisyenler }: { id: number | n
           </div>
         </Kart>
       </div>
+      <IstenmeyenHatirlatma cariId={cari?.id} seriNo={arac.seriNo} plaka={arac.plaka} cihaz={arac.cihaz} marka={arac.marka} model={arac.model} />
       {d?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{d.uyari}</p>}
       <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : d?.onayIste ? "Yine de kaydet" : id ? "Değişikliği kaydet" : "Randevuyu kaydet"}</Buton></FormAlt>
     </form>

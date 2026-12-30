@@ -6,11 +6,12 @@ import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { belgeDuzeni } from "@/lib/belgeDuzeni";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { para } from "@/lib/normalize";
 import { KendiligindenYazdir } from "@/components/KendiligindenYazdir";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
-import { gecerliImza, imzadanSonra, isGunuEkle, kontrolOku, kontrolSatirlari, KONTROL_AD, servisToplam, odemeIslenecek } from "@/lib/servisHesap";
+import { KALEM_SIRASI, gecerliImza, imzadanSonra, isGunuEkle, kontrolOku, kontrolSatirlari, KONTROL_AD, servisToplam, odemeIslenecek } from "@/lib/servisHesap";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
@@ -30,7 +31,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   const p = await searchParams;
   const teslim = p.tip === "teslim", teklif = p.tip === "teklif", isEmri = p.tip === "isemri";
   const s = Number.isInteger(id)
-    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" }, include: { teknisyen: { select: { adSoyad: true } } } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
+    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: KALEM_SIRASI, include: { teknisyen: { select: { adSoyad: true } } } }, istenmeyenler: { where: { OR: [{ eklenenKalemId: null }, { eklenenKalem: { servisId: { not: id } } }] }, orderBy: { id: "asc" } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
     : null;
   if (!s || (teslim && (s.durum !== "TESLIM" || !ucret)) || (teklif && !ucret)) notFound();
   const [ayar, duzen, altMetin] = await Promise.all([servisAyarlari(), belgeDuzeni(teslim ? "servis-teslim" : teklif ? "servis-teklif" : isEmri ? "servis-is-emri" : "servis-kabul", k), belgeAyarlari()]);
@@ -114,6 +115,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
             toplamlar: { alanlar: { garanti: t.garanti > 0 ? tl(t.garanti) : undefined, ucret: tl(t.ucretli) } },
             yaziyla: { metin: t.ucretli > 0 ? tutarYazi(t.ucretli) : null },
             odemeler: odeme ? { alanlar: { liste: odeme.satirlar.length ? deger({ ciftler: odeme.satirlar.map(([ad, tutar]) => [ad, tl(tutar)]) }) : undefined, kalan: islenecek && odeme.kalan >= 0.01 ? undefined : tl(odeme.kalan) } } : undefined,
+            istenmeyen: s.istenmeyenler.length ? { satirlar: s.istenmeyenler.map((x) => ({ h: { aciklama: x.aciklama, miktar: miktar(x.miktar), tutar: Number(x.birimFiyat) ? tl(para(Number(x.miktar) * Number(x.birimFiyat))) : "" } })) } : undefined,
             kontrol: kontrol.some((x) => x.sonuc) ? { satirlar: kontrol.filter((x) => x.sonuc).map((x) => ({ h: { madde: x.ad, sonuc: KONTROL_AD[x.sonuc!], not: x.not } })) } : undefined,
             bakim: { metin: s.sonrakiBakimTarihi ? <><b>Sonraki bakım:</b> {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` veya ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</> : null },
           } : {}),

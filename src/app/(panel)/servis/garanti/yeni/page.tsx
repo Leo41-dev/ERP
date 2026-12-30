@@ -5,7 +5,7 @@ import { miktar, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { yetkiIste } from "@/lib/oturum";
-import { servisToplam } from "@/lib/servisHesap";
+import { KALEM_SIRASI, servisToplam } from "@/lib/servisHesap";
 import { TalepFormu } from "../Formlar";
 
 export const metadata = { title: "Garanti bedeli iste" };
@@ -14,7 +14,7 @@ export default async function YeniTalep({ searchParams }: { searchParams: Promis
   await yetkiIste("servis.garanti");
   const id = Number((await searchParams).servis);
   const CARI = { select: { id: true, unvan: true, telefon: true } } as const;
-  const s = Number.isInteger(id) && id > 0 ? await db.servisKaydi.findUnique({ where: { id }, include: { kalemler: { where: { garanti: true }, orderBy: { id: "asc" } }, arac: { select: { tedarikci: CARI } } } }) : null;
+  const s = Number.isInteger(id) && id > 0 ? await db.servisKaydi.findUnique({ where: { id }, include: { kalemler: { where: { garanti: true }, orderBy: KALEM_SIRASI }, arac: { select: { tedarikci: CARI } } } }) : null;
   if (!s) notFound();
   // aracı aldığımız firma; bizden satılmamışsa en son talep açılan firma
   const cari = s.arac?.tedarikci ?? (await db.garantiTalebi.findFirst({ where: { cariId: { not: null }, iptalZamani: null }, orderBy: { id: "desc" }, select: { cari: CARI } }))?.cari ?? null;
