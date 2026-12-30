@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
+import { MusteriAraclari } from "@/components/MusteriAraclari";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
@@ -17,6 +18,8 @@ export function RandevuFormu({ id, v, cihazlar, teknisyenler }: { id: number | n
   const h = d?.hatalar ?? {};
   const [cari, setCari] = useState(v.cari);
   const [yazi, setYazi] = useState(v.cari ? "" : v.musteriAd);
+  const [arac, setArac] = useState<{ anahtar: string; cihaz: string; marka: string; model: string; seriNo: string; plaka: string }>({ anahtar: "", cihaz: v.cihaz, marka: v.marka, model: v.model, seriNo: v.seriNo, plaka: v.plaka });
+  const alan = (k: "cihaz" | "marka" | "model" | "seriNo" | "plaka") => ({ name: k, value: arac[k], onChange: (e: { target: { value: string } }) => setArac((x) => ({ ...x, [k]: e.target.value })) });
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={d?.genel} />
@@ -34,6 +37,9 @@ export function RandevuFormu({ id, v, cihazlar, teknisyenler }: { id: number | n
         <Kart baslik="Müşteri">
           <div className="space-y-3">
             <CariSecici etiket="Kayıtlı müşteri" ilk={cari} hata={h.musteri} onSec={setCari} onYazi={setYazi} />
+            {cari && <MusteriAraclari cariId={cari.id} secili={arac.anahtar}
+              onSec={(c) => setArac((x) => ({ anahtar: c.anahtar, cihaz: c.cihaz && cihazlar.includes(c.cihaz) ? c.cihaz : x.cihaz, marka: c.marka ?? "", model: c.model ?? "", seriNo: c.seriNo ?? "", plaka: c.plaka ?? "" }))}
+              onBaska={() => setArac((x) => ({ ...x, anahtar: "", marka: "", model: "", seriNo: "", plaka: "" }))} />}
             {!cari && (
               <div className="grid gap-3 md:grid-cols-2">
                 <Alan etiket="Kayıtlı değilse adı soyadı"><Girdi name="musteriAd" defaultValue={yazi} key={yazi ? "y" : "b"} /></Alan>
@@ -45,11 +51,11 @@ export function RandevuFormu({ id, v, cihazlar, teknisyenler }: { id: number | n
         </Kart>
         <Kart baslik="Araç / cihaz">
           <div className="grid gap-3 md:grid-cols-2">
-            <Alan etiket="Cihaz türü" hata={h.cihaz}><Secim name="cihaz" defaultValue={v.cihaz}>{cihazlar.map((c) => <option key={c}>{c}</option>)}</Secim></Alan>
-            <Alan etiket="Plaka"><Girdi name="plaka" defaultValue={v.plaka} /></Alan>
-            <Alan etiket="Marka"><Girdi name="marka" defaultValue={v.marka} /></Alan>
-            <Alan etiket="Model"><Girdi name="model" defaultValue={v.model} /></Alan>
-            <Alan etiket="Şase / seri no" className="md:col-span-2"><Girdi name="seriNo" defaultValue={v.seriNo} className="font-mono" /></Alan>
+            <Alan etiket="Cihaz türü" hata={h.cihaz}><Secim {...alan("cihaz")}>{cihazlar.map((c) => <option key={c}>{c}</option>)}</Secim></Alan>
+            <Alan etiket="Plaka"><Girdi {...alan("plaka")} /></Alan>
+            <Alan etiket="Marka"><Girdi {...alan("marka")} /></Alan>
+            <Alan etiket="Model"><Girdi {...alan("model")} /></Alan>
+            <Alan etiket="Şase / seri no" className="md:col-span-2"><Girdi {...alan("seriNo")} className="font-mono" /></Alan>
           </div>
         </Kart>
       </div>

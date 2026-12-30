@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { miktar as miktarYaz, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
+import { benzerCari, type BenzerCari } from "@/lib/cariAra";
 import { db } from "@/lib/db";
 import { degisenler, yaziliFark } from "@/lib/denetim";
 import { degismisUyarisi } from "@/lib/duzeltme";
@@ -36,7 +37,7 @@ import { smsElleSirala, smsKaydiDuzeltildi, smsSirala } from "@/lib/sms/kuyruk";
 import { SMS_OLAYLARI } from "@/lib/sms/metin";
 import { smsUyandir } from "@/lib/sms/zamanla";
 
-export type ServisDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean; limitOnay?: string } | undefined;
+export type ServisDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string; uyari?: string; onayIste?: boolean; limitOnay?: string; benzer?: BenzerCari } | undefined;
 
 const dec = (n: number) => new Prisma.Decimal(n);
 const imzalayan = (f: FormData) => String(f.get("imzalayan") ?? "").replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
@@ -68,6 +69,13 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
   if (Object.keys(hatalar).length) return { hatalar };
   if (v.cariId && !(await db.cari.findUnique({ where: { id: v.cariId, ...KULLANILABILIR }, select: { id: true } }))) return { genel: "Seçilen müşteri bulunamadı." };
 
+  // devamlı gelen müşteriye ikinci kart açılmasın: kimlik no kesin eşleşir, aynı telefon ya da adda kullanıcıya sorulur
+  const y = v.yeniMusteri;
+  if (y && !(y.kimlikNo && (await db.cari.findFirst({ where: y.kimlikNo.length === 11 ? { tckn: y.kimlikNo } : { vkn: y.kimlikNo }, select: { id: true } })))) {
+    const benzer = await benzerCari(y, f.get("yeniKart"));
+    if (benzer) return { benzer };
+  }
+
   const [smsAyar, ayar] = await Promise.all([smsAyarlari(), servisAyarlari()]);
   const randevuId = Number(f.get("randevuId")) || null;
   const sonuc = await db.$transaction(async (tx) => {
@@ -80,10 +88,7 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
     let cariId = v.cariId;
     if (!cariId && v.yeniMusteri) {
       const m = v.yeniMusteri;
-      // aynı kimlik ya da telefonla kayıtlı müşteri varsa yenisi açılmaz
-      const var_ = m.kimlikNo
-        ? await tx.cari.findFirst({ where: m.kimlikNo.length === 11 ? { tckn: m.kimlikNo } : { vkn: m.kimlikNo } })
-        : m.telefon ? await tx.cari.findFirst({ where: { telefon: m.telefon }, orderBy: { id: "asc" } }) : null;
+      const var_ = m.kimlikNo ? await tx.cari.findFirst({ where: m.kimlikNo.length === 11 ? { tckn: m.kimlikNo } : { vkn: m.kimlikNo } }) : null;
       cariId = var_?.id ?? (await tx.cari.create({
         data: { unvan: m.unvan, telefon: m.telefon, tip: m.kimlikNo.length === 10 ? "KURUMSAL" : "BIREYSEL", ...(m.kimlikNo.length === 11 ? { tckn: m.kimlikNo } : m.kimlikNo ? { vkn: m.kimlikNo } : {}) },
       })).id;

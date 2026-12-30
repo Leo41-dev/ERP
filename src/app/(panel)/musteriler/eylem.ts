@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { KULLANILABILIR } from "@/lib/cari";
+import { benzerCari, type BenzerCari } from "@/lib/cariAra";
 import { db } from "@/lib/db";
 import { DovizHatasi, cariDovizi, dovizAlani, dovizSecimiOku, islemDovizi, type IslemDovizi } from "@/lib/doviz";
 import { degisenler } from "@/lib/denetim";
@@ -15,7 +16,7 @@ import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { limitOku } from "@/lib/satis/riskHesap";
 
-export type CariDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
+export type CariDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; benzer?: BenzerCari } | undefined;
 
 export async function cariKaydet(id: number | null, _: CariDurum, form: FormData): Promise<CariDurum> {
   const k = await yetkiIste("cari.duzenle");
@@ -27,6 +28,8 @@ export async function cariKaydet(id: number | null, _: CariDurum, form: FormData
     const var_ = await db.cari.findFirst({ where: { ...kimlik, ...(id ? { NOT: { id } } : {}) }, select: { id: true, unvan: true } });
     if (var_) return { genel: `Bu kimlik numarasıyla kayıtlı bir müşteri var: ${var_.unvan} (no ${var_.id}).` };
   }
+  const benzer = id ? null : await benzerCari(veri, form.get("yeniKart"));
+  if (benzer) return { benzer };
   const eski = id ? await db.cari.findUnique({ where: { id } }) : null;
   if (eski?.kisiselKapsam === "TAM") return { genel: "Bu müşterinin kişisel verileri silindi, kart yeniden doldurulamaz. Yeni müşteri açın." };
   let kayit;
