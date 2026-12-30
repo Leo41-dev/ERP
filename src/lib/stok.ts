@@ -45,10 +45,14 @@ export class StokYetmedi extends Error {}
  * Depodaki miktar da burada yazılır: ürünün depolardaki toplamı hep ürünün miktarına eşittir.
  */
 export async function stokHareketYaz(tx: Tx, h: HareketGirdisi) {
-  const birlesikEldeki = h.tur === "BIRLESTIRME" || h.miktar >= 0 ? null : await birlesenStoguGetir(tx, { urunId: h.urunId, depoId: h.depoId, miktar: -h.miktar, zorla: !h.eksiyeDusme, kaydeden: h.kaydeden });
-  const [u] = await tx.$queryRaw<{ ad: string; birim: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null; birlestigiUrunId: number | null }[]>`
-    SELECT "ad", "birim", "miktar", "ortMaliyet", "birlestigiUrunId" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`;
+  const kart = async () => (await tx.$queryRaw<{ ad: string; birim: string; miktar: Prisma.Decimal; ortMaliyet: Prisma.Decimal | null; birlestigiUrunId: number | null }[]>`
+    SELECT "ad", "birim", "miktar", "ortMaliyet", "birlestigiUrunId" FROM "Urun" WHERE "id" = ${h.urunId} FOR NO KEY UPDATE`)[0];
+  let u = await kart(), birlesikEldeki: number | null = null;
   if (!u) throw new Error(`Ürün bulunamadı: ${h.urunId}`);
+  if (u.birlestigiUrunId && h.tur !== "BIRLESTIRME" && h.miktar < 0) {
+    birlesikEldeki = await birlesenStoguGetir(tx, { urunId: h.urunId, depoId: h.depoId, miktar: -h.miktar, zorla: !h.eksiyeDusme, kaydeden: h.kaydeden });
+    u = await kart();
+  }
   const eski = Number(u.miktar);
   const eskiOrt = u.ortMaliyet === null ? null : Number(u.ortMaliyet);
   const bakiye = miktarYuvarla(eski + h.miktar);
