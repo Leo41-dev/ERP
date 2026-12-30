@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ortalamaVade } from "../src/lib/cekSenetHesap";
 import { icindekiKdv, masrafKdvOku } from "../src/lib/masrafKdv";
 import { mektupMetni } from "../src/lib/mutabakatHesap";
-import { NAKIT_ZAMAN, cariFarki, nakitZamani } from "../src/lib/nakitHesap";
+import { NAKIT_ZAMAN, cariFarki, nakitZamani, vadeliBorc } from "../src/lib/nakitHesap";
 import { istekOku, raporHesapla } from "../src/lib/rapor/hesap";
 import type { Kolon } from "../src/lib/rapor/tur";
 
@@ -25,6 +25,12 @@ describe("masraf KDV'si", () => {
 });
 
 describe("nakit akışı", () => {
+  it("kalan borcu en yeni masraf faturalarına dağıtır, artanı tarihsiz bırakır", () => {
+    const l = [{ no: "B", tutar: 300 }, { no: "A", tutar: 500 }];
+    expect(vadeliBorc(0, l)).toEqual({ vadeli: [], artan: 0 });
+    expect(vadeliBorc(450, l)).toEqual({ vadeli: [{ fatura: l[0], kalan: 300 }, { fatura: l[1], kalan: 150 }], artan: 0 });
+    expect(vadeliBorc(1000, l).artan).toBe(200);
+  });
   it("vadeyi döneme yerleştirir", () => {
     const bugun = g("2026-12-28");
     const z = (s: string | null) => nakitZamani(s ? g(s) : null, bugun);

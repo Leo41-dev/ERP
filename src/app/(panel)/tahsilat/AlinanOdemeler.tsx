@@ -63,13 +63,13 @@ export async function AlinanOdemeler({ k, p }: { k: OturumKullanici; p: Suzgecle
             <tr key={t.id} className={`hover:bg-zinc-50 ${t.iptalZamani ? "text-zinc-400" : ""}`}>
               <Hucre>{islemZamani(t.tarih)}</Hucre>
               <Hucre>{t.belgeNo ?? "-"}</Hucre>
-              <Hucre className="max-w-56 truncate" baslik={t.cari.unvan}><Link href={`/musteriler/${t.cari.id}`} className="font-medium hover:underline">{t.cari.unvan}</Link></Hucre>
-              <Hucre className="max-w-44 truncate" baslik={[yer, t.aciklama].filter(Boolean).join(" · ")}>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}{yer && <span className="block truncate text-xs text-zinc-500">{yer}</span>}</Hucre>
+              <Hucre className="max-w-36 truncate 2xl:max-w-56" baslik={t.cari.unvan}><Link href={`/musteriler/${t.cari.id}`} className="font-medium hover:underline">{t.cari.unvan}</Link></Hucre>
+              <Hucre className="max-w-36 truncate 2xl:max-w-56" baslik={[yer, t.aciklama].filter(Boolean).join(" · ")}>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}{yer && <span className="block truncate text-xs text-zinc-500">{yer}</span>}</Hucre>
               <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : t.servis ? <Link href={`/servis/${t.servis.id}`} className="hover:underline">{belgeNoGoster(t.servis.belgeNo, t.servis.servisNo)} kapora</Link> : "-"}</Hucre>
               <Hucre className="max-w-32 truncate" baslik={t.kaydeden ?? undefined}>{t.kaydeden ?? "-"}</Hucre>
-              <Hucre className="max-w-56 !whitespace-normal">{t.onay && !t.iptalZamani ? <Etiket renk={ONAY_AD[t.onay].renk}>{ONAY_AD[t.onay].ad}</Etiket> : t.iptalZamani ? "" : "-"}{!t.iptalZamani && <OdemeNotlari notlar={odemeninNotlari(t)} />}</Hucre>
+              <Hucre className="min-w-28 max-w-56 !whitespace-normal">{t.onay && !t.iptalZamani ? <Etiket renk={ONAY_AD[t.onay].renk}>{ONAY_AD[t.onay].ad}</Etiket> : t.iptalZamani ? "" : "-"}{!t.iptalZamani && <OdemeNotlari notlar={odemeninNotlari(t)} />}</Hucre>
               <Hucre className={`text-right font-medium tabular-nums ${t.iptalZamani ? "line-through" : ""}`}>{tl(t.tutar)}</Hucre>
-              <Hucre className={t.iptalZamani ? "max-w-56 truncate" : ""} baslik={t.iptalNedeni ?? undefined}>
+              <Hucre className={t.iptalZamani ? "max-w-44 truncate 2xl:max-w-72" : ""} baslik={t.iptalNedeni ?? undefined}>
                 {t.iptalZamani ? <span className="text-xs">{t.evrakSonuc === "KARSILIKSIZ" ? "Karşılıksız" : t.evrakSonuc === "IADE" ? "Müşteriye iade" : "İptal"}: {t.iptalNedeni}</span> : (
                   <span className="flex gap-3">
                     <OdemeNotuButonu hedef={{ tahsilatId: t.id }} yazi={t.onay === "SORU" ? "Yanıtla" : "Not yaz"} />

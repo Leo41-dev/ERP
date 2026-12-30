@@ -268,11 +268,14 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
             <AcilisBakiyesi doviz={await cariDovizi(db, c.id)} cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
               kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.doviz ? Number(acilis.dovizBorc) || Number(acilis.dovizAlacak) : acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih), dovizle: !!acilis.doviz } : null} />
           )}
-          <Link href={`/yazdir/mutabakat?id=${c.id}`} target="_blank" className="text-sm text-zinc-600 hover:underline">Mutabakat mektubu</Link>
-          <Link href={listeAdresi(`/yazdir/ekstre/${c.id}`, { basla: gunler(p).bas, bitis: gunler(p).bit })} target="_blank" className="text-sm text-zinc-600 hover:underline">Ekstreyi yazdır</Link>
         </div>
       </div>
-      <ListeOzeti d={ekstreDilim} birim="hareket" />
+      <ListeOzeti d={ekstreDilim} birim="hareket">
+        <span className="flex gap-4">
+          <Link href={`/yazdir/mutabakat?id=${c.id}`} target="_blank" className="text-zinc-600 hover:underline">Mutabakat mektubu</Link>
+          <Link href={listeAdresi(`/yazdir/ekstre/${c.id}`, { basla: gunler(p).bas, bitis: gunler(p).bit })} target="_blank" className="text-zinc-600 hover:underline">Ekstreyi yazdır</Link>
+        </span>
+      </ListeOzeti>
       <Tablo basliklar={["Tarih", "Açıklama", "Alacak", "Borç", "Bakiye", ...(duzeltir ? [""] : [])]} sagaYasli={["Alacak", "Borç", "Bakiye"]} bos={!ekstreSatirlari.length && !devir}>
         {kes(ekstreSatirlari, ekstreDilim).map((h) => (
           <tr key={h.id}>

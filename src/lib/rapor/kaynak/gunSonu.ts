@@ -13,13 +13,15 @@ const BOLUM = { satis: "1. Satış", tahsilat: "2. Alınan ödeme", masraf: "3. 
 async function gunSonuSatirlari(b: Baglam): Promise<Satir[]> {
   const tarih = { gte: b.bas, lt: b.bit }, servisGor = yetkiVar(b.k, "servis.islem");
   const hesapla = (t: { lt: Date; gte?: Date }) => db.hesapHareketi.groupBy({ by: ["hesapId"], where: { iptalZamani: null, tarih: t }, _sum: { giris: true, cikis: true } });
-  const [satislar, iadeler, odemeler, geri, tanimlar, kategorili, hesaplar, once, donem, servis] = await Promise.all([
+  const [satislar, iadeler, odemeler, geri, tanimlar, kategorili, fisler, hesaplar, once, donem, servis] = await Promise.all([
     db.satis.findMany({ where: { tarih, durum: { in: [...GECERLI] } }, select: { tur: true, genelToplam: true, kesintiToplam: true, ...SATIS_ODEMESI } }),
     db.iade.aggregate({ where: { iptalZamani: null, tarih }, _sum: { tutar: true }, _count: true }),
     db.tahsilat.groupBy({ by: ["tanimId"], where: { iptalZamani: null, tarih }, _sum: { tutar: true }, _count: true }),
     db.geriOdeme.aggregate({ where: { iade: { iptalZamani: null, tarih } }, _sum: { tutar: true }, _count: true }),
     db.odemeTanimi.findMany({ select: { id: true, ad: true } }),
     db.hesapHareketi.findMany({ where: { iptalZamani: null, tarih, kategoriId: { not: null } }, select: { giris: true, cikis: true, kategori: { select: { ad: true } }, hesap: { select: { paraBirimi: true } } } }),
+    // kasa ve bankadan geçmeyen gider ve gelir: sonra ödenecek masraf faturası, kategorili dekont (Masraflar ekranındaki aynı kayıtlar)
+    db.cariFisi.findMany({ where: { iptalZamani: null, tarih, kategoriId: { not: null } }, select: { tutar: true, kategori: { select: { ad: true, tur: true } } } }),
     db.finansHesabi.findMany({ orderBy: [{ tur: "asc" }, { ad: "asc" }] }),
     hesapla({ lt: b.bas }),
     hesapla(tarih),
@@ -41,6 +43,11 @@ async function gunSonuSatirlari(b: Baglam): Promise<Satir[]> {
     const a = `${h.kategori!.ad}|${h.hesap.paraBirimi}`, x = kategoriler.get(a) ?? { adet: 0, giris: 0, cikis: 0, ad: h.kategori!.ad, para: h.hesap.paraBirimi };
     kategoriler.set(a, { ...x, adet: x.adet + 1, giris: para(x.giris + s0(h.giris)), cikis: para(x.cikis + s0(h.cikis)) });
   }
+  const cariyeYazilan = new Map<string, { adet: number; tutar: number }>();
+  for (const x of fisler) {
+    const gider = x.kategori!.tur === "GIDER", ad = `${x.kategori!.ad}, cari hesaba yazılan${gider ? " (eksi)" : ""}`, o = cariyeYazilan.get(ad) ?? { adet: 0, tutar: 0 };
+    cariyeYazilan.set(ad, { adet: o.adet + 1, tutar: para(o.tutar + (gider ? -1 : 1) * Number(x.tutar)) });
+  }
   return [
     ...turler,
     ...(iade ? [satir(BOLUM.satis, "İadeler (eksi)", { _yol: "/raporlar/iadeler", adet: iadeler._count, tutar: -iade })] : []),
@@ -50,6 +57,7 @@ async function gunSonuSatirlari(b: Baglam): Promise<Satir[]> {
     ...(geriTutar ? [satir(BOLUM.tahsilat, "Müşteriye geri ödenen (eksi)", { adet: geri._count, tutar: -geriTutar })] : []),
     satir(BOLUM.tahsilat, "Net alınan ödeme", { adet: topla(odemeler, (o) => o._count), tutar: para(alinan - geriTutar) }),
     ...[...kategoriler.values()].sort((x, y) => y.cikis - x.cikis).map((x) => satir(BOLUM.masraf, dovizli(x.ad, x.para), { adet: x.adet, giris: x.giris || null, cikis: x.cikis || null, para: x.para })),
+    ...[...cariyeYazilan].map(([ad, x]) => satir(BOLUM.masraf, ad, { _yol: "/cari-fis", ...x })),
     ...hesaplar.flatMap((h) => {
       const o = once.find((x) => x.hesapId === h.id)?._sum, d = donem.find((x) => x.hesapId === h.id)?._sum;
       const devreden = para(s0(h.acilisBakiye) + s0(o?.giris) - s0(o?.cikis)), giris = s0(d?.giris), cikis = s0(d?.cikis);

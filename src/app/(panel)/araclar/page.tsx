@@ -17,10 +17,12 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
   const p = await searchParams;
   const maliyet = maliyetGorur(k);
   const { where, sira, orderBy } = aracListesi(p);
+  // satılan ve iade edilen araç eldeki malın değerine girmez
+  const eldeki = { AND: [where, { durum: { in: ["STOKTA" as const, "REZERVE" as const] } }] };
   const [adet, toplamlar, toplamMaliyet] = await Promise.all([
     db.arac.count({ where }),
-    db.arac.aggregate({ where, _sum: { satisFiyati: true } }),
-    maliyet ? db.aracMaliyet.aggregate({ where: { arac: where }, _sum: { tutar: true } }) : null,
+    db.arac.aggregate({ where: eldeki, _sum: { satisFiyati: true } }),
+    maliyet ? db.aracMaliyet.aggregate({ where: { arac: eldeki }, _sum: { tutar: true } }) : null,
   ]);
   const d = dilimle(adet, p.sayfa);
   const [araclar, konumlar, modeller, stokta] = await Promise.all([
@@ -61,7 +63,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
           {konumlar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
         </Secim>
       </SuzgecFormu>
-      <ListeOzeti d={d} birim="araç" toplamlar={[toplamlar._sum.satisFiyati && `Satış fiyatı ${tl(toplamlar._sum.satisFiyati)}`, toplamMaliyet?._sum.tutar && `Toplam maliyet ${tl(toplamMaliyet._sum.tutar)}`]}>
+      <ListeOzeti d={d} birim="araç" toplamlar={[toplamlar._sum.satisFiyati && `Eldekilerin satış fiyatı ${tl(toplamlar._sum.satisFiyati)}`, toplamMaliyet?._sum.tutar && `eldekilerin maliyeti ${tl(toplamMaliyet._sum.tutar)}`]}>
         <div className="flex gap-4">
           <ExcelBagi ad="araclar" k={k} p={p} />
           <form id="etiket" action="/yazdir/etiket" target="_blank"><button className="hover:text-zinc-900 hover:underline">Seçilenlerin QR etiketini yazdır</button></form>

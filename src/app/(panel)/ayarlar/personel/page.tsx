@@ -29,7 +29,7 @@ export default async function PersonelAyarlari() {
           <Alan etiket="Kategori"><Secim name="kategori" key={secili?.id ?? "yok"} defaultValue={String(secili?.id ?? "yok")} className="!w-64">{kategoriler.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}<option value="yok">Ayrı satır (Maaş ve ücretler)</option></Secim></Alan>
         </AyarFormu>
       </Kart>
-      <div>
+      <div className="flex flex-col [&>:first-child]:flex-1">
         <BelgeAyarKarti baslik="İzin kuralları" anahtarlar={["belge.personelIzinGunleri", "belge.personelHaftaTatili"]} />
         <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">İzin günlerini mali müşavirinize teyit ettirin. Program 18 yaş ve altı ile 50 yaş ve üstü için en az 20 gün sayar; kişiye özel daha fazla gün personel kartından yazılır.</p>
       </div>

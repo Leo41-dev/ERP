@@ -65,7 +65,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
         }
       />
       {ozet.size > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3">
           {[...ozet.values()].map((x) => (
             <Kart key={x.tur + x.para}><p className="text-xs text-zinc-500">{banka ? HESAP_TUR_AD[x.tur] : "Kasadaki para"} ({x.adet})</p><p className={`mt-1 text-lg font-semibold tabular-nums ${x.toplam < 0 ? "text-red-700" : ""}`}>{paraYaz(x.toplam, x.para)}</p></Kart>
           ))}

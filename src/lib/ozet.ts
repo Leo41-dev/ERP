@@ -11,6 +11,7 @@ import { ACIK_DURUMLAR, isGunuEkle } from "./servisHesap";
 import { gunBasi } from "./randevuHesap";
 import { beklenenTutar, tekrarlayanlar } from "./tekrar";
 import { odenmeyenler } from "./tekrarHesap";
+import { odenecekMasraflar } from "./vadeliMasraf";
 import { satisSuzgeci, yetkiVar, type Yetkili } from "./yetki";
 
 /** Ana ekran satış özeti: görüşmeler ve iş akışının aşamaları. Kişi yalnız kendi süreçlerini görür (akis.tumu yoksa). */
@@ -93,7 +94,7 @@ export async function bugunOzeti(k: Yetkili): Promise<BugunKutusu[]> {
   const satisGor = yetkiVar(k, "satis.gor"), alir = yetkiVar(k, "tahsilat.al"), finans = yetkiVar(k, "finans.gor"), servis = yetkiVar(k, "servis.islem");
   const butunOdemeler = yetkiVar(k, "tahsilat.yonet", "tahsilat.onay");
   const hafta = new Date(bugun.getTime() + 7 * 86_400_000);
-  const [satis, iade, odeme, geri, kasa, banka, evrak, tekrar, kabul, teslim, randevu] = await Promise.all([
+  const [satis, iade, odeme, geri, kasa, banka, evrak, tekrar, masraf, kabul, teslim, randevu] = await Promise.all([
     satisGor ? db.satis.aggregate({ where: { AND: [{ tarih: { gte: bas }, durum: { in: ["KAYITLI", "FATURALANDI", "IADE"] } }, satisSuzgeci(k)] }, _sum: { genelToplam: true }, _count: true }) : null,
     satisGor ? db.iade.aggregate({ where: { iptalZamani: null, tarih: { gte: bas }, satis: satisSuzgeci(k) }, _sum: { tutar: true } }) : null,
     alir ? db.tahsilat.aggregate({ where: { iptalZamani: null, tarih: { gte: bas }, ...(butunOdemeler ? {} : { kaydedenId: k.id }) }, _sum: { tutar: true }, _count: true }) : null,
@@ -102,6 +103,7 @@ export async function bugunOzeti(k: Yetkili): Promise<BugunKutusu[]> {
     finans ? hesapBakiyeleri("banka") : null,
     finans ? db.verilenEvrak.findMany({ where: { tahsilatId: null, odemeTarihi: null, iptalZamani: null, vade: { lte: hafta } }, select: { tutar: true, vade: true } }) : null,
     finans ? tekrarlayanlar({ aktif: true }) : null,
+    finans ? odenecekMasraflar(hafta) : null,
     servis ? db.servisKaydi.count({ where: { durum: { not: "IPTAL" }, kabulTarihi: { gte: bas } } }) : null,
     servis ? db.servisKaydi.count({ where: { durum: "TESLIM", teslimTarihi: { gte: bas } } }) : null,
     servis ? db.servisRandevu.count({ where: { durum: "BEKLIYOR", tarih: { gte: bas, lt: new Date(bas.getTime() + 86_400_000) } } }) : null,
@@ -118,10 +120,10 @@ export async function bugunOzeti(k: Yetkili): Promise<BugunKutusu[]> {
     const x = topla(kasa, "KASA"), y = topla(banka, "BANKA");
     l.push({ ad: "Kasadaki para", deger: x.tutar, para: true, alt: x.adet > 1 ? `${x.adet} kasa` : "Şu an", href: "/kasa", uyar: x.tutar < 0 }, { ad: "Bankadaki para", deger: y.tutar, para: true, alt: y.adet > 1 ? `${y.adet} hesap` : "Şu an", href: "/banka", uyar: y.tutar < 0 });
   }
-  if (evrak && tekrar) {
+  if (evrak && tekrar && masraf) {
     const giderler = tekrar.flatMap((t) => odenmeyenler(t, t.odenen, hafta).map((d) => ({ vade: d.vade as Date | null, tutar: beklenenTutar(t) ?? 0 })));
-    const odenecek = [...evrak.map((e) => ({ vade: e.vade, tutar: Number(e.tutar) })), ...giderler], geciken = odenecek.filter((o) => o.vade && o.vade < bugun).length;
-    l.push({ ad: "7 günde ödenecek", deger: para(odenecek.reduce((t, o) => t + o.tutar, 0)), para: true, alt: geciken ? `${geciken} tanesi gecikti` : "Çek, senet ve düzenli gider", href: yetkiVar(k, "finans.islem") && (giderler.length || !evrak.length) ? "/finans/tekrar" : "/cek-senet", uyar: geciken > 0 });
+    const odenecek = [...evrak.map((e) => ({ vade: e.vade, tutar: Number(e.tutar) })), ...giderler, ...masraf.map((m) => ({ vade: m.vade, tutar: m.kalan }))], geciken = odenecek.filter((o) => o.vade && o.vade < bugun).length;
+    l.push({ ad: "7 günde ödenecek", deger: para(odenecek.reduce((t, o) => t + o.tutar, 0)), para: true, alt: geciken ? `${geciken} tanesi gecikti` : "Çek, senet, masraf ve düzenli gider", href: masraf.length && !evrak.length && !giderler.length ? "/cari-fis" : yetkiVar(k, "finans.islem") && (giderler.length || !evrak.length) ? "/finans/tekrar" : "/cek-senet?taraf=verilen", uyar: geciken > 0 });
   }
   if (kabul !== null && l.length) l.push({ ad: "Bugün servise gelen", deger: kabul, alt: `${teslim} teslim · ${randevu} randevu`, href: `/servis?${gunSuz}` });
   // yalnız serviste çalışanda aynı bilgi üç kutuya ayrılır

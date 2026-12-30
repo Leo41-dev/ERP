@@ -99,7 +99,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
       />
       {x.durum === "IPTAL" && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{x.iptalEden}, {tarihSaat(x.iptalZamani)}: {x.iptalNedeni}</p>}
       <Kart className="mb-4">
-        <dl className="grid gap-4 text-sm md:grid-cols-5">
+        <dl className="grid gap-4 text-sm md:grid-cols-6">
           <Bilgi ad="Tedarikçi">{yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${x.tedarikci.id}`} className="hover:underline">{x.tedarikci.unvan}</Link> : x.tedarikci.unvan}</Bilgi>
           <Bilgi ad="Geliş tarihi">{tarih(x.tarih)}</Bilgi>
           <Bilgi ad="İrsaliye no">{x.irsaliyeNo ?? "-"}</Bilgi>
