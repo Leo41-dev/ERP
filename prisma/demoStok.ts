@@ -90,7 +90,7 @@ async function aracIadeOrnegi(tx: Prisma.TransactionClient) {
   const araclar: { id: number; sase: string }[] = [];
   for (const [sase, renk] of [["LCEDEMO200001", "SİYAH"], ["LCEDEMO200002", "YEŞİL"]]) {
     const a = await tx.arac.create({
-      data: { sase, renk, motorNo: `DM${sase.slice(-6)}`, modelId: modeller[0]?.id, konumId: konum?.id, yil: gun(0).getUTCFullYear(), gelisTarihi: gun(10), tedarikciId: ted.id, alisFaturaNo: faturaNo, alisSekli: "FATURA", ...oranlar, alisKalemi: { create: { faturaId: fatura.id, sase, tutar: dec(tutar), ...oranlar } }, maliyetler: { create: [{ tur: "ALIS", tutar: dec(240_000) }, { tur: "OTV", tutar: dec(60_000) }] } },
+      data: { sase, renk, motorNo: `DM${sase.slice(-6)}`, modelId: modeller[0]?.id, konumId: konum?.id, yil: gun(0).getUTCFullYear(), gelisTarihi: gun(10), tedarikciId: ted.id, alisFaturaNo: faturaNo, alisSekli: "FATURA", satisFiyati: dec(465_000), ...oranlar, alisKalemi: { create: { faturaId: fatura.id, sase, tutar: dec(tutar), ...oranlar } }, maliyetler: { create: [{ tur: "ALIS", tutar: dec(240_000) }, { tur: "OTV", tutar: dec(60_000) }] } },
     });
     araclar.push(a);
   }

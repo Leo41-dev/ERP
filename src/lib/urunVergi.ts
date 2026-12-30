@@ -18,7 +18,7 @@ export const ekVergi = (x: { deger: Prisma.Decimal | number; vergi: Pick<VergiTa
 
 /** Stok kartının satış ve teklif satırındaki hali (URUN_VERGILERI ile okunur). Maliyet içermez. */
 export const urunBulunan = (u: Prisma.UrunGetPayload<{ include: typeof URUN_VERGILERI }>): UrunBulunan => ({
-  id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), barkod: u.barkod, ureticiKodu: u.ureticiKodu,
+  id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), barkod: u.barkod, ureticiKodu: u.ureticiKodu, raf: u.raf,
   satisFiyati: u.satisFiyati === null ? null : Number(u.satisFiyati), kdvOrani: Number(u.kdvOrani), otvOrani: Number(u.otvOrani),
   ekVergiler: u.vergiler.filter((x) => x.vergi.aktif).map(ekVergi),
 });

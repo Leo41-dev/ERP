@@ -25,7 +25,7 @@ export default async function YeniTeklif({ searchParams }: { searchParams: Promi
     Object.assign(baslangic, { cari: surec.cari && { id: surec.cari.id, unvan: surec.cari.unvan, telefon: surec.cari.telefon }, musteriAd: surec.cari?.unvan ?? surec.musteriAd, telefon: surec.cari?.telefon ?? surec.telefon ?? "", eposta: surec.cari?.eposta ?? surec.eposta ?? "", kimlikNo: surec.cari?.tckn ?? surec.cari?.vkn ?? "" });
     // ilgilendiği araç bir modele denk geliyorsa ilk satır hazır gelir
     const m = v.modeller.find((x) => x.etiket.toLocaleUpperCase("tr-TR") === surec.ilgi?.toLocaleUpperCase("tr-TR"));
-    if (m) baslangic.kalemler = [{ aciklama: m.etiket, modelId: m.id, urun: null, miktar: "1", fiyat: "", kdv: "0.2", otv: String(m.otv ?? 0) }];
+    if (m) baslangic.kalemler = [{ aciklama: m.etiket, modelId: m.id, urun: null, miktar: "1", fiyat: m.fiyat?.toLocaleString("tr-TR", { useGrouping: false }) ?? "", kdv: "0.2", otv: String(m.otv ?? 0) }];
   }
   return (
     <>

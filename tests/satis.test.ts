@@ -45,10 +45,10 @@ describe("kalemHesapla", () => {
 describe("satisDogrula", () => {
   const YONTEMLER = [{ id: 1, ad: "Nakit", tur: "NAKIT" as const }, { id: 2, ad: "Garanti POS", tur: "KART" as const }, { id: 3, ad: "Müşteri çeki", tur: "CEK" as const }];
   const satisDogrula = (f: FormData) => dogrula(f, YONTEMLER);
-  type Satir = Partial<Record<"tur" | "arac" | "urun" | "aciklama" | "miktar" | "fiyat" | "kdv" | "otv", string>>;
+  type Satir = Partial<Record<"tur" | "arac" | "urun" | "aciklama" | "miktar" | "fiyat" | "kdv" | "otv" | "indirim", string>>;
   const form = (satirlar: Satir[], diger: [string, string][] = []) => {
     const f = new FormData();
-    for (const x of satirlar) for (const [a, d] of Object.entries({ tur: "URUN", arac: "", urun: "", aciklama: "", miktar: "1", fiyat: "", kdv: "0.2", otv: "0", ...x })) f.append(`kalem_${a}`, d);
+    for (const x of satirlar) for (const [a, d] of Object.entries({ tur: "URUN", arac: "", urun: "", aciklama: "", miktar: "1", fiyat: "", kdv: "0.2", otv: "0", indirim: "", ...x })) f.append(`kalem_${a}`, d);
     for (const [a, d] of diger) f.append(a, d);
     return f;
   };
@@ -72,6 +72,12 @@ describe("satisDogrula", () => {
     expect(satisDogrula(form([{ tur: "ARAC", arac: "", fiyat: "10" }])).hatalar.kalemler).toContain("araç seçilmeli");
     expect(satisDogrula(form([{ tur: "ARAC", arac: "7", fiyat: "10" }, { tur: "ARAC", arac: "7", fiyat: "10" }])).hatalar.kalemler).toContain("ikinci kez");
     expect(satisDogrula(form([{}])).hatalar.kalemler).toBeTruthy();
+  });
+  it("satır indirimi fiyattan düşülür, oranı saklanır; geçersiz yüzde kabul edilmez", () => {
+    const { veri, hatalar } = satisDogrula(form([{ aciklama: "kask", fiyat: "1.000", miktar: "2", indirim: "%12,5" }]));
+    expect(hatalar).toEqual({});
+    expect(veri.kalemler[0]).toMatchObject({ birimFiyat: 875, iskontoOrani: 0.125, miktar: 2 });
+    for (const indirim of ["100", "-5", "abc"]) expect(satisDogrula(form([{ aciklama: "kask", fiyat: "1.000", indirim }])).hatalar.kalemler).toContain("indirim");
   });
   it("taksiti yalnızca kartta alır", () => {
     const { veri } = satisDogrula(form([{ aciklama: "kask", fiyat: "1500,50" }], [

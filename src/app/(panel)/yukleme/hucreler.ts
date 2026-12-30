@@ -44,6 +44,7 @@ const ARAC: Kolon<AracSatiri>[] = [
   { ad: "Alış (KDV hariç)", alan: "alis", sag: true, yaz: (v) => tl(v.alis) },
   { ad: "ÖTV tutarı", alan: "otvTutari", sag: true, yaz: (v) => tl(v.otvTutari) },
   { ad: "Diğer masraf", alan: "masraf", sag: true, yaz: (v) => tl(v.masraf) },
+  { ad: "Satış fiyatı", alan: "satis", sag: true, yaz: (v) => tl(v.satisFiyati) },
   { ad: "KDV", sag: true, yaz: (v) => yuzde(v.kdvOrani) },
   { ad: "ÖTV", sag: true, yaz: (v) => yuzde(v.otvOrani) },
   { ad: "Tescil", yaz: (v) => [TESCIL_AD[v.tescilDurum], v.plaka].filter(Boolean).join(" ") },
