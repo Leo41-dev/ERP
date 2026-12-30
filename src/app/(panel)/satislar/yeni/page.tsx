@@ -24,7 +24,7 @@ const virgul = (n: number, hane = 2) => n.toLocaleString("tr-TR", { maximumFract
 const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
 
 /** Tek satış ekranı: araç, parça ve hizmet aynı satışta. Kaydedince aynı ekranda belge bağlantıları ve yetkisi olana fatura adımı görünür. */
-export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; urun?: string; irsaliye?: string }> }) {
+export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; urun?: string; irsaliye?: string; cari?: string }> }) {
   const k = await yetkiIste("satis.arac", "satis.hizli");
   const p = await searchParams;
   const aracSatar = yetkiVar(k, "satis.arac"), urunSatar = yetkiVar(k, "satis.hizli");
@@ -97,7 +97,8 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
   for (const x of ilkKalemler) if (x.urun) x.urun = ilkUrunler.find((u) => u.id === x.urun!.id) ?? x.urun;
   const teklifNo = t && belgeNoGoster(t.belgeNo, t.teklifNo);
   const kaynak = t ?? s;
-  const ilkCariId = giden.length ? irsaliyeler[0].cariId : kaynak?.cariId;
+  // müşteri kartından gelindiyse o müşteri dolu açılır
+  const ilkCariId = giden.length ? irsaliyeler[0].cariId : kaynak ? kaynak.cariId : kayitId ? null : Number(p.cari) || null;
   const ilkMusteri = ilkCariId ? await musteriBul({ id: ilkCariId }) : null;
   const ilkAlanlar: Record<string, string> = kaynak ? { unvan: kaynak.musteriAd, telefon: kaynak.telefon ?? "", eposta: kaynak.eposta ?? "", kimlikNo: t?.kimlikNo ?? "" } : {};
   const faturaKeser = yetkiVar(k, "satis.fatura");
@@ -123,6 +124,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
                 <BaglantiButon href={`/yazdir/fis/${kayit.id}`} target="_blank" className={kayit.tur === "ARAC" ? ikincil : ""}>Fişi yazdır</BaglantiButon>
                 <BaglantiButon href={`/satislar/${kayit.id}`} className={ikincil}>Satışı aç</BaglantiButon>
                 {irsaliyeOlur && <BaglantiButon href={`/irsaliye/yeni?satis=${kayit.id}`} className={ikincil}>İrsaliye hazırla</BaglantiButon>}
+                {yetkiVar(k, "cari.gor") && !perakendeMi(kayit.cari) && <BaglantiButon href={`/musteriler/${kayit.cariId}`} className={ikincil}>Müşteri kartı</BaglantiButon>}
                 {donus && <BaglantiButon href={`/akis/${donus.id}`} className={ikincil}>İş akışına dön</BaglantiButon>}
               </div>
             </div>
@@ -142,7 +144,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
         ? <Kart><p className="text-sm">Bu teklifte araç var; satışa dönüştürmek için araç satma yetkisi gerekir.</p></Kart>
         : (
           <SatisFormu
-            key={[kayitId, teklifId, surecId, aracId, urunId, ...irsaliyeIdler].join("-")}
+            key={[kayitId, teklifId, surecId, aracId, urunId, ilkMusteri?.id, ...irsaliyeIdler].join("-")}
             araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
             otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
             depolar={depolar} gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
