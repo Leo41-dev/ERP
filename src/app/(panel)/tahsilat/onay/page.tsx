@@ -65,7 +65,7 @@ export default async function OdemeOnayi({ searchParams }: { searchParams: Promi
               <Hucre>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}<span className="block text-xs text-zinc-500">{t.hesap?.ad ?? (t.vade ? "portföyde" : "hesaba işlenmedi")}</span></Hucre>
               <Hucre className="text-right font-medium tabular-nums">{tl(t.tutar)}</Hucre>
               <Hucre className="max-w-36 truncate panelli:max-w-24" baslik={t.kaydeden ?? undefined}>{t.kaydeden ?? "-"}</Hucre>
-              <Hucre className="min-w-32 max-w-96 2xl:min-w-56 !whitespace-normal">{t.aciklama && <p className="mb-1 text-xs text-zinc-700">{t.aciklama}</p>}<OdemeNotlari notlar={n} />{!t.aciklama && !n.length && <span className="text-zinc-400">-</span>}</Hucre>
+              <Hucre className="min-w-32 max-w-96 2xl:min-w-56 panelli:min-w-40 !whitespace-normal">{t.aciklama && <p className="mb-1 text-xs text-zinc-700">{t.aciklama}</p>}<OdemeNotlari notlar={n} />{!t.aciklama && !n.length && <span className="text-zinc-400">-</span>}</Hucre>
               <Hucre>{t.onay && <Etiket renk={ONAY_AD[t.onay].renk}>{ONAY_AD[t.onay].ad}</Etiket>}{t.onayZamani && <span className="block text-xs text-zinc-500">{t.onayEden}<br />{tarihSaat(t.onayZamani)}</span>}</Hucre>
               <Hucre><span className="flex items-center justify-end gap-3">{t.onay === "ONAYLANDI" ? <OnayGeriAlButonu id={t.id} /> : <><SorButonu id={t.id} iz={iz} /><DuzeltBagi href={duzelt ? `/tahsilat/${t.id}/duzelt` : null} /><OnaylaButonu key={iz} id={t.id} iz={iz} /></>}</span></Hucre>
             </tr>

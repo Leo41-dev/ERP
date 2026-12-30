@@ -8,6 +8,8 @@ import type { DokumBolumu } from "../kisiselDokum";
 
 const BICIM: Record<Kolon["tur"], string> = { metin: "@", adet: "#,##0", miktar: "#,##0.###", tl: '#,##0.00 "₺"', tutar: "#,##0.00", yuzde: "0.0%", gun: "#,##0", tarih: "dd.mm.yyyy", zaman: "dd.mm.yyyy hh:mm" };
 const SAAT3 = 3 * 3_600_000;
+// en yüksek sıkıştırma büyük dosyada saniye kaybettirir, dosyayı az küçültür
+const YAZ = { zip: { compression: "DEFLATE", compressionOptions: { level: 1 } } } as unknown as Partial<ExcelJS.XlsxWriteOptions>;
 
 /** Excel'de saat dilimi yoktur: tarih Türkiye takvimiyle, yüzde kesir olarak yazılır */
 function hucre(d: Deger | undefined, k: Kolon): string | number | Date | null {
@@ -15,6 +17,15 @@ function hucre(d: Deger | undefined, k: Kolon): string | number | Date | null {
   if (d instanceof Date) return k.tur === "zaman" ? new Date(d.getTime() + SAAT3) : trKunye(d);
   if (typeof d === "number") return k.tur === "yuzde" ? d / 100 : d;
   return d;
+}
+
+/**
+ * Kayıt satırlarını yazar. Bir sütunun bütün hücreleri aynı biçim nesnesini kullanır; kütüphane biçimi hücre başına yeniden kurmaz,
+ * on binlerce satırlık dosya belirgin biçimde çabuk hazırlanır.
+ */
+function satirlariYaz(ws: ExcelJS.Worksheet, kolonlar: readonly Kolon[], satirlar: readonly Record<string, Deger | undefined>[]) {
+  const bicimler = kolonlar.map((k): Partial<ExcelJS.Style> => ({ numFmt: BICIM[k.tur] }));
+  for (const x of satirlar) ws.addRow(kolonlar.map((k) => hucre(x[k.a], k))).eachCell({ includeEmpty: true }, (c, i) => { c.style = bicimler[i - 1]; });
 }
 
 const harf = (n: number): string => (n > 26 ? harf(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(65 + ((n - 1) % 26));
@@ -76,7 +87,6 @@ export async function raporExcel(v: CalisanRapor, kim: string, simdi = new Date(
   }));
   toplamSatiri.font = { bold: true };
   baslikBicimi(ws.addRow(kolonlar.map((k) => k.ad)));
-  for (const x of s.satirlar) ws.addRow(kolonlar.map((k) => hucre(x[k.a], k)));
   kolonlar.forEach((k, i) => {
     const c = ws.getColumn(i + 1);
     c.numFmt = BICIM[k.tur];
@@ -84,9 +94,10 @@ export async function raporExcel(v: CalisanRapor, kim: string, simdi = new Date(
     const enUzun = k.tur === "metin" ? Math.max(k.ad.length, ...s.satirlar.slice(0, 200).map((x) => String(x[k.a] ?? "").length)) : sagaYasli(k) ? 14 : k.tur === "zaman" ? 16 : 11;
     c.width = Math.min(48, Math.max(enUzun, k.ad.length) + 3);
   });
+  satirlariYaz(ws, kolonlar, s.satirlar);
   ws.views = [{ state: "frozen", ySplit: 6, xSplit: 1 }];
   if (kolonlar.length) ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: Math.max(6, son), column: kolonlar.length } };
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return Buffer.from(await wb.xlsx.writeBuffer(YAZ));
 }
 
 /** Kişisel veri dökümü: her bölüm ayrı sayfada */
@@ -110,7 +121,7 @@ export async function dokumExcel(d: { unvan: string; bolumler: DokumBolumu[] }, 
     });
     ws.views = [{ state: "frozen", ySplit: 4 }];
   }
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return Buffer.from(await wb.xlsx.writeBuffer(YAZ));
 }
 
 /** Ekrandaki listenin Excel'i: üstte süzgeç özeti, sayı sütunlarında ALTTOPLAM (Excel'de süzünce kendini yeniler) */
@@ -130,13 +141,13 @@ export async function listeExcel(l: { baslik: string; ozet?: string; kolonlar: r
   const h = ws.addRow(kolonlar.map((k) => k.ad));
   h.font = { bold: true };
   h.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4E4E7" } }; });
-  for (const x of satirlar) ws.addRow(kolonlar.map((k) => hucre(x[k.a], k)));
   kolonlar.forEach((k, i) => {
     const c = ws.getColumn(i + 1);
     c.numFmt = BICIM[k.tur];
     c.width = Math.min(48, Math.max(k.tur === "metin" ? 0 : 14, k.ad.length, ...satirlar.slice(0, 200).map((x) => (k.tur === "metin" ? String(x[k.a] ?? "").length : 0))) + 3);
   });
+  satirlariYaz(ws, kolonlar, satirlar);
   ws.views = [{ state: "frozen", ySplit: 5, xSplit: 1 }];
   if (kolonlar.length) ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: Math.max(5, son), column: kolonlar.length } };
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return Buffer.from(await wb.xlsx.writeBuffer(YAZ));
 }

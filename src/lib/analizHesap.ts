@@ -33,7 +33,7 @@ export function medyan(l: number[]) {
 }
 const yuzde = (v: number | null) => (v === null ? "-" : `%${v.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`);
 const ort = (l: number[]) => (l.length ? l.reduce((t, x) => t + x, 0) / l.length : null);
-const grupla = <T,>(l: T[], f: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of l) m.set(f(x), [...(m.get(f(x)) ?? []), x]); return m; };
+const grupla = <T,>(l: T[], f: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of l) { const k = f(x), g = m.get(k); if (g) g.push(x); else m.set(k, [x]); } return m; };
 
 export function analizHesapla(araclar: AracVeri[], teklifler: TeklifVeri[], o: { bas: Date; bit: Date; bugun: Date }): Tablo[] {
   const stok = araclar.filter((a) => a.stokta).map((a) => ({ ...a, gun: gunFarki(a.gelis, o.bugun) }));
@@ -72,11 +72,12 @@ export function analizHesapla(araclar: AracVeri[], teklifler: TeklifVeri[], o: {
     satirlar: SURE_KOVALARI.map(([, , ad], i) => [ad, sure[i], satilan.length ? (sure[i] / satilan.length) * 100 : 0]),
     cubuk: 1,
   });
+  const modelStok = grupla(stok, (a) => a.model);
   tablolar.push({
     anahtar: "satis-suresi-model", baslik: "Modele göre satış süresi", aciklama: "En hızlı satılan model üstte.",
     kolonlar: [{ ad: "Model", tur: "metin" }, { ad: "Satılan", tur: "adet" }, { ad: "Medyan", tur: "gun" }, { ad: "Ortalama", tur: "gun" }, { ad: "Stokta", tur: "adet" }],
     satirlar: [...grupla(satilan, (x) => x.model).entries()]
-      .map(([ad, l]) => [ad, l.length, medyan(l.map((x) => x.sure)), ort(l.map((x) => x.sure)), stok.filter((a) => a.model === ad).length] as (string | number | null)[])
+      .map(([ad, l]) => [ad, l.length, medyan(l.map((x) => x.sure)), ort(l.map((x) => x.sure)), modelStok.get(ad)?.length ?? 0] as (string | number | null)[])
       .sort((a, b) => Number(a[2]) - Number(b[2])),
   });
 
@@ -110,13 +111,13 @@ export function analizHesapla(araclar: AracVeri[], teklifler: TeklifVeri[], o: {
   const ayAnahtar = (d: Date) => trKunye(d).toISOString().slice(0, 7);
   const simdi = trKunye(o.bugun);
   const aylar = [...Array(24)].map((_, i) => new Date(Date.UTC(simdi.getUTCFullYear(), simdi.getUTCMonth() - 23 + i, 1)).toISOString().slice(0, 7));
-  const tumSatis = araclar.filter((a) => a.satis);
+  const ayinSatislari = grupla(araclar.filter((a) => a.satis), (a) => ayAnahtar(a.satis!.tarih));
   tablolar.push({
     anahtar: "mevsimsellik", baslik: "Mevsimsellik", aciklama: "Son 24 ayın aylık araç satışı (dönem filtresinden bağımsız). Geçen yılın aynı ayıyla karşılaştırma için.",
     kolonlar: [{ ad: "Ay", tur: "metin" }, { ad: "Araç", tur: "adet" }, { ad: "Ciro", tur: "tl" }, { ad: "Geçen yıl aynı ay", tur: "adet" }],
     satirlar: aylar.slice(12).map((ay, i) => {
-      const bu = tumSatis.filter((a) => ayAnahtar(a.satis!.tarih) === ay);
-      return [`${AY_AD[Number(ay.slice(5)) - 1]} ${ay.slice(0, 4)}`, bu.length, bu.reduce((t, a) => t + a.satis!.net, 0), tumSatis.filter((a) => ayAnahtar(a.satis!.tarih) === aylar[i]).length];
+      const bu = ayinSatislari.get(ay) ?? [];
+      return [`${AY_AD[Number(ay.slice(5)) - 1]} ${ay.slice(0, 4)}`, bu.length, bu.reduce((t, a) => t + a.satis!.net, 0), ayinSatislari.get(aylar[i])?.length ?? 0];
     }),
     cubuk: 1,
   });
@@ -149,12 +150,13 @@ export function analizHesapla(araclar: AracVeri[], teklifler: TeklifVeri[], o: {
   });
 
   // 9. tedarikçi
+  const tedarikcininSatislari = grupla(satilan, (x) => x.tedarikci);
   tablolar.push({
     anahtar: "tedarikci", baslik: "Tedarikçi performansı", aciklama: "Tedarikçiden gelen araçların satış hızı ve kârlılığı (satışlar dönem içinden).", maliyetli: true,
     kolonlar: [{ ad: "Tedarikçi", tur: "metin" }, { ad: "Stokta", tur: "adet" }, { ad: "Dönemde satılan", tur: "adet" }, { ad: "Ort. satış süresi", tur: "gun" }, { ad: "Ort. kârlılık", tur: "yuzde" }],
     satirlar: [...grupla(araclar, (a) => a.tedarikci).entries()]
       .map(([ad, l]) => {
-        const s = satilan.filter((x) => x.tedarikci === ad);
+        const s = tedarikcininSatislari.get(ad) ?? [];
         return [ad, l.filter((a) => a.stokta).length, s.length, ort(s.map((x) => x.sure)), ort(s.filter((x) => x.marj !== null).map((x) => x.marj!))] as (string | number | null)[];
       })
       .sort((a, b) => Number(b[2]) - Number(a[2])),

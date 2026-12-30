@@ -43,7 +43,7 @@ export function YarimSatis({ kullaniciId, temizle }: { kullaniciId: number; temi
   const birak = () => { localStorage.removeItem(yer); setYarim(null); };
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      <span>Saat {new Date(yarim.zaman).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}&apos;da yarım kalan bir satış var{yarim.tutar > 0 && `: ${tl(yarim.tutar)}`}.{hata && ` ${hata}`}</span>
+      <span>Yarım kalan bir satış var, saat {new Date(yarim.zaman).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}{yarim.tutar > 0 && `: ${tl(yarim.tutar)}`}.{hata && ` ${hata}`}</span>
       <button type="button" disabled={islemde} className="font-medium underline" onClick={() => basla(async () => {
         const son = await satisBeklet({ id: yarim.bekleyenId, taslak: yarim.taslak, tutar: yarim.tutar });
         if ("hata" in son) return setHata(son.hata);

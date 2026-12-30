@@ -15,7 +15,9 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
   const ilkToplam = kolonlar.findIndex(toplamli);
   const etiketKolonu = !ozet && ilkToplam === 0;
   const uzunluk = etiketKolonu ? 1 : ilkToplam < 0 ? kolonlar.length : ilkToplam;
-  const hucre = yazdir ? "border border-zinc-400 px-1.5 py-0.5 align-top" : "px-2 py-1.5 genis:px-3";
+  // çok sütunlu rapor ekrana sığsın diye sık yazılır
+  const sik = !yazdir && kolonlar.length > 9;
+  const hucre = yazdir ? "border border-zinc-400 px-1.5 py-0.5 align-top" : sik ? "px-1.5 py-1.5" : "px-2 py-1.5 genis:px-3 panelli:px-1.5";
   const sayi = "text-right tabular-nums whitespace-nowrap";
   const eksi = (d: unknown) => typeof d === "number" && d < 0 && "text-red-700";
 
@@ -58,9 +60,10 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
         {etiketKolonu && <td className={hucre} />}
         {kolonlar.map((k, j) => {
           const d = degerYaz(x.s[k.a], k.tur);
-          const uzun = !yazdir && k.tur === "metin" && d.length > 30;
+          // çok sütunda ya da iş takibi paneli açıkken yer dar: orta boy yazı da kısalır, tamamı üstüne gelince görünür
+          const metin = !yazdir && k.tur === "metin", uzun = metin && d.length > 30, orta = metin && d.length > 18;
           return (
-            <td key={k.a} title={uzun ? d : undefined} className={cx(hucre, sagaYasli(k) ? sayi : !yazdir && "whitespace-nowrap", uzun && "max-w-56 truncate genis:max-w-80", eksi(x.s[k.a]))}>
+            <td key={k.a} title={orta ? d : undefined} className={cx(hucre, sagaYasli(k) ? sayi : !yazdir && "whitespace-nowrap", sik ? orta && "max-w-36 truncate" : uzun && "max-w-56 truncate genis:max-w-80", !sik && orta && "panelli:max-w-36 panelli:truncate", eksi(x.s[k.a]))}>
               {!yazdir && j === 0 && x.s._yol && d ? <Link href={x.s._yol} className="font-medium hover:underline">{d}</Link> : d}
             </td>
           );
@@ -70,13 +73,13 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
   };
 
   return (
-    <table className={yazdir ? `w-full border-collapse leading-tight ${istek.boy === "kucuk" ? "text-[7.5px]" : istek.boy === "buyuk" ? "text-[11px]" : "text-[9px]"}` : "w-full text-sm"}>
+    <table className={yazdir ? `w-full border-collapse leading-tight ${istek.boy === "kucuk" ? "text-[7.5px]" : istek.boy === "buyuk" ? "text-[11px]" : "text-[9px]"}` : cx("w-full", sik ? "text-[13px] panelli:text-xs" : "text-sm panelli:text-[13px]")}>
       <thead className={yazdir ? "bg-zinc-200 text-left" : "sticky top-0 z-10 bg-zinc-50 text-left text-xs text-zinc-500 shadow-[0_1px_0_var(--color-zinc-200)]"}>
         <tr>
           {ozet && <th className={cx(hucre, "font-medium")}>{v.grupAdlari.join(" / ")}</th>}
           {ozet && <th className={cx(hucre, sayi, "font-medium")}>Kayıt</th>}
           {etiketKolonu && <th className={hucre} />}
-          {kolonlar.map((k) => <th key={k.a} className={cx(hucre, "font-medium", sagaYasli(k) ? "text-right" : "", !yazdir && "whitespace-nowrap")}>{baslik(k)}{k.top === "ort" ? " (ort.)" : ""}</th>)}
+          {kolonlar.map((k) => <th key={k.a} className={cx(hucre, "font-medium", sagaYasli(k) ? "text-right" : "", !yazdir && !sik && "whitespace-nowrap panelli:whitespace-normal")}>{baslik(k)}{k.top === "ort" ? " (ort.)" : ""}</th>)}
           {ozet && <th className={cx(hucre, sayi, "font-medium")}>Pay{s.olcu ? ` (${s.olcu.ad.toLocaleLowerCase("tr-TR")})` : ""}</th>}
         </tr>
       </thead>

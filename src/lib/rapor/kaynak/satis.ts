@@ -4,6 +4,7 @@ import { KONDISYON_AD, TESCIL_AD, satisDurumAd, teklifDurum, telefonGoster, yuzd
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { para } from "../../normalize";
+import { parcaliOku } from "../../parcali";
 import { gunFarki } from "../../panoHesap";
 import { aracKari } from "../../aracKar";
 import { ETKIN_MAHSUP, mahsupToplami } from "../../satis/mahsup";
@@ -24,9 +25,9 @@ const KAR_NOTU = "Araçta kâr, panodaki gibi KDV hariç net satıştan aracın 
 
 /** Dönemin satışları, kalem bazında net tutar, vergi, maliyet ve kârıyla */
 export async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {}) {
-  const satislar = await db.satis.findMany({
-    where: { ...ek, durum: { in: [...GECERLI] }, tarih: { gte: b.bas, lt: b.bit }, ...yalnizKendi(b.k) },
-    orderBy: { tarih: "asc" },
+  const idler = await db.satis.findMany({ where: { ...ek, durum: { in: [...GECERLI] }, tarih: { gte: b.bas, lt: b.bit }, ...yalnizKendi(b.k) }, orderBy: [{ tarih: "asc" }, { id: "asc" }], select: { id: true } });
+  const satislar = await parcaliOku(idler.map((x) => x.id), (l) => db.satis.findMany({
+    where: { id: { in: l } },
     include: {
       cari: { select: { unvan: true, telefon: true, il: true, ilce: true, tip: true } },
       satici: { select: { adSoyad: true } },
@@ -44,7 +45,7 @@ export async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {})
         },
       },
     },
-  });
+  }));
   const maliyetler = await kalemMaliyetleri({ satisIdler: satislar.map((s) => s.id), servisIdler: satislar.flatMap((s) => s.servis?.id ?? []) });
   return satislar.map((s) => {
     const iadeler = kalemIadeleri(s.iadeler);

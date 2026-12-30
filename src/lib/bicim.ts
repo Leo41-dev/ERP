@@ -4,27 +4,36 @@ import type { Prisma } from "@prisma/client";
 type Sayisal = number | Prisma.Decimal | null | undefined;
 const n = (v: Sayisal) => (v === null || v === undefined ? null : Number(v));
 
+// toLocaleString her çağrıda biçimleyiciyi yeniden kurar; binlerce satırlık rapor ve listede saniyeler sürer. Biçimleyiciler bir kez kurulur.
+const TL = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
+const TUTAR = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const YUZDE = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
+const MIKTAR = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 3 });
+const GUN = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul" });
+const SAAT = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+const zamanYaz = (b: Intl.DateTimeFormat, d: Date) => (Number.isNaN(d.getTime()) ? "Invalid Date" : b.format(d));
+
 export function tl(v: Sayisal): string {
   const x = n(v);
-  return x === null ? "-" : x.toLocaleString("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
+  return x === null ? "-" : TL.format(x);
 }
 
 /** Hesabın kendi para biriminde tutar */
 export function paraYaz(v: Sayisal, birim: "TRY" | "EUR" | "USD"): string {
   const x = n(v);
-  return x === null || birim === "TRY" ? tl(x) : `${x.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${birim === "EUR" ? "€" : "$"}`;
+  return x === null || birim === "TRY" ? tl(x) : `${TUTAR.format(x)} ${birim === "EUR" ? "€" : "$"}`;
 }
 
 export function yuzde(v: Sayisal): string {
   const x = n(v);
-  return x === null ? "-" : `%${(x * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
+  return x === null ? "-" : `%${YUZDE.format(x * 100)}`;
 }
 
 export function tarih(d: Date | null | undefined): string {
-  return d ? d.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "-";
+  return d ? zamanYaz(GUN, d) : "-";
 }
 
-export const saat = (d: Date) => d.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+export const saat = (d: Date) => zamanYaz(SAAT, d);
 
 export function tarihSaat(d: Date | null | undefined): string {
   return d ? `${tarih(d)} ${saat(d)}` : "-";
@@ -50,7 +59,7 @@ export const satisDurumAd = (s: { durum: string; fisTarihi: Date | null }) => (s
 export const ODEME_AD: Record<string, string> = { HAVALE: "Havale/EFT", KART: "Kart", NAKIT: "Nakit", SENET: "Senet", CEK: "Çek", DIGER: "Diğer" };
 export const STOK_HAREKET_AD: Record<string, string> = { ACILIS: "Açılış", ALIS: "Giriş", SATIS: "Satış", IADE: "İade", SAYIM: "Sayım farkı", CIKIS: "Çıkış", IPTAL: "İptal", SERVIS: "Servis", ALIS_IADE: "Tedarikçiye iade", TRANSFER: "Depo transferi", BIRLESTIRME: "Kart birleştirme", IRSALIYE: "İrsaliye" };
 /** 1,5 · 12 · 0,125 gibi miktar yazımı */
-export const miktar = (v: Sayisal) => Number(v ?? 0).toLocaleString("tr-TR", { maximumFractionDigits: 3 });
+export const miktar = (v: Sayisal) => MIKTAR.format(Number(v ?? 0));
 export const TESCIL_AD: Record<string, string> = { TESCILSIZ: "Tescilsiz", BASVURUDA: "Başvuruda", TESCILLI: "Tescilli" };
 export const SATIS_DURUM_RENK = { TASLAK: "gri", KAYITLI: "sari", FATURALANDI: "yesil", IPTAL: "kirmizi", IADE: "gri" } as const;
 
