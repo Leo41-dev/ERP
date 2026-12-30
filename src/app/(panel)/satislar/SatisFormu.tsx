@@ -1,4 +1,5 @@
 "use client";
+import { toplamaEsitle } from "@/lib/satis/indirim";
 import { DovizSecimi } from "@/components/DovizSecimi";
 import { useActionState, useRef, useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
@@ -83,6 +84,16 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
   const hesap = kalemHesapla(
     kalemler.map((k) => ({ aciklama: k.aciklama, miktar: k.tur === "ARAC" ? 1 : sayi(k.miktar) ?? 0, birimFiyat: sayi(k.fiyat) ?? 0, kdvOrani: Number(k.kdv), otvOrani: k.urun ? k.urun.otvOrani : Number(k.otv) || 0, ekler: k.urun?.ekVergiler ?? [] })).filter((k) => k.miktar > 0 && k.birimFiyat > 0),
   );
+  /* ---- indirim: anlaşılan toplam ya da yüzde, satır fiyatlarına dağıtılır ---- */
+  const [indirim, setIndirim] = useState<{ tip: "TOPLAM" | "YUZDE"; deger: string } | null>(null);
+  const indirimUygula = () => {
+    const n = sayi(indirim?.deger), l = kalemler.map((k) => ({ anahtar: k.anahtar, miktar: k.tur === "ARAC" ? 1 : sayi(k.miktar) ?? 0, birimFiyat: sayi(k.fiyat) ?? 0 })).filter((k) => k.miktar > 0 && k.birimFiyat > 0);
+    const hedef = n === null ? 0 : indirim!.tip === "TOPLAM" ? n : para(hesap.genelToplam * (1 - n / 100));
+    if (!(hedef > 0) || !l.length) return;
+    const f = new Map(toplamaEsitle(l, hedef).map((x, i) => [l[i].anahtar, x]));
+    setKalemler((a) => a.map((k) => (f.has(k.anahtar) ? { ...k, fiyat: virgul(f.get(k.anahtar)!) } : k)));
+    setIndirim(null);
+  };
   const guncelle = (a: number, d: Partial<Kalem>) => setKalemler((l) => l.map((k) => (k.anahtar === a ? { ...k, ...d } : k)));
   const bosSatirli = (l: Kalem[]) => (urunSatar && l.every((k) => k.tur === "ARAC" ? k.aracId : k.aciklama) ? [...l, yeniKalem()] : l);
   const aracDegerleri = (k: Kalem, a: SatisAraci | undefined): Partial<Kalem> => ({
@@ -248,6 +259,15 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
               })}
             </div>
             {h.kalemler && <p className="mt-2 text-xs text-red-600">{h.kalemler}</p>}
+            {indirim && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-zinc-50 p-3 text-sm">
+                <Secim className="!w-44" aria-label="İndirim şekli" value={indirim.tip} onChange={(e) => setIndirim({ tip: e.target.value as "TOPLAM" | "YUZDE", deger: "" })}><option value="TOPLAM">Anlaşılan toplam</option><option value="YUZDE">Yüzde indirim</option></Secim>
+                <Girdi className="!w-36" autoFocus inputMode="decimal" aria-label="İndirim değeri" placeholder={indirim.tip === "TOPLAM" ? virgul(hesap.genelToplam) : "Ör. 5"} value={indirim.deger} onChange={(e) => setIndirim({ ...indirim, deger: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); indirimUygula(); } }} />
+                <Buton type="button" onClick={indirimUygula}>Uygula</Buton>
+                <Buton type="button" tur="ikincil" onClick={() => setIndirim(null)}>Vazgeç</Buton>
+                <span className="text-zinc-500">Satır fiyatları aynı oranda değişir.</span>
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <span className="flex gap-2">
                 {aracSatar && <Buton type="button" tur="ikincil" onClick={() => setKalemler((l) => {
@@ -255,6 +275,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                   return bos < 0 ? [...l, yeniKalem({ tur: "ARAC" })] : l.map((k, i) => (i === bos ? yeniKalem({ tur: "ARAC" }) : k));
                 })}>Araç ekle</Buton>}
                 {urunSatar && <Buton type="button" tur="ikincil" onClick={() => setKalemler((l) => [...l, yeniKalem()])}>Ürün / hizmet ekle</Buton>}
+                {hesap.genelToplam > 0 && !indirim && <Buton type="button" tur="ikincil" onClick={() => setIndirim({ tip: "TOPLAM", deger: "" })}>İndirim</Buton>}
               </span>
               <span className="text-xs text-zinc-500">
                 Vergiler hariç {tl(hesap.matrah)}{hesap.otv > 0 && ` · ÖTV ${tl(hesap.otv)}`}

@@ -24,7 +24,7 @@ import { parcayiServiseEkle } from "../../musteri-siparis/eylem";
 import { IslemButonu } from "../../musteri-siparis/[id]/Islemler";
 import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
-import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, OnayFormu, TeslimFormu } from "./Formlar";
+import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
 import { kayitIzi } from "@/lib/duzeltme";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -71,6 +71,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   const istenen = await db.musteriSiparisi.findMany({ where: { servisId: s.id, iptalZamani: null }, orderBy: { id: "asc" }, select: { id: true, belgeNo: true, sozTarihi: true, satirlar: { select: { id: true, siparisSatiri: { select: { siparis: { select: { belgeNo: true, beklenenTarih: true } } } } } } } });
   const istenenHal = await siparisSatirlari(db, istenen.map((x) => x.id)), siparisGorur = yetkiVar(k, "musteriSiparisi");
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
+  const paketler = await db.servisPaketi.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true } });
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
   // garanti işaretli kayıtta da ücretli satır ya da tahmini ücret varsa müşteri onayı alınır
   const onayGerekli = !s.onayZamani && (!s.garanti || s.durum === "ONAY_BEKLIYOR" || t.ucretli > 0 || Number(s.tahminiTutar ?? 0) > 0);
@@ -223,7 +224,10 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           </Tablo>
         </Kart>
       )}
-      <Kart baslik="Parça ve işçilik" className="mt-4" sag={acik && !istenen.length && siparisGorur && <Link href={`/musteri-siparis/yeni?servis=${s.id}`} className="text-sm underline">Stokta olmayan parça iste</Link>}>
+      <Kart baslik="Parça ve işçilik" className="mt-4" sag={<span className="flex gap-4 text-sm text-zinc-600">
+        {acik && !istenen.length && siparisGorur && <Link href={`/musteri-siparis/yeni?servis=${s.id}`} className="hover:underline">Stokta olmayan parça iste</Link>}
+        {yetkiVar(k, "servis.paket") && s.kalemler.length > 0 && <Link href={`/servis/isler/yeni?servis=${s.id}`} className="hover:underline">Bunu hazır iş olarak kaydet</Link>}
+      </span>}>
         <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>
           {s.kalemler.map((x) => (
             <tr key={x.id}>
@@ -238,7 +242,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           ))}
         </Tablo>
         {ucret && s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
-        {acik && <div className="mt-4 border-t border-zinc-100 pt-3"><KalemFormu depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
+        {acik && <div className="mt-4 border-t border-zinc-100 pt-3">{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
       </Kart>
 
       {acik && (
