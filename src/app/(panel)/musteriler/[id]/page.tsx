@@ -170,7 +170,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
               <Hucre>{tarih(x.tarih)}</Hucre>
               <Hucre className="font-medium">{x.tur}</Hucre>
               <Hucre className="max-w-48 truncate" baslik={x.no}>{x.href ? <Link href={x.href} target={x.yeniSekme ? "_blank" : undefined} className="font-medium hover:underline">{x.no}</Link> : x.no}</Hucre>
-              <Hucre className="max-w-96 truncate" baslik={x.ozet}>{x.ozet || "-"}</Hucre>
+              <Hucre className="max-w-72 truncate" baslik={x.ozet}>{x.ozet || "-"}</Hucre>
               <Hucre className="text-right tabular-nums">{x.tutar == null ? "" : tl(x.tutar)}</Hucre>
               <Hucre>{x.durum && <Etiket renk={x.durum.renk}>{x.durum.ad}</Etiket>}</Hucre>
             </tr>

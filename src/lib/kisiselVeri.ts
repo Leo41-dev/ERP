@@ -149,7 +149,10 @@ async function planYap(tx: Tx, id: number, y: SaklamaYillari) {
     // aracın bugünkü sahibi bu müşteriyse plakası onundur; sonradan başkasına satılan araca dokunulmaz
     tx.arac.findMany({ where: { durum: "SATILDI", kalemler: { some: { satis: { cariId: id, durum: "FATURALANDI" } } } }, select: { id: true, plaka: true, ruhsatSeriNo: true, kalemler: { where: { satis: { durum: { in: ["KAYITLI", "FATURALANDI"] } } }, orderBy: { id: "desc" }, take: 1, select: { satis: { select: { cariId: true } } } } } }),
     tx.servisRandevu.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.randevular } }] }, select: { id: true, musteriAd: true } }),
-    tx.musteriSiparisi.findMany({ where: { cariId: id, OR: [{ not: { not: null } }, { aramaNotu: { not: null } }, { AND: [{ iptalNedeni: { not: null } }, { iptalNedeni: { not: SILINDI } }] }, { satirlar: { some: { not: { not: null } } } }] }, select: { id: true } }),
+    // "not" adlı alan where içinde kullanılamaz: Prisma onu NOT işleci sanıp çöker, süzme burada yapılır
+    tx.musteriSiparisi
+      .findMany({ where: { cariId: id }, select: { id: true, not: true, aramaNotu: true, iptalNedeni: true, satirlar: { select: { not: true } } } })
+      .then((l) => l.filter((x) => x.not !== null || x.aramaNotu !== null || (x.iptalNedeni !== null && x.iptalNedeni !== SILINDI) || x.satirlar.some((s) => s.not !== null))),
   ]);
   const son = tarihler.get(id)!;
   const durum = saklamaDurumu(son, y);

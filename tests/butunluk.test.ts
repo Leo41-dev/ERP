@@ -28,4 +28,10 @@ describe("bölümler arası bütünlük", () => {
     const kotu = dosyalar.filter((x) => /FROM "Urun" WHERE "id" = [^`]* FOR UPDATE/.test(oku(join("src", x))));
     expect(kotu).toEqual([]);
   });
+
+  it("not adlı alan where içinde süzülmez (Prisma NOT işleci sanıp çöküyor)", () => {
+    const dosyalar = readdirSync(join(kok, "src"), { recursive: true, encoding: "utf8" }).filter((x) => /\.tsx?$/.test(x));
+    const kotu = dosyalar.filter((x) => /[{,] ?not: \{ ?(not|contains|equals|startsWith)\b/.test(oku(join("src", x))));
+    expect(kotu).toEqual([]);
+  });
 });

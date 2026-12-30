@@ -250,23 +250,26 @@ export async function elleVerildiGeriAl(teslimId: number): Promise<Sonuc> {
 }
 
 /** Gelen parçayı tek dokunuşla servis kaydına ekler: stoktan düşer, sipariş kapanır. Fiyat söylenen fiyat, yoksa kart fiyatıdır. */
-export async function parcayiServiseEkle(satirId: number): Promise<Sonuc> {
+export async function parcayiServiseEkle(satirId: number, servisId: number): Promise<Sonuc> {
   const k = await yetkiIste("servis.islem");
-  const x = await db.musteriSiparisSatiri.findUnique({ where: { id: satirId }, include: { siparis: { select: { id: true, servisId: true, servis: { select: { garanti: true } } } }, urun: { select: { ad: true, satisFiyati: true, kdvOrani: true } } } });
-  if (!x?.siparis.servisId || !x.urun) return { hata: "Bu satır servis kaydına eklenemez." };
+  const x = await db.musteriSiparisSatiri.findUnique({ where: { id: satirId }, include: { siparis: { select: { id: true, cariId: true, servisId: true, servis: { select: { durum: true } } } }, urun: { select: { ad: true, satisFiyati: true, kdvOrani: true } } } });
+  const servis = await db.servisKaydi.findUnique({ where: { id: servisId }, select: { cariId: true, garanti: true } });
+  // sipariş ya bu kayıt için istenmiştir ya da aynı müşterinin başka açık servise bağlı olmayan siparişidir
+  const uyar = x && servis && (x.siparis.servisId === servisId || (x.siparis.cariId === servis.cariId && !(x.siparis.servis && ACIK_DURUMLAR.includes(x.siparis.servis.durum))));
+  if (!uyar || !x.urun) return { hata: "Bu satır servis kaydına eklenemez." };
   const hal = (await siparisSatirlari(db, [x.siparis.id])).get(x.siparis.id)?.find((y) => y.id === satirId);
   if (!hal || talepKalani(hal) === 0) return { hata: "Bu parça zaten eklenmiş, sayfayı yenileyin." };
   if (talepEksigi(hal) > 0) return { hata: "Parçanın tamamı henüz gelmedi." };
   const f = new FormData();
   for (const [a, d] of Object.entries({ urunId: x.urunId, aciklama: x.urun.ad, miktar: talepKalani(hal), birimFiyat: Number(x.fiyat ?? x.urun.satisFiyati ?? 0), kdvOrani: Number(x.urun.kdvOrani) })) f.set(a, String(d).replace(".", a === "kdvOrani" ? "." : ","));
-  if (x.siparis.servis?.garanti) f.set("garanti", "on");
-  const r = await servisKalemEkle(x.siparis.servisId, undefined, f);
+  if (servis.garanti) f.set("garanti", "on");
+  const r = await servisKalemEkle(servisId, undefined, f);
   if (!r?.tamam) return { hata: r?.genel ?? r?.uyari ?? Object.values(r?.hatalar ?? {})[0] ?? "Parça eklenemedi." };
   // fiyat göremeyen teknisyen eklediğinde satır kart fiyatıyla yazılır; müşteriye söylenen fiyat geçerli olsun
   if (x.fiyat !== null && !yetkiVar(k, "servis.ucret")) {
     const t = await db.musteriSiparisTeslimi.findFirst({ where: { satirId, servisKalemiId: { not: null } }, orderBy: { id: "desc" }, select: { servisKalemi: { select: { id: true, miktar: true } } } });
     if (t?.servisKalemi) await db.servisKalemi.update({ where: { id: t.servisKalemi.id }, data: { birimFiyat: x.fiyat, tutar: dec(Math.round(Number(t.servisKalemi.miktar) * Number(x.fiyat) * 100) / 100) } });
   }
-  yenile(x.siparis.servisId);
+  yenile(servisId);
   return {};
 }

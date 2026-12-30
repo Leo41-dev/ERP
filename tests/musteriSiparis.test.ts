@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { aranacakMi, paylastir, satirDurumu, talebeSiparisBul, talepEksigi, talepOzeti } from "../src/lib/musteriSiparisHesap";
 
@@ -56,5 +57,14 @@ describe("paylaştırma ve satın almaya bağlama", () => {
   });
   it("kartı olmayan istek adı boşsa hiçbir şeye bağlanmaz", () => {
     expect(talebeSiparisBul([{ id: 1, urunId: null, ad: "-", eksik: 1 }], [{ id: 5, urunId: null, ad: "-", bos: 1 }])).toEqual([]);
+  });
+});
+
+describe("serviste takılan parça", () => {
+  it("servis kaydına satır yazan her işlem müşteri siparişinden de düşer", () => {
+    const kod = readFileSync("src/app/(panel)/servis/eylem.ts", "utf8").split(/^export async function /m);
+    const yazan = kod.filter((x) => x.includes("servisKalemi.create("));
+    expect(yazan.length).toBeGreaterThan(1);
+    for (const x of yazan) expect(x, x.slice(0, 40)).toContain("verileniIsle(");
   });
 });

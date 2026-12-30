@@ -225,14 +225,14 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         {s.tahsilatlar.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
             <Hucre>{tarih(t.tarih)}</Hucre><Hucre>{t.tanim.ad}</Hucre><Hucre>{tl(t.tutar)}</Hucre>
-            <Hucre>{t.taksit ? `${t.taksit} taksit` : t.vade ? `vade ${tarih(t.vade)}${t.ciroTarihi ? " · ciro edildi" : ""}` : "-"}</Hucre><Hucre>{t.aciklama ?? "-"}</Hucre><Hucre>{t.kaydeden ?? "-"}</Hucre>
+            <Hucre>{t.taksit ? `${t.taksit} taksit` : t.vade ? `vade ${tarih(t.vade)}${t.ciroTarihi ? " · ciro edildi" : ""}` : "-"}</Hucre><Hucre className="!whitespace-normal">{t.aciklama ?? "-"}</Hucre><Hucre>{t.kaydeden ?? "-"}</Hucre>
             <Hucre>{t.iptalZamani ? <span className="text-xs">İptal: {t.iptalNedeni}</span> : <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}{!t.iptalZamani && s.durum !== "IPTAL" && yetkiVar(k, "tahsilat.duzelt") && <span className="ml-3"><DuzeltBagi href={`/tahsilat/${t.id}/duzelt`} /></span>}</Hucre>
           </tr>
         ))}
         {s.mahsuplar.map((m) => (
           <tr key={`m${m.id}`}>
             <Hucre>{tarih(m.tarih)}</Hucre><Hucre>Alacağından düşüldü</Hucre><Hucre>{tl(m.tutar)}</Hucre>
-            <Hucre>-</Hucre><Hucre>Önceki ödemesinden; kasaya yeni para girmedi</Hucre><Hucre>{m.kaydeden}</Hucre>
+            <Hucre>-</Hucre><Hucre className="!whitespace-normal">Önceki ödemesinden; kasaya yeni para girmedi</Hucre><Hucre>{m.kaydeden}</Hucre>
             <Hucre>{m === s.mahsuplar[0] && s.durum !== "IPTAL" && yetkiVar(k, "tahsilat.al") && <AlacaktanDus geriAl satisId={s.id} yazi="Geri al" />}</Hucre>
           </tr>
         ))}
