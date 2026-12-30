@@ -1,6 +1,7 @@
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { KALEM_SIRASI } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
 import { PaketFormu } from "../PaketFormu";
 
@@ -10,7 +11,7 @@ export const metadata = { title: "Yeni hazır iş" };
 export default async function YeniHazirIs({ searchParams }: { searchParams: Promise<{ servis?: string }> }) {
   await yetkiIste("servis.paket");
   const servisId = Number((await searchParams).servis);
-  const l = Number.isInteger(servisId) && servisId > 0 ? await db.servisKalemi.findMany({ where: { servisId }, orderBy: { id: "asc" }, include: { urun: { select: { satisFiyati: true } } } }) : [];
+  const l = Number.isInteger(servisId) && servisId > 0 ? await db.servisKalemi.findMany({ where: { servisId }, orderBy: KALEM_SIRASI, include: { urun: { select: { satisFiyati: true } } } }) : [];
   return (
     <>
       <SayfaBaslik baslik="Yeni hazır iş" />

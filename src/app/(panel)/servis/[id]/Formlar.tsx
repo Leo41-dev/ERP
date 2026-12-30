@@ -20,7 +20,7 @@ import { NOT_SINIRI } from "@/lib/odemeOnayHesap";
 import { para, sayi } from "@/lib/normalize";
 import { KONTROL_AD, type KontrolSatiri, type KontrolSonucu } from "@/lib/servisHesap";
 import { secenekli } from "@/lib/vergi";
-import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemDuzelt, servisKalemEkle, servisKalemIstemedi, servisKalemSil, servisKontrolKaydet, servisNotEkle, servisOnayKaydet, servisPaketEkle, servisSmsGonder, servisSmsVazgec, servisTeslimEt, type ServisDurumu } from "../eylem";
+import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemDuzelt, servisKalemEkle, servisKalemIstemedi, servisKalemSil, servisKalemSirala, servisKontrolKaydet, servisNotEkle, servisOnayKaydet, servisPaketEkle, servisSmsGonder, servisSmsVazgec, servisTeslimEt, type ServisDurumu } from "../eylem";
 
 type Eylem = (d: ServisDurumu, f: FormData) => Promise<ServisDurumu>;
 const Sonuc = ({ d }: { d: ServisDurumu }) => (
@@ -239,6 +239,38 @@ function KalemDuzeltFormu({ id, x, kdvOranlari, ucret, stoklu, teknisyenler }: P
       {teknisyenler.length > 1 && <Alan etiket="Yapan"><Yapan teknisyenler={teknisyenler} deger={x.yapanId} /></Alan>}
       <p className="text-xs text-zinc-500">{stoklu ? "Miktar değişirse fark stoktan düşer ya da stoğa döner. " : ""}Parçanın kendisi yanlışsa satırı silip doğrusunu ekleyin.</p>
       <FormAlt><Buton disabled={bekliyor}>{d?.onayIste ? "Onayla ve kaydet" : "Kaydet"}</Buton></FormAlt>
+    </form>
+  );
+}
+
+/** Satırların ekrandaki ve fişteki sırası; sürükleyerek ya da oklarla */
+export function KalemSirasi({ id, kalemler }: { id: number; kalemler: { id: number; ad: string }[] }) {
+  return <AcilirPencere dugme="Sırala" tur="yazi" dugmeSinif="text-sm text-zinc-600 hover:underline" genislik="dar" baslik="Satırların sırası"><SiraFormu id={id} kalemler={kalemler} /></AcilirPencere>;
+}
+function SiraFormu({ id, kalemler }: { id: number; kalemler: { id: number; ad: string }[] }) {
+  const [l, setL] = useState(kalemler), [tutulan, setTutulan] = useState<number | null>(null);
+  const tasi = (i: number, j: number) => setL((e) => { if (j < 0 || j >= e.length) return e; const y = [...e]; y.splice(j, 0, ...y.splice(i, 1)); return y; });
+  const [d, gonder, bekliyor] = useFormEylemi<{ genel?: string; bitti?: { mesaj: string } }>(async () => {
+    const y = await servisKalemSirala(id, l.map((x) => x.id));
+    return y.hata ? { genel: y.hata } : { bitti: { mesaj: "Sıra kaydedildi." } };
+  });
+  const ok = "rounded border border-zinc-300 px-2 py-0.5 hover:bg-zinc-50 disabled:opacity-30";
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
+      <HataKutusu mesaj={d?.genel} />
+      <ol className="space-y-1 text-sm">
+        {l.map((x, i) => (
+          <li key={x.id} draggable onDragStart={(e) => { e.dataTransfer.setData("text/plain", x.ad); setTutulan(i); }} onDragEnd={() => setTutulan(null)} onDragOver={(e) => { if (tutulan === null) return; e.preventDefault(); if (tutulan !== i) { tasi(tutulan, i); setTutulan(i); } }}
+            className={`flex cursor-grab items-center gap-2 rounded-md border px-2 py-1.5 ${tutulan === i ? "border-marka bg-marka-acik" : "border-zinc-200 bg-white"}`}>
+            <span className="w-5 text-right tabular-nums text-zinc-500">{i + 1}</span>
+            <span className="min-w-0 flex-1 truncate" title={x.ad}>{x.ad}</span>
+            <button type="button" className={ok} disabled={i === 0} onClick={() => tasi(i, i - 1)} aria-label={`${x.ad} yukarı`}>↑</button>
+            <button type="button" className={ok} disabled={i === l.length - 1} onClick={() => tasi(i, i + 1)} aria-label={`${x.ad} aşağı`}>↓</button>
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-zinc-500">Teklifte, teslim fişinde ve satışta aynı sırayla yazar.</p>
+      <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Sırayı kaydet"}</Buton></FormAlt>
     </form>
   );
 }

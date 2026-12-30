@@ -11,7 +11,7 @@ import { KendiligindenYazdir } from "@/components/KendiligindenYazdir";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
-import { gecerliImza, imzadanSonra, isGunuEkle, kontrolOku, kontrolSatirlari, KONTROL_AD, servisToplam, odemeIslenecek } from "@/lib/servisHesap";
+import { KALEM_SIRASI, gecerliImza, imzadanSonra, isGunuEkle, kontrolOku, kontrolSatirlari, KONTROL_AD, servisToplam, odemeIslenecek } from "@/lib/servisHesap";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
@@ -31,7 +31,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   const p = await searchParams;
   const teslim = p.tip === "teslim", teklif = p.tip === "teklif", isEmri = p.tip === "isemri";
   const s = Number.isInteger(id)
-    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" }, include: { teknisyen: { select: { adSoyad: true } } } }, istenmeyenler: { where: { OR: [{ eklenenKalemId: null }, { eklenenKalem: { servisId: { not: id } } }] }, orderBy: { id: "asc" } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
+    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: KALEM_SIRASI, include: { teknisyen: { select: { adSoyad: true } } } }, istenmeyenler: { where: { OR: [{ eklenenKalemId: null }, { eklenenKalem: { servisId: { not: id } } }] }, orderBy: { id: "asc" } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
     : null;
   if (!s || (teslim && (s.durum !== "TESLIM" || !ucret)) || (teklif && !ucret)) notFound();
   const [ayar, duzen, altMetin] = await Promise.all([servisAyarlari(), belgeDuzeni(teslim ? "servis-teslim" : teklif ? "servis-teklif" : isEmri ? "servis-is-emri" : "servis-kabul", k), belgeAyarlari()]);

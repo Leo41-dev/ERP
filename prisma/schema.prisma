@@ -1910,6 +1910,7 @@ model ServisKalemi {
   olusturma  DateTime    @default(now())
   musteriTeslimleri MusteriSiparisTeslimi[]
   istenmeyen ServisIstenmeyen? // müşteri önce istememişti, sonra yaptırdı
+  sira       Int @default(0) // fişteki sıra; elle sıralanınca eksi değer alır, sonradan eklenen (0) hep sona gelir (KALEM_SIRASI)
 
   @@index([servisId])
   @@index([teknisyenId])

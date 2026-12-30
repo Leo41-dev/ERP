@@ -59,6 +59,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Servis → Servis panosu</b>&apos;nu açın. Atölyedeki işler durumlarına göre sütunlarda durur, süresi geçen iş kırmızı yazılır.</>,
       <>İşin durumu değişince kartı öbür sütuna sürükleyin ya da karttaki <b>Durum</b>&apos;a basın.</>,
+      <><b>Günün işlerini yazdır</b> o günün randevularını ve atölyedeki işleri teknisyene göre tek kâğıda döker. Kâğıtta ücret yazmaz.</>,
     ],
   },
   {
@@ -66,7 +67,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <>Önerdiğiniz işi müşteri istemediyse satırı eklerken <b>Önerildi, müşteri istemedi</b>&apos;yi işaretleyin. Eklenmiş satırda <b>İstemedi</b>&apos;ye basın; parça stoğa geri döner.</>,
       <>Bu işler teslim fişine yazılır, ücrete girmez.</>,
-      <>Araç yeniden gelince kaydın üstünde hatırlatılır. Müşteri kabul ederse <b>Ekle</b>&apos;ye, artık gerekmiyorsa <b>Kapat</b>&apos;a basın.</>,
+      <>Araç yeniden gelince kaydın üstünde hatırlatılır. Müşteri kabul ederse <b>Kayda ekle</b>&apos;ye, gerek kalmadıysa <b>Artık gerekmiyor</b>&apos;a basın.</>,
     ],
   },
   {

@@ -53,7 +53,7 @@ export async function Pano({ k, p }: { k: OturumKullanici; p: Suzgecler }) {
         <Secim name="garanti" defaultValue={garanti === null ? "" : p.garanti} className="!w-36" aria-label="Garanti"><option value="">Garanti: hepsi</option><option value="1">Garantili</option><option value="0">Garanti dışı</option></Secim>
         {turler.length > 1 && <Secim name="cihaz" defaultValue={p.cihaz ?? ""} className="!w-36" aria-label="Cihaz türü"><option value="">Cihaz: hepsi</option>{turler.map((t) => <option key={t.cihaz}>{t.cihaz}</option>)}</Secim>}
       </SuzgecFormu>
-      <ListeOzeti d={dilimle(toplam, "1", Math.max(1, toplam))} birim="açık iş" toplamlar={["kartı sürükleyip bırakınca durumu değişir"]}><Link href="/servis?durum=TESLIM" className="hover:text-zinc-900 hover:underline">Teslim edilenler listede</Link></ListeOzeti>
+      <ListeOzeti d={dilimle(toplam, "1", Math.max(1, toplam))} birim="açık iş" toplamlar={["kartı sürükleyip bırakınca durumu değişir"]}><span className="flex gap-4"><a href={`/yazdir/servis-isleri${teknisyenId ? `?teknisyen=${teknisyenId}` : ""}`} target="_blank" rel="noreferrer" className="hover:text-zinc-900 hover:underline">Günün işlerini yazdır</a><Link href="/servis?durum=TESLIM" className="hover:text-zinc-900 hover:underline">Teslim edilenler listede</Link></span></ListeOzeti>
       <PanoSutunlari
         teslimEder={yetkiVar(k, "servis.teslim")}
         sutunlar={ACIK_DURUMLAR.map((d, i) => ({ durum: d, ad: SERVIS_DURUM_AD[d], adet: sayilar.find((x) => x.durum === d)?._count ?? 0, liste: listeAdresi("/servis", { q: p.q, teknisyen: p.teknisyen, garanti: p.garanti, cihaz: p.cihaz }, { durum: d }), kartlar: sutunlar[i].map(kart) }))}

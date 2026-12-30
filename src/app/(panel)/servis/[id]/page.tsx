@@ -20,7 +20,7 @@ import { servisAyarlari } from "@/lib/servis";
 import { smsAyarlari } from "@/lib/sms/ayar";
 import { servisAlanlari } from "@/lib/sms/kuyruk";
 import { durumOlayi, sablonDoldur } from "@/lib/sms/metin";
-import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, KONTROL_AD, KONTROL_RENK, degisiklikOku, kontrolOku, kontrolSatirlari, teklifMesaji, gecerliImza, imzadanSonra, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { KALEM_SIRASI, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, KONTROL_AD, KONTROL_RENK, degisiklikOku, kontrolOku, kontrolSatirlari, teklifMesaji, gecerliImza, imzadanSonra, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
 import { SERVIS_FOTO_SINIR } from "@/lib/dogrulama/servis";
 import { parcayiServiseEkle } from "../../musteri-siparis/eylem";
@@ -28,7 +28,7 @@ import { IslemButonu } from "../../musteri-siparis/[id]/Islemler";
 import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
 import { IstenmeyenIsler, OncekiIstenmeyenler } from "./IstenmeyenIsler";
-import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemIstemedi, KalemSilButonu, KontrolFormu, NotFormu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
+import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemIstemedi, KalemSilButonu, KalemSirasi, KontrolFormu, NotFormu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { servisBakimAc, servisTeslimiGeriAlUcretsiz } from "../eylem";
 import { kayitIzi } from "@/lib/duzeltme";
@@ -52,7 +52,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           cari: true,
           arac: { include: { garanti: true } },
           teknisyen: { select: { adSoyad: true } },
-          kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } }, teknisyen: { select: { adSoyad: true } } } },
+          kalemler: { orderBy: KALEM_SIRASI, include: { urun: { select: { kod: true, tur: true } }, teknisyen: { select: { adSoyad: true } } } },
           gecmis: { orderBy: { zaman: "desc" } },
           smsler: { orderBy: { id: "desc" } },
           fotolar: { orderBy: { id: "asc" }, omit: { veri: true } },
@@ -261,6 +261,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         </Kart>
       )}
       <Kart baslik="Parça ve işçilik" className="mt-4" sag={<span className="flex gap-4 text-sm text-zinc-600">
+        {acik && s.kalemler.length > 1 && <KalemSirasi id={s.id} kalemler={s.kalemler.map((x) => ({ id: x.id, ad: x.aciklama }))} />}
         {acik && !istenen.length && siparisGorur && <Link href={`/musteri-siparis/yeni?servis=${s.id}`} className="hover:underline">Stokta olmayan parça iste</Link>}
         {yetkiVar(k, "servis.paket") && s.kalemler.length > 0 && <Link href={`/servis/isler/yeni?servis=${s.id}`} className="hover:underline">Bunu hazır iş olarak kaydet</Link>}
       </span>}>

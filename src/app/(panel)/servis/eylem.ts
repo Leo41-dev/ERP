@@ -31,7 +31,7 @@ import { evrakAlanlari, kalemHesapla, odemeFarki } from "@/lib/satis/hesap";
 import { ayniArac, ayniIs, bugunkuFiyat } from "@/lib/istenmeyen";
 import { randevuAlinir } from "@/lib/randevuHesap";
 import { servisAyarlari, servisKalemStokGeriAl, servisKilitle } from "@/lib/servis";
-import { ACIK_DURUMLAR, SERVIS_DURUM_AD, KONTROL_AD, TAHMINI_UCRET, degisiklikler, kontrolOku, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik, type KontrolSatiri } from "@/lib/servisHesap";
+import { ACIK_DURUMLAR, KALEM_SIRASI, SERVIS_DURUM_AD, KONTROL_AD, TAHMINI_UCRET, degisiklikler, kontrolOku, gecilebilir, kabulFarki, kabulOzeti, servisToplam, type Degisiklik, type KontrolSatiri } from "@/lib/servisHesap";
 import { type Verilen, verileniIsle } from "@/lib/musteriSiparis";
 import { stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { miktarYuvarla } from "@/lib/stokHesap";
@@ -601,6 +601,23 @@ export async function servisKalemDuzelt(id: number, kalemId: number, _: ServisDu
   return tamamla(f, `/servis/${id}`, { mesaj: `${v.aciklama} düzeltildi.` });
 }
 
+/** Satırların fişteki sırası. idler: bütün satırlar, istenen sırayla. Teslimden sonra değişmez, satış aynı sırayla oluşur. */
+export async function servisKalemSirala(id: number, idler: number[]): Promise<{ hata?: string }> {
+  await yetkiIste("servis.islem");
+  const hata = await db.$transaction(async (tx) => {
+    const r = await acikKayit(tx, id);
+    if ("hata" in r) return r.hata;
+    const l = await tx.servisKalemi.findMany({ where: { servisId: id }, select: { id: true } });
+    if (!Array.isArray(idler) || idler.length !== l.length || new Set(idler).size !== l.length || l.some((x) => !idler.includes(x.id))) return "Satırlar bu sırada değişti. Sayfayı yenileyip yeniden sıralayın.";
+    // eksi değer: sonradan eklenen satır (0) sona gelir
+    for (const [i, x] of idler.entries()) await tx.servisKalemi.update({ where: { id: x }, data: { sira: i - idler.length } });
+    return null;
+  });
+  if (hata) return { hata };
+  revalidatePath(`/servis/${id}`);
+  return {};
+}
+
 export async function servisKalemSil(id: number, kalemId: number) {
   const k = await yetkiIste("servis.islem");
   await db.$transaction(async (tx) => {
@@ -639,7 +656,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
 
   const kayit = await db.servisKaydi.findUniqueOrThrow({
     where: { id },
-    include: { kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { otvOrani: true, ...URUN_VERGILERI } } } } },
+    include: { kalemler: { orderBy: KALEM_SIRASI, include: { urun: { select: { otvOrani: true, ...URUN_VERGILERI } } } } },
   });
   if (!ACIK_DURUMLAR.includes(kayit.durum)) return { genel: `Kayıt ${SERVIS_DURUM_AD[kayit.durum].toLocaleLowerCase("tr-TR")}, değiştirilemez.` };
   const ucretli = kayit.kalemler.filter((x) => !x.garanti && Number(x.birimFiyat) > 0);
@@ -679,7 +696,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     const r = await acikKayit(tx, id);
     if ("hata" in r) return r.hata;
     // tutar bu listeden hesaplandı; pencere açıkken parça eklenmiş ya da silinmişse eksik satış kesilmesin
-    const guncel = await tx.servisKalemi.findMany({ where: { servisId: id }, orderBy: { id: "asc" }, select: { id: true } });
+    const guncel = await tx.servisKalemi.findMany({ where: { servisId: id }, orderBy: KALEM_SIRASI, select: { id: true } });
     if (guncel.map((x) => x.id).join() !== kayit.kalemler.map((x) => x.id).join()) return "Parça listesi bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     if (r.s.cariId !== kayit.cariId || r.s.firmaId !== kayit.firmaId) return "Servis kaydının müşterisi ya da firması bu sırada değişti. Sayfayı yenileyip yeniden deneyin.";
     let satisId: number | null = null;

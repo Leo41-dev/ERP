@@ -21,7 +21,7 @@ export async function OncekiIstenmeyenler({ servis: s, ucret }: { servis: Servis
       <ul className="divide-y divide-zinc-100 text-sm">
         {l.map((x) => (
           <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5">
-            <span><b className="font-medium">{x.aciklama}</b>{Number(x.miktar) !== 1 && ` · ${miktar(x.miktar)}`}{ucret && bugunkuFiyat(x) > 0 && ` · ${tl(para(Number(x.miktar) * bugunkuFiyat(x)))}`}<span className="ml-2 text-xs text-zinc-500">{tarih(x.zaman)} · <Link href={`/servis/${x.servis.id}`} className="hover:underline">{belgeNoGoster(x.servis.belgeNo, x.servis.servisNo)}</Link>{x.neden && ` · ${x.neden}`}</span></span>
+            <span><b className="font-medium">{x.aciklama}</b>{Number(x.miktar) !== 1 && ` · ${miktar(x.miktar)}`}{ucret && bugunkuFiyat(x) > 0 && ` · ${tl(para(Number(x.miktar) * bugunkuFiyat(x)))}`}<span className="ml-2 text-xs text-zinc-500">{tarih(x.zaman)} · <Link href={`/servis/${x.servis.id}`} className="hover:underline">servis {belgeNoGoster(x.servis.belgeNo, x.servis.servisNo)}</Link>{x.neden && ` · ${x.neden}`}</span></span>
             <span className="flex items-center gap-4"><IstenmeyenEkle id={s.id} istenmeyenId={x.id} /><IslemButonu eylem={servisIstenmeyenKapat.bind(null, s.id, x.id)} yazi="Artık gerekmiyor" /></span>
           </li>
         ))}

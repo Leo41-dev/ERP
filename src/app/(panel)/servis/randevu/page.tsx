@@ -99,6 +99,7 @@ export default async function Randevular({ searchParams }: { searchParams: Promi
           <Link href={adres(bugun)} className={dugme}>{gorunum === "gun" ? "Bugün" : "Bu hafta"}</Link>
           <Link href={adres(gunKaydir(gun, adim))} className={dugme} aria-label={gorunum === "gun" ? "Sonraki gün" : "Sonraki hafta"}>›</Link>
         </span>
+        {gorunum === "gun" && <a href={`/yazdir/servis-isleri?gun=${gun}`} target="_blank" rel="noreferrer" className={`${dugme} ml-auto`}>Günün işlerini yazdır</a>}
         {gorunum !== "gun" && teknisyenler.length > 1 && (
           <SuzForm action="/servis/randevu" className="ml-auto flex items-center gap-2">
             {gorunum === "liste" && <input type="hidden" name="gorunum" value="liste" />}

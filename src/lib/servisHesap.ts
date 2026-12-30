@@ -1,5 +1,5 @@
 // Teknik servis: saf hesaplar (veritabanına dokunmaz, testlidir)
-import type { ServisDurum } from "@prisma/client";
+import type { Prisma, ServisDurum } from "@prisma/client";
 import { para } from "./normalize";
 import { trKunye } from "./panoHesap";
 
@@ -135,9 +135,12 @@ export function servisToplam(kalemler: ServisKalemTutar[]) {
   return { ucretli: para(ucretli), garanti: para(garanti), toplam: para(ucretli + garanti) };
 }
 
+/** Servis kalemlerinin tek sırası: ekran, fiş, teslimde oluşan satış ve servisKalemEsleri aynısını kullanır */
+export const KALEM_SIRASI: Prisma.ServisKalemiOrderByWithRelationInput[] = [{ sira: "asc" }, { id: "asc" }];
+
 /**
  * Teslimde satış kalemleri, ücretli servis kalemlerinden aynı sırayla oluşur. Satış kalemi numarasından servis kalemi
- * numarasına eşleme; iki liste de kayıt sırasında verilir. Sayılar tutmuyorsa eşleme yapılmaz.
+ * numarasına eşleme; satış kalemleri kayıt sırasında, servis kalemleri KALEM_SIRASI ile verilir. Sayılar tutmuyorsa eşleme yapılmaz.
  */
 export function servisKalemEsleri(satisKalemleri: { id: number }[], servisKalemleri: { id: number; garanti: boolean; birimFiyat: { toString(): string } | number }[]) {
   const ucretli = servisKalemleri.filter((x) => !x.garanti && Number(x.birimFiyat) > 0);
