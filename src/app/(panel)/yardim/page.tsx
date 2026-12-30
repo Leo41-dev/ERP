@@ -86,6 +86,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Servis: kapora alma", yetki: ["tahsilat.al"],
+    adimlar: [
+      <>Servis kaydını açın, <b>Ödeme</b> bölümünde <b>Kapora al</b>&apos;a basın; yöntemi ve tutarı girin. Para o anda kasaya ya da bankaya işlenir, makbuzu yazdırılır.</>,
+      <>Kapora o servise ayrılır, müşterinin eski borcuna sayılmaz. Teslimde ücretten kendiliğinden düşer; muhasebe yalnız kalanı işler.</>,
+      <>Servis iptal edilirse para müşterinin alacağı olarak kalır. Geri verdiyseniz kasadan ya da bankadan müşteriye ödeme girin.</>,
+    ],
+  },
+  {
     ad: "Servis: teslim ve ödeme", yetki: ["servis.teslim"],
     adimlar: [
       <>Yapılan işlemi yazın (teslim fişine basılır), durumu <b>Teslime hazır</b> yapın.</>,

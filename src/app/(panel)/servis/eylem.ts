@@ -1,5 +1,6 @@
 "use server";
 import { mahsupEt, satistanDusulebilir } from "@/lib/satis/mahsup";
+import { kaporayiSatisaBagla, servisKaporasi } from "@/lib/servisKapora";
 import { para } from "@/lib/normalize";
 import { Prisma, type ServisDurum } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -151,6 +152,7 @@ export async function servisKabulDuzelt(id: number, _: ServisDurumu, f: FormData
     if ("firmaId" in data && data.firmaId && !firma) return { hata: "Seçilen firma bulunamadı." };
     const fark = kabulFarki(s, { ...s, ...data }, { musteri: [s.cari.unvan, cari.unvan], firma: [s.firma?.unvan ?? "", firma?.unvan ?? ""] });
     if (!fark.length) return { hata: "Değişen bir bilgi yok." };
+    if ("cariId" in data && data.cariId !== s.cariId && (await servisKaporasi(id, tx))) return { hata: "Bu servis için kapora alınmış. Önce kapora tahsilatını iptal edin, müşteriyi değiştirip kaporayı yeniden girin." };
     const aracId = v.seriNo === s.seriNo ? s.aracId : v.seriNo ? ((await tx.arac.findUnique({ where: { sase: v.seriNo }, select: { id: true } }))?.id ?? null) : null;
     await tx.servisKaydi.update({ where: { id }, data: { ...data, aracId } });
     if ("cariId" in data && data.cariId !== s.cariId) await tx.musteriSiparisi.updateMany({ where: { servisId: id }, data: { cariId: data.cariId } }); // istenen parçalar da doğru müşteriye geçer
@@ -461,15 +463,17 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   if (ayar.odemeMuhasebede && odemeler.length) return { genel: "Servis ödemelerini muhasebe işliyor. Sayfayı yenileyin, aldığınız parayı ödeme notuna yazın." };
   const odemeNotu = hesap ? notOku(f.get("odemeNotu")) : "";
   if (!hesap && odemeler.length) return { genel: "Ücretli kalem yok; ödeme alınamaz." };
-  const { fark } = odemeFarki(tahsilEdilecek, odemeler);
-  if (hesap && fark < -0.009) return { genel: `Ödemeler tutardan ${tl(Math.abs(fark))} fazla.` };
-  // önceden verdiği kapora ya da genel ödeme varsa önce o sayılır
+  // bu servis için alınan kapora önce düşer; ücretten fazlası müşterinin alacağı olarak kalır
+  const kapora = hesap ? await servisKaporasi(id) : 0;
+  const { fark } = odemeFarki(Math.max(0, para(tahsilEdilecek - kapora)), odemeler);
+  if (hesap && fark < -0.009) return { genel: `Ödemeler ${kapora ? "kapora düşülünce kalan " : ""}tutardan ${tl(Math.abs(fark))} fazla.` };
+  // satışa bağlanmamış genel ödemesi varsa sonra o sayılır
   const mahsup = hesap && fark > 0.009 ? Math.min(fark, await satistanDusulebilir(kayit.cariId)) : 0, borcaKalan = para(fark - mahsup);
   // kaporanın düşüleceği ekranda yazar; yalnız borca kalan için onay istenir
   if (ayar.odemeMuhasebede) {
     if (borcaKalan >= 0.01 && !odemeNotu && f.get("acikOnay") !== "1") return { uyari: `Ödeme notu yazmadınız. Müşteri ${tl(borcaKalan)} ödediyse nasıl ödediğini yazın; ödemediyse "Onaylıyorum, teslim et" düğmesine basın, muhasebe ödemeyi alınmamış görür.`, onayIste: true };
   } else if (borcaKalan >= 0.01 && f.get("acikOnay") !== "1") {
-    return { uyari: `${mahsup >= 0.01 ? `${tl(mahsup)} müşterinin daha önce verdiği paradan (kapora) düşülecek. ` : ""}${tl(borcaKalan)} tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
+    return { uyari: `${mahsup >= 0.01 ? `${tl(mahsup)} müşterinin daha önce verdiği paradan düşülecek. ` : ""}${tl(borcaKalan)} tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
   }
 
   const fisli = !!hesap && !ayar.odemeMuhasebede && fisSecimi(f);
@@ -505,6 +509,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
       });
       satisId = s.id;
       await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: s.tarih, borc: dec(hesap.tahsilEdilecek), aciklama: `Servis ${kayit.belgeNo ?? kayit.servisNo} (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id } });
+      if (!(await kaporayiSatisaBagla(tx, id, s.id, kapora))) throw new TeslimHatasi("Bu servisin kaporası bu sırada değişti. Sayfayı yenileyip yeniden deneyin.");
       const onay = await onayAlani(tx, k);
       for (const o of odemeler) {
         const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad, ...onay } });
@@ -601,9 +606,11 @@ export async function servisIptal(id: number, _: ServisDurumu, f: FormData): Pro
   const k = await yetkiIste("servis.iptal");
   const neden = String(f.get("neden") ?? "").trim();
   if (!neden) return { hatalar: { neden: "İptal nedeni yazılmalı." } };
+  let kapora = 0;
   const hata = await db.$transaction(async (tx) => {
     const r = await acikKayit(tx, id);
     if ("hata" in r) return r.hata;
+    kapora = await servisKaporasi(id, tx);
     if (await tx.garantiTalebi.count({ where: { servisId: id, iptalZamani: null, durum: { in: ["GONDERILDI", "KABUL"] } } })) return "Bu kaydın garanti bedeli istenmiş; önce garanti talebini iptal edin.";
     const kalemler = await tx.servisKalemi.findMany({ where: { servisId: id }, select: { id: true } });
     for (const x of kalemler) await servisKalemStokGeriAl(tx, id, x.id, k.adSoyad, `Servis ${r.s.belgeNo ?? r.s.servisNo} iptali`);
@@ -614,5 +621,5 @@ export async function servisIptal(id: number, _: ServisDurumu, f: FormData): Pro
   });
   if (hata) return { genel: hata };
   yenile(id);
-  return { tamam: "Kayıt iptal edildi." };
+  return { tamam: `Kayıt iptal edildi.${kapora ? ` Alınan ${tl(kapora)} kapora müşterinin alacağı olarak duruyor; geri verdiyseniz kasa ya da bankadan müşteriye ödeme girin.` : ""}` };
 }

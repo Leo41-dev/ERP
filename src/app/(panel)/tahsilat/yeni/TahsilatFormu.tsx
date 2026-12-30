@@ -13,8 +13,8 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string; doviz?: { kur: number; acik: number } | null };
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
-/** kapora: siparişten gelindi; para eski borca sayılmasın diye dağıtma işaretsiz açılır */
-export function TahsilatFormu({ cariId, satislar, secili, kapora = false, bugun, hesaplar }: { kapora?: boolean; hesaplar: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
+/** servis: kapora bu servis kaydına ayrılır, satış seçilmez. kapora: siparişten gelindi; para eski borca sayılmasın diye dağıtma işaretsiz açılır */
+export function TahsilatFormu({ cariId, satislar, secili, servis = null, kapora = false, bugun, hesaplar }: { servis?: { id: number; no: string } | null; kapora?: boolean; hesaplar: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
   const [durum, gonder, bekliyor] = useFormEylemi(tahsilatKaydet);
   const h = durum?.hatalar ?? {};
   const ilk = satislar.find((s) => s.id === secili);
@@ -45,17 +45,17 @@ export function TahsilatFormu({ cariId, satislar, secili, kapora = false, bugun,
       <HataKutusu mesaj={durum?.genel} />
       <Kart>
         <div className="grid gap-3 md:grid-cols-3">
-          <Alan etiket="Hangi satış için" className="md:col-span-2">
+          {servis ? <div className="text-sm md:col-span-2"><input type="hidden" name="servisId" value={servis.id} /><b>Servis {servis.no}</b> için kapora<p className="mt-1 text-xs text-zinc-500">Para bu servise ayrılır, müşterinin eski borcuna sayılmaz. Teslimde ücretten kendiliğinden düşer.</p></div> : <Alan etiket="Hangi satış için" className="md:col-span-2">
             <Secim name="satisId" value={satisId} onChange={(e) => satisSec(e.target.value)}>
               <option value="">Satışa bağlı değil (genel tahsilat, kapora, eski bakiye)</option>
               {satislar.map((s) => <option key={s.id} value={s.id}>Satış {belgeNoGoster(s.belgeNo, s.formNo)} · {s.aciklama} · kalan {tl(s.kalan)}</option>)}
             </Secim>
-          </Alan>
+          </Alan>}
           <Alan etiket="Tahsilat tarihi"><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
-          {!satisId && satislar.length > 0 && !satislar.some((s) => s.doviz) && (
+          {!servis && !satisId && satislar.length > 0 && !satislar.some((s) => s.doviz) && (
             <label className="flex items-center gap-2 text-sm md:col-span-3"><input type="checkbox" name="dagit" value="1" defaultChecked={!kapora} /> Açık satışlardan düş, en eskisinden başla ({satislar.length} satış). {kapora ? "Kapora siparişe kalsın diye işaretsizdir; eski borcuna sayılacaksa işaretleyin." : "Kapora alıyorsanız işareti kaldırın."}</label>
           )}
-          <DovizSecimi cariId={cariId} satisId={satisId || null} tutar={toplam || null} className="md:col-span-3" onDegis={(d) => kurDegisti(d?.kur ?? null)} />
+          {!servis && <DovizSecimi cariId={cariId} satisId={satisId || null} tutar={toplam || null} className="md:col-span-3" onDegis={(d) => kurDegisti(d?.kur ?? null)} />}
         </div>
       </Kart>
       <Kart baslik="Ödeme" sag={<span className={`text-sm ${kalan !== undefined && toplam - kalan >= 0.01 ? "text-amber-600" : "text-zinc-600"}`}>{tl(toplam)}{kalan !== undefined ? ` / kalan ${tl(kalan)}` : ""}</span>}>
@@ -69,7 +69,7 @@ export function TahsilatFormu({ cariId, satislar, secili, kapora = false, bugun,
         <Buton type="button" tur="ikincil" className="mt-3" onClick={() => setOdemeler((l) => [...l, yeniOdeme()])}>Ödeme satırı ekle</Buton>
         <Alan etiket="Açıklama" className="mt-4"><Girdi name="aciklama" defaultValue={kapora ? "Kapora" : undefined} placeholder="Kapora, kalan ödeme, taksit..." /></Alan>
       </Kart>
-      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Tahsilatı kaydet · ${tl(toplam)}`}</Buton></FormAlt>
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `${servis ? "Kaporayı" : "Tahsilatı"} kaydet · ${tl(toplam)}`}</Buton></FormAlt>
     </form>
   );
 }

@@ -26,7 +26,7 @@ export default async function OdemeOnayi({ searchParams }: { searchParams: Promi
   const q = (p.q ?? "").trim(), durum = p.durum && p.durum in DURUMLAR ? (p.durum as keyof typeof DURUMLAR) : "BEKLEYEN";
   const where: Prisma.TahsilatWhereInput = {
     tarih: tarihKosulu(p),
-    ...(q ? { OR: buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { cari: { unvan: { contains: b } } }, { satis: { belgeNo: { contains: b } } }, { satis: { servis: { belgeNo: { contains: b } } } }]) } : {}),
+    ...(q ? { OR: buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { cari: { unvan: { contains: b } } }, { satis: { belgeNo: { contains: b } } }, { satis: { servis: { belgeNo: { contains: b } } } }, { servis: { belgeNo: { contains: b } } }]) } : {}),
     ...(durum === "BEKLEYEN" ? ONAY_BEKLEYEN : { iptalZamani: null, onay: durum === "HEPSI" ? { not: null } : durum }),
   };
   const [adet, yontemler, notlar] = await Promise.all([
@@ -52,14 +52,14 @@ export default async function OdemeOnayi({ searchParams }: { searchParams: Promi
       {secilebilir > 0 && <TopluOnay adet={secilebilir} />}
       <Tablo basliklar={[" ", "Zaman", "Müşteri", "Kaynak", "Yöntem", "Tutar", "Alan", "Not", "Durum", ""]} sagaYasli={["Tutar"]} bos={!liste.length}>
         {liste.map((t) => {
-          const n = odemeninNotlari(t), iz = onayIzi(t, n), servis = t.satis?.servis;
+          const n = odemeninNotlari(t), iz = onayIzi(t, n), servis = t.servis ?? t.satis?.servis;
           return (
             <tr key={t.id} className="align-top">
               <Hucre>{t.onay === "BEKLIYOR" && <input key={iz} type="checkbox" name="odeme" value={`${t.id}:${iz}`} aria-label={`${t.cari.unvan} ödemesini seç`} />}</Hucre>
               <Hucre>{islemZamani(t.tarih)}</Hucre>
               <Hucre className="max-w-36 truncate 2xl:max-w-56" baslik={t.cari.unvan}><CariBagi id={t.cari.id} unvan={t.cari.unvan} className="font-medium" /></Hucre>
               <Hucre>
-                {servis ? <Link href={`/servis/${servis.id}`} className="hover:underline">Servis {belgeNoGoster(servis.belgeNo, servis.servisNo)}</Link> : t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">Satış {belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "Genel tahsilat"}
+                {servis ? <Link href={`/servis/${servis.id}`} className="hover:underline">Servis {belgeNoGoster(servis.belgeNo, servis.servisNo)}{t.servis && " · kapora"}</Link> : t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">Satış {belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "Genel tahsilat"}
                 <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="block text-xs text-zinc-500 hover:underline">makbuz {t.belgeNo ?? t.id}</Link>
               </Hucre>
               <Hucre>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}<span className="block text-xs text-zinc-500">{t.hesap?.ad ?? (t.vade ? "portföyde" : "hesaba işlenmedi")}</span></Hucre>

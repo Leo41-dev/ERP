@@ -157,7 +157,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             <Hucre className="max-w-64 truncate" baslik={t.cari.unvan}><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
             <Hucre>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}</Hucre>
             <Hucre>{tl(t.tutar)}</Hucre>
-            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
+            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : t.servis ? <Link href={`/servis/${t.servis.id}`} className="hover:underline">Servis {belgeNoGoster(t.servis.belgeNo, t.servis.servisNo)} kaporası</Link> : "-"}</Hucre>
             <Hucre>{t.kaydeden ?? "-"}</Hucre>
             <Hucre className="max-w-72 !whitespace-normal">{t.onay && !t.iptalZamani ? <Etiket renk={ONAY_AD[t.onay].renk}>{ONAY_AD[t.onay].ad}</Etiket> : "-"}{!t.iptalZamani && <OdemeNotlari notlar={odemeninNotlari(t)} />}</Hucre>
             <Hucre>

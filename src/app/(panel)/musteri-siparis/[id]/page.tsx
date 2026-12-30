@@ -13,6 +13,7 @@ import { musteriSiparisOku } from "@/lib/musteriSiparis";
 import { TALEP_DURUM, talepEksigi, talepKalani } from "@/lib/musteriSiparisHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { satistanDusulebilir } from "@/lib/satis/mahsup";
+import { servisKaporasi } from "@/lib/servisKapora";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, whatsappBaglanti } from "@/lib/servisHesap";
 import { yetkiVar } from "@/lib/yetki";
 import { elleVerildiGeriAl, musteriSiparisIptal, musteriSiparisYenidenAc, parcayiServiseEkle, satirAyir, satirBirak } from "../eylem";
@@ -32,7 +33,7 @@ export default async function MusteriSiparisDetay({ params }: { params: Promise<
   const toplam = s.satirlar.reduce((t, x) => t + x.miktar * (x.fiyat ?? 0), 0);
   const mesaj = `Merhaba ${s.cari.unvan}, ${await uygulamaAdi()}. ${hazir.length ? `Siparişiniz geldi: ${hazir.map((x) => `${x.ad} (${miktar(x.rafta)} ${x.birim})`).join(", ")}. Sizin için ayırdık, ${s.servis ? "servis işleminize devam ediyoruz" : "mağazamızdan alabilirsiniz"}.` : `${s.belgeNo} numaralı siparişiniz için yazıyoruz.`}`;
   const wa = bekler ? whatsappBaglanti(s.cari.telefon, mesaj) : null;
-  const kapora = bekler && yetkiVar(k, "tahsilat.al") ? await satistanDusulebilir(s.cariId) : 0;
+  const kapora = bekler && yetkiVar(k, "tahsilat.al") ? (await satistanDusulebilir(s.cariId)) + (s.servisId ? await servisKaporasi(s.servisId) : 0) : 0;
   const sayilar = ["İstenen", "Ayrılan", "Verilen", "Söylenen fiyat"];
   return (
     <>
@@ -46,7 +47,7 @@ export default async function MusteriSiparisDetay({ params }: { params: Promise<
             {!s.satirlar.some((x) => x.teslimler.length) && <SilButonu tur="musteriSiparisi" id={s.id} ad={`Müşteri siparişi ${s.belgeNo}`} />}
             <BaglantiButon href={`/yazdir/musteri-siparisi/${s.id}`} target="_blank" tur="ikincil">Yazdır / PDF</BaglantiButon>
             {wa && <BaglantiButon href={wa} target="_blank" tur="ikincil">WhatsApp ile yaz</BaglantiButon>}
-            {bekler && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${s.cariId}&kapora=1`} tur="ikincil">Kapora al</BaglantiButon>}
+            {bekler && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${s.cariId}&kapora=1${s.servisId ? `&servis=${s.servisId}` : ""}`} tur="ikincil">Kapora al</BaglantiButon>}
             {!iptal && <BaglantiButon href={`/musteri-siparis/${s.id}/duzenle`} tur="ikincil">Düzenle</BaglantiButon>}
             {iptal && <IslemButonu buton eylem={musteriSiparisYenidenAc.bind(null, s.id)} yazi="Yeniden aç" />}
             {verilecek.length > 0 && satinalma && <BaglantiButon href={`/stok/siparis/yeni?musteriSiparis=${s.id}`} tur="ikincil">Tedarikçiye sipariş hazırla</BaglantiButon>}

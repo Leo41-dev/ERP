@@ -4,6 +4,7 @@ import { acikSatislar, cariBakiye } from "../cari";
 import { db } from "../db";
 import { cariDovizi, cariKilitle } from "../doviz";
 import { para } from "../normalize";
+import { ACIK_DURUMLAR } from "../servisHesap";
 import { dagit, geriAcilacak, kullanilabilir } from "./mahsupHesap";
 
 /**
@@ -15,12 +16,16 @@ import { dagit, geriAcilacak, kullanilabilir } from "./mahsupHesap";
 type Tx = Prisma.TransactionClient;
 type Kim = { adSoyad: string; kullaniciAdi: string };
 
+/** Açık servis kaydından alınan kapora o servise ayrılmıştır; başka satışa ya da eski borca sayılmaz (lib/servisKapora.ts) */
+const AYRILMIS = { satisId: null, iptalZamani: null, servis: { durum: { in: ACIK_DURUMLAR } } } satisfies Prisma.TahsilatWhereInput;
+
 /** Satış sorgularına eklenir */
 export const ETKIN_MAHSUP = { where: { iptalZamani: null }, select: { tutar: true } } as const;
 export const mahsupToplami = (l: { tutar: unknown }[]) => para(l.reduce((t, m) => t + Number(m.tutar), 0));
 
 export async function cariAlacagi(cariId: number, tx: Tx = db) {
-  const [birim, { bakiye }, acik] = await Promise.all([cariDovizi(tx, cariId), cariBakiye(cariId, tx), acikSatislar({ cariId }, tx)]);
+  const [birim, cari, acik, ayrilan] = await Promise.all([cariDovizi(tx, cariId), cariBakiye(cariId, tx), acikSatislar({ cariId }, tx), tx.tahsilat.aggregate({ where: { cariId, ...AYRILMIS }, _sum: { tutar: true } })]);
+  const bakiye = para(cari.bakiye + Number(ayrilan._sum.tutar ?? 0)); // servise ayrılan para sayılmadan
   return { acik, bakiye, alacak: birim ? 0 : kullanilabilir(acik.reduce((t, s) => t + s.kalan, 0), bakiye) };
 }
 

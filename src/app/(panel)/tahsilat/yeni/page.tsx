@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { cariDovizi, satisDovizi } from "@/lib/doviz";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { yetkiIste } from "@/lib/oturum";
+import { ACIK_DURUMLAR } from "@/lib/servisHesap";
 import { yalnizKendi } from "@/lib/yetki";
 import { CariDegistir } from "./CariDegistir";
 import { TahsilatFormu } from "./TahsilatFormu";
@@ -17,13 +18,16 @@ import { satisinServisNotlari } from "@/lib/odemeOnay";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-export default async function YeniTahsilat({ searchParams }: { searchParams: Promise<{ cari?: string; satis?: string; kapora?: string }> }) {
+export default async function YeniTahsilat({ searchParams }: { searchParams: Promise<{ cari?: string; satis?: string; servis?: string; kapora?: string }> }) {
   const k = await yetkiIste("tahsilat.al");
   const p = await searchParams;
   let cariId = Number(p.cari) || null;
   // başkasının satışı seçilerek gelinmişse yok sayılır
   const satis = Number(p.satis) ? await db.satis.findFirst({ where: { id: Number(p.satis), ...yalnizKendi(k) }, select: { id: true, cariId: true } }) : null;
   const satisId = satis?.id ?? null;
+  // servis kaydından gelindiyse para o servise ayrılan kaporadır; kayıt kapandıysa genel tahsilat olarak devam eder
+  const servis = !satis && Number(p.servis) ? await db.servisKaydi.findFirst({ where: { id: Number(p.servis), durum: { in: ACIK_DURUMLAR } }, select: { id: true, cariId: true, servisNo: true, belgeNo: true } }) : null;
+  if (servis) cariId = servis.cariId;
   if (!cariId && satis) cariId = satis.cariId;
   const cari = cariId ? await db.cari.findUnique({ where: { id: cariId } }) : null;
 
@@ -61,23 +65,24 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
   const dovizler = new Map(birim ? await Promise.all(acik.map(async (s) => [s.id, await satisDovizi(db, s.id)] as const)) : []);
   return (
     <>
-      <SayfaBaslik baslik="Tahsilat al" aciklama={cari.unvan} sag={birim && <BaglantiButon replace scroll={false} href={`/doviz/tahsilat?cari=${cari.id}${satisId ? `&satis=${satisId}` : ""}`}>Döviz al ({birim === "EUR" ? "€" : "$"})</BaglantiButon>} />
+      <SayfaBaslik baslik={servis ? "Servis kaporası al" : "Tahsilat al"} aciklama={cari.unvan} sag={birim && !servis && <BaglantiButon replace scroll={false} href={`/doviz/tahsilat?cari=${cari.id}${satisId ? `&satis=${satisId}` : ""}`}>Döviz al ({birim === "EUR" ? "€" : "$"})</BaglantiButon>} />
       <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
-        <CariOzet cariId={cari.id} satisId={satisId} sag={<Link replace scroll={false} href="/tahsilat/yeni" className="shrink-0 text-xs text-blue-700 hover:underline">Değiştir</Link>} />
+        <CariOzet cariId={cari.id} satisId={satisId} sag={!servis && <Link replace scroll={false} href="/tahsilat/yeni" className="shrink-0 text-xs text-blue-700 hover:underline">Değiştir</Link>} />
         <div className="space-y-4">
           {servisNotlari.length > 0 && <div className="rounded-md bg-amber-50 px-3 py-2"><p className="mb-1 text-xs font-semibold text-amber-900">Servisin ödeme notu</p><OdemeNotlari notlar={servisNotlari} /></div>}
-          {!acik.length && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">Bu müşterinin görebildiğiniz ödemesi kalan satışı yok. Kapora ya da genel tahsilat girebilirsiniz.</p>}
-          {alacak > 0 && (
+          {!servis && !acik.length && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">Bu müşterinin görebildiğiniz ödemesi kalan satışı yok. Kapora ya da genel tahsilat girebilirsiniz.</p>}
+          {!servis && alacak > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
               <p>Müşterinin daha önce verdiği <b>{tl(alacak)}</b> hiçbir satışa sayılmamış.</p>
               <AlacaktanDus cariId={cari.id} yazi="Açık satışlardan düş" />
             </div>
           )}
           <TahsilatFormu hesaplar={await odemeHesapSecenekleri()}
-            key={`${cari.id}-${satisId ?? ""}`}
+            key={`${cari.id}-${satisId ?? ""}-${servis?.id ?? ""}`}
+            servis={servis && { id: servis.id, no: belgeNoGoster(servis.belgeNo, servis.servisNo) }}
             cariId={cari.id}
             secili={satisId}
-            kapora={p.kapora === "1"}
+            kapora={p.kapora === "1" || !!servis}
             bugun={bugunTr()}
             satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, kalan: s.kalan, doviz: dovizler.get(s.id) ? { kur: dovizler.get(s.id)!.kur, acik: dovizler.get(s.id)!.acikDoviz } : null, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
           />

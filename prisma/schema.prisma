@@ -1306,6 +1306,8 @@ model Tahsilat {
   cari          Cari           @relation(fields: [cariId], references: [id])
   satisId       Int?
   satis         Satis?         @relation(fields: [satisId], references: [id])
+  servisId      Int? // servis kaydından alınan kapora; teslimde satisId de dolar (lib/servisKapora.ts)
+  servis        ServisKaydi?   @relation(fields: [servisId], references: [id])
   tarih         DateTime       @default(now())
   yontem        OdemeYontem // tanımın türü
   tanimId       Int
@@ -1339,6 +1341,7 @@ model Tahsilat {
   @@index([onay])
   @@index([yontem, vade])
   @@index([satisId])
+  @@index([servisId])
   @@index([cariId])
   @@index([tarih])
 }
@@ -1697,6 +1700,7 @@ model KasaSayimi {
 model ServisKaydi {
   id                 Int             @id @default(autoincrement())
   servisNo           Int             @unique @default(autoincrement())
+  kaporalar          Tahsilat[]
   belgeNo            String?         @unique
   firmaId            Int?
   firma              Firma?          @relation(fields: [firmaId], references: [id])
