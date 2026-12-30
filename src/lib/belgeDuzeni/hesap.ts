@@ -1,22 +1,24 @@
 // Belge düzeninin saf kuralları: kaydı tanımla birleştirme ve kaydedilecek düzeni denetleme. İstemcide de kullanılır.
 import { yetkiVar, type Yetkili } from "../yetki";
+import { EN_COK_METIN, baslikBicimiOku, bicimOku, duzYazi, type BaslikBicimi, type Paragraf } from "./bicim";
 import type { AlanTanimi, BelgeTanimi, BolumTanimi, BolumTuru, Zorunlu } from "./tanim";
 
 /** Veritabanındaki hali. ad / baslik yazılmamışsa programınki geçerlidir; ek: kullanıcının eklediği */
 export type AlanKaydi = { a: string; acik: boolean; ad?: string; ek?: true; metin?: string };
-export type BolumKaydi = { a: string; acik: boolean; baslik?: string; ek?: true; metin?: string; alanlar?: AlanKaydi[] };
+export type BolumKaydi = { a: string; acik: boolean; baslik?: string; ek?: true; metin?: string; bicim?: Paragraf[]; baslikBicim?: BaslikBicimi; alanlar?: AlanKaydi[] };
 export type Yazi = "kucuk" | "normal" | "buyuk";
 export type DuzenKaydi = { baslik?: string; yazi?: Yazi; kagit?: "A4" | "A5"; logosuz?: true; bolumler: BolumKaydi[] };
 
 /** Uygulanmış hali: ekran, yazdırma ve düzenleyici bunu kullanır */
 export type DuzenAlani = Omit<AlanTanimi, "gizli"> & { acik: boolean; asilAd: string; ek?: true; metin?: string };
-export type DuzenBolumu = { a: string; ad: string; tur: BolumTuru; acik: boolean; zorunlu?: Zorunlu; baslik?: string; asilBaslik?: string; stil?: BolumTanimi["stil"]; ayar?: BolumTanimi["ayar"]; ornek?: string; ek?: true; metin?: string; alanlar: DuzenAlani[] };
+export type DuzenBolumu = { a: string; ad: string; tur: BolumTuru; acik: boolean; zorunlu?: Zorunlu; baslik?: string; asilBaslik?: string; stil?: BolumTanimi["stil"]; ayar?: BolumTanimi["ayar"]; ornek?: string; ek?: true; metin?: string; bicim?: Paragraf[]; baslikBicim?: BaslikBicimi; alanlar: DuzenAlani[] };
 export type Duzen = { belge: string; baslik: string; yazi: Yazi; kagit: BelgeTanimi["kagit"]; logo: boolean; bolumler: DuzenBolumu[] };
 
 export const EN_COK_EK = { alan: 20, bolum: 10 };
 type Kisi = Pick<Yetkili, "rol" | "yetkiler" | "kapali">;
 /** Kendi alanı eklenebilen bölümler; tabloda sütunun değeri kayıttan gelir, elle eklenmez */
 export const alanEklenir = (t: BolumTuru) => t === "alanlar" || t === "imza" || t === "ust";
+const bicimleri = (bicim: Paragraf[] | undefined, baslikBicim: BaslikBicimi | undefined) => ({ ...(bicim ? { bicim } : {}), ...(baslikBicim ? { baslikBicim } : {}) });
 const ekMi = (a: string) => /^ek\d{1,4}$/.test(a);
 
 /** Kayıttaki sıra korunur; kayıttan sonra programa eklenen öğe, tanımdaki komşusunun yanına girer */
@@ -37,7 +39,7 @@ function sirala<K extends { a: string }, T extends { a: string }>(tanim: readonl
 /** k verilirse o kişinin yetkisi olmayan alanlar düşer */
 export function duzenUygula(tanim: BelgeTanimi, kayit: DuzenKaydi | null, k?: Kisi, baslikAyari?: string): Duzen {
   const bolumler = sirala(tanim.bolumler, kayit?.bolumler).map(({ a, t, k: r }): DuzenBolumu => {
-    if (!t) return { a, ad: "Kendi bölümünüz", tur: "metin", stil: "kutu", acik: r!.acik, baslik: r!.baslik ?? "", ek: true, metin: r!.metin ?? "", alanlar: [] };
+    if (!t) return { a, ad: "Kendi bölümünüz", tur: "metin", stil: "kutu", acik: r!.acik, baslik: r!.baslik ?? "", ek: true, metin: r!.metin ?? "", alanlar: [], ...bicimleri(bicimOku(r!.bicim), baslikBicimiOku(r!.baslikBicim)) };
     const alanlar = sirala(t.alanlar ?? [], r?.alanlar)
       .filter((x) => x.t || alanEklenir(t.tur))
       .filter((x) => !x.t?.yetki || !k || yetkiVar(k, x.t.yetki))
@@ -91,8 +93,8 @@ export function duzenOku(tanim: BelgeTanimi, ham: unknown, onceki: DuzenKaydi | 
       const baslik = typeof x.baslik === "string" ? satir(x.baslik, 80) : undefined;
       bolumler.push({ a, acik: !!t.zorunlu || x.acik === true, ...(t.baslik !== undefined && baslik !== undefined && baslik !== t.baslik ? { baslik } : {}), ...(t.alanlar ? { alanlar: alanOku(t, dizi(x.alanlar), onceki?.bolumler.find((y) => y.a === a)) } : {}) });
     } else if (ekMi(a) && ++ek <= EN_COK_EK.bolum) {
-      const baslik = satir(x.baslik, 80), metin = paragraf(x.metin, 2000);
-      if (baslik || metin) bolumler.push({ a, acik: x.acik !== false, ek: true, baslik, metin });
+      const baslik = satir(x.baslik, 80), bicim = bicimOku(x.bicim), metin = bicim ? duzYazi(bicim) : paragraf(x.metin, EN_COK_METIN);
+      if (baslik || metin) bolumler.push({ a, acik: x.acik !== false, ek: true, baslik, metin, ...bicimleri(bicim, baslikBicimiOku(x.baslikBicim)) });
     }
   }
   const baslik = tanim.baslikAyari ? "" : satir(h.baslik, 120);

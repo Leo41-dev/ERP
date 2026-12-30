@@ -1,12 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { BelgeGovdesi, RuloGovdesi, ornekDegerler } from "@/components/BelgeGovdesi";
+import { BELGE_PX, BelgeGovdesi, RULO_PX, RuloGovdesi, ornekDegerler } from "@/components/BelgeGovdesi";
 import { KimlikGorunumu, RuloKimligi, type KimlikBilgisi } from "@/components/KimlikGorunumu";
 import { tasi, useSurukle, YukariAsagi } from "@/components/siralama";
 import { Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
 import { EN_COK_EK, alanEklenir, type Duzen, type DuzenAlani, type DuzenBolumu, type Yazi } from "@/lib/belgeDuzeni/hesap";
 import { ZORUNLU_AD, type Zorunlu } from "@/lib/belgeDuzeni/tanim";
+import { BaslikAraclari, YaziDuzenleyici } from "./YaziDuzenleyici";
 import { belgeDuzeniKaydet, belgeDuzeniSil, type DuzenSonucu } from "./eylem";
 
 type Veri = { belge: string; ad: string; aciklama: string; kagitSabit: boolean; surum: string; duzenli: boolean; duzen: Duzen; baslikAyari: string | null; asilBaslik: string; metinler: Record<string, string>; kimlik: KimlikBilgisi };
@@ -79,7 +80,7 @@ export function BelgeDuzenleyici({ v }: { v: Veri }) {
   const sonuc = (r: DuzenSonucu) => { if ("hata" in r) setHata(r.hata); else { setTamam(true); router.refresh(); } };
   const kaydet = () => {
     setHata(null);
-    const bolumler = d.bolumler.map((b) => ({ a: b.a, acik: b.acik, ...(b.baslik === undefined ? {} : { baslik: b.baslik }), ...(b.ek ? { metin: b.metin } : {}), alanlar: b.alanlar.map((x) => ({ a: x.a, acik: x.acik, ad: x.ad, ...(x.ek ? { metin: x.metin } : {}) })) }));
+    const bolumler = d.bolumler.map((b) => ({ a: b.a, acik: b.acik, ...(b.baslik === undefined ? {} : { baslik: b.baslik }), ...(b.ek ? { metin: b.metin, bicim: b.bicim, baslikBicim: b.baslikBicim } : {}), alanlar: b.alanlar.map((x) => ({ a: x.a, acik: x.acik, ad: x.ad, ...(x.ek ? { metin: x.metin } : {}) })) }));
     basla(async () => sonuc(await belgeDuzeniKaydet({ belge: v.belge, surum: v.surum, metinler, duzen: { baslik: d.baslik, yazi: d.yazi, kagit: d.kagit, logo: d.logo, bolumler } })));
   };
 
@@ -96,8 +97,9 @@ export function BelgeDuzenleyici({ v }: { v: Veri }) {
         </div>
         {acik && icerik && (
           <div className="space-y-2 border-t border-zinc-100 px-2 py-2">
-            {b.baslik !== undefined && <label className="flex items-center gap-2 text-xs text-zinc-600">Bölüm başlığı<Girdi className={kucuk} value={b.baslik} maxLength={80} onChange={(e) => bolumYaz(b.a, { baslik: e.target.value })} placeholder="Başlıksız" /></label>}
-            {b.ek && <MetinAlani value={b.metin} maxLength={2000} rows={4} onChange={(e) => bolumYaz(b.a, { metin: e.target.value })} aria-label="Bölümün yazısı" placeholder="ör. banka hesap numaralarınız, garanti koşullarınız, sosyal medya adresiniz" />}
+            {b.baslik !== undefined && <label className="flex items-center gap-2 text-xs text-zinc-600"><span className="shrink-0">Bölüm başlığı</span><Girdi className={kucuk} value={b.baslik} maxLength={80} onChange={(e) => bolumYaz(b.a, { baslik: e.target.value })} placeholder="Başlıksız" /></label>}
+            {b.ek && <BaslikAraclari v={b.baslikBicim} degis={(baslikBicim) => bolumYaz(b.a, { baslikBicim })} />}
+            {b.ek && <YaziDuzenleyici metin={b.metin ?? ""} bicim={b.bicim} belgePx={(d.kagit === "rulo" ? RULO_PX : BELGE_PX)[d.yazi]} degis={(y) => bolumYaz(b.a, y)} />}
             {b.ayar && <MetinAlani value={metinler[b.ayar] ?? ""} rows={4} onChange={(e) => metinYaz(b.ayar!, e.target.value)} aria-label={b.ad} placeholder="Boş bırakılırsa programın metni kullanılır" />}
             {b.alanlar.length > 0 && <Alanlar b={b} degis={(alanlar) => bolumYaz(b.a, { alanlar })} />}
             {alanEklenir(b.tur) && b.alanlar.filter((x) => x.ek).length < EN_COK_EK.alan && (
