@@ -205,14 +205,14 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
               <Hucre>{tarihSaat(h.tarih)}</Hucre>
               <Hucre>{STOK_HAREKET_AD[h.tur]}</Hucre>
               {k.cokluDepo && <Hucre className="max-w-40 truncate">{h.depo.ad}</Hucre>}
-              <Hucre className="max-w-56 truncate genis:max-w-80" baslik={b.cari?.unvan}>{b.cari ? <CariBagi id={b.cari.id} unvan={b.cari.unvan} /> : ""}</Hucre>
-              <Hucre className="max-w-56 truncate genis:max-w-96" baslik={b.ad}>{b.yol ? <Link href={b.yol} className="hover:underline">{b.ad}</Link> : b.ad}</Hucre>
+              <Hucre className="max-w-56 truncate panelli:max-w-48 genis:max-w-80" baslik={b.cari?.unvan}>{b.cari ? <CariBagi id={b.cari.id} unvan={b.cari.unvan} /> : ""}</Hucre>
+              <Hucre className="max-w-56 truncate panelli:max-w-48 genis:max-w-96" baslik={b.ad}>{b.yol ? <Link href={b.yol} className="hover:underline">{b.ad}</Link> : b.ad}</Hucre>
               <Hucre className="text-right tabular-nums">{x > 0 ? miktar(x) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x < 0 ? miktar(-x) : ""}</Hucre>
               <Hucre className={`text-right tabular-nums ${Number(h.bakiye) < 0 ? "text-red-700" : ""}`}>{miktar(h.bakiye)}</Hucre>
               <Hucre className="text-right tabular-nums">{fiyatlar.has(h.id) ? tl(fiyatlar.get(h.id)) : ""}</Hucre>
               {maliyet && <Hucre className="text-right tabular-nums">{tl(h.birimMaliyet)}</Hucre>}
-              <Hucre className="text-zinc-500">{h.kaydeden ?? ""}</Hucre>
+              <Hucre className="max-w-36 truncate text-zinc-500 panelli:max-w-28" baslik={h.kaydeden ?? undefined}>{h.kaydeden ?? ""}</Hucre>
             </tr>
           );
         })}
