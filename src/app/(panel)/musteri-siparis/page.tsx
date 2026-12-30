@@ -19,12 +19,12 @@ const SEKMELER = [["", "Tümü"], ["bekleyen", "Bekleyen"], ["aranacak", "Müşt
 export default async function MusteriSiparisleri({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("musteriSiparisi");
   const p = await searchParams;
-  const q = p.q?.trim(), bugun = bugunTr(), satar = yetkiVar(k, "satis.hizli");
+  const q = p.q?.trim(), bugun = bugunTr(), satar = yetkiVar(k, "satis.hizli"), alir = yetkiVar(k, "stok.siparis");
   const { where, sira, orderBy, kume, durum } = await musteriSiparisListesi(p);
   const dilim = dilimle(await db.musteriSiparisi.count({ where }), p.sayfa);
   const liste = await db.musteriSiparisi.findMany({ where, orderBy, skip: dilim.skip, take: dilim.take, include: MUSTERI_SIPARIS_ICERIK });
   const [hal, soylenen] = await Promise.all([siparisSatirlari(db, liste.map((x) => x.id)), db.musteriSiparisSatiri.findMany({ where: { fiyat: { not: null }, siparis: { AND: [where, { iptalZamani: null }] } }, select: { miktar: true, fiyat: true } })]);
-  const toplam = soylenenTutar(soylenen), aranacak = new Set(kume.aranacak);
+  const toplam = soylenenTutar(soylenen), aranacak = new Set(kume.aranacak), siparisVerilecek = new Set(kume.siparis);
   return (
     <>
       <SayfaBaslik baslik="Müşteri siparişleri" aciklama="Elde olmayan parça ve ürünü bekleyen müşteriler. Mal gelince müşteriye ayrılır, aranacaklar burada ve İş takibi'nde görünür." sag={<BaglantiButon href="/musteri-siparis/yeni">Yeni sipariş</BaglantiButon>} />
@@ -35,7 +35,7 @@ export default async function MusteriSiparisleri({ searchParams }: { searchParam
         <SuzgecFormu yol="/musteri-siparis" p={p} suz={["q"]} koru={["durum", "sira"]} tarih="Sipariş" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, müşteri, telefon ya da ürün" className="!w-64" /></SuzgecFormu>
       </div>
       <ListeOzeti d={dilim} birim="sipariş" toplamlar={[toplam && `Söylenen fiyatlarla ${tl(toplam)} (iptaller hariç)`]}><ExcelBagi ad="musteri-siparisleri" k={k} p={p} /></ListeOzeti>
-      <Tablo sirala={{ yol: "/musteri-siparis", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Müşteri: "musteri", "Söylenen gün": "soz" } }} sagaYasli={["Tutar"]} basliklar={["No", "Tarih", "Müşteri", "Telefon", "İstenenler", "Tutar", "Söylenen gün", "Durum", "Haber", "Alan", ...(satar ? ["İşlem"] : [])]} bos={!liste.length}>
+      <Tablo sirala={{ yol: "/musteri-siparis", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Müşteri: "musteri", "Söylenen gün": "soz" } }} sagaYasli={["Tutar"]} basliklar={["No", "Tarih", "Müşteri", "Telefon", "İstenenler", "Tutar", "Söylenen gün", "Durum", "Haber", "Alan", ...(satar || alir ? ["İşlem"] : [])]} bos={!liste.length}>
         {liste.map((s) => {
           const d = talepOzeti(hal.get(s.id) ?? [], !!s.iptalZamani), bekler = d !== "VERILDI" && d !== "IPTAL", gec = bekler && !!s.sozTarihi && s.sozTarihi.toISOString().slice(0, 10) < bugun;
           return (
@@ -50,7 +50,7 @@ export default async function MusteriSiparisleri({ searchParams }: { searchParam
               <Hucre><Etiket renk={TALEP_DURUM[d][0]}>{TALEP_DURUM[d][1]}</Etiket></Hucre>
               <Hucre>{aranacak.has(s.id) ? <span className="font-medium text-red-700">{s.sonArama && (!s.haberZamani || s.sonArama > s.haberZamani) ? "Ulaşılamadı" : "Aranacak"}</span> : s.haberZamani && bekler ? `Verildi, ${tarih(s.haberZamani)}` : "-"}</Hucre>
               <Hucre className="text-zinc-500">{s.olusturan}</Hucre>
-              {satar && <Hucre>{(d === "HAZIR" || d === "KISMI") && !s.servisId && <Link href={`/satislar/yeni?musteriSiparis=${s.id}`} className="text-xs text-blue-700 hover:underline">Satışa çevir</Link>}</Hucre>}
+              {(satar || alir) && <Hucre><span className="flex gap-3">{satar && (d === "HAZIR" || d === "KISMI") && !s.servisId && <Link href={`/satislar/yeni?musteriSiparis=${s.id}`} className="text-xs text-blue-700 hover:underline">Satışa çevir</Link>}{alir && siparisVerilecek.has(s.id) && <Link href={`/stok/siparis/yeni?musteriSiparis=${s.id}`} className="text-xs text-blue-700 hover:underline">Sipariş ver</Link>}</span></Hucre>}
             </tr>
           );
         })}

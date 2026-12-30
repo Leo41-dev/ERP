@@ -4,13 +4,14 @@ import { acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
 import { PORTFOYDE, hesapBakiyeleri } from "../../finans";
 import { hesapYolu } from "../../hesapBolum";
-import { NAKIT_ZAMAN, cariFarki, nakitZamani } from "../../nakitHesap";
+import { NAKIT_ZAMAN, cariFarki, nakitZamani, vadeliBorc } from "../../nakitHesap";
 import { para } from "../../normalize";
 import { trKunye } from "../../panoHesap";
 import { personelBakiyeleri } from "../../personel";
 import { ayAdi } from "../../personelHesap";
 import { beklenenTutar, tekrarlayanlar } from "../../tekrar";
 import { odenmeyenler } from "../../tekrarHesap";
+import { vadeliMasrafFaturalari } from "../../vadeliMasraf";
 import { yetkiVar } from "../../yetki";
 import type { Rapor, Satir } from "../tur";
 import { s0 } from "./ortak";
@@ -51,7 +52,7 @@ const nakitAkisi: Rapor = {
       acikSatislar(), cariBakiyeleri(),
       db.cari.findMany({ select: { id: true, unvan: true, rol: true } }),
       tekrarlayanlar({ aktif: true }),
-      db.cariFisi.findMany({ where: { tur: "MASRAF", iptalZamani: null, vade: { not: null } }, orderBy: [{ tarih: "desc" }, { id: "desc" }], select: { cariId: true, tutar: true, vade: true, faturaNo: true, belgeNo: true } }),
+      vadeliMasrafFaturalari(),
     ]);
     const satir = (x: { yol: string; tur: string; cari: string; vade: Date | null; giris?: number; cikis?: number; belge?: string | null; aciklama?: string | null }): Satir => {
       const giris = x.giris ?? 0, cikis = x.cikis ?? 0;
@@ -67,16 +68,12 @@ const nakitAkisi: Rapor = {
     const farklar = cariler.flatMap((c) => {
       const f = cariFarki({ bakiye: bakiye.get(c.id)?.bakiye ?? 0, acikSatis: satisToplami.get(c.id) ?? 0, tedarikci: c.rol !== "MUSTERI" });
       if (!f) return [];
-      // borç eskiden yeniye ödenir sayılır: kalan borç, vadesi yazılı en yeni masraf faturalarına dağıtılır, artanı tarihsizdir
-      const yol = `/musteriler/${c.id}`, vadeli: Satir[] = [];
-      let borc = f.cikis ?? 0;
-      for (const x of borc ? masrafFaturalari.filter((m) => m.cariId === c.id) : []) {
-        const cikis = Math.min(borc, s0(x.tutar));
-        if (cikis < 0.01) break;
-        vadeli.push(satir({ yol, tur: "Masraf faturası", cari: c.unvan, vade: x.vade, belge: x.faturaNo ?? x.belgeNo, cikis }));
-        borc = para(borc - cikis);
-      }
-      return [...vadeli, ...(!f.cikis || borc >= 0.01 ? [satir({ yol, cari: c.unvan, vade: null, ...f, ...(f.cikis ? { cikis: borc } : {}) })] : [])];
+      // vadesi yazılı masraf faturalarına dağıtılamayan borç tarihsizdir
+      const yol = `/musteriler/${c.id}`, { vadeli, artan } = vadeliBorc(f.cikis ?? 0, masrafFaturalari.filter((m) => m.cariId === c.id));
+      return [
+        ...vadeli.map(({ fatura: x, kalan }) => satir({ yol, tur: "Masraf faturası", cari: c.unvan, vade: x.vade, belge: x.faturaNo ?? x.belgeNo, cikis: kalan })),
+        ...(!f.cikis || artan >= 0.01 ? [satir({ yol, cari: c.unvan, vade: null, ...f, ...(f.cikis ? { cikis: artan } : {}) })] : []),
+      ];
     });
     const maaslar = para([...(await personelBakiyeleri()).values()].reduce((t, x) => t + Math.max(0, x), 0));
     // yürüyen toplam aynı günde bu sırayı izler: önce eldeki para, sonra gecikenler

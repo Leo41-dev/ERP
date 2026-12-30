@@ -16,6 +16,7 @@ import { garantiKullaniliyor, TALEPSIZ } from "./garanti";
 import { YANIT_GUNU } from "./garantiHesap";
 import { gunFarki, trKunye } from "./panoHesap";
 import { tekrarlayanlar } from "./tekrar";
+import { odenecekMasraflar } from "./vadeliMasraf";
 import { hatirlatmaSonu, odenmeyenler } from "./tekrarHesap";
 import { gunBasi } from "./randevuHesap";
 import { bakimiGelenler, servisAyarlari } from "./servis";
@@ -161,6 +162,14 @@ async function odenecekEvrak(k: Kisi, simdi: Date): Gruplar {
   const bugun = trKunye(simdi);
   const l = await db.verilenEvrak.findMany({ where: { tahsilatId: null, odemeTarihi: null, iptalZamani: null, vade: { lte: new Date(bugun.getTime() + 3 * 86_400_000) } }, orderBy: { vade: "asc" }, select: { id: true, yontem: true, evrakNo: true, vade: true, cari: { select: { unvan: true } } } });
   return [isGrubu({ kod: "verilenEvrak", modul: "Banka", ad: "Çek / senet ödenecek", href: "/cek-senet?taraf=verilen", isler: l.map((e) => ({ id: e.id, ad: e.cari.unvan, href: "/cek-senet?taraf=verilen", gec: !!e.vade && e.vade < bugun, not: yaz([e.yontem === "SENET" ? "senet" : "çek", e.evrakNo].filter(Boolean).join(" "), `vade ${tarih(e.vade)}`) })) })];
+}
+
+/** Sonra ödenecek masraf faturaları: vadesine 3 gün kala, cari hesapta borcu duruyorsa */
+async function odenecekMasraf(k: Kisi, simdi: Date): Gruplar {
+  if (!yetkiVar(k, "finans.islem")) return [];
+  const bugun = trKunye(simdi), cari = yetkiVar(k, "cari.gor");
+  const l = await odenecekMasraflar(new Date(bugun.getTime() + 3 * 86_400_000));
+  return [isGrubu({ kod: "masrafFaturasi", modul: "Kasa", ad: "Masraf faturası ödenecek", href: "/cari-fis", isler: l.map((x) => ({ id: x.id, ad: x.cari.unvan, href: cari ? `/musteriler/${x.cariId}` : "/cari-fis", gec: x.vade < bugun, not: yaz(x.faturaNo ?? x.belgeNo, `vade ${tarih(x.vade)}`) })) })];
 }
 
 /** Kira, abonelik gibi giderler: seçilen gün kadar önceden, dönem dönem */
@@ -321,14 +330,14 @@ const dolu = (l: (IsGrubu | null)[]) => l.filter((g): g is IsGrubu => g !== null
 /** Kullanıcının yapacağı işler, başkasından bekledikleri ve okumadığı haberler */
 export async function isleriBul(k: Kisi): Promise<IsVerisi> {
   const simdi = new Date();
-  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, tekrar, garanti, istek, onay, gorev, belge, haberler] = await Promise.all([
-    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi), tekrarlayanGider(k, simdi), garantiBedeli(k, simdi), musteriSiparisleri(k, simdi), odemeOnayi(k, simdi),
+  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, tekrar, masraf, garanti, istek, onay, gorev, belge, haberler] = await Promise.all([
+    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi), tekrarlayanGider(k, simdi), odenecekMasraf(k, simdi), garantiBedeli(k, simdi), musteriSiparisleri(k, simdi), odemeOnayi(k, simdi),
     gorevler(k, simdi), personelBelgeleri(k, simdi),
     db.bildirim.findMany({ where: { kullaniciId: k.id, okundu: null }, orderBy: { id: "desc" }, take: 20, select: { id: true, mesaj: true, href: true, zaman: true } }),
   ]);
   return {
     // satışla ilgisi olmayan servis personelinde servis işleri başta durur
-    gruplar: dolu([gorev.bana, ...(yetkiVar(k, "satis.gor") ? [...istek, ...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...istek, ...musteri, ...arac]), ...onay, ...para, ...evrak, ...tekrar, ...garanti, ...calisan, ...belge, ...teklif, ...sevk, ...mal, ...izin]),
+    gruplar: dolu([gorev.bana, ...(yetkiVar(k, "satis.gor") ? [...istek, ...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...istek, ...musteri, ...arac]), ...onay, ...para, ...evrak, ...tekrar, ...masraf, ...garanti, ...calisan, ...belge, ...teklif, ...sevk, ...mal, ...izin]),
     bekleyenler: dolu([gorev.verdigim, ...beklenen, srv.bekleyen]),
     haberler: haberler.map((h) => ({ ...h, zaman: h.zaman.toISOString() })),
   };
