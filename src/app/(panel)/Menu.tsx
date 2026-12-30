@@ -1,13 +1,19 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { SyntheticEvent } from "react";
 import { Tus } from "@/components/Tus";
 import { kisayolTusu } from "@/lib/kisayol";
 import type { MenuOgesi } from "@/lib/moduller";
 import { MenuRozeti } from "./IsTakibi";
 
 /** Üzerine gelince ya da odaklanınca açılan kutu; yalnız geniş ekranda */
-const ACILAN = "invisible absolute left-0 top-full z-30 hidden pt-1 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 lg:block";
+const ACILAN = "acilan absolute left-0 top-full z-30 hidden pt-1 lg:group-focus-within:block lg:group-hover:block";
+/** Ekranın sağına sığmayan kutuyu sola kaydırır */
+const sigdir = (e: SyntheticEvent<HTMLElement>) => {
+  const kutu = e.currentTarget.querySelector<HTMLElement>(".acilan");
+  if (kutu) kutu.style.left = `${Math.min(0, document.documentElement.clientWidth - 8 - e.currentTarget.getBoundingClientRect().left - kutu.offsetWidth)}px`;
+};
 const dugmeSinif = (aktif: boolean) => `flex items-center whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors ${aktif ? "bg-marka font-medium text-white ring-1 ring-inset ring-white/15" : "text-zinc-300 hover:bg-white/10 hover:text-white group-hover:bg-white/10 group-hover:text-white"}`;
 
 /** Üst menü: modüller yan yana; üzerine gelince modülün sık işlemleri açılır (formlar pencerede gelir). Kişinin kaldırdıkları sonda "Diğer" altındadır. Dar ekranda yatay kayar. */
@@ -19,7 +25,7 @@ export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {
   return (
     <nav aria-label="Modüller" className="flex gap-0.5 overflow-x-auto lg:flex-wrap lg:overflow-visible">
       {ogeler.filter((o) => !o.gizli).map((o) => (
-        <div key={o.href} className="group relative">
+        <div key={o.href} onPointerEnter={sigdir} onFocus={sigdir} className="group relative">
           <Link
             href={o.href}
             title={kisayolTusu(o.href) && `Kısayol: ${kisayolTusu(o.href)}`}
@@ -44,7 +50,7 @@ export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {
         </div>
       ))}
       {gizliler.length > 0 && (
-        <div className="group relative">
+        <div onPointerEnter={sigdir} onFocus={sigdir} className="group relative">
           <button type="button" aria-haspopup="true" className={`${dugmeSinif(digerAktif)} max-lg:hidden`}>Diğer<MenuRozeti moduller={gizliler.flatMap((o) => o.modul ?? [])} /></button>
           {/* dar ekranda açılan liste çıkmaz; ana ekrandaki modül kutularına götürür */}
           <Link href="/#moduller" className={`${dugmeSinif(digerAktif)} lg:hidden`}>Diğer<MenuRozeti moduller={gizliler.flatMap((o) => o.modul ?? [])} /></Link>

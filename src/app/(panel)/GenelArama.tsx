@@ -49,7 +49,7 @@ export function GenelArama({ tus }: { tus?: string }) {
   const goster = acik && q.trim().length >= 2;
 
   return (
-    <div ref={kutu} className="relative w-full min-w-0 sm:w-36 2xl:w-60" onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setAcik(false); }}>
+    <div ref={kutu} className="relative w-full min-w-0 max-sm:order-last sm:w-64 xl:w-80" onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setAcik(false); }}>
       <form
         role="search"
         onSubmit={async (e) => {
@@ -83,11 +83,11 @@ export function GenelArama({ tus }: { tus?: string }) {
             else if (e.key === "ArrowUp") { e.preventDefault(); setImlec((i) => Math.max(i - 1, -1)); }
             else if (e.key === "Escape") { e.preventDefault(); if (goster) setAcik(false); else kapat(); }
           }}
-          className="w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-zinc-900"
+          className="w-full rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white outline-none placeholder:text-zinc-400 focus:border-white/60 focus:bg-white/15"
         />
       </form>
       {goster && (
-        <div id={`${kimlik}-liste`} role="listbox" aria-label="Arama sonuçları" className="absolute right-0 top-full z-50 mt-1 max-h-[75vh] w-full min-w-72 overflow-y-auto rounded-md border border-zinc-200 bg-white py-1 shadow-lg sm:w-[30rem]">
+        <div id={`${kimlik}-liste`} role="listbox" aria-label="Arama sonuçları" className="absolute right-0 top-full z-50 mt-1 max-h-[75vh] w-full min-w-72 overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 text-zinc-900 shadow-xl sm:w-[30rem]">
           {hata ? <p className="px-3 py-2 text-sm text-red-700">Arama yapılamadı. Bağlantınızı kontrol edip yeniden deneyin.</p>
             : !gruplar ? <p className="px-3 py-2 text-sm text-zinc-500">Aranıyor…</p>
             : !gruplar.length ? <p className="px-3 py-2 text-sm text-zinc-500">“{q.trim()}” bulunamadı. Adın bir bölümünü, telefonu, plakayı ya da belge numarasını yazın.</p>
