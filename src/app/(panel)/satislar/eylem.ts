@@ -11,7 +11,7 @@ import { onayAlani } from "@/lib/odemeOnay";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { PERAKENDE, perakendeMi } from "@/lib/satis/perakende";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
-import { kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
+import { evrakAlanlari, kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
 import { fisSecimi } from "@/lib/satis/belge";
 import { fisSiniri, GONDERIM_SURUYOR, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { anahtar, para } from "@/lib/normalize";
@@ -266,7 +266,7 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
       const dovizTutar = d && satisOdemesi({ tutar: o.tutar, kur: d.kur, satisKuru: d.kur, acikDoviz, acikTl: 0 }).dovizTutar;
       acikDoviz = para(acikDoviz - (dovizTutar ?? 0));
       const t = await tx.tahsilat.create({
-        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, tarih: s.tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad, ...onay, ...(d && dovizTutar !== null ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(dovizTutar) } : {}) },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, tarih: s.tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, ...evrakAlanlari(o), aciklama: o.aciklama, kaydeden: k.adSoyad, ...onay, ...(d && dovizTutar !== null ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(dovizTutar) } : {}) },
       });
       await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${no})`, satisId: s.id, tahsilatId: t.id, ...dovizAlani(d, { alacak: o.tutar, dovizAlacak: dovizTutar ?? undefined }) } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${no}`);

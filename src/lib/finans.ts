@@ -18,8 +18,10 @@ const dec = (n: number) => new Prisma.Decimal(n);
 
 export const PORTFOY: OdemeYontem[] = ["SENET", "CEK"];
 
-/** Elimizde bekleyen müşteri senet ve çekleri: tahsil, ciro ya da iptal edilmemiş */
+/** Parası beklenen müşteri senet ve çekleri: tahsil, ciro ya da iptal edilmemiş. Bankaya verilen de buradadır. */
 export const PORTFOYDE = { yontem: { in: PORTFOY }, tahsilTarihi: null, ciroTarihi: null, iptalZamani: null } satisfies Prisma.TahsilatWhereInput;
+/** Bankaya tahsile ya da teminata verilen evrak elimizde değildir; ciro edilemez */
+export const CIRO_EDILEBILIR = { ...PORTFOYDE, evrakYeri: null } satisfies Prisma.TahsilatWhereInput;
 
 /** Ödeme ekranlarında seçilebilen yöntemler, ayarlardaki sırayla */
 export const odemeYontemleri = () => db.odemeTanimi.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true, tur: true, hesapId: true } });

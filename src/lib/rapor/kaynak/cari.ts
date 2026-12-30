@@ -4,6 +4,7 @@ import { YAS_KOVALARI } from "../../analizHesap";
 import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { KULLANILABILIR, acikSatislar, cariBakiyeleri } from "../../cari";
+import { ALINAN_DURUM, alinanDurumu, type AlinanDurum } from "../../cekSenetHesap";
 import { db } from "../../db";
 import { PORTFOYDE } from "../../finans";
 import { para } from "../../normalize";
@@ -17,6 +18,7 @@ import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
 import { SATIS_TUR_AD, evet, s0 } from "./ortak";
 
+const evrakDurumAd = (d: AlinanDurum) => (d === "PORTFOY" ? "Portföyde" : ALINAN_DURUM[d].ad);
 const tel = (t: string | null) => (t ? telefonGoster(t) : null);
 const kova = (gun: number) => YAS_KOVALARI.find(([a, b]) => gun >= a && gun <= b)?.[2] ?? null;
 
@@ -60,13 +62,16 @@ const tahsilatlar: Rapor = {
 
 const senetCek: Rapor = {
   a: "senet-cek", modul: "tahsilat", ad: "Senet ve çek vade raporu", yetki: ["tahsilat.al"], donem: { ad: "Vade", varsayilan: "tumu" }, sirala: "vade", olcu: "tutar",
-  aciklama: "Alınan senet ve çekler vadesine göre: portföyde bekleyen, vadesi geçen, tahsil edilen ve tedarikçiye ciro edilen. Vadesi yazılmamış olanlar yalnız “Tüm zamanlar”da görünür.",
+  aciklama: "Alınan senet ve çekler vadesine göre: portföyde bekleyen, bankaya verilen, vadesi geçen, tahsil edilen, tedarikçiye ciro edilen ve karşılıksız çıkan. Vadesi yazılmamış olanlar yalnız “Tüm zamanlar”da görünür.",
   kolonlar: [
     { a: "vade", ad: "Vade", tur: "tarih" },
     { a: "yontem", ad: "Tür", tur: "metin", suz: true, grup: true },
     { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
     { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
     { a: "telefon", ad: "Telefon", tur: "metin" },
+    { a: "evrakNo", ad: "Çek / senet no", tur: "metin" },
+    { a: "evrakBanka", ad: "Banka", tur: "metin", grup: true },
+    { a: "kesideci", ad: "Asıl borçlu", tur: "metin", gizli: true },
     { a: "alindi", ad: "Alındığı tarih", tur: "tarih" },
     { a: "tahsil", ad: "Tahsil tarihi", tur: "tarih" },
     { a: "gecikme", ad: "Gecikme", tur: "gun", top: "ort" },
@@ -77,19 +82,20 @@ const senetCek: Rapor = {
   ],
   hazir: [
     { ad: "Vadesi geçenler", sorgu: "s_durum=Vadesi geçti" },
-    { ad: "Aylık vade takvimi", sorgu: "s_durum=Portföyde&s_durum=Vadesi geçti&g1=vade@ay&g2=yontem&gor=ozet" },
+    { ad: "Aylık vade takvimi", sorgu: "s_durum=Portföyde&s_durum=Vadesi geçti&s_durum=Bankada tahsilde&s_durum=Teminatta&g1=vade@ay&g2=yontem&gor=ozet" },
+    { ad: "Karşılıksız çıkanlar", sorgu: "s_durum=Karşılıksız" },
     { ad: "Bütün senet ve çekler", sorgu: "" },
   ],
   veri: async (b) => {
     const bugun = trKunye(new Date());
     const tumu = b.bas.getUTCFullYear() === 1900;
     return (await db.tahsilat.findMany({
-      where: { iptalZamani: null, yontem: { in: ["SENET", "CEK"] }, ...(tumu ? {} : { vade: gunAraligi(b) }), ...(yetkiVar(b.k, "tahsilat.yonet") ? {} : { kaydeden: b.k.adSoyad }) },
+      where: { OR: [{ iptalZamani: null }, { evrakSonuc: { not: null } }], yontem: { in: ["SENET", "CEK"] }, ...(tumu ? {} : { vade: gunAraligi(b) }), ...(yetkiVar(b.k, "tahsilat.yonet") ? {} : { kaydeden: b.k.adSoyad }) },
       include: { tanim: { select: { ad: true } }, cari: { select: { unvan: true, telefon: true } }, satis: { select: { id: true, belgeNo: true, formNo: true } } },
     })).map((t): Satir => {
-      const gecti = !t.tahsilTarihi && !t.ciroTarihi && !!t.vade && t.vade < bugun;
+      const gecti = !t.iptalZamani && !t.tahsilTarihi && !t.ciroTarihi && !!t.vade && t.vade < bugun;
       return {
-        _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, vade: t.vade, yontem: t.tanim.ad, durum: t.tahsilTarihi ? "Tahsil edildi" : t.ciroTarihi ? "Ciro edildi" : gecti ? "Vadesi geçti" : "Portföyde", musteri: t.cari.unvan, telefon: tel(t.cari.telefon),
+        _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, vade: t.vade, yontem: t.tanim.ad, durum: evrakDurumAd(alinanDurumu(t, bugun)), evrakNo: t.evrakNo, evrakBanka: t.evrakBanka, kesideci: t.kesideci, musteri: t.cari.unvan, telefon: tel(t.cari.telefon),
         alindi: t.tarih, tahsil: t.tahsilTarihi, gecikme: gecti ? gunFarki(t.vade!, new Date()) : null, satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, kaydeden: t.kaydeden, aciklama: t.aciklama, tutar: s0(t.tutar),
       };
     });

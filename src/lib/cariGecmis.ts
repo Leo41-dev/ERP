@@ -4,11 +4,13 @@ import { surecSuzgeci } from "./akis";
 import { SUREC_DURUM_AD, SUREC_DURUM_RENK } from "./akisHesap";
 import { belgeNoGoster } from "./belgeSeriHesap";
 import { paraYaz, SATIS_DURUM_RENK, satisDurumAd, teklifDurum, tl } from "./bicim";
+import { ALINAN_DURUM, alinanDurumu, evrakBilgisi } from "./cekSenetHesap";
 import { db } from "./db";
 import { GARANTI_TALEP_DURUM } from "./garantiHesap";
 import { IRSALIYE_DURUM } from "./irsaliyeHesap";
 import { dilimle, tarihKosulu, type Suzgecler } from "./liste";
 import { siparisSatirlari } from "./musteriSiparis";
+import { trKunye } from "./panoHesap";
 import { TALEP_DURUM, talepOzeti } from "./musteriSiparisHesap";
 import { cariBakiyeGorur, maliyetGorur, type OturumKullanici } from "./oturum";
 import { HAREKET_AD, ayAdi, ayYaz } from "./personelHesap";
@@ -76,7 +78,7 @@ function kaynaklar(k: OturumKullanici, cariId: number, zaman: Tarih, gun: Tarih)
     ekle<Prisma.TahsilatWhereInput>({ cariId, tarih: zaman, ...(bakiye || yetkiVar(k, "satis.tumu") ? {} : { kaydeden: k.adSoyad }) }, (a) => db.tahsilat.count(a), async (where, take) =>
       (await db.tahsilat.findMany({ where, orderBy: SIRA, take, include: { tanim: { select: { ad: true } }, satis: { select: { belgeNo: true, formNo: true } } } })).map((t) => ({
         id: `tahsilat${t.id}`, tarih: t.tarih, tur: "Tahsilat", no: t.belgeNo ?? "Makbuz", href: yetkiVar(k, "tahsilat.al", "satis.gor", "servis.teslim") ? `/yazdir/makbuz?id=${t.id}` : undefined, yeniSekme: true,
-        ozet: [t.tanim.ad + (t.taksit ? `, ${t.taksit} taksit` : ""), t.satis && `satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}`, t.aciklama].filter(Boolean).join(" · "), durum: t.iptalZamani ? IPTAL : undefined, tutar: Number(t.tutar),
+        ozet: [t.tanim.ad + (t.taksit ? `, ${t.taksit} taksit` : ""), t.satis && `satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}`, evrakBilgisi(t), t.aciklama].filter(Boolean).join(" · "), durum: t.vade || t.evrakSonuc ? ALINAN_DURUM[alinanDurumu(t, trKunye(new Date()))] : t.iptalZamani ? IPTAL : undefined, tutar: Number(t.tutar),
       })));
   }
   if (bakiye) {

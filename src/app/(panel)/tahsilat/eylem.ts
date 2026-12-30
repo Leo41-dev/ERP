@@ -11,19 +11,20 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { satisOdemeOnayi } from "@/lib/odemeOnay";
 import { yetkiIste } from "@/lib/oturum";
+import { evrakAlanlari } from "@/lib/satis/hesap";
 import { mahsupDengele, mahsupEt, mahsupGeriAl } from "@/lib/satis/mahsup";
 import { servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR } from "@/lib/servisHesap";
 import { kaporaAyrili } from "@/lib/servisKapora";
 import { satisKilitle } from "@/lib/satis/fatura";
 import { yalnizKendi } from "@/lib/yetki";
-import { PORTFOYDE, odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type TahsilatDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
-const CIRO_ENGELI = "Bu evrak ciro edilmiş; önce Çek ve senet ekranından ciroyu iptal edin.";
+const CIRO_ENGELI = "Bu evrak ciro edilmiş; önce Çek ve senet ekranının Verilen sekmesinden ciroyu iptal edin.";
 const dec = (n: number) => new Prisma.Decimal(n);
 
 export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<TahsilatDurum> {
@@ -74,7 +75,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
       const sd = d && satis ? await satisDovizi(tx, satis.id) : null;
       const od = !d ? null : sd?.birim === d.birim ? satisOdemesi({ tutar: o.tutar, kur: d.kur, satisKuru: sd.kur, acikDoviz: sd.acikDoviz, acikTl: sd.acikTl }) : { dovizTutar: await odemeDovizi(tx, cariId, d, o.tutar, -1), kurFarki: 0 };
       const t = await tx.tahsilat.create({
-        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, servisId: servis?.id ?? null, tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad, ...onay, ...(d && od ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(od.dovizTutar), kurFarki: dec(od.kurFarki) } : {}) },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, servisId: servis?.id ?? null, tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, ...evrakAlanlari(o), aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad, ...onay, ...(d && od ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(od.dovizTutar), kurFarki: dec(od.kurFarki) } : {}) },
       });
       const metin = servis ? `Servis kaporası (${o.ad}), servis ${servis.belgeNo ?? servis.servisNo}` : `Tahsilat (${o.ad})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
       await tx.cariHareket.create({ data: { cariId, tarih, alacak: dec(o.tutar), aciklama: metin, satisId: satis?.id ?? null, tahsilatId: t.id, ...dovizAlani(d, { alacak: o.tutar, dovizAlacak: od?.dovizTutar }) } });
@@ -122,23 +123,6 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
   revalidatePath(`/musteriler/${t.cariId}`);
   if (t.satisId) revalidatePath(`/satislar/${t.satisId}`);
   if (t.servisId) revalidatePath(`/servis/${t.servisId}`);
-  return {};
-}
-
-/** Senet / çek vadesinde tahsil edildi olarak işaretlenir (cari zaten alındığında alacaklandırıldı). */
-export async function senetTahsilEdildi(id: number, hesapId?: number | null): Promise<{ hata?: string }> {
-  const k = await yetkiIste("tahsilat.yonet");
-  // tahsil edilen senet / çek varsayılan hesabına (Ayarlar → Finans) giriş yazar
-  const hata = await db.$transaction(async (tx) => {
-    const g = await tx.tahsilat.updateMany({ where: { AND: [PORTFOYDE, { id }] }, data: { tahsilTarihi: new Date() } });
-    if (g.count !== 1) return "Senet / çek bulunamadı ya da zaten işlenmiş.";
-    const t = await tx.tahsilat.findUniqueOrThrow({ where: { id }, include: { cari: { select: { unvan: true } }, tanim: { select: { ad: true } } } });
-    await tahsilatHesabaYaz(tx, { ...t, tarih: new Date() }, hesapId, k.adSoyad, `${t.tanim.ad} tahsili · ${t.cari.unvan}`, true);
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SENET_TAHSIL", tablo: "Tahsilat", kayitId: String(id) } });
-    return null;
-  });
-  if (hata) return { hata };
-  revalidatePath("/tahsilat");
   return {};
 }
 

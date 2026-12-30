@@ -75,7 +75,7 @@ export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOra
   );
 }
 
-export type TahsilatKaydi = { id: number; iz: string; cari: CariBulunan; satisli: boolean; dovizli: boolean; tahsilEdildi: boolean; tanimId: number; tutar: number; taksit: number | null; vade: string; hesapId: number | null; gun: string; aciklama: string | null };
+export type TahsilatKaydi = { id: number; iz: string; cari: CariBulunan; satisli: boolean; dovizli: boolean; tahsilEdildi: boolean; tanimId: number; tutar: number; taksit: number | null; vade: string; hesapId: number | null; gun: string; aciklama: string | null; evrakNo: string | null; evrakBanka: string | null; kesideci: string | null };
 
 export function TahsilatDuzeltFormu({ x, yontemler, hesaplar, bugun }: { x: TahsilatKaydi; yontemler: (Yontem & { hesapId: number | null })[]; hesaplar: Secenek[]; bugun: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(tahsilatDuzeltKaydet.bind(null, x.id));
@@ -101,6 +101,13 @@ export function TahsilatDuzeltFormu({ x, yontemler, hesaplar, bugun }: { x: Tahs
       {vadeli && !x.tahsilEdildi
         ? <p className="self-end pb-2 text-sm text-zinc-500"><input type="hidden" name="odeme_hesap" value="" />Tahsil edilene kadar portföyde bekler, hesaba girmez.</p>
         : <Alan etiket="Paranın girdiği hesap"><Secim name="odeme_hesap" value={hesap} onChange={(e) => setHesap(e.target.value)}><option value="">Hesap seçilmedi</option>{hesaplar.map((o) => <option key={o.id} value={o.id}>{o.ad}</option>)}</Secim></Alan>}
+      {vadeli && (
+        <>
+          <Alan etiket="Çek / senet no"><Girdi name="odeme_evrakno" defaultValue={x.evrakNo ?? ""} maxLength={100} /></Alan>
+          <Alan etiket="Bankası ve şubesi"><Girdi name="odeme_banka" defaultValue={x.evrakBanka ?? ""} maxLength={100} /></Alan>
+          <Alan etiket="Asıl borçlu (müşteriden farklıysa)" className="md:col-span-2"><Girdi name="odeme_kesideci" defaultValue={x.kesideci ?? ""} maxLength={100} /></Alan>
+        </>
+      )}
       <Alan etiket="Açıklama" className="md:col-span-2"><Girdi name="odeme_aciklama" defaultValue={x.aciklama ?? ""} /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-2">Müşteri hesabı, kasa ya da banka ve satışın kalanı birlikte değişir. Makbuz numarası aynı kalır; müşteriye makbuz verdiyseniz yeniden yazdırın.</p>
       <div className="md:col-span-2"><Kaydet bekliyor={bekliyor} /></div>

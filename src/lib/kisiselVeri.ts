@@ -123,9 +123,9 @@ async function engelleriBul(tx: Tx, c: Cari, surecler: number[], teklifler: numb
     servis > 0 && { mesaj: `Teslim edilmemiş ${servis} servis kaydı var.`, href: "/servis?durum=ACIK" },
     randevu > 0 && { mesaj: `Bekleyen ${randevu} servis randevusu var. Önce sonucunu işaretleyin ya da iptal edin.`, href: "/servis/randevu" },
     istek > 0 && { mesaj: `Açık ${istek} müşteri siparişi var. Önce teslim edin ya da iptal edin.`, href: "/musteri-siparis?durum=bekleyen" },
-    alinan > 0 && { mesaj: `Tahsil edilmemiş ${alinan} senet ya da çek var.`, href: "/tahsilat" },
-    ciro > 0 && { mesaj: `Ciro ettiğiniz ${ciro} çek ya da senedin vadesi gelmedi.`, href: "/cek-senet" },
-    verilen > 0 && { mesaj: `Verdiğiniz ${verilen} çek ya da senet henüz ödenmedi.`, href: "/cek-senet" },
+    alinan > 0 && { mesaj: `Tahsil edilmemiş ${alinan} senet ya da çek var.`, href: "/cek-senet" },
+    ciro > 0 && { mesaj: `Ciro ettiğiniz ${ciro} çek ya da senedin vadesi gelmedi.`, href: "/cek-senet?taraf=verilen" },
+    verilen > 0 && { mesaj: `Verdiğiniz ${verilen} çek ya da senet henüz ödenmedi.`, href: "/cek-senet?taraf=verilen" },
     teklif > 0 && { mesaj: `Süresi dolmamış ${teklif} teklif var. Reddedin ya da silin.`, href: "/teklifler" },
     surec > 0 && { mesaj: `Açık ${surec} satış görüşmesi var. Önce kapatın.`, href: "/akis" },
     iade > 0 && { mesaj: `Tamamlanmamış ${iade} mal kabul var.`, href: "/stok/kabul" },
@@ -269,7 +269,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.iade.updateMany({ where: { satis: { cariId: id } }, data: { neden: SILINDI } });
       await tx.iade.updateMany({ where: { satis: { cariId: id }, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
       await tx.geriOdeme.updateMany({ where: { iade: { satis: { cariId: id } } }, data: { aciklama: null } });
-      await tx.tahsilat.updateMany({ where: { cariId: id }, data: { aciklama: null } });
+      await tx.tahsilat.updateMany({ where: { cariId: id }, data: { aciklama: null, kesideci: null, evrakNo: null, evrakBanka: null } });
       await tx.odemeNotu.updateMany({ where: { tahsilat: { cariId: id } }, data: { metin: SILINDI } });
       await tx.tahsilat.updateMany({ where: { cariId: id, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
       await tx.verilenEvrak.updateMany({ where: { cariId: id }, data: { aciklama: null } });

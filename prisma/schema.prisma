@@ -1322,6 +1322,14 @@ model Tahsilat {
   tahsilTarihi  DateTime?      @db.Date // senet / çek tahsil edildiğinde
   ciroTarihi    DateTime? // senet / çek tedarikçiye ciro edildiğinde (portföyden çıkar); ciro geri alınınca boşalır
   cirolar       VerilenEvrak[]
+  evrakNo       String? // senet / çek: üzerindeki numara
+  evrakBanka    String? // çekin bankası ve şubesi
+  kesideci      String? // asıl borçlu, evrakı getiren müşteri değilse
+  evrakYeri     EvrakYeri? // boş: elimizde. Bankaya verilen evrak da portföydedir, para tahsil edilince girer (lib/alinanEvrak.ts)
+  evrakYerId    Int? // verildiği banka hesabı
+  evrakYerHesap FinansHesabi?  @relation("EvrakYeri", fields: [evrakYerId], references: [id])
+  evrakYerTarihi DateTime?     @db.Date
+  evrakSonuc    EvrakSonuc? // iptal edilen (iptalZamani dolu) evrakın nedeni: karşılıksız ya da müşteriye iade
   aciklama      String?
   kaydeden      String?
   iptalNedeni   String?
@@ -1571,6 +1579,7 @@ model FinansHesabi {
   hareketler   HesapHareketi[]
   sayimlar        KasaSayimi[]
   tahsilatlar  Tahsilat[]
+  evraklar     Tahsilat[]      @relation("EvrakYeri")
   geriOdemeler GeriOdeme[]
   verilenler   VerilenEvrak[]
   odemeler     OdemeTanimi[]
@@ -1918,6 +1927,17 @@ model ServisGecmisi {
 }
 
 // ---------------------------------------------------------------- belge serileri
+
+/// Müşteriden alınan, henüz tahsil edilmemiş çek / senet nerede
+enum EvrakYeri {
+  TAHSILDE // bankaya tahsile verildi
+  TEMINATTA // bankaya teminata verildi
+}
+
+enum EvrakSonuc {
+  KARSILIKSIZ
+  IADE // müşteriye geri verildi
+}
 
 enum BelgeTur {
   SATIS

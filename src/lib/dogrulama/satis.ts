@@ -68,7 +68,7 @@ export function satisDogrula(f: FormData, yontemSecenekleri: YontemSecenegi[]): 
 }
 
 /**
- * Formdaki ödeme satırları (odeme_yontem, odeme_tutar, odeme_taksit, odeme_vade, odeme_aciklama); boş satırlar atlanır.
+ * Formdaki ödeme satırları (odeme_yontem, odeme_tutar, odeme_taksit, odeme_vade, odeme_aciklama, çek / senette odeme_evrakno, odeme_banka, odeme_kesideci); boş satırlar atlanır.
  * odeme_yontem tanımın numarasıdır (Ayarlar → Finans). Yöntemi seçilmemiş ödeme kaydedilmez, kendiliğinden yöntem de atanmaz.
  * Taksit yalnızca kartta, vade yalnızca senet ve çekte alınır (senet/çekte zorunlu).
  */
@@ -79,6 +79,7 @@ export function odemeSatirlari(f: FormData, h: Hatalar, secenekler: YontemSecene
   const aciklamalar = f.getAll("odeme_aciklama").map(String);
   const vadeler = f.getAll("odeme_vade").map(String);
   const hesaplar = f.getAll("odeme_hesap").map(Number);
+  const evrak = ["odeme_evrakno", "odeme_banka", "odeme_kesideci"].map((a) => f.getAll(a).map((x) => String(x).trim().toLocaleUpperCase("tr-TR").slice(0, 100)));
   const odemeler: OdemeSatiri[] = [];
   yontemler.forEach((y, i) => {
     const tutarHam = (tutarlar[i] ?? "").trim();
@@ -109,7 +110,7 @@ export function odemeSatirlari(f: FormData, h: Hatalar, secenekler: YontemSecene
       vade = /^\d{4}-\d{2}-\d{2}$/.test(vadeler[i] ?? "") ? new Date(`${vadeler[i]}T00:00:00Z`) : null;
       if (!vade) h.odemeler = `${i + 1}. ödeme satırında ${tanim.ad} için vade girilmeli.`;
     }
-    odemeler.push({ tanimId: tanim.id, ad: tanim.ad, yontem, tutar, taksit: yontem === "KART" && taksit > 1 ? taksit : null, vade, aciklama, hesapId: hesaplar[i] || null });
+    odemeler.push({ tanimId: tanim.id, ad: tanim.ad, yontem, tutar, taksit: yontem === "KART" && taksit > 1 ? taksit : null, vade, aciklama, hesapId: hesaplar[i] || null, ...(vade ? { evrakNo: evrak[0][i] || null, evrakBanka: evrak[1][i] || null, kesideci: evrak[2][i] || null } : {}) });
   });
   return odemeler;
 }

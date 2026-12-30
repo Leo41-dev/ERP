@@ -2,9 +2,37 @@ import type { Hatalar } from "./dogrulama/cari";
 import { sayi } from "./normalize";
 
 /**
- * Verilen çek / senedin saf kuralları (istemcide de kullanılır). Kayıtları yazan taraf: lib/cekSenet.ts
+ * Alınan ve verilen çek / senedin saf kuralları (istemcide de kullanılır). Kayıtları yazan taraf: lib/cekSenet.ts (verilen), lib/alinanEvrak.ts (alınan)
  */
 export type EvrakSatiri = { tutar: number; vade: Date; evrakNo: string | null };
+
+export const ALINAN_DURUM = {
+  PORTFOY: { ad: "Elimizde", renk: "sari" },
+  GECTI: { ad: "Vadesi geçti", renk: "kirmizi" },
+  TAHSILDE: { ad: "Bankada tahsilde", renk: "mavi" },
+  TEMINATTA: { ad: "Teminatta", renk: "mavi" },
+  TAHSIL: { ad: "Tahsil edildi", renk: "yesil" },
+  CIRO: { ad: "Ciro edildi", renk: "gri" },
+  KARSILIKSIZ: { ad: "Karşılıksız", renk: "kirmizi" },
+  IADE: { ad: "Müşteriye iade", renk: "gri" },
+  IPTAL: { ad: "İptal", renk: "gri" },
+} as const;
+export type AlinanDurum = keyof typeof ALINAN_DURUM;
+type Alinan = { iptalZamani: Date | null; evrakSonuc: "KARSILIKSIZ" | "IADE" | null; tahsilTarihi: Date | null; ciroTarihi: Date | null; evrakYeri: "TAHSILDE" | "TEMINATTA" | null; vade: Date | null };
+
+/** Müşteriden alınan çek / senedin durumu. Bankadaki evrakın vadesi geçse de yeri yazılır; vade ayrıca kırmızı görünür. */
+export function alinanDurumu(t: Alinan, bugun: Date): AlinanDurum {
+  if (t.iptalZamani) return t.evrakSonuc ?? "IPTAL";
+  if (t.tahsilTarihi) return "TAHSIL";
+  if (t.ciroTarihi) return "CIRO";
+  return t.evrakYeri ?? (t.vade && t.vade < bugun ? "GECTI" : "PORTFOY");
+}
+/** Parası henüz gelmemiş, takip edilen evrak */
+export const alinanBekliyor = (d: AlinanDurum) => d === "PORTFOY" || d === "GECTI" || d === "TAHSILDE" || d === "TEMINATTA";
+
+/** Evrakın üzerindeki bilgiler tek satırda: no, banka, asıl borçlu */
+export const evrakBilgisi = (t: { evrakNo?: string | null; evrakBanka?: string | null; kesideci?: string | null }) => [t.evrakNo && `No ${t.evrakNo}`, t.evrakBanka, t.kesideci && `borçlu ${t.kesideci}`].filter(Boolean).join(" · ");
+
 type Evrak = { tahsilatId: number | null; odemeTarihi: Date | null; vade: Date | null; iptalZamani: Date | null };
 
 export const EVRAK_DURUM = {

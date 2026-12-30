@@ -14,7 +14,7 @@ import { DOVIZLI_CARI, DOVIZLI_ENGEL, evrakEngeli, hareketEngeli, tahsilatEngeli
 import { PORTFOY } from "./finans";
 import type { MasrafKdv } from "./masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "./personel";
-import type { OdemeSatiri } from "./satis/hesap";
+import { evrakAlanlari, type OdemeSatiri } from "./satis/hesap";
 import { satisKilitle } from "./satis/fatura";
 import { mahsupDengele } from "./satis/mahsup";
 import { kaporaAyrili } from "./servisKapora";
@@ -185,7 +185,7 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
     if (hesapta && !hesap && t.hesapId) dur("Paranın girdiği hesap seçilmeli.");
 
     const zamani = zaman(t.tarih, y.gun);
-    const yeni = await tx.tahsilat.update({ where: { id }, data: { cariId: cari.id, tarih: zamani, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, hesapId: hesap?.id ?? null, aciklama: y.aciklama, ...(t.onay ? { onay: "BEKLIYOR" as const, onayEden: null, onayZamani: null } : {}) } }); // düzeltilen ödeme yeniden onaylanır
+    const yeni = await tx.tahsilat.update({ where: { id }, data: { cariId: cari.id, tarih: zamani, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, hesapId: hesap?.id ?? null, aciklama: y.aciklama, ...evrakAlanlari(o), ...(portfoy ? {} : { evrakYeri: null, evrakYerId: null, evrakYerTarihi: null }), ...(t.onay ? { onay: "BEKLIYOR" as const, onayEden: null, onayZamani: null } : {}) } }); // düzeltilen ödeme yeniden onaylanır
     const metin = `${t.servisId ? "Servis kaporası" : "Tahsilat"} (${o.ad})${t.satis ? `, satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}` : ""}`;
     if (ch) await tx.cariHareket.update({ where: { id: ch.id }, data: { cariId: cari.id, tarih: zamani, alacak: dec(o.tutar), aciklama: metin } });
 
@@ -200,7 +200,7 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
       await tx.hesapHareketi.update({ where: { id: eskiHareket.id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: `Tahsilat ${o.ad} olarak düzeltildi` } });
     }
     const yazi = (z: typeof yeni, tanim: string, hesapAd: string | undefined) => ({
-      Tutar: tl(z.tutar), Tarih: tarihYaz(z.tarih), "Ödeme yöntemi": tanim, Hesap: hesapAd ?? "", Taksit: z.taksit ? String(z.taksit) : "", Vade: z.vade ? tarihYaz(z.vade) : "", "Müşteri no": String(z.cariId), Açıklama: z.aciklama ?? "",
+      Tutar: tl(z.tutar), Tarih: tarihYaz(z.tarih), "Ödeme yöntemi": tanim, Hesap: hesapAd ?? "", Taksit: z.taksit ? String(z.taksit) : "", Vade: z.vade ? tarihYaz(z.vade) : "", "Çek / senet no": z.evrakNo ?? "", Banka: z.evrakBanka ?? "", "Asıl borçlu": z.kesideci ?? "", "Müşteri no": String(z.cariId), Açıklama: z.aciklama ?? "",
     });
     await duzeltmeDenetimi(tx, k, "Tahsilat", id, yaziliFark(yazi(t, t.tanim.ad, t.hesap?.ad), yazi(yeni, o.ad, hesap?.ad), ["Açıklama"]));
     return { cari, cariler: [t.cariId, cari.id], satisId: t.satisId };

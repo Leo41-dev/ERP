@@ -73,14 +73,3 @@ export async function acikSatislar(filtre: { cariId?: number; saticiId?: number;
   });
 }
 
-/** Bakiyesi borçlu müşteriler (tedarikçi hesapları hariç) */
-export async function borcluCariler() {
-  const rows = await db.$queryRaw<{ id: number; unvan: string; telefon: string | null; bakiye: Prisma.Decimal; son: Date }[]>`
-    SELECT c.id, c.unvan, c.telefon, SUM(h.borc) - SUM(h.alacak) AS bakiye, MAX(h.tarih) AS son
-    FROM "CariHareket" h JOIN "Cari" c ON c.id = h."cariId"
-    WHERE c.rol IN ('MUSTERI', 'MUSTERI_TEDARIKCI')
-    GROUP BY c.id
-    HAVING SUM(h.borc) - SUM(h.alacak) >= 0.01
-    ORDER BY bakiye DESC`;
-  return rows.map((r) => ({ ...r, bakiye: Number(r.bakiye) }));
-}
