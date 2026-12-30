@@ -153,7 +153,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
                   autoFocus={i === satirlar.length - 1 && i > 0}
                   placeholder="Ürün ara ya da barkod okut"
                   onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null })}
-                  onSec={(u) => guncelle(x.anahtar, { urun: u, yazi: `${u.kod} · ${u.ad}`, kdv: String(u.kdvOrani), fiyat: x.fiyat || (u.alisFiyati ? virgul(u.alisFiyati) : "") })}
+                  onSec={(u) => guncelle(x.anahtar, { urun: u, yazi: `${u.kod} · ${u.ad}`, kdv: String(u.kdvOrani), fiyat: x.fiyat || (u.sonAlis ? virgul(u.sonAlis) : "") })}
                 />
                 <Girdi name="s_miktar" inputMode="decimal" value={x.miktar} onChange={(e) => guncelle(x.anahtar, { miktar: e.target.value })} aria-label="Miktar" />
                 <Girdi name="s_fiyat" inputMode="decimal" value={x.fiyat} onChange={(e) => guncelle(x.anahtar, { fiyat: e.target.value })} aria-label="Birim fiyat" />
@@ -167,6 +167,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
                 {x.faturaAdi && <span>Faturada: {x.faturaAdi}</span>}
                 {x.urun && x.eslesme && x.eslesme !== "yok" && <span className="text-blue-700">Eşleşti ({ESLESME[x.eslesme]})</span>}
                 {x.urun && <span>Stokta {x.urun.miktar.toLocaleString("tr-TR")} {x.urun.birim}</span>}
+                {x.urun?.sonAlis ? <SonAlis once={x.urun.sonAlis} fiyat={sayi(x.fiyat)} /> : null}
                 {!x.urun && x.yazi.trim() && (
                   <span className="flex flex-wrap items-center gap-2 text-amber-700">
                     Yeni ürün kartı açılacak:
@@ -191,4 +192,10 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
       <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : kabul ? "Faturayı işle" : "Girişi kaydet"}</Buton></FormAlt>
     </form>
   );
+}
+
+/** Ürünün son alış fiyatı ve yazılan fiyatın ona göre değişimi */
+function SonAlis({ once, fiyat }: { once: number; fiyat: number | null }) {
+  const fark = fiyat ? Math.round(((fiyat - once) / once) * 1000) / 1000 : 0;
+  return <span>Son alış {tl(once)}{fark !== 0 && <b className={`ml-1 font-medium ${fark > 0 ? "text-red-700" : "text-green-700"}`}>{yuzde(Math.abs(fark))} {fark > 0 ? "arttı" : "düştü"}</b>}</span>;
 }

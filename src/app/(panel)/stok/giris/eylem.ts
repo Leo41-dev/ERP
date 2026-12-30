@@ -8,7 +8,7 @@ import { girisDogrula } from "@/lib/dogrulama/stokGiris";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { norm } from "@/lib/fatura/esle";
 import { faturaUrunOku, urunEslemeAnahtari, type FaturaUrun } from "@/lib/fatura/urunOku";
-import { yetkiIste } from "@/lib/oturum";
+import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kabulBekleyenSiparisler } from "@/lib/siparis";
 import { alisFaturasiYaz, tedarikciBul, tedarikciKilitle } from "@/lib/alisFaturasi";
 import { KabulHatasi, faturaBekleyenUyarisi, faturalanacakKabuller, faturayiKabullereBagla, kabulFaturaFarki } from "@/lib/malKabul";
@@ -24,13 +24,14 @@ export type XmlSonuc =
   | { hata: string }
   | { tur: "FATURA" | "IRSALIYE"; faturaNo: string; tarih: string; tedarikci: { id: number | null; unvan: string; vkn: string }; satirlar: XmlSatir[]; uyarilar: string[] };
 
-const bulunan = (u: { id: number; kod: string; ad: string; birim: string; tur: string; miktar: Prisma.Decimal; satisFiyati: Prisma.Decimal | null; kdvOrani: Prisma.Decimal; otvOrani: Prisma.Decimal; barkod: string | null }): UrunBulunan => ({
+const bulunan = (u: { id: number; kod: string; ad: string; birim: string; tur: string; miktar: Prisma.Decimal; satisFiyati: Prisma.Decimal | null; kdvOrani: Prisma.Decimal; otvOrani: Prisma.Decimal; barkod: string | null; alisFiyati?: Prisma.Decimal | null }): UrunBulunan => ({
   id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), satisFiyati: u.satisFiyati === null ? null : Number(u.satisFiyati), kdvOrani: Number(u.kdvOrani), otvOrani: Number(u.otvOrani), barkod: u.barkod,
 });
 
 /** Yüklenen e-fatura XML'ini okuyup satırları stok kartlarıyla eşler; kayıt yapmaz. */
 export async function xmlOku(form: FormData): Promise<XmlSonuc> {
-  await yetkiIste("stok.giris", "stok.kabul");
+  const maliyet = maliyetGorur(await yetkiIste("stok.giris", "stok.kabul"));
+  const kart = (u: Parameters<typeof bulunan>[0]) => ({ ...bulunan(u), ...(maliyet ? { sonAlis: u.alisFiyati == null ? null : Number(u.alisFiyati) } : {}) });
   const dosya = form.get("dosya");
   if (!(dosya instanceof File) || !dosya.size) return { hata: "XML dosyası seçin." };
   if (dosya.size > 5_000_000) return { hata: "Dosya çok büyük." };
@@ -59,13 +60,13 @@ export async function xmlOku(form: FormData): Promise<XmlSonuc> {
   ]);
   const satirlar: XmlSatir[] = s.satirlar.map((x, i) => {
     const e = eslemeler.find((y) => y.anahtar === anahtarlar[i]);
-    if (e) return { ...x, anahtar: anahtarlar[i], urun: bulunan(e.urun), eslesme: "kayitli" };
+    if (e) return { ...x, anahtar: anahtarlar[i], urun: kart(e.urun), eslesme: "kayitli" };
     const b = x.barkod && adaylar.find((u) => u.barkod === x.barkod);
-    if (b) return { ...x, anahtar: anahtarlar[i], urun: bulunan(b), eslesme: "barkod" };
+    if (b) return { ...x, anahtar: anahtarlar[i], urun: kart(b), eslesme: "barkod" };
     const k = x.saticiKodu && adaylar.find((u) => norm(u.kod) === norm(x.saticiKodu));
-    if (k) return { ...x, anahtar: anahtarlar[i], urun: bulunan(k), eslesme: "kod" };
+    if (k) return { ...x, anahtar: anahtarlar[i], urun: kart(k), eslesme: "kod" };
     const a = adaylar.find((u) => u.ad === x.ad);
-    if (a) return { ...x, anahtar: anahtarlar[i], urun: bulunan(a), eslesme: "ad" };
+    if (a) return { ...x, anahtar: anahtarlar[i], urun: kart(a), eslesme: "ad" };
     return { ...x, anahtar: anahtarlar[i], urun: null, eslesme: "yok" };
   });
   const tarih = /^\d{4}-\d{2}-\d{2}$/.test(s.faturaTarihi) ? s.faturaTarihi : bugunTr();

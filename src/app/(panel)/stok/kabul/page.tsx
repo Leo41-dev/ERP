@@ -1,15 +1,15 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
+import { CariBagi } from "@/components/CariBagi";
 import { BaglantiButon, Buton, Girdi, Hucre, SayfaBaslik, Tablo } from "@/components/ui";
-import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
-import { dilimle, listeAdresi, tarihKosulu, type Suzgecler } from "@/lib/liste";
-import { teslimAlinmayan } from "@/lib/kabulHesap";
+import { dilimle, listeAdresi, type Suzgecler } from "@/lib/liste";
+import { KABUL_ICERIK, kabulListesi } from "@/lib/listeler/satinalma";
+import { kabulEksigi } from "@/lib/kabulHesap";
 import { FATURA_BEKLEYEN, korSayimMi } from "@/lib/malKabul";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
-import { buyukHarfler } from "@/lib/stokTanim";
 import { KabulEtiketi } from "./KabulEtiketi";
 
 export const metadata = { title: "Mal kabul" };
@@ -20,38 +20,40 @@ export default async function MalKabuller({ searchParams }: { searchParams: Prom
   const k = await yetkiIste("stok.kabul");
   const p = await searchParams;
   const q = p.q?.trim();
-  const kosul: Prisma.MalKabulWhereInput = p.durum === "sayim" ? { durum: "SAYILIYOR" } : p.durum === "fatura" ? FATURA_BEKLEYEN : p.durum === "iptal" ? { durum: "IPTAL" } : { durum: { not: "IPTAL" } };
-  const where: Prisma.MalKabulWhereInput = { ...kosul, tarih: tarihKosulu(p, true), ...(q ? { OR: buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { irsaliyeNo: { contains: b } }, { faturaNo: { contains: b } }, { stokGiris: { faturaNo: { contains: b } } }, { tedarikci: { unvan: { contains: b } } }]) } : {}) };
+  const { where, sira, orderBy } = kabulListesi(p);
   const d = dilimle(await db.malKabul.count({ where }), p.sayfa);
   const [liste, sayilan, bekleyen, kor] = await Promise.all([
     db.malKabul.findMany({
       where,
-      orderBy: { id: "desc" }, skip: d.skip, take: d.take,
-      include: { tedarikci: { select: { unvan: true } }, stokGiris: { select: { id: true, faturaNo: true, girisNo: true } }, sonrakiler: { where: { durum: { not: "IPTAL" } }, select: { id: true } }, satirlar: { select: { beklenen: true, gelen: true, hasarli: true, urun: { select: { tur: true } } } } },
+      orderBy, skip: d.skip, take: d.take, include: KABUL_ICERIK,
     }),
     db.malKabul.count({ where: { durum: "SAYILIYOR" } }),
     db.malKabul.count({ where: FATURA_BEKLEYEN }),
     korSayimMi(k),
   ]);
-  const secmeli = p.durum === "fatura" && yetkiVar(k, "stok.giris") && liste.length > 0;
+  const isler = yetkiVar(k, "stok.giris");
+  const secmeli = p.durum === "fatura" && isler && liste.length > 0;
   const sayac: Record<string, number> = { sayim: sayilan, fatura: bekleyen };
 
   const tablo = (
-    <Tablo basliklar={[...(secmeli ? [""] : []), "No", "Geliş", "Tedarikçi", "İrsaliye", "Fatura", "Kalem", "Eksik / hasarlı", "Durum", "Açan"]} bos={!liste.length}>
+    <Tablo sirala={{ yol: "/stok/kabul", p, secili: sira.secili, sutunlar: { No: "no", Geliş: "tarih", Tedarikçi: "tedarikci" } }} basliklar={[...(secmeli ? [""] : []), "No", "Geliş", "Tedarikçi", "Sipariş", "İrsaliye", "Fatura", "Ürünler", "Eksik / hasarlı", "Durum", "Açan", ...(isler && !secmeli ? ["İşlem"] : [])]} bos={!liste.length}>
       {liste.map((x) => {
-        const eksik = x.satirlar.filter((s) => teslimAlinmayan({ beklenen: s.beklenen === null ? null : Number(s.beklenen), gelen: Number(s.gelen), hasarli: Number(s.hasarli), hizmet: s.urun?.tur === "HIZMET" }) > 0 || Number(s.hasarli) > 0).length;
+        const eksik = x.satirlar.filter((s) => kabulEksigi(s) > 0 || Number(s.hasarli) > 0).length, urunler = x.satirlar.map((s) => s.urun?.ad ?? s.belgeAdi).join(", ");
+        const bekler = x.durum === "TAMAMLANDI" && !x.stokGirisId && !x.bedelsiz;
         return (
           <tr key={x.id} className="hover:bg-zinc-50">
             {secmeli && <Hucre><input type="checkbox" name="kabul" value={x.id} aria-label={`${x.belgeNo} seç`} /></Hucre>}
             <Hucre><Link href={`/stok/kabul/${x.id}`} className="font-medium hover:underline">{x.belgeNo}</Link></Hucre>
             <Hucre>{tarih(x.tarih)}</Hucre>
-            <Hucre className="max-w-72 truncate">{x.tedarikci.unvan}</Hucre>
+            <Hucre className="max-w-48 truncate" baslik={x.tedarikci.unvan}><CariBagi id={x.tedarikci.id} unvan={x.tedarikci.unvan} /></Hucre>
+            <Hucre>{x.siparis ? (yetkiVar(k, "stok.siparis") ? <Link href={`/stok/siparis/${x.siparis.id}`} className="hover:underline">{x.siparis.belgeNo}</Link> : x.siparis.belgeNo) : "-"}</Hucre>
             <Hucre>{x.irsaliyeNo ?? "-"}</Hucre>
             <Hucre>{x.stokGiris && yetkiVar(k, "stok.giris") ? <Link href={`/stok/giris/${x.stokGiris.id}`} className="hover:underline">{x.stokGiris.faturaNo ?? `Giriş ${x.stokGiris.girisNo}`}</Link> : x.stokGiris?.faturaNo ?? x.faturaNo ?? "-"}</Hucre>
-            <Hucre>{x.satirlar.length}</Hucre>
+            <Hucre className="max-w-40 truncate text-zinc-500 2xl:max-w-80" baslik={urunler}>{urunler}</Hucre>
             <Hucre>{x.durum === "SAYILIYOR" || x.durum === "IPTAL" || (kor && x.durum !== "TAMAMLANDI") ? "-" : eksik ? <span className="text-red-700">{eksik} kalem{x.sonrakiler.length ? " (ek kabul açıldı)" : ""}</span> : "Yok"}</Hucre>
-            <Hucre><KabulEtiketi durum={x.durum} faturaBekliyor={x.durum === "TAMAMLANDI" && !x.stokGirisId && !x.bedelsiz} bedelsiz={x.bedelsiz} /></Hucre>
+            <Hucre><KabulEtiketi durum={x.durum} faturaBekliyor={bekler} bedelsiz={x.bedelsiz} /></Hucre>
             <Hucre className="text-zinc-500">{x.acan}</Hucre>
+            {isler && !secmeli && <Hucre>{bekler && <Link href={`/stok/giris/yeni?kabul=${x.id}`} className="text-xs text-blue-700 hover:underline">Faturasını işle</Link>}</Hucre>}
           </tr>
         );
       })}
@@ -64,12 +66,12 @@ export default async function MalKabuller({ searchParams }: { searchParams: Prom
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-1 text-sm">
           {SEKMELER.map(([x, ad]) => (
-            <Link key={x} href={listeAdresi("/stok/kabul", { durum: x, q, bas: p.bas, bit: p.bit })} className={`rounded-md border border-transparent px-3 py-2 ${(p.durum ?? "") === x ? "bg-marka text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{sayac[x] ? ` (${sayac[x]})` : ""}</Link>
+            <Link key={x} href={listeAdresi("/stok/kabul", { durum: x, q, bas: p.bas, bit: p.bit, sira: p.sira })} className={`rounded-md border border-transparent px-3 py-2 ${(p.durum ?? "") === x ? "bg-marka text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{sayac[x] ? ` (${sayac[x]})` : ""}</Link>
           ))}
         </nav>
-        <SuzgecFormu yol="/stok/kabul" p={p} suz={["q"]} koru={["durum"]} tarih="Geliş" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, tedarikçi, irsaliye, fatura" className="!w-64" /></SuzgecFormu>
+        <SuzgecFormu yol="/stok/kabul" p={p} suz={["q"]} koru={["durum", "sira"]} tarih="Geliş" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, tedarikçi, irsaliye, fatura, ürün" className="!w-64" /></SuzgecFormu>
       </div>
-      <ListeOzeti d={d} birim="mal kabul" />
+      <ListeOzeti d={d} birim="mal kabul"><ExcelBagi ad="mal-kabul" k={k} p={p} /></ListeOzeti>
       {secmeli ? (
         <form action="/stok/giris/yeni">
           {tablo}
