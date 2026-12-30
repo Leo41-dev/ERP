@@ -18,10 +18,16 @@ export type Kolon = {
   biriken?: readonly [tutar: string, tarih: string]; // yürüyen toplam: süzülen satırlarda tarih sırasıyla (tarihsizler sonda); toplamı son değeridir
   yetki?: Yetki;
   cokluDepo?: true; // yalnız "Birden fazla depo" ayarı açıkken
-  gizli?: true; // baştan kapalı gelir, "Sütunlar"dan açılır
+  gizli?: true; // baştan kapalı gelir, "Raporu düzenle"den açılır
+  asilAd?: string; // kullanıcı adını değiştirdiyse programdaki adı
+  hesap?: HesapTanimi; // kullanıcının eklediği hesaplanan sütun
 };
 
 export type Deger = string | number | Date | null;
+/** Kullanıcının iki sayı sütunundan hesaplattığı sütun; yalnız kendi görebildiği sütunlardan kurulur */
+export type HesapTanimi = { sol: string; islem: HesapIslemi; sag: string };
+export type HesapIslemi = "arti" | "eksi" | "carpi" | "bolu" | "yuzde";
+
 /** _yol: satırın açacağı ekran */
 export type Satir = Record<string, Deger> & { _yol?: string };
 

@@ -70,7 +70,7 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
   };
 
   return (
-    <table className={yazdir ? "w-full border-collapse text-[9px] leading-tight" : "w-full text-sm"}>
+    <table className={yazdir ? `w-full border-collapse leading-tight ${istek.boy === "kucuk" ? "text-[7.5px]" : istek.boy === "buyuk" ? "text-[11px]" : "text-[9px]"}` : "w-full text-sm"}>
       <thead className={yazdir ? "bg-zinc-200 text-left" : "sticky top-0 z-10 bg-zinc-50 text-left text-xs text-zinc-500 shadow-[0_1px_0_var(--color-zinc-200)]"}>
         <tr>
           {ozet && <th className={cx(hucre, "font-medium")}>{v.grupAdlari.join(" / ")}</th>}
