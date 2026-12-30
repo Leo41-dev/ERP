@@ -88,7 +88,7 @@ export function Tablo({ basliklar, sagaYasli, children, bos }: { basliklar: stri
     <div className="tablo overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-xs">
       <table className="w-full text-sm">
         <thead className="border-b border-zinc-200 bg-zinc-100/70 text-left text-xs text-zinc-600">
-          <tr>{basliklar.map((b) => <th key={b} className={cx("whitespace-nowrap px-3 py-2 font-medium", sagaYasli?.includes(b) && "text-right")}>{b}</th>)}</tr>
+          <tr>{basliklar.map((b, i) => <th key={`${i}-${b}`} className={cx("whitespace-nowrap px-3 py-2 font-medium", sagaYasli?.includes(b) && "text-right")}>{b}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-zinc-100">{children}</tbody>
       </table>

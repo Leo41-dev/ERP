@@ -17,7 +17,7 @@ export default async function HazirIsler() {
         {l.map((p) => (
           <tr key={p.id} className={p.aktif ? "hover:bg-zinc-50" : "text-zinc-400"}>
             <Hucre><Link href={`/servis/isler/${p.id}`} className="font-medium hover:underline">{p.ad}</Link></Hucre>
-            <Hucre className="max-w-xl">{p.kalemler.map((x) => `${miktar(x.miktar)} x ${x.aciklama}`).join(", ")}</Hucre>
+            <Hucre className="min-w-64 max-w-xl !whitespace-normal">{p.kalemler.map((x) => `${miktar(x.miktar)} x ${x.aciklama}`).join(", ")}</Hucre>
             <Hucre className="text-right tabular-nums">{tl(p.kalemler.reduce((t, x) => t + Number(x.miktar) * Number(x.birimFiyat ?? x.urun?.satisFiyati ?? 0), 0))}</Hucre>
             <Hucre>{!p.aktif && <Etiket>Pasif</Etiket>}</Hucre>
             <Hucre><SilButonu kucuk tur="servisPaketi" id={p.id} ad={p.ad} /></Hucre>

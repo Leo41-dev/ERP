@@ -88,7 +88,7 @@ const KONULAR: Konu[] = [
       <>Yapılan işlemi yazın (teslim fişine basılır), durumu <b>Teslime hazır</b> yapın.</>,
       <><b>Teslim et</b>&apos;e basın; tutar dolu gelir, müşterinin kaporası varsa düşülmüş olur. Ödeme şeklini seçin, iki ayrı şekilde ödeniyorsa <b>Ödeme satırı ekle</b>.</>,
       <>Müşteri şimdi ödemiyorsa tutarı düşürün; kalan, onayınızla müşterinin borcuna yazılır.</>,
-      <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın.</>,
+      <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın; fişte alınan para, kapora ve kalan borç da yazar.</>,
     ],
   },
   {
@@ -226,7 +226,7 @@ const KONULAR: Konu[] = [
     ad: "Elde olmayan parçayı müşteri için isteme", yetki: ["musteriSiparisi"],
     adimlar: [
       <><b>Satış → Müşteri siparişleri → Yeni sipariş</b>; müşteriyi ve istediği ürünü yazıp <b>Siparişi kaydet</b>&apos;e basın. Araç servisteyse servis kaydındaki <b>Stokta olmayan parça iste</b>&apos;den başlayın. Stok kartı olmayan ürünün yalnız adını yazabilirsiniz.</>,
-      <>Müşteri kapora verdiyse siparişin ekranında <b>Kapora al</b>. Müşteriye fişi <b>Yazdır / PDF</b> ile verin.</>,
+      <>Müşteri kapora verdiyse siparişin ekranında <b>Kapora al</b>; para müşterinin eski borcuna sayılmaz, sipariş satışa dönünce düşer. Müşteriye fişi <b>Yazdır / PDF</b> ile verin.</>,
       <>Sipariş verilecek ürünler <b>Stok → Sipariş önerisi</b>&apos;nde ve İş takibi&apos;nde görünür. Mal kabul tamamlanınca ürün müşteriye kendiliğinden ayrılır.</>,
       <>İş takibi&apos;ndeki <b>Müşteri aranacak: siparişi geldi</b>&apos;den siparişi açıp müşteriyi arayın, <b>Müşteri arandı</b>&apos;ya basın.</>,
       <>Müşteri gelince <b>Satışa çevir</b>. Servisteki araç için gelen parçada <b>Kayda ekle</b>; servisten önce ısmarlanan parça da servis kaydında görünür. Müşteri vazgeçtiyse <b>İptal et</b>; ayrılan mal sıradaki müşteriye geçer.</>,

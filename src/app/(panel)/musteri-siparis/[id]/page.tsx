@@ -47,7 +47,7 @@ export default async function MusteriSiparisDetay({ params }: { params: Promise<
             {!s.satirlar.some((x) => x.teslimler.length) && <SilButonu tur="musteriSiparisi" id={s.id} ad={`Müşteri siparişi ${s.belgeNo}`} />}
             <BaglantiButon href={`/yazdir/musteri-siparisi/${s.id}`} target="_blank" className={ikincil}>Yazdır / PDF</BaglantiButon>
             {wa && <BaglantiButon href={wa} target="_blank" className={ikincil}>WhatsApp ile yaz</BaglantiButon>}
-            {bekler && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${s.cariId}`} className={ikincil}>Kapora al</BaglantiButon>}
+            {bekler && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${s.cariId}&kapora=1`} className={ikincil}>Kapora al</BaglantiButon>}
             {!iptal && <BaglantiButon href={`/musteri-siparis/${s.id}/duzenle`} className={ikincil}>Düzenle</BaglantiButon>}
             {iptal && <IslemButonu buton eylem={musteriSiparisYenidenAc.bind(null, s.id)} yazi="Yeniden aç" />}
             {verilecek.length > 0 && satinalma && <BaglantiButon href={`/stok/siparis/yeni?musteriSiparis=${s.id}`} className={ikincil}>Tedarikçiye sipariş hazırla</BaglantiButon>}
