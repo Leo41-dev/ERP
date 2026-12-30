@@ -1,14 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SuzForm } from "@/components/SuzForm";
 import { Buton, Girdi } from "@/components/ui";
-import { gunler, listeAdresi, type Dilim, type Suzgecler } from "@/lib/liste";
+import { bugunTr } from "@/lib/dogrulama/teklif";
+import { gunler, hazirTarihler, listeAdresi, type Dilim, type Suzgecler } from "@/lib/liste";
+import { yetkiVar, type Yetkili } from "@/lib/yetki";
 
 /** Uzun listelerin ortak parçaları: süzgeç satırı, kayıt sayısı ve sayfalar. Kurallar lib/liste.ts. */
 
 const sayi = (n: number) => n.toLocaleString("tr-TR");
 
 /**
- * Süzgeç formu. children: arama kutusu ve seçimler; tarih: tarih aralığının adı (yoksa tarih sorulmaz).
+ * Süzgeç formu. Seçim kutusu değişince kendiliğinden süzer; tarihin başındaki listeden hazır aralık seçilir. children: arama kutusu ve seçimler; tarih: tarih aralığının adı (yoksa tarih sorulmaz).
  * suz: "Temizle"nin kaldıracağı süzgeçler; koru: formda görünmeyip süzünce de kalacaklar (seçili sekme);
  * ilk: tarih seçilmemişken gösterilen günler; capa: süzülünce inilecek bölümün id'si.
  */
@@ -16,13 +19,20 @@ export function SuzgecFormu({ yol, p, suz, koru = [], tarih, ilk, capa, classNam
   const g = ilk ?? gunler(p);
   const inis = capa ? `#${capa}` : "";
   const kalan = Object.fromEntries(koru.map((a) => [a, p[a]]));
+  const hazir = tarih ? hazirTarihler(bugunTr()) : [];
+  const secili = !g.bas && !g.bit ? "" : (hazir.find((x) => x.bas === g.bas && x.bit === g.bit)?.ad ?? "ozel");
   return (
-    <form role="search" action={yol + inis} className={`flex flex-wrap items-center gap-2 ${className}`}>
+    <SuzForm action={yol + inis} className={`flex flex-wrap items-center gap-2 ${className}`}>
       {koru.map((a) => p[a] && <input key={a} type="hidden" name={a} value={p[a]} />)}
       {children}
       {tarih && (
         <span className="flex items-center gap-1.5">
-          <span className="whitespace-nowrap text-xs text-zinc-500">{tarih}</span>
+          {/* adı yok, adrese yazılmaz: iki tarih kutusunu doldurur */}
+          <select key={secili} data-hazir-tarih defaultValue={secili} aria-label={`${tarih}, hazır aralık`} className="rounded-md border border-zinc-300 bg-white px-2 py-2 text-sm focus:border-zinc-700 focus:outline-none">
+            <option value="" data-bas="" data-bit="">{tarih}: tümü</option>
+            {hazir.map((x) => <option key={x.ad} value={x.ad} data-bas={x.bas} data-bit={x.bit}>{x.ad}</option>)}
+            <option value="ozel" disabled hidden={secili !== "ozel"}>Seçilen günler</option>
+          </select>
           <Girdi type="date" name="bas" defaultValue={g.bas} aria-label={`${tarih}, başlangıç`} className="!w-36" />
           <span className="text-zinc-400">–</span>
           <Girdi type="date" name="bit" defaultValue={g.bit} aria-label={`${tarih}, bitiş`} className="!w-36" />
@@ -30,7 +40,7 @@ export function SuzgecFormu({ yol, p, suz, koru = [], tarih, ilk, capa, classNam
       )}
       <Buton tur="ikincil">Süz</Buton>
       {[...suz, ...(tarih ? ["bas", "bit"] : [])].some((a) => p[a]) && <Link href={listeAdresi(yol, kalan) + inis} className="px-1 text-sm text-zinc-600 hover:underline">Temizle</Link>}
-    </form>
+    </SuzForm>
   );
 }
 
@@ -66,4 +76,10 @@ export function Sayfalar({ yol, p, d, ad = "sayfa", capa }: { yol: string; p: Su
       {dugme("Son", d.sayfaSayisi, d.sayfa < d.sayfaSayisi)}
     </nav>
   );
+}
+
+/** Süzülen listenin tamamını (yalnız bu sayfayı değil) Excel olarak indirir; ad: lib/listeler/index.ts anahtarı */
+export function ExcelBagi({ ad, k, p }: { ad: string; k: Yetkili; p: Suzgecler }) {
+  if (!yetkiVar(k, "rapor.aktar")) return null;
+  return <a href={listeAdresi(`/liste-excel/${ad}`, p, { sayfa: "" })} className="hover:text-zinc-900 hover:underline">Excel&apos;e aktar</a>;
 }
