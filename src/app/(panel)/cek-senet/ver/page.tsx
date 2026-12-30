@@ -3,9 +3,10 @@ import { CariOzet } from "@/components/CariOzet";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { tarih } from "@/lib/bicim";
 import { cariBakiye } from "@/lib/cari";
+import { evrakBilgisi } from "@/lib/cekSenetHesap";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
-import { PORTFOY, PORTFOYDE, odemeHesapSecenekleri } from "@/lib/finans";
+import { CIRO_EDILEBILIR, PORTFOY, odemeHesapSecenekleri } from "@/lib/finans";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { OdemeSekmeleri } from "../../finans/OdemeSekmeleri";
@@ -32,7 +33,7 @@ export default async function EvrakVer({ searchParams }: { searchParams: Promise
     cariBakiyeGorur(k) ? cariBakiye(cari.id) : null,
     ciro ? null : odemeHesapSecenekleri(),
     // carinin kendi verdiği evrak kendisine ciro edilmez; tahsilat iptaliyle geri verilir
-    ciro ? db.tahsilat.findMany({ where: { ...PORTFOYDE, cariId: { not: cari.id } }, orderBy: [{ vade: "asc" }, { id: "asc" }], include: { tanim: { select: { ad: true } }, cari: { select: { unvan: true } } } }) : [],
+    ciro ? db.tahsilat.findMany({ where: { ...CIRO_EDILEBILIR, cariId: { not: cari.id } }, orderBy: [{ vade: "asc" }, { id: "asc" }], include: { tanim: { select: { ad: true } }, cari: { select: { unvan: true } } } }) : [],
   ]);
   const borc = bakiye && -bakiye.bakiye;
   const tanimlar = secenek?.yontemler.filter((y) => PORTFOY.includes(y.tur)) ?? [];
@@ -44,7 +45,7 @@ export default async function EvrakVer({ searchParams }: { searchParams: Promise
         <div className="min-w-0">
           <OdemeSekmeleri secili={ciro ? "ciro" : "kendi"} cariId={cari.id} tutar={tutar} />
           {ciro ? (
-            <CiroFormu key={cari.id} cariId={cari.id} borc={borc} bugun={bugun} portfoy={portfoy.map((t) => ({ id: t.id, vade: tarih(t.vade), gecti: !!t.vade && t.vade < new Date(bugun), tur: t.tanim.ad, musteri: t.cari.unvan, aciklama: t.aciklama, tutar: Number(t.tutar) }))} />
+            <CiroFormu key={cari.id} cariId={cari.id} borc={borc} bugun={bugun} portfoy={portfoy.map((t) => ({ id: t.id, vade: tarih(t.vade), gecti: !!t.vade && t.vade < new Date(bugun), tur: t.tanim.ad, musteri: t.cari.unvan, aciklama: [evrakBilgisi(t), t.aciklama].filter(Boolean).join(" · ") || null, tutar: Number(t.tutar) }))} />
           ) : tanimlar.length ? (
             <KendiEvrakFormu key={cari.id} cariId={cari.id} borc={borc} bugun={bugun} tutar={tutar} tanimlar={tanimlar} hesaplar={secenek!.hesaplar} />
           ) : (

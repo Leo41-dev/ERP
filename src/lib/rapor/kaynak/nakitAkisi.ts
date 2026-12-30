@@ -72,7 +72,7 @@ const nakitAkisi: Rapor = {
     return [
       ...elde,
       ...alinan.map((t) => satir({ yol: t.satisId ? `/satislar/${t.satisId}` : `/musteriler/${t.cariId}`, tur: "Alınan çek / senet", cari: t.cari.unvan, vade: t.vade, belge: t.belgeNo, aciklama: [t.tanim.ad, t.aciklama].filter(Boolean).join(" · "), giris: s0(t.tutar) })),
-      ...verilen.map((e) => satir({ yol: "/cek-senet", tur: "Verilen çek / senet", cari: e.cari.unvan, vade: e.vade, belge: e.evrakNo ?? e.belgeNo, aciklama: [e.tanim.ad, e.aciklama].filter(Boolean).join(" · "), cikis: s0(e.tutar) })),
+      ...verilen.map((e) => satir({ yol: "/cek-senet?taraf=verilen", tur: "Verilen çek / senet", cari: e.cari.unvan, vade: e.vade, belge: e.evrakNo ?? e.belgeNo, aciklama: [e.tanim.ad, e.aciklama].filter(Boolean).join(" · "), cikis: s0(e.tutar) })),
       ...satislar.map((s) => satir({ yol: `/satislar/${s.id}`, tur: "Açık satış alacağı", cari: s.unvan, vade: s.vade, belge: belgeNoGoster(s.belgeNo, s.formNo), giris: s.kalan })),
       ...tekrarlar.flatMap((t) => {
         const cikis = beklenenTutar(t);

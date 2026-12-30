@@ -3,7 +3,7 @@ import { Buton, Girdi, Secim } from "@/components/ui";
 import type { OdemeHesaplari } from "@/lib/finans";
 
 /** yontem: ödeme tanımının numarası */
-export type Odeme = { anahtar: number; yontem: string; tutar: string; taksit: string; vade: string; aciklama: string; hesap?: string };
+export type Odeme = { anahtar: number; yontem: string; tutar: string; taksit: string; vade: string; aciklama: string; hesap?: string; evrakNo?: string; banka?: string; kesideci?: string };
 /** Yöntem boş gelir: hangi yöntemle ödendiğini kaydeden seçer, program kendiliğinden "Nakit" yazmaz */
 export const yeniOdeme = (tutar = ""): Odeme => ({ anahtar: Date.now() + Math.random(), yontem: "", tutar, taksit: "", vade: "", aciklama: "" });
 
@@ -22,7 +22,8 @@ export function OdemeSatirlari({ odemeler, guncelle, sil, hesaplar, kalan = 0 }:
         const kart = yontem?.tur === "KART";
         const vadeli = yontem?.tur === "SENET" || yontem?.tur === "CEK";
         return (
-          <div key={o.anahtar} className={`grid grid-cols-2 gap-2 ${hesapli ? "@md:grid-cols-4 @4xl:grid-cols-[9rem_9rem_5rem_9rem_10rem_1fr_auto]" : "@md:grid-cols-4 @3xl:grid-cols-[9rem_9rem_5rem_9rem_1fr_auto]"}`}>
+          <div key={o.anahtar} className="space-y-2">
+          <div className={`grid grid-cols-2 gap-2 ${hesapli ? "@md:grid-cols-4 @4xl:grid-cols-[9rem_9rem_5rem_9rem_10rem_1fr_auto]" : "@md:grid-cols-4 @3xl:grid-cols-[9rem_9rem_5rem_9rem_1fr_auto]"}`}>
             <Secim name="odeme_yontem" value={o.yontem} onChange={(e) => guncelle(o.anahtar, { yontem: e.target.value, ...(e.target.value && !o.tutar.trim() && kalan >= 0.01 ? { tutar: String(Math.round(kalan * 100) / 100).replace(".", ",") } : {}) })} aria-label="Ödeme yöntemi" className={!yontem && o.tutar.trim() ? "!border-amber-500" : ""}>
               <option value="">Yöntem seçin</option>
               {hesaplar.yontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
@@ -42,8 +43,16 @@ export function OdemeSatirlari({ odemeler, guncelle, sil, hesaplar, kalan = 0 }:
                   {hesaplar.hesaplar.map((h) => <option key={h.id} value={h.id}>{h.ad}</option>)}
                 </Secim>
               ))}
-            <Girdi name="odeme_aciklama" placeholder={vadeli ? "Senet / çek no, banka" : "Banka / POS, açıklama"} value={o.aciklama} onChange={(e) => guncelle(o.anahtar, { aciklama: e.target.value })} aria-label="Açıklama" />
+            <Girdi name="odeme_aciklama" placeholder={vadeli ? "Açıklama" : "Banka / POS, açıklama"} value={o.aciklama} onChange={(e) => guncelle(o.anahtar, { aciklama: e.target.value })} aria-label="Açıklama" />
             <Buton type="button" tur="ikincil" onClick={() => sil(o.anahtar)} disabled={odemeler.length === 1}>Sil</Buton>
+          </div>
+          {vadeli ? (
+            <div className="grid grid-cols-1 gap-2 border-l-2 border-zinc-200 pl-3 @md:grid-cols-3">
+              <Girdi name="odeme_evrakno" placeholder={yontem.tur === "CEK" ? "Çek no" : "Senet no"} value={o.evrakNo ?? ""} onChange={(e) => guncelle(o.anahtar, { evrakNo: e.target.value })} aria-label="Çek / senet no" maxLength={100} />
+              <Girdi name="odeme_banka" placeholder={yontem.tur === "CEK" ? "Bankası ve şubesi" : "Ödeme yeri (varsa)"} value={o.banka ?? ""} onChange={(e) => guncelle(o.anahtar, { banka: e.target.value })} aria-label="Banka ve şube" maxLength={100} />
+              <Girdi name="odeme_kesideci" placeholder="Asıl borçlu (müşteriden farklıysa)" value={o.kesideci ?? ""} onChange={(e) => guncelle(o.anahtar, { kesideci: e.target.value })} aria-label="Asıl borçlu" maxLength={100} />
+            </div>
+          ) : ["evrakno", "banka", "kesideci"].map((a) => <input key={a} type="hidden" name={`odeme_${a}`} value="" />)}
           </div>
         );
       })}

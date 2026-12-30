@@ -67,7 +67,7 @@ export async function evrakKaydet(_: EvrakDurum, f: FormData): Promise<EvrakDuru
   if ("hata" in r) return { genel: r.hata };
   yenile(cari.id);
   const toplam = await db.verilenEvrak.aggregate({ where: { id: { in: r.sonuc } }, _sum: { tutar: true } });
-  return tamamla(f, "/cek-senet", {
+  return tamamla(f, "/cek-senet?taraf=verilen", {
     mesaj: `${cari.unvan}: ${tl(toplam._sum.tutar)} ${ciro ? "ciro edildi" : "çek / senet verildi"}.`,
     baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?evrak=${r.sonuc.join(",")}`, yeniSekme: true }, { ad: "Bordroyu yazdır", href: `/yazdir/bordro?evrak=${r.sonuc[0]}`, yeniSekme: true }],
   });
@@ -83,7 +83,7 @@ export async function evrakOde(id: number, _: EvrakDurum, f: FormData): Promise<
   const r = await evrakOdendi(k, id, { hesapId, ...g });
   if ("hata" in r) return { genel: r.hata };
   yenile(r.sonuc.cariId);
-  return tamamla(f, "/cek-senet", { mesaj: `${r.sonuc.cari.unvan}: ${tl(r.sonuc.tutar)} ödendi olarak işlendi.` });
+  return tamamla(f, "/cek-senet?taraf=verilen", { mesaj: `${r.sonuc.cari.unvan}: ${tl(r.sonuc.tutar)} ödendi olarak işlendi.` });
 }
 
 async function nedenli(id: number, neden: string, is: typeof evrakIptal): Promise<{ hata?: string }> {

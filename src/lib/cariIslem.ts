@@ -25,6 +25,9 @@ export function cariIslemi(h: CariIslemi, servis: boolean): { tur: string; belge
   if (h.verilenEvrakId) return iki("Verilen çek / senet", `evrak${h.verilenEvrakId}`, borc);
   if (h.garantiTalebiId) return iki("Garanti bedeli", `garanti${h.garantiTalebiId}`, borc);
   if (h.kurFarkiId) return iki("Kur farkı", `kur${h.kurFarkiId}`, borc === (h.kurFarki?.tutar ?? 0) > 0);
+  // çek / senedin geri dönmesi (alinanEvrak.ts); satışa bağlı olsa da kendi adıyla yazılır
+  if (borc && h.aciklama?.includes(" karşılıksız çıktı: ")) return { tur: "Karşılıksız çek / senet", ters: true };
+  if (borc && h.aciklama?.includes(" müşteriye iade edildi: ")) return { tur: "Çek / senet iadesi", ters: true };
   if (h.satisId) {
     const belge = servis && h.satis?.servisId ? `servis${h.satis.servisId}` : `satis${h.satisId}`;
     // satışın kendi borcu satışla aynı anda yazılır; satışa bağlı öbür borç, iptal edilen tahsilatın geri gelmesidir

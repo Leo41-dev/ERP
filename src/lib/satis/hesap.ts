@@ -14,7 +14,10 @@ export function vergiKirilimi(genelToplam: number, kdvOrani: number, otvOrani: n
 }
 
 /** yontem: tanımın türü (davranış); tanimId ve ad: ayarlarda tanımlanan yöntem */
-export type OdemeSatiri = { tanimId: number; ad: string; yontem: "HAVALE" | "KART" | "NAKIT" | "SENET" | "CEK" | "DIGER"; tutar: number; taksit: number | null; vade: Date | null; aciklama: string | null; hesapId?: number | null };
+export type OdemeSatiri = { tanimId: number; ad: string; yontem: "HAVALE" | "KART" | "NAKIT" | "SENET" | "CEK" | "DIGER"; tutar: number; taksit: number | null; vade: Date | null; aciklama: string | null; hesapId?: number | null; evrakNo?: string | null; evrakBanka?: string | null; kesideci?: string | null };
+
+/** Senet ve çekin üzerindeki bilgiler; Tahsilat oluşturan her yer bunu ekler */
+export const evrakAlanlari = (o: OdemeSatiri) => ({ evrakNo: o.evrakNo ?? null, evrakBanka: o.evrakBanka ?? null, kesideci: o.kesideci ?? null });
 
 export function odemeFarki(genelToplam: number, odemeler: Pick<OdemeSatiri, "tutar">[]) {
   const toplam = para(odemeler.reduce((t, o) => t + o.tutar, 0));
