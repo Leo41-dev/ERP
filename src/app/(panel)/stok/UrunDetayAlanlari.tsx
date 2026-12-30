@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Secim } from "@/components/ui";
 import { DepoAlani } from "@/components/DepoAlani";
 import type { DepoSecimi } from "@/lib/depo";
-import { buyukHarfler, type Tanim } from "@/lib/stokTanim";
-import { RESIM_SINIR } from "@/lib/urunDetay";
+import type { Tanim } from "@/lib/stokTanim";
+import { buyukHarfler, RESIM_SINIR } from "@/lib/urunDetay";
 import { kucult } from "@/components/resim";
 
 /** Grup / marka seçimi; yönetici listede olmayanı formdan çıkmadan ekler */

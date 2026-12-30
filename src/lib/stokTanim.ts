@@ -1,8 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { KULLANILABILIR } from "./cariSql";
-import { kodAnahtari } from "./urunDetay";
+import { buyukHarfler, kodAnahtari } from "./urunDetay";
 import { kdvOranlari, otvOranlariYazi } from "./vergi";
 import type { VergiHesapTuru } from "./vergiHesap";
+
+// ekran bileşenleri buyukHarfler'i lib/urunDetay'dan alır: bu dosya Prisma'ya uzanır, tarayıcıda çalışmaz
+export { buyukHarfler };
 
 type Db = Pick<Prisma.TransactionClient, "urunGrubu" | "urunMarkasi" | "kdvOrani" | "otvOrani" | "vergiTanimi" | "cari" | "aracModeli" | "urunOzellik">;
 export type VergiSecenek = { id: number; ad: string; hesap: VergiHesapTuru; deger: number; kdvMatrahina: boolean; kesinti: boolean; aktif: boolean };
@@ -31,9 +34,6 @@ export async function aracModelleri(db: Pick<Prisma.TransactionClient, "aracMode
   return l.map((m) => ({ id: m.id, ad: modelAdi(m) }));
 }
 export const modelAdi = (m: { marka: { ad: string }; model: string; altModel: string }) => [m.marka.ad, m.model, m.altModel].filter(Boolean).join(" ");
-
-/** Arama metninin büyük harf biçimleri: "maxxis" hem MAXXİS hem MAXXIS olarak aranır (yabancı marka adları) */
-export const buyukHarfler = (w: string) => [...new Set([w.toLocaleUpperCase("tr-TR"), w.toUpperCase()])];
 
 /** Stok listesi, genel arama ve toplu fiyatın ortak filtresi */
 export function urunFiltresi(p: { q?: string | null; grup?: string | null; marka?: string | null; model?: string | null }): Prisma.UrunWhereInput {
