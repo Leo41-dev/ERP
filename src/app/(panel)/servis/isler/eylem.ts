@@ -7,13 +7,16 @@ import { yaziliFark } from "@/lib/denetim";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { degismisUyarisi } from "@/lib/duzeltme";
 import { metin, sayi } from "@/lib/normalize";
+import { aralikYazi, type BakimAraligi } from "@/lib/servisPaketHesap";
+import { modelAdi } from "@/lib/stokTanim";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type PaketDurumu = { bitti?: Bitti; hatalar?: Hatalar; genel?: string } | undefined;
 
 type Kalem = { aciklama: string; miktar: Prisma.Decimal | number; birimFiyat: Prisma.Decimal | number | null };
-const yazi = (ad: string, aktif: boolean, l: Kalem[]) => ({ Ad: ad, Durum: aktif ? "Aktif" : "Pasif", Satırlar: l.map((x) => `${miktarYaz(x.miktar)} x ${x.aciklama}${x.birimFiyat === null ? "" : ` (${tl(x.birimFiyat)})`}`).join(", ") });
+type ModelBilgi = { id: number; marka: { ad: string }; model: string; altModel: string };
+const yazi = (ad: string, aktif: boolean, l: Kalem[], b: BakimAraligi, m: ModelBilgi[]) => ({ Ad: ad, Durum: aktif ? "Aktif" : "Pasif", "Sonraki bakım": aralikYazi(b), Modeller: m.map(modelAdi).sort().join(", "), Satırlar: l.map((x) => `${miktarYaz(x.miktar)} x ${x.aciklama}${x.birimFiyat === null ? "" : ` (${tl(x.birimFiyat)})`}`).join(", ") });
 
 export async function paketKaydet(id: number | null, _: PaketDurumu, f: FormData): Promise<PaketDurumu> {
   const k = await yetkiIste("servis.paket");
@@ -32,18 +35,27 @@ export async function paketKaydet(id: number | null, _: PaketDurumu, f: FormData
     else kalemler.push({ sira: kalemler.length, urunId: Number(urunIdler[i]) || null, aciklama, miktar, birimFiyat: fiyat, kdvOrani: kdv });
   }
   if (!kalemler.length && !h.kalemler) h.kalemler = "En az bir parça ya da işçilik ekleyin.";
+  const [ay, sayac] = ["bakimAy", "bakimSayac"].map((x) => { const y = String(f.get(x) ?? "").trim(); return y ? (sayi(y) ?? NaN) : null; });
+  if (ay !== null && !(Number.isInteger(ay) && ay >= 1 && ay <= 120)) h.bakimAy = "1 ile 120 arası bir sayı yazın.";
+  else if (ay === null && sayac !== null) h.bakimAy = "Ayı da yazın; müşteri bakıma tarihe göre çağrılır.";
+  if (sayac !== null && !(Number.isInteger(sayac) && sayac >= 1 && sayac <= 1_000_000)) h.bakimSayac = "Tam sayı yazın.";
   if (Object.keys(h).length) return { hatalar: h };
+  const bakim = { bakimAy: ay, bakimSayac: sayac, bakimBirim: f.get("bakimBirim") === "saat" ? "saat" : "km" };
+  const modelIdler = [...new Set(f.getAll("uyum").map(Number).filter((x) => Number.isInteger(x) && x > 0))];
+  const modeller = await db.aracModeli.findMany({ where: { id: { in: modelIdler } }, include: { marka: true } });
+  if (modeller.length !== modelIdler.length) return { genel: "Seçilen modellerden biri silinmiş; sayfayı yenileyin." };
   const idler = [...new Set(kalemler.flatMap((x) => x.urunId ?? []))];
   if ((await db.urun.count({ where: { id: { in: idler }, tur: { not: "ARAC" } } })) !== idler.length) return { genel: "Seçilen ürünlerden biri silinmiş; satırı yeniden seçin." };
   try {
     const hata = await db.$transaction(async (tx) => {
-      const eski = id ? await tx.servisPaketi.findUnique({ where: { id }, include: { kalemler: { orderBy: { sira: "asc" } } } }) : null;
+      const eski = id ? await tx.servisPaketi.findUnique({ where: { id }, include: { kalemler: { orderBy: { sira: "asc" } }, modeller: { include: { model: { include: { marka: true } } } } } }) : null;
       if (id && !eski) return "Hazır iş bulunamadı, sayfayı yenileyin.";
       const uyari = eski ? await degismisUyarisi(tx, f, eski, "ServisPaketi", eski.id) : null;
       if (uyari) return uyari;
-      if (id) await tx.servisPaketKalemi.deleteMany({ where: { paketId: id } });
-      const y = id ? await tx.servisPaketi.update({ where: { id }, data: { ad, aktif, kalemler: { create: kalemler } } }) : await tx.servisPaketi.create({ data: { ad, kalemler: { create: kalemler } } });
-      const fark = eski ? yaziliFark(yazi(eski.ad, eski.aktif, eski.kalemler), yazi(ad, aktif, kalemler)) : null;
+      if (id) await Promise.all([tx.servisPaketKalemi.deleteMany({ where: { paketId: id } }), tx.servisPaketModeli.deleteMany({ where: { paketId: id } })]);
+      const alt = { ...bakim, kalemler: { create: kalemler }, modeller: { create: modelIdler.map((modelId) => ({ modelId })) } };
+      const y = id ? await tx.servisPaketi.update({ where: { id }, data: { ad, aktif, ...alt } }) : await tx.servisPaketi.create({ data: { ad, ...alt } });
+      const fark = eski ? yaziliFark(yazi(eski.ad, eski.aktif, eski.kalemler, eski, eski.modeller.map((x) => x.model)), yazi(ad, aktif, kalemler, bakim, modeller)) : null;
       if (!fark || fark.degisen) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "DUZELT" : "EKLE", tablo: "ServisPaketi", kayitId: String(y.id), detay: fark ?? undefined } });
       return null;
     });

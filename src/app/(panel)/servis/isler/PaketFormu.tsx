@@ -2,10 +2,12 @@
 import { useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { UyumluModeller } from "@/app/(panel)/stok/UrunDetayAlanlari";
 import { UrunSecici } from "@/components/UrunSecici";
 import { Alan, Buton, Girdi, HataKutusu, Secim } from "@/components/ui";
 import { tl, yuzde } from "@/lib/bicim";
 import { sayi } from "@/lib/normalize";
+import type { BakimAraligi } from "@/lib/servisPaketHesap";
 import { secenekli } from "@/lib/vergi";
 import { paketKaydet } from "./eylem";
 
@@ -15,7 +17,7 @@ const virgul = (n: number | null) => (n === null ? "" : String(n).replace(".", "
 let sonNo = 0;
 const satir = (x?: Kalem): Satir => ({ no: ++sonNo, urunId: x?.urunId ?? null, aciklama: x?.aciklama ?? "", miktar: virgul(x?.miktar ?? 1), fiyat: virgul(x?.birimFiyat ?? null), kdv: String(x?.kdvOrani ?? 0.2), kart: x?.kartFiyati ?? null });
 
-export function PaketFormu({ id, ad, aktif, iz, kalemler, kdvOranlari }: { id: number | null; ad: string; aktif: boolean; iz?: string; kalemler: Kalem[]; kdvOranlari: string[] }) {
+export function PaketFormu({ id, ad, aktif, iz, kalemler, kdvOranlari, bakim, modeller, secili }: { bakim?: BakimAraligi; modeller: { id: number; ad: string }[]; secili: number[]; id: number | null; ad: string; aktif: boolean; iz?: string; kalemler: Kalem[]; kdvOranlari: string[] }) {
   const [d, gonder, bekliyor] = useFormEylemi(paketKaydet.bind(null, id));
   const [l, setL] = useState(() => [...kalemler.map(satir), satir()]);
   // son satır dolunca altına boş satır gelir
@@ -43,6 +45,20 @@ export function PaketFormu({ id, ad, aktif, iz, kalemler, kdvOranlari }: { id: n
         ))}
       </div>
       <p className="flex flex-wrap justify-between gap-2 text-sm text-zinc-600"><span>Fiyatı boş bırakırsanız stok kartının o günkü satış fiyatı kullanılır.</span><b className="text-zinc-900">{tl(toplam)}</b></p>
+      <div className="grid gap-4 border-t border-zinc-100 pt-4 md:grid-cols-2">
+        <div>
+          <div className="grid grid-cols-[1fr_1fr_6rem] gap-2">
+            <Alan etiket="Sonraki bakım, kaç ay sonra" hata={d?.hatalar?.bakimAy}><Girdi name="bakimAy" inputMode="numeric" defaultValue={bakim?.bakimAy ?? ""} placeholder="Ör. 12" /></Alan>
+            <Alan etiket="ya da kaç km / saat sonra" hata={d?.hatalar?.bakimSayac}><Girdi name="bakimSayac" inputMode="numeric" defaultValue={bakim?.bakimSayac ?? ""} placeholder="Ör. 2000" /></Alan>
+            <Alan etiket="Birim"><Secim name="bakimBirim" defaultValue={bakim?.bakimBirim ?? "km"}><option value="km">km</option><option value="saat">saat</option></Secim></Alan>
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">Yazarsanız iş eklenince servis kaydının sonraki bakımı kendiliğinden dolar. Bakım işi değilse boş bırakın.</p>
+        </div>
+        <div>
+          <p className="mb-1 text-xs font-medium text-zinc-600">Hangi modeller için</p>
+          <UyumluModeller modeller={modeller} ilk={secili} not="Servis kaydında bu modellerin işleri listenin başında çıkar. Her araca uyuyorsa boş bırakın." />
+        </div>
+      </div>
       <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt>
     </form>
   );

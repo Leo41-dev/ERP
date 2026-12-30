@@ -61,7 +61,7 @@ export function AcilisStogu({ hatalar, alisVar, depolar }: { depolar?: DepoSecim
 }
 
 /** Parçanın uyduğu araç modelleri: yazarak süz, tıklayarak ekle */
-export function UyumluModeller({ modeller, ilk, hata }: { modeller: { id: number; ad: string }[]; ilk: number[]; hata?: string }) {
+export function UyumluModeller({ modeller, ilk, hata, not = "Her araca uyuyorsa boş bırakın. Stok listesi araca göre süzülebilir." }: { modeller: { id: number; ad: string }[]; ilk: number[]; hata?: string; not?: string }) {
   const [secili, setSecili] = useState<number[]>(ilk);
   const [ara, setAra] = useState("");
   const kelimeler = ara.split(/\s+/).filter(Boolean).map(buyukHarfler);
@@ -87,7 +87,7 @@ export function UyumluModeller({ modeller, ilk, hata }: { modeller: { id: number
           {!uyan.length && <span className="text-xs text-zinc-500">Eşleşen model yok.</span>}
         </div>
       )}
-      <p className="mt-2 text-xs text-zinc-500">Her araca uyuyorsa boş bırakın. Stok listesi araca göre süzülebilir.</p>
+      <p className="mt-2 text-xs text-zinc-500">{not}</p>
       {hata && <p className="mt-1 text-xs text-red-600">{hata}</p>}
     </div>
   );
