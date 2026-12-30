@@ -106,7 +106,9 @@ export type IslemVerisi = { onTespit: string; yapilanIslem: string; teknisyenId:
 
 export function IslemFormu({ id, v, teknisyenler, ucret }: { ucret: boolean; id: number; v: IslemVerisi; teknisyenler: { id: number; adSoyad: string }[] }) {
   const [d, gonder, bekliyor] = useActionState(servisIslemKaydet.bind(null, id) as Eylem, undefined);
-  const [bakim, setBakim] = useState(v.sonrakiBakimTarihi);
+  const [bakim, setBakim] = useState(v.sonrakiBakimTarihi), [bakimSayac, setBakimSayac] = useState(v.sonrakiBakimSayac);
+  // hazır iş eklenince sonraki bakım sunucuda dolar; form açıkken de görünsün, eski boş hali üstüne kaydedilmesin
+  useEffect(() => { setBakim(v.sonrakiBakimTarihi); setBakimSayac(v.sonrakiBakimSayac); }, [v.sonrakiBakimTarihi, v.sonrakiBakimSayac]);
   const h = d?.hatalar ?? {};
   return (
     <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-2">
@@ -119,7 +121,7 @@ export function IslemFormu({ id, v, teknisyenler, ucret }: { ucret: boolean; id:
       <Alan etiket="Müşteriye söylenen teslim günü"><Girdi name="sozTarihi" type="date" defaultValue={v.sozTarihi} /></Alan>
       <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="garanti" defaultChecked={v.garanti} /> Garanti kapsamında</label>
       <Alan etiket="Sonraki bakım tarihi"><span className="flex gap-2"><Girdi name="sonrakiBakimTarihi" type="date" value={bakim} onChange={(e) => setBakim(e.target.value)} /><Buton type="button" tur="ikincil" className="shrink-0" onClick={() => { const g = new Date(); g.setMonth(g.getMonth() + v.bakimAy); setBakim(g.toLocaleDateString("sv-SE")); }}>{v.bakimAy} ay sonra</Buton></span></Alan>
-      <Alan etiket={`Sonraki bakım (${v.sayacBirim})`} hata={h.sonrakiBakimSayac}><Girdi name="sonrakiBakimSayac" inputMode="numeric" defaultValue={v.sonrakiBakimSayac} /></Alan>
+      <Alan etiket={`Sonraki bakım (${v.sayacBirim})`} hata={h.sonrakiBakimSayac}><Girdi name="sonrakiBakimSayac" inputMode="numeric" value={bakimSayac} onChange={(e) => setBakimSayac(e.target.value)} /></Alan>
       <div className="flex items-center gap-3 md:col-span-2"><Buton disabled={bekliyor}>Kaydet</Buton><Sonuc d={d} /></div>
     </form>
   );
@@ -187,9 +189,10 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret, depolar,
 }
 
 /** Hazır iş: parça ve işçilikleri birlikte ekler */
-export function PaketFormu({ id, paketler, garantiVarsayilan, depolar }: { id: number; paketler: { id: number; ad: string }[]; garantiVarsayilan: boolean; depolar: DepoSecimi | null }) {
+export function PaketFormu({ id, paketler, garantiVarsayilan, depolar }: { id: number; paketler: { id: number; ad: string; uygun: boolean }[]; garantiVarsayilan: boolean; depolar: DepoSecimi | null }) {
   const [d, gonder, bekliyor] = useActionState(servisPaketEkle.bind(null, id) as Eylem, undefined);
   const [paketId, setPaketId] = useState("");
+  const uygun = paketler.filter((p) => p.uygun), secenek = (l: typeof paketler) => l.map((p) => <option key={p.id} value={p.id}>{p.ad}</option>);
   const [onaylanan, setOnaylanan] = useState("");
   const [depoId, setDepoId] = useState(depolar?.secili);
   const secim = `${paketId}-${depoId ?? ""}`, onay = d?.onayIste && onaylanan === secim;
@@ -198,7 +201,7 @@ export function PaketFormu({ id, paketler, garantiVarsayilan, depolar }: { id: n
     <form onSubmit={(e) => { setOnaylanan(secim); sifirlamadan(gonder)(e); }} className="mb-3 space-y-2 border-b border-zinc-100 pb-3">
       {onay && <input type="hidden" name="eksiOnay" value="1" />}
       <div className="flex flex-wrap items-end gap-3 text-sm">
-        <Secim name="paketId" value={paketId} onChange={(e) => setPaketId(e.target.value)} aria-label="Hazır iş" className="!w-80"><option value="">Hazır iş seçin</option>{paketler.map((p) => <option key={p.id} value={p.id}>{p.ad}</option>)}</Secim>
+        <Secim name="paketId" value={paketId} onChange={(e) => setPaketId(e.target.value)} aria-label="Hazır iş" className="!w-80"><option value="">Hazır iş seçin</option>{uygun.length ? <><optgroup label="Bu modele uygun">{secenek(uygun)}</optgroup><optgroup label="Diğer işler">{secenek(paketler.filter((p) => !p.uygun))}</optgroup></> : secenek(paketler)}</Secim>
         <DepoAlani secim={depolar} etiket="Parçanın çıkacağı depo" className="max-w-60" deger={depoId} onDegis={setDepoId} />
         <Buton tur="ikincil" disabled={bekliyor || !paketId}>{onay ? "Onayla ve ekle" : "Hazır iş ekle"}</Buton>
         <label className="flex min-h-[2.375rem] items-center gap-2"><input type="checkbox" name="garanti" defaultChecked={garantiVarsayilan} /> Garanti kapsamında</label>

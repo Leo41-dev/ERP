@@ -187,7 +187,7 @@ async function main() {
     randevu(1, "14:00", { ad: "GİZEM ARSLAN", tel: "5073334455", cihaz: "ATV", marka: "CFMOTO", model: "CFORCE 625", konu: "1.000 km bakımı" }),
   ] });
   const parca = await db.urun.findMany({ where: { ad: { contains: "YAĞ FİLTRESİ" } }, orderBy: { id: "asc" }, take: 1 });
-  await db.servisPaketi.create({ data: { ad: "ATV YILLIK BAKIM", kalemler: { create: [
+  await db.servisPaketi.create({ data: { ad: "ATV YILLIK BAKIM", bakimAy: 12, bakimSayac: 2000, kalemler: { create: [
     ...parca.map((u) => ({ sira: 0, urunId: u.id, aciklama: u.ad, miktar: 1, kdvOrani: u.kdvOrani })),
     { sira: 1, aciklama: "BAKIM İŞÇİLİĞİ", miktar: 1, birimFiyat: 1500, kdvOrani: 0.2 },
   ] } } });

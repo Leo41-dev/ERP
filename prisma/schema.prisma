@@ -357,6 +357,7 @@ model AracModeli {
   eslemeler       FaturaEsleme[]
   teklifKalemleri TeklifKalemi[]
   uyumluUrunler   UrunUyum[]
+  servisPaketleri ServisPaketModeli[]
 
   @@unique([markaId, model, altModel])
 }
@@ -1921,7 +1922,21 @@ model ServisPaketi {
   ad         String              @unique
   aktif      Boolean             @default(true)
   kalemler   ServisPaketKalemi[]
+  modeller   ServisPaketModeli[] // boşsa her araca uyar
+  bakimAy    Int? // iş eklenince sonraki bakım bu kadar ay sonrasına yazılır
+  bakimSayac Int? // ve bu kadar km / saat sonrasına
+  bakimBirim String              @default("km")
   guncelleme DateTime            @updatedAt
+}
+
+model ServisPaketModeli {
+  paketId Int
+  paket   ServisPaketi @relation(fields: [paketId], references: [id], onDelete: Cascade)
+  modelId Int
+  model   AracModeli   @relation(fields: [modelId], references: [id])
+
+  @@id([paketId, modelId])
+  @@index([modelId])
 }
 
 model ServisPaketKalemi {

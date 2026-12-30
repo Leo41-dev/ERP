@@ -1,6 +1,7 @@
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
+import { aracModelleri } from "@/lib/stokTanim";
 import { kdvOranlari } from "@/lib/vergi";
 import { PaketFormu } from "../PaketFormu";
 
@@ -14,7 +15,7 @@ export default async function YeniHazirIs({ searchParams }: { searchParams: Prom
   return (
     <>
       <SayfaBaslik baslik="Yeni hazır iş" />
-      <PaketFormu id={null} ad="" aktif kdvOranlari={await kdvOranlari(db)} kalemler={l.map((x) => ({ urunId: x.urunId, aciklama: x.aciklama, miktar: Number(x.miktar), kdvOrani: Number(x.kdvOrani), birimFiyat: x.urun?.satisFiyati && Number(x.urun.satisFiyati) === Number(x.birimFiyat) ? null : Number(x.birimFiyat) || null, kartFiyati: x.urun?.satisFiyati ? Number(x.urun.satisFiyati) : null }))} />
+      <PaketFormu id={null} ad="" aktif modeller={await aracModelleri(db)} secili={[]} kdvOranlari={await kdvOranlari(db)} kalemler={l.map((x) => ({ urunId: x.urunId, aciklama: x.aciklama, miktar: Number(x.miktar), kdvOrani: Number(x.kdvOrani), birimFiyat: x.urun?.satisFiyati && Number(x.urun.satisFiyati) === Number(x.birimFiyat) ? null : Number(x.birimFiyat) || null, kartFiyati: x.urun?.satisFiyati ? Number(x.urun.satisFiyati) : null }))} />
     </>
   );
 }

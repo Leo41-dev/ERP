@@ -177,6 +177,7 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   Urun: "ürün",
   UrunVergi: "ürün kartı",
   UrunUyum: "uyumlu ürün",
+  ServisPaketModeli: "hazır servis işi",
   FaturaEsleme: "fatura eşlemesi",
   SatisHedefi: "satış hedefi",
   AracAlisFaturasi: "araç alış faturası",

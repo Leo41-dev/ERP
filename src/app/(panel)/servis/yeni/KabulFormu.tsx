@@ -159,7 +159,7 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
         <div className="grid gap-3 md:grid-cols-2">
           <Alan etiket="Müşterinin bildirdiği arıza / istek" hata={h.sikayet} className="md:col-span-2"><MetinAlani name="sikayet" rows={3} defaultValue={randevu?.konu} placeholder="Ör. Soğukta geç çalışıyor, 4x4 devreye girmiyor. Periyodik bakım." /></Alan>
           <Alan etiket="Teslim alınanlar (anahtar, aksesuar, belge)"><MetinAlani name="teslimAlinanlar" rows={2} placeholder="Ör. 1 anahtar, ruhsat, ön çanta" /></Alan>
-          <Alan etiket="Kabuldeki görünür durum (çizik, hasar)"><MetinAlani name="gorselDurum" rows={2} placeholder="Ör. Sağ ön çamurlukta çizik" /></Alan>
+          <Alan etiket="Kabuldeki görünür durum (çizik, hasar)"><MetinAlani name="gorselDurum" rows={2} placeholder="Ör. Sağ ön çamurlukta çizik, yakıt yarım depo" /></Alan>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında</label>
           <p className="self-center text-xs text-zinc-500">İş ücretsiz yapılacaksa işaretleyin. Garantisi süren araçta da bakım ücretliyse boş bırakın.</p>
           {ucret && <Alan etiket="Tahmini ücret (vergiler dahil, isteğe bağlı)" hata={h.tahminiTutar}><Girdi name="tahminiTutar" inputMode="decimal" /></Alan>}

@@ -93,6 +93,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Servis → Hazır işler</b>&apos;de <b>Yeni hazır iş</b>&apos;e basın; işin adını, parçalarını ve işçiliğini yazın. Daha önce yapılmış bir kaydın sayfasındaki <b>Bunu hazır iş olarak kaydet</b> aynı listeyi dolu açar.</>,
       <>Fiyatı boş bıraktığınız satır, stok kartının o günkü satış fiyatıyla eklenir.</>,
+      <>Bakım işiyse <b>Sonraki bakım</b> kutularına kaç ay ve kaç km / saat sonra olduğunu yazın. İş servise eklenince sonraki bakım tarihi ve sayacı kendiliğinden dolar. İş belli modeller içinse <b>Hangi modeller için</b>&apos;den seçin; o modeller gelince listenin başında çıkar.</>,
       <>Servis kaydında <b>Parça ve işçilik</b> bölümünden işi seçip <b>Hazır iş ekle</b>&apos;ye basın. Hepsi birlikte eklenir, parçalar stoktan düşer. Sonra istediğiniz satırı düzeltebilir ya da silebilirsiniz.</>,
     ],
   },

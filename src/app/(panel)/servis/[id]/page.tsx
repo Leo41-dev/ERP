@@ -21,6 +21,8 @@ import { smsAyarlari } from "@/lib/sms/ayar";
 import { servisAlanlari } from "@/lib/sms/kuyruk";
 import { durumOlayi, sablonDoldur } from "@/lib/sms/metin";
 import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, KONTROL_AD, KONTROL_RENK, degisiklikOku, kontrolOku, kontrolSatirlari, teklifMesaji, gecerliImza, imzadanSonra, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { bakimiDoldu, modeleUygun } from "@/lib/servisPaketHesap";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { kdvOranlari } from "@/lib/vergi";
 import { SERVIS_FOTO_SINIR } from "@/lib/dogrulama/servis";
 import { parcayiServiseEkle } from "../../musteri-siparis/eylem";
@@ -71,7 +73,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
     uygulamaAdi(),
     db.servisKaydi.findMany({
       where: { id: { not: s.id }, OR: [...(s.aracId ? [{ aracId: s.aracId }] : []), ...(s.seriNo ? [{ seriNo: s.seriNo }] : []), ...(s.plaka ? [{ plaka: s.plaka }] : [])] },
-      orderBy: { kabulTarihi: "desc" }, take: 10, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, sikayet: true, durum: true },
+      orderBy: { kabulTarihi: "desc" }, take: 10, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, sikayet: true, durum: true, sonrakiBakimTarihi: true, sonrakiBakimSayac: true, sayacBirim: true },
     }),
   ]);
   const [taslaklar, smsVeri] = await Promise.all([db.smsTaslagi.findMany({ orderBy: { ad: "asc" }, select: { id: true, ad: true, metin: true } }), servisAlanlari(db, s.id, "DIGER", sms)]);
@@ -83,7 +85,9 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   const alacak = acik && t.ucretli > 0 && yetkiVar(k, "servis.teslim") ? await satistanDusulebilir(s.cariId) : 0; // kapora, satışa sayılmamış ödeme
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
   const yapanVar = s.kalemler.some((x) => x.teknisyenId); // başka teknisyenin yaptığı satır yoksa sütun açılmaz
-  const paketler = await db.servisPaketi.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true } });
+  const paketler = (await db.servisPaketi.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true, modeller: { select: { model: { select: { id: true, model: true, marka: { select: { ad: true } } } } } } } }))
+    .map((x) => ({ id: x.id, ad: x.ad, uygun: modeleUygun(x.modeller.map((m) => m.model), { modelId: s.arac?.modelId ?? null, marka: s.marka, model: s.model }) }));
+  const oncekiBakim = acik && !s.sonrakiBakimTarihi ? oncekiler.find((o) => o.durum === "TESLIM" && (o.sonrakiBakimTarihi || o.sonrakiBakimSayac)) : undefined;
   // garanti işaretli kayıtta da ücretli satır ya da tahmini ücret varsa müşteri onayı alınır
   const onayGerekli = !s.onayZamani && (!s.garanti || s.durum === "ONAY_BEKLIYOR" || t.ucretli > 0 || Number(s.tahminiTutar ?? 0) > 0);
   const waAlan = (await servisAlanlari(db, s.id, durumOlayi(s.durum) ?? "DIGER", sms)).alanlar;
@@ -186,6 +190,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           <p className="whitespace-pre-line text-sm">{s.sikayet}</p>
           {s.teslimAlinanlar && <p className="mt-2 text-xs text-zinc-600"><b>Teslim alınanlar:</b> {s.teslimAlinanlar}</p>}
           {s.gorselDurum && <p className="mt-1 text-xs text-zinc-600"><b>Kabuldeki durum:</b> {s.gorselDurum}</p>}
+          {oncekiBakim && bakimiDoldu(oncekiBakim, s, bugunTr()) && <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Bakım zamanı geldi. Son serviste yazılan: {[oncekiBakim.sonrakiBakimTarihi && tarih(oncekiBakim.sonrakiBakimTarihi), oncekiBakim.sonrakiBakimSayac && `${oncekiBakim.sonrakiBakimSayac.toLocaleString("tr-TR")} ${oncekiBakim.sayacBirim}`].filter(Boolean).join(" ya da ")}.</p>}
           {ucret && s.onayNotu && <p className="mt-1 text-xs text-zinc-600"><b>Onay:</b> {s.onayNotu}</p>}
           {(kabulImza || (acik && ayar.ekranImza)) && (
             <div className="mt-2 text-xs text-zinc-600"><b>Kabul imzası:</b> {imzaBilgisi(kabulImza) ?? "ekranda alınmadı"}{acik && ayar.ekranImza && <> · <ImzaAl id={s.id} teslim={false} dugme={kabulImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.cari.unvan} ozet={[cihazAdi, `Arıza: ${s.sikayet}`, s.teslimAlinanlar && `Teslim alınanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Kabuldeki durum: ${s.gorselDurum}`].filter(Boolean).join("\n")} /></>}</div>

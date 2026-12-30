@@ -20,6 +20,7 @@ import { notOku } from "@/lib/odemeOnayHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { depoMiktarlari, formDepo } from "@/lib/depo";
 import { yetkiVar } from "@/lib/yetki";
+import { sonrakiBakim } from "@/lib/servisPaketHesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { tarih as tarihYaz } from "@/lib/bicim";
 import { LimitHatasi, limitDenetle } from "@/lib/satis/risk";
@@ -434,6 +435,7 @@ export async function servisPaketEkle(id: number, _: ServisDurumu, f: FormData):
   if (eksik.length && !onay) return { uyari: `Stokta yetmeyen: ${eksikYazi}. ${eksiOnaylar ? "Onaylarsanız eksi stoğa düşer." : eksik.length === p.kalemler.length ? "Önce stok girişi yapılmalı." : "Onaylarsanız bunlar atlanır, kalanlar eklenir."}`, onayIste: eksiOnaylar || eksik.length < p.kalemler.length };
   const eklenen = eksiOnaylar ? p.kalemler : p.kalemler.filter((x) => !eksik.includes(x));
   if (!eklenen.length) return { genel: `Stokta yetmeyen: ${eksikYazi}. Önce stok girişi yapılmalı.` };
+  let bakimYazi = "";
   try {
     const hata = await db.$transaction(async (tx) => {
       const r = await acikKayit(tx, id);
@@ -446,6 +448,16 @@ export async function servisPaketEkle(id: number, _: ServisDurumu, f: FormData):
         takilan.push({ urunId: x.urunId, ad: x.aciklama, miktar, servisKalemiId: kalem.id });
       }
       await verileniIsle(tx, { cariId: r.s.cariId, servisId: id, kaydeden: k.adSoyad, kalemler: takilan });
+      // işin bakım aralığı varsa sonraki bakım kendiliğinden yazılır; elle yazılmış olan değişmez
+      const once = await tx.servisKaydi.findUniqueOrThrow({ where: { id }, select: { sayac: true, sayacBirim: true, sonrakiBakimTarihi: true, sonrakiBakimSayac: true } });
+      const b = sonrakiBakim(p, once, bugunTr());
+      if (b && (once.sonrakiBakimTarihi || once.sonrakiBakimSayac !== null)) bakimYazi = " Sonraki bakım önceden yazılı olduğu için değişmedi.";
+      else if (b) {
+        const yeni = { sonrakiBakimTarihi: new Date(b.tarih), sonrakiBakimSayac: b.sayac };
+        await tx.servisKaydi.update({ where: { id }, data: yeni });
+        await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "ServisKaydi", kayitId: String(id), detay: degisenler(once, yeni, ISLEM_ALANLARI) } });
+        bakimYazi = ` Sonraki bakım yazıldı: ${tarih(yeni.sonrakiBakimTarihi)}${b.sayac === null ? "" : ` ya da ${b.sayac.toLocaleString("tr-TR")} ${once.sayacBirim}`}.${p.bakimSayac && b.sayac === null ? ` Kayıtta ${p.bakimBirim} yazmadığı için yalnız tarih girildi.` : ""}`;
+      }
       return null;
     });
     if (hata) return { genel: hata };
@@ -454,7 +466,7 @@ export async function servisPaketEkle(id: number, _: ServisDurumu, f: FormData):
     throw e;
   }
   yenile(id);
-  return { tamam: `${p.ad}: ${eklenen.length} satır eklendi.${eklenen.length < p.kalemler.length ? ` Stokta olmadığı için eklenmeyen: ${eksik.map((x) => x.aciklama).join(", ")}.` : ""}` };
+  return { tamam: `${p.ad}: ${eklenen.length} satır eklendi.${eklenen.length < p.kalemler.length ? ` Stokta olmadığı için eklenmeyen: ${eksik.map((x) => x.aciklama).join(", ")}.` : ""}${bakimYazi}` };
 }
 
 /** Eklenmiş satırı düzeltir: miktar farkı stoğa yansır. Ürünün kendisi değişmez; yanlış parça silinip doğrusu eklenir. */
