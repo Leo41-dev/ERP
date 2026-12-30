@@ -1,4 +1,4 @@
-import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
+import { ETKIN_MAHSUP, mahsupToplami, satistanDusulebilir } from "@/lib/satis/mahsup";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CariOzet } from "@/components/CariOzet";
@@ -10,7 +10,7 @@ import { fisSiniri } from "@/lib/satis/fatura";
 import { db } from "@/lib/db";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { depoSecimi } from "@/lib/depo";
-import { siparisSatirlari } from "@/lib/musteriSiparis";
+import { servisinSiparisSatirlari } from "@/lib/musteriSiparis";
 import { TALEP_DURUM, satirDurumu, talepEksigi, talepKalani } from "@/lib/musteriSiparisHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
@@ -68,11 +68,12 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   ]);
   const [taslaklar, smsVeri] = await Promise.all([db.smsTaslagi.findMany({ orderBy: { ad: "asc" }, select: { id: true, ad: true, metin: true } }), servisAlanlari(db, s.id, "DIGER", sms)]);
   const acik = gecilebilir(s.durum).length > 0;
-  const istenen = await db.musteriSiparisi.findMany({ where: { servisId: s.id, iptalZamani: null }, orderBy: { id: "asc" }, select: { id: true, belgeNo: true, sozTarihi: true, satirlar: { select: { id: true, siparisSatiri: { select: { siparis: { select: { belgeNo: true, beklenenTarih: true } } } } } } } });
-  const istenenHal = await siparisSatirlari(db, istenen.map((x) => x.id)), siparisGorur = yetkiVar(k, "musteriSiparisi");
+  const istenen = await servisinSiparisSatirlari(db, { id: s.id, cariId: s.cariId, acik }), siparisGorur = yetkiVar(k, "musteriSiparisi");
+  const istenenSiparis = new Map((await db.musteriSiparisi.findMany({ where: { id: { in: istenen.map((x) => x.siparisId) } }, select: { id: true, belgeNo: true, servisId: true, satirlar: { select: { id: true, siparisSatiri: { select: { siparis: { select: { belgeNo: true, beklenenTarih: true } } } } } } } })).map((x) => [x.id, x]));
+  const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
+  const alacak = acik && t.ucretli > 0 && yetkiVar(k, "servis.teslim") ? await satistanDusulebilir(s.cariId) : 0; // kapora, satışa sayılmamış ödeme
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
   const paketler = await db.servisPaketi.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true } });
-  const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
   // garanti işaretli kayıtta da ücretli satır ya da tahmini ücret varsa müşteri onayı alınır
   const onayGerekli = !s.onayZamani && (!s.garanti || s.durum === "ONAY_BEKLIYOR" || t.ucretli > 0 || Number(s.tahminiTutar ?? 0) > 0);
   const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.belgeNo ?? s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: ucret ? t.ucretli || null : null, tahmini: !ucret || s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
@@ -105,7 +106,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 {fiyatsiz > 0 && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fiyatsiz} satırın fiyatı yazılmamış; bu haliyle müşteriye yansımaz.</p>}
                 <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
                   <CariOzet cariId={s.cariId} />
-                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={t.ucretli} sorumluluk={ayar.sorumluluk} id={s.id} tutar={t.ucretli} vkn={s.cari.vkn} fisSiniri={await fisSiniri()} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
+                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={`${t.ucretli}-${alacak}`} alacak={alacak} sorumluluk={ayar.sorumluluk} id={s.id} tutar={t.ucretli} vkn={s.cari.vkn} fisSiniri={await fisSiniri()} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
                 </div>
               </AcilirPencere>
             )}
@@ -208,19 +209,19 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
       {istenen.length > 0 && (
         <Kart baslik="İstenen parçalar" className="mt-4" sag={acik && siparisGorur && <Link href={`/musteri-siparis/yeni?servis=${s.id}`} className="text-sm underline">Başka parça iste</Link>}>
           <Tablo basliklar={["Sipariş", "Parça", "Miktar", "Durum", "Gelişi", ""]} sagaYasli={["Miktar"]}>
-            {istenen.flatMap((o) => (istenenHal.get(o.id) ?? []).map((x) => {
-              const d = satirDurumu(x), alis = x.yolda > 0 ? o.satirlar.find((y) => y.id === x.id)?.siparisSatiri?.siparis : null;
+            {istenen.map((x) => {
+              const o = istenenSiparis.get(x.siparisId)!, d = satirDurumu(x), alis = x.yolda > 0 ? o.satirlar.find((y) => y.id === x.id)?.siparisSatiri?.siparis : null;
               return (
                 <tr key={x.id}>
-                  <Hucre>{siparisGorur ? <Link href={`/musteri-siparis/${o.id}`} className="hover:underline">{o.belgeNo}</Link> : o.belgeNo}</Hucre>
+                  <Hucre>{siparisGorur ? <Link href={`/musteri-siparis/${o.id}`} className="hover:underline">{o.belgeNo}</Link> : o.belgeNo}{o.servisId !== s.id && <span className="block text-xs text-zinc-500">servisten önce ısmarladı</span>}</Hucre>
                   <Hucre className="max-w-96 truncate">{x.ad}</Hucre>
                   <Hucre className="text-right tabular-nums">{miktar(x.miktar)} {x.birim}</Hucre>
                   <Hucre><Etiket renk={TALEP_DURUM[d][0]}>{d === "VERILDI" ? "Kayda eklendi" : TALEP_DURUM[d][1]}</Etiket></Hucre>
                   <Hucre className="text-zinc-600">{d === "VERILDI" || d === "HAZIR" ? "-" : alis ? (alis.beklenenTarih ? tarih(alis.beklenenTarih) : `${alis.belgeNo} ile gelecek`) : "Belli değil"}</Hucre>
-                  <Hucre>{acik && x.urunId && talepKalani(x) > 0 && talepEksigi(x) === 0 && <IslemButonu eylem={parcayiServiseEkle.bind(null, x.id)} yazi="Kayda ekle" />}</Hucre>
+                  <Hucre>{acik && x.urunId && talepKalani(x) > 0 && talepEksigi(x) === 0 && <IslemButonu eylem={parcayiServiseEkle.bind(null, x.id, s.id)} yazi="Kayda ekle" />}</Hucre>
                 </tr>
               );
-            }))}
+            })}
           </Tablo>
         </Kart>
       )}

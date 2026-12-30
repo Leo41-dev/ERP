@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma, ServisDurum, SmsOlay } from "@prisma/client";
 import { db } from "../db";
 import { tarih } from "../bicim";
+import { satistanDusulebilir } from "../satis/mahsup";
 import { SERVIS_DURUM_AD, servisToplam } from "../servisHesap";
 import { firmaAc, smsAyarlari, type SmsAyarlari } from "./ayar";
 import { SMS_OLAY, adYaz, beklemeDk, cepNumarasi, durumOlayi, gonderimSaati, olayGecerli, sablonDoldur, smsBoyu, smsTemizle, tutarYaz, yaziHatasi, type OtomatikOlay, type SmsAlanlari } from "./metin";
@@ -28,7 +29,8 @@ export async function servisAlanlari(tx: Tx, servisId: number, olay: SmsOlay, a:
   });
   const ucretli = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti }))).ucretli;
   const tahmini = Number(s.tahminiTutar ?? 0);
-  const tutar = olay === "ONAY" ? tahmini || ucretli : olay === "KABUL" ? tahmini : Number(s.satis?.genelToplam ?? (ucretli || (olay === "DIGER" ? tahmini : 0)));
+  // "Ödenecek tutar" kaporayı düşer; müşteri teslimde o kadar öder
+  const tutar = olay === "HAZIR" && !s.satisId ? Math.max(0, ucretli - (ucretli ? await satistanDusulebilir(s.cariId, tx) : 0)) : olay === "ONAY" ? tahmini || ucretli : olay === "KABUL" ? tahmini : Number(s.satis?.genelToplam ?? (ucretli || (olay === "DIGER" ? tahmini : 0)));
   const gun = (d: Date | null) => (d ? tarih(d) : "");
   const kisa = (m: string | null) => { const x = (m ?? "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim().replace(/\.+$/, ""); return x.length > 80 ? `${x.slice(0, 77)}...` : x; };
   return {

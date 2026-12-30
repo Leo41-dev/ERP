@@ -16,7 +16,7 @@ import { depodaki } from "@/lib/depoHesap";
 import { yuzde } from "@/lib/bicim";
 import { fisEngeli } from "@/lib/satis/belge";
 import type { OdemeHesaplari } from "@/lib/finans";
-import { sayi } from "@/lib/normalize";
+import { para, sayi } from "@/lib/normalize";
 import { secenekli } from "@/lib/vergi";
 import { servisDurumDegistir, servisIptal, servisIslemKaydet, servisKalemDuzelt, servisKalemEkle, servisKalemSil, servisOnayKaydet, servisPaketEkle, servisSmsGonder, servisSmsVazgec, servisTeslimEt, type ServisDurumu } from "../eylem";
 
@@ -190,11 +190,13 @@ export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number })
 }
 
 /** Teslim: ödeme alınır (bölünebilir); tahsil edilmeyen kısım müşterinin hesabına yazılır */
-export function TeslimFormu({ sorumluluk, id, tutar, vkn, fisSiniri, hesaplar, musteri }: { sorumluluk: string; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; hesaplar: OdemeHesaplari; musteri: string }) {
+/** alacak: müşterinin bizde duran parası (kapora); ödeme onu düşerek önerilir, kasiyer tamamını alırsa kapora müşterinin hesabında kalır */
+export function TeslimFormu({ sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { sorumluluk: string; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
-  const [odemeler, setOdemeler] = useState<Odeme[]>(tutar > 0 ? [yeniOdeme(hesaplar, "NAKIT", virgul(tutar))] : []);
-  const toplam = odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
+  const [odemeler, setOdemeler] = useState<Odeme[]>(tutar - alacak >= 0.01 ? [yeniOdeme(hesaplar, "NAKIT", virgul(para(tutar - alacak)))] : []);
+  const toplam = para(odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0));
+  const dusulen = Math.max(0, Math.min(alacak, para(tutar - toplam))), kalan = para(tutar - toplam - dusulen);
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
       <HataKutusu mesaj={d?.genel} />
@@ -203,11 +205,12 @@ export function TeslimFormu({ sorumluluk, id, tutar, vkn, fisSiniri, hesaplar, m
       <Alan etiket="Teslim alan" hata={h.teslimAlan} className="max-w-sm"><Girdi name="teslimAlan" defaultValue={musteri} /></Alan>
       {tutar > 0 ? (
         <>
-          <p className="text-sm">Müşteriden alınacak: <b>{tl(tutar)}</b>{Math.abs(toplam - tutar) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
+          <p className="text-sm">Müşteriden alınacak: <b>{tl(alacak ? Math.max(0, para(tutar - alacak)) : tutar)}</b>{alacak > 0 && <span className="ml-2 text-zinc-600">(servis ücreti {tl(tutar)})</span>}{Math.abs(kalan) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
+          {alacak > 0 && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">Müşterinin bizde {tl(alacak)} parası var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu servisten düşülecek.</b> : "Ücretin tamamı ayrıca alınıyor; bu para müşterinin hesabında kalır."}</p>}
           <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} guncelle={(a, alan, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, [alan]: v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
           <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme(hesaplar, "KART")])}>Ödeme satırı ekle</Buton>
           {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}
-          {tutar - toplam >= 0.01 && <Alan etiket={`Borca kalan ${tl(tutar - toplam)} için vade`} hata={h.vade} className="max-w-60"><Girdi name="vade" type="date" /></Alan>}
+          {kalan >= 0.01 && <Alan etiket={`Borca kalan ${tl(kalan)} için vade`} hata={h.vade} className="max-w-60"><Girdi name="vade" type="date" /></Alan>}
           <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} />
         </>
       ) : (
