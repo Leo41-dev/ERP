@@ -49,12 +49,12 @@ export async function HareketTablosu({ k, s, yol, p, capa, hesapli }: { k: Oturu
         return (
           <tr key={x.id} className={`hover:bg-zinc-50 ${iptal ? "text-zinc-500" : ""}`}>
             <Hucre>{tarih(x.tarih)}</Hucre>
-            {hesapli && <Hucre className="max-w-36 truncate 2xl:max-w-56" baslik={x.hesap.ad}><Link href={hesapYolu(x.hesap)} className="hover:underline">{x.hesap.ad}</Link></Hucre>}
-            <Hucre className="max-w-72 truncate 2xl:max-w-md" baslik={[yazi, alt, x.iptalNedeni && `İptal: ${x.iptalNedeni}`].filter(Boolean).join(" · ")}>
+            {hesapli && <Hucre className="max-w-36 truncate genis:max-w-56" baslik={x.hesap.ad}><Link href={hesapYolu(x.hesap)} className="hover:underline">{x.hesap.ad}</Link></Hucre>}
+            <Hucre className="max-w-72 truncate panelli:max-w-60 genis:max-w-md" baslik={[yazi, alt, x.iptalNedeni && `İptal: ${x.iptalNedeni}`].filter(Boolean).join(" · ")}>
               <span className={ustu}>{x.satisId ? <Link href={`/satislar/${x.satisId}`} className="hover:underline">{yazi}</Link> : yazi}</span>
               <span className="block truncate text-xs text-zinc-500">{iptal ? `İptal: ${x.iptalNedeni ?? "neden yazılmamış"}` : alt}</span>
             </Hucre>
-            <Hucre className="max-w-52 truncate 2xl:max-w-72"><HareketIlgisi x={x} /></Hucre>
+            <Hucre className="max-w-52 truncate genis:max-w-72"><HareketIlgisi x={x} /></Hucre>
             <Hucre className={`text-right tabular-nums text-green-700 ${ustu}`}>{x.giris ? para(x.giris) : ""}</Hucre>
             <Hucre className={`text-right tabular-nums text-red-700 ${ustu}`}>{x.cikis ? para(x.cikis) : ""}</Hucre>
             <Hucre className="text-right tabular-nums">{iptal ? "" : para(x.bakiye)}</Hucre>

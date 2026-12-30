@@ -1,10 +1,10 @@
-import type { Prisma } from "@prisma/client";
 import Link from "next/link";
-import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { dilimle, type Suzgecler } from "@/lib/liste";
+import { personelListesi } from "@/lib/listeler/personel";
 import { yetkiIste } from "@/lib/oturum";
 import { trKunye } from "@/lib/panoHesap";
 import { izinDurumlari, personelBakiyeleri } from "@/lib/personel";
@@ -19,15 +19,10 @@ export default async function PersonelListesi({ searchParams }: { searchParams: 
   const p = await searchParams;
   const maas = yetkiVar(k, "personel.maas"), islem = yetkiVar(k, "personel.maasIslem"), ozel = yetkiVar(k, "personel.ozel");
   const bugun = trKunye(new Date());
-  const q = p.q?.trim();
-  const where: Prisma.PersonelWhereInput = {
-    ...(p.durum === "hepsi" ? {} : p.durum === "ayrilan" ? { istenCikis: { lt: bugun } } : { OR: [{ istenCikis: null }, { istenCikis: { gte: bugun } }] }),
-    ...(p.bolum ? { bolum: p.bolum } : {}),
-    ...(q ? { AND: [{ OR: [{ adSoyad: { contains: q, mode: "insensitive" } }, { gorev: { contains: q, mode: "insensitive" } }] }] } : {}),
-  };
+  const { where, orderBy } = personelListesi(p, bugun);
   const [toplam, bolumler] = await Promise.all([db.personel.count({ where }), db.personel.findMany({ where: { bolum: { not: null } }, distinct: ["bolum"], orderBy: { bolum: "asc" }, select: { bolum: true } })]);
   const d = dilimle(toplam, p.sayfa);
-  const l = await db.personel.findMany({ where, orderBy: [{ adSoyad: "asc" }, { id: "asc" }], skip: d.skip, take: d.take, include: { ucretler: maas, izinler: { where: { iptalZamani: null, baslangic: { lte: bugun }, bitis: { gte: bugun } }, take: 1, select: { bitis: true } } } });
+  const l = await db.personel.findMany({ where, orderBy, skip: d.skip, take: d.take, include: { ucretler: maas, izinler: { where: { iptalZamani: null, baslangic: { lte: bugun }, bitis: { gte: bugun } }, take: 1, select: { bitis: true } } } });
   const [izin, bakiye] = await Promise.all([izinDurumlari(l), maas ? personelBakiyeleri() : null]);
   // toplam, süzülen bütün kişiler içindir
   const hepsi = bakiye ? await db.personel.findMany({ where, select: { id: true, ucretler: true } }) : [];
@@ -62,7 +57,7 @@ export default async function PersonelListesi({ searchParams }: { searchParams: 
         <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-40" aria-label="Durum"><option value="">Çalışanlar</option><option value="ayrilan">Ayrılanlar</option><option value="hepsi">Hepsi</option></Secim>
         {bolumler.length > 0 && <Secim name="bolum" defaultValue={p.bolum ?? ""} className="!w-44" aria-label="Bölüm"><option value="">Bütün bölümler</option>{bolumler.map((b) => <option key={b.bolum} value={b.bolum!}>{b.bolum}</option>)}</Secim>}
       </SuzgecFormu>
-      <ListeOzeti d={d} birim="kişi" toplamlar={maas ? [`Aylık maaş ${tl(maaslar)}`, `Ödenecek ${tl(odenecek)}`, avans > 0 && `Avans ${tl(avans)}`] : []} />
+      <ListeOzeti d={d} birim="kişi" toplamlar={maas ? [`Aylık maaş ${tl(maaslar)}`, `Ödenecek ${tl(odenecek)}`, avans > 0 && `Avans ${tl(avans)}`] : []}><ExcelBagi ad="personel" k={k} p={p} /></ListeOzeti>
       <Tablo basliklar={["Ad soyad", "Görev", "Bölüm", "İşe giriş", ...(ozel ? ["Telefon"] : []), "Kalan izin", ...(maas ? ["Aylık maaş", "Bakiye"] : []), "Durum", ...(izinGir || islem ? [""] : [])]} sagaYasli={["Kalan izin", "Aylık maaş", "Bakiye"]} bos={!l.length}>
         {l.map((x) => {
           const b = bakiye?.get(x.id) ?? 0;

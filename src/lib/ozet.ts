@@ -11,7 +11,7 @@ import { ACIK_DURUMLAR, isGunuEkle } from "./servisHesap";
 import { gunBasi } from "./randevuHesap";
 import { beklenenTutar, tekrarlayanlar } from "./tekrar";
 import { odenmeyenler } from "./tekrarHesap";
-import { odenecekMasraflar } from "./vadeliMasraf";
+import { odenecekMasraflar } from "./faturaKapama";
 import { satisSuzgeci, yetkiVar, type Yetkili } from "./yetki";
 
 /** Ana ekran satış özeti: görüşmeler ve iş akışının aşamaları. Kişi yalnız kendi süreçlerini görür (akis.tumu yoksa). */

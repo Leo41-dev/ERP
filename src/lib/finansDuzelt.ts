@@ -8,10 +8,11 @@ import { evrakMetni } from "./cekSenet";
 import { db } from "./db";
 import { yaziliFark } from "./denetim";
 import { bugunTr, gunTr } from "./dogrulama/teklif";
-import { cariDovizi, dovizAcik } from "./doviz";
+import { cariDovizi, cariKilitle, dovizAcik } from "./doviz";
 import { DuzeltmeHatasi, degismisUyarisi, kayitIzi } from "./duzeltme";
 import { DOVIZLI_CARI, DOVIZLI_ENGEL, evrakEngeli, hareketEngeli, tahsilatEngeli } from "./duzeltmeKural";
 import { odemeAdi } from "./cekSenetHesap";
+import { kapamaYenile, kapamalar } from "./faturaKapama";
 import { PORTFOY } from "./finans";
 import type { MasrafKdv } from "./masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "./personel";
@@ -66,6 +67,7 @@ export async function hareketOku(tx: Tx | typeof db, id: number) {
 export type HareketBilgisi = {
   tur: "GIRIS" | "CIKIS" | "VIRMAN"; hesapId: number; hedefId: number | null; tutar: number; hedefTutar: number | null; gun: string;
   kategoriId: number | null; tanimId: number | null; cariId: number | null; belgeNo: string | null; aciklama: string | null; kdv: MasrafKdv | null;
+  kapat: string[]; // seçilen faturalar (faturaKapama.ts)
 };
 
 export function hareketDuzelt(k: Kim, id: number, f: FormData, y: HareketBilgisi) {
@@ -136,6 +138,13 @@ async function tekHareket(tx: Tx, k: Kim, x: Okunan["x"], y: HareketBilgisi) {
     if (c) await tx.cariHareket.update({ where: { id: c.id }, data: veri });
     else await tx.cariHareket.create({ data: { ...veri, hesapHareketiId: x.id } });
   } else if (c) await tx.cariHareket.delete({ where: { id: c.id } }); // cari bağı kaldırıldı; kimden kaldırıldığı geçmişte numarayla kalır
+  // gider ikinci kez yazılmasın denetimi yalnız kategori, cari ya da işlem değişince: eski kayıt açıklaması düzeltilirken takılmasın
+  const kategorili = !giris && !!kategori && (kategori.id !== x.kategoriId || cari?.id !== x.cariId || y.tur !== eskiTur);
+  if (cari && !giris && !dovizli) {
+    await cariKilitle(tx, cari.id);
+    const r = await kapamaYenile(tx, { hesapHareketiId: x.id }, { cariId: cari.id, tutar: y.tutar, secim: y.kapat, kategorili: kategorili || (!!kategori && y.kapat.length > 0) });
+    if ("hata" in r) return dur(r.hata);
+  } else await tx.odemeKapama.deleteMany({ where: { hesapHareketiId: x.id } });
   if (!dovizli) {
     const etki = eskiTur === "GIRIS" ? eskiTutar : -eskiTutar, yeniEtki = giris ? y.tutar : -y.tutar;
     if (x.cariId && x.cariId !== cari?.id) await mahsupDengele(tx, k, x.cariId, etki);
@@ -233,6 +242,11 @@ export function evrakDuzelt(k: Kim, id: number, f: FormData, y: { tanimId: numbe
     const t = zaman(e.tarih, y.gun);
     const yeni = await tx.verilenEvrak.update({ where: { id }, data: { cariId: cari.id, tarih: t, yontem: tanim.tur, tanimId: tanim.id, tutar: dec(y.tutar), vade: y.vade, evrakNo: y.evrakNo, hesapId: hesap?.id ?? null, aciklama: y.aciklama } });
     if (ch) await tx.cariHareket.update({ where: { id: ch.id }, data: { cariId: cari.id, tarih: t, borc: dec(y.tutar), aciklama: evrakMetni(`${[tanim.ad, y.evrakNo].filter(Boolean).join(" ")} verildi`, yeni) } });
+    if (!ch?.doviz) {
+      await cariKilitle(tx, cari.id);
+      const secim = cari.id === e.cariId ? (await kapamalar({ verilenEvrakId: { in: [id] } }, tx)).map((b) => b.anahtar) : [];
+      await kapamaYenile(tx, { verilenEvrakId: id }, { cariId: cari.id, tutar: y.tutar, secim, kategorili: false, eksikOlur: true });
+    }
     const yazi = (z: typeof yeni, ta: string, h: string | undefined) => ({ Tür: ta, Tutar: tl(z.tutar), Vade: tarihYaz(z.vade), No: z.evrakNo ?? "", "Verildiği tarih": tarihYaz(z.tarih), Hesap: h ?? "", "Cari no": String(z.cariId), Açıklama: z.aciklama ?? "" });
     await duzeltmeDenetimi(tx, k, "VerilenEvrak", id, yaziliFark(yazi(e, e.tanim.ad, e.hesap?.ad), yazi(yeni, tanim.ad, hesap?.ad), ["Açıklama"]));
     return { cari, cariler: [e.cariId, cari.id] };

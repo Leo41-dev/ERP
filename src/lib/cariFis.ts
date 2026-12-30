@@ -48,6 +48,8 @@ async function hazirla(tx: Tx, y: FisBilgisi, eski?: { cariId: number; karsiCari
 async function ayniFatura(tx: Tx, v: { cariId: number; faturaNo: string | null }, id = 0) {
   const x = v.faturaNo ? await tx.cariFisi.findFirst({ where: { NOT: { id }, cariId: v.cariId, faturaNo: v.faturaNo, iptalZamani: null }, select: { belgeNo: true } }) : null;
   if (x) dur(`Bu carinin ${v.faturaNo} numaralı faturası daha önce girilmiş (${x.belgeNo}).`);
+  const o = v.faturaNo && !id ? await tx.hesapHareketi.findFirst({ where: { cariId: v.cariId, belgeNo: v.faturaNo, kategoriId: { not: null }, cikis: { gt: 0 }, iptalZamani: null }, select: { tarih: true, cikis: true } }) : null;
+  if (o) dur(`Bu carinin ${v.faturaNo} numaralı faturası ${tarihYaz(o.tarih)} tarihinde ${tl(o.cikis)} ödenirken gideri zaten yazılmış. Faturayı girecekseniz önce o ödemenin kategorisini kaldırın.`);
 }
 
 type Kayit = NonNullable<Awaited<ReturnType<typeof fisOku>>>;

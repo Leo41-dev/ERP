@@ -33,8 +33,8 @@ export default async function AlisIadeleri({ searchParams }: { searchParams: Pro
             <Hucre className="max-w-44 truncate" baslik={x.stokGiris.tedarikci?.unvan}>{x.stokGiris.tedarikci ? <CariBagi id={x.stokGiris.tedarikci.id} unvan={x.stokGiris.tedarikci.unvan} /> : "-"}</Hucre>
             <Hucre><Link href={`/stok/giris/${x.stokGiris.id}`} className="hover:underline">{x.stokGiris.faturaNo ?? `Giriş ${x.stokGiris.girisNo}`}</Link></Hucre>
             <Hucre>{x.faturaNo ?? "-"}</Hucre>
-            <Hucre className="max-w-44 truncate text-zinc-500 2xl:max-w-96" baslik={x.kalemler.map((y) => y.girisKalemi.urun.ad).join(", ")}>{x.kalemler.map((y) => y.girisKalemi.urun.ad).join(", ")}</Hucre>
-            <Hucre className="max-w-40 truncate 2xl:max-w-72" baslik={x.neden}>{x.neden}</Hucre>
+            <Hucre className="max-w-44 truncate text-zinc-500 genis:max-w-96" baslik={x.kalemler.map((y) => y.girisKalemi.urun.ad).join(", ")}>{x.kalemler.map((y) => y.girisKalemi.urun.ad).join(", ")}</Hucre>
+            <Hucre className="max-w-40 truncate panelli:max-w-36 genis:max-w-72" baslik={x.neden}>{x.neden}</Hucre>
             <Hucre className="text-right tabular-nums">{tl(x.genelToplam)}</Hucre>
             <Hucre>{x.iptalZamani ? <Etiket renk="kirmizi">İptal</Etiket> : x.faturaNo ? <Etiket renk="yesil">Faturalandı</Etiket> : <Etiket renk="sari">Fatura no yok</Etiket>}</Hucre>
             <Hucre><a href={`/yazdir/alis-iade/${x.id}`} target="_blank" className="text-xs text-blue-700 hover:underline">Yazdır</a></Hucre>

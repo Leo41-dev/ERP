@@ -44,7 +44,7 @@ export default async function MusteriSiparisleri({ searchParams }: { searchParam
               <Hucre>{tarih(s.tarih)}</Hucre>
               <Hucre className="max-w-48 truncate" baslik={s.cari.unvan}><CariBagi id={s.cari.id} unvan={s.cari.unvan} /></Hucre>
               <Hucre className="tabular-nums">{telefonGoster(s.cari.telefon)}</Hucre>
-              <Hucre className="max-w-44 truncate text-zinc-500 2xl:max-w-80" baslik={s.satirlar.map((x) => x.urun?.ad ?? x.ad).join(", ")}>{s.satirlar.map((x) => x.urun?.ad ?? x.ad).join(", ")}</Hucre>
+              <Hucre className="max-w-44 truncate text-zinc-500 genis:max-w-80" baslik={s.satirlar.map((x) => x.urun?.ad ?? x.ad).join(", ")}>{s.satirlar.map((x) => x.urun?.ad ?? x.ad).join(", ")}</Hucre>
               <Hucre className="text-right tabular-nums">{tl(soylenenTutar(s.satirlar))}</Hucre>
               <Hucre className={gec ? "font-medium text-red-700" : ""}>{tarih(s.sozTarihi)}{gec ? " · geçti" : ""}</Hucre>
               <Hucre><Etiket renk={TALEP_DURUM[d][0]}>{TALEP_DURUM[d][1]}</Etiket></Hucre>

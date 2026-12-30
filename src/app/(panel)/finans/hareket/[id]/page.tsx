@@ -5,6 +5,7 @@ import { Kart, SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { hareketEngeli } from "@/lib/duzeltmeKural";
+import { kapamalar } from "@/lib/faturaKapama";
 import { PORTFOY } from "@/lib/finans";
 import { gunMetni, hareketOku } from "@/lib/finansDuzelt";
 import { yetkiIste } from "@/lib/oturum";
@@ -27,6 +28,7 @@ export default async function HareketDuzelt({ params }: { params: Promise<{ id: 
     db.odemeTanimi.findMany({ where: { tur: { notIn: PORTFOY }, OR: [{ aktif: true }, { id: x.tanimId ?? 0 }] }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true } }),
     db.kdvOrani.findMany({ where: { aktif: true, oran: { gt: 0 } }, orderBy: { oran: "desc" }, select: { oran: true } }),
   ]);
+  const kapali = engel || virman ? [] : await kapamalar({ hesapHareketiId: id });
   const oran = x.kdvOrani ? Number(x.kdvOrani) : null;
   return (
     <>
@@ -40,7 +42,7 @@ export default async function HareketDuzelt({ params }: { params: Promise<{ id: 
               id, iz: o.iz, tur: virman ? "VIRMAN" : Number(x.giris) > 0 ? "GIRIS" : "CIKIS", hesapId: cikan?.hesapId ?? x.hesapId, hedefId: virman ? (giren?.hesapId ?? null) : null,
               ...(virman ? {} : { hesapId: x.hesapId }), tutar: virman ? Number(cikan?.cikis ?? 0) : Number(x.giris) || Number(x.cikis), hedefTutar: virman && giren ? Number(giren.giris) : null,
               gun: gunMetni(x.tarih), dovizli: !!x.cariHareket?.doviz, kategoriId: x.kategoriId, tanimId: x.tanimId, kdvOrani: oran, kdvTutar: x.kdvTutar ? Number(x.kdvTutar) : null, belgeNo: x.belgeNo, aciklama: x.aciklama,
-              cari: x.cari && { ...x.cari, telefon: null },
+              cari: x.cari && { ...x.cari, telefon: null }, kapat: kapali.map((b) => b.anahtar),
             }}
           />
         </Kart>

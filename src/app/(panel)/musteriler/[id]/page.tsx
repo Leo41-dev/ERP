@@ -1,3 +1,4 @@
+import { FATURA_TUR_AD, acikFaturalar } from "@/lib/faturaKapama";
 import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { IzinListesi } from "@/components/IzinListesi";
 import { SilButonu } from "@/components/SilButonu";
@@ -59,6 +60,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   const ekstre = cariBakiyeGorur(k) ? await cariEkstre(c.id) : null;
   const acilis = ekstre?.satirlar.find((x) => x.acilisCariId);
   const bakiye = ekstre?.kapanis ?? 0;
+  const borcFaturalari = bakiye < -0.004 || (ekstre && c.rol !== "MUSTERI") ? ((await acikFaturalar([c.id])).get(c.id)?.faturalar ?? []) : [];
   const limit = ekstre && c.riskLimiti !== null ? Number(c.riskLimiti) : null;
   const risk = limit === null ? 0 : await cariRiski(db, c.id);
   const limitDegisir = yetkiVar(k, "cari.limit") && c.rol !== "TEDARIKCI";
@@ -118,10 +120,10 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   return (
     <>
       <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={(personel || kapali) && <div className="flex gap-2">{personel && <Etiket renk="mavi">Personel</Etiket>}{kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>}</div>} />
-      <div className={`esit grid gap-4 ${islemVar ? "xl:grid-cols-[20rem_minmax(0,1fr)_11rem] 2xl:grid-cols-[24rem_minmax(0,1fr)_13rem]" : "xl:grid-cols-[24rem_minmax(0,1fr)]"}`}>
+      <div className={`esit grid gap-4 ${islemVar ? "xl:grid-cols-[20rem_minmax(0,1fr)_11rem] panelli:grid-cols-[17rem_minmax(0,1fr)] genis:grid-cols-[24rem_minmax(0,1fr)_13rem]" : "xl:grid-cols-[24rem_minmax(0,1fr)]"}`}>
       {islemVar && (
-        <Kart baslik="İşlemler" className="xl:sticky xl:top-20 xl:order-last xl:self-start">
-          <div className="flex flex-wrap gap-2 xl:flex-col">
+        <Kart baslik="İşlemler" className="xl:sticky xl:top-20 xl:order-last xl:self-start panelli:static panelli:order-first panelli:col-span-full">
+          <div className="flex flex-wrap gap-2 xl:flex-col panelli:flex-row">
             {islemler.map((x) => <BaglantiButon key={x.ad} tur={x.ad === "Satış yap" ? "ana" : "ikincil"} href={x.href} className="justify-center">{x.ad}</BaglantiButon>)}
             {silinir && <SilButonu genis tur="cari" id={c.id} ad={c.unvan} />}
           </div>
@@ -147,6 +149,18 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
           )}
         </Kart>
       </div>}
+      {borcFaturalari.length > 0 && (
+        <Kart baslik="Ödenecek faturalar">
+          <ul className="max-h-64 divide-y divide-zinc-100 overflow-y-auto text-sm">
+            {borcFaturalari.map((x) => (
+              <li key={x.anahtar} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                <div className="min-w-0"><p className="truncate" title={x.no}>{x.no}</p><p className={`text-xs ${x.vade && x.vade < new Date(bugunTr()) ? "text-red-700" : "text-zinc-500"}`}>{x.vade ? `vade ${tarih(x.vade)}` : `${FATURA_TUR_AD[x.tur]}, ${tarih(x.tarih)}`}</p></div>
+                <div className="shrink-0 text-right"><p className="tabular-nums">{tl(x.kalan)}</p>{!kapali && yetkiVar(k, "finans.islem") && <Link href={`/finans/hareket?tur=CIKIS&cari=${c.id}&fatura=${x.anahtar}`} className="text-xs text-blue-700 hover:underline">Öde</Link>}</div>
+              </li>
+            ))}
+          </ul>
+        </Kart>
+      )}
       {ekstre && <DovizKarti k={k} cari={c} kapali={kapali} />}
       {personel && (
         <Kart baslik="Personel" sag={<Link href={`/personel/${personel.id}`} className="text-sm text-zinc-600 hover:underline">Personel kartı</Link>}>

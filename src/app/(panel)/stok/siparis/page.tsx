@@ -52,8 +52,8 @@ export default async function Siparisler({ searchParams }: { searchParams: Promi
             <tr key={s.id} className="hover:bg-zinc-50">
               <Hucre><Link href={`/stok/siparis/${s.id}`} className="font-medium hover:underline">{s.belgeNo}</Link></Hucre>
               <Hucre>{tarih(s.tarih)}</Hucre>
-              <Hucre className="max-w-52 truncate" baslik={s.tedarikci.unvan}><CariBagi id={s.tedarikci.id} unvan={s.tedarikci.unvan} /></Hucre>
-              <Hucre className="max-w-40 truncate text-zinc-500 2xl:max-w-80" baslik={satirlar.map((x) => x.ad).join(", ")}>{satirlar.map((x) => x.ad).join(", ")}</Hucre>
+              <Hucre className="max-w-52 truncate panelli:max-w-44" baslik={s.tedarikci.unvan}><CariBagi id={s.tedarikci.id} unvan={s.tedarikci.unvan} /></Hucre>
+              <Hucre className="max-w-40 truncate text-zinc-500 genis:max-w-80" baslik={satirlar.map((x) => x.ad).join(", ")}>{satirlar.map((x) => x.ad).join(", ")}</Hucre>
               <Hucre className={gec ? "font-medium text-red-700" : ""}>{tarih(s.beklenenTarih)}{gec ? " · gecikti" : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{satirlar.length === 1 ? `${miktar(satirlar[0].gelen)} / ${miktar(satirlar[0].miktar)} ${satirlar[0].birim}` : `${tam} / ${satirlar.length} kalem`}</Hucre>
               {maliyet && <Hucre className="text-right tabular-nums">{t.fiyatsiz === satirlar.length ? "-" : <>{tl(t.genel)}{t.fiyatsiz ? <span className="text-xs text-zinc-500"> +{t.fiyatsiz} fiyatsız</span> : ""}</>}</Hucre>}

@@ -1,6 +1,7 @@
 "use client";
 import { DovizSecimi } from "@/components/DovizSecimi";
 import { useState, useTransition } from "react";
+import { KapanacakFaturalar } from "@/components/KapanacakFaturalar";
 import { sifirlamadan } from "@/components/form";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { AcilirPencere, FormAlt, useFormEylemi, usePencere } from "@/components/Pencere";
@@ -62,6 +63,7 @@ export function KendiEvrakFormu({ cariId, tanimlar, hesaplar, borc, tutar, bugun
         </div>
         {h.evraklar && <p className="mt-2 text-xs text-red-600">{h.evraklar}</p>}
         <Buton type="button" tur="ikincil" className="mt-3" onClick={ekle}>Satır ekle</Buton>
+        <KapanacakFaturalar cariId={cariId} tutar={toplam ? String(toplam).replace(".", ",") : ""} onTutar={satirlar.length === 1 ? (s) => guncelle(satirlar[0].anahtar, "tutar", s) : undefined} className="mt-4" />
         <Alan etiket="Açıklama" className="mt-4"><Girdi name="aciklama" /></Alan>
       </Kart>
       <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Kaydet · ${tl(toplam)}`}</Buton></FormAlt>
@@ -99,6 +101,7 @@ export function CiroFormu({ cariId, portfoy, borc, bugun }: { cariId: number; po
         {h.evraklar && <p className="mt-2 text-xs text-red-600">{h.evraklar}</p>}
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <Alan etiket="Verildiği tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
+          <KapanacakFaturalar cariId={cariId} tutar={toplam ? String(toplam).replace(".", ",") : ""} className="col-span-full" />
           <DovizSecimi cariId={cariId} tutar={toplam || null} className="col-span-full" />
           <Alan etiket="Açıklama" className="md:col-span-2"><Girdi name="aciklama" /></Alan>
         </div>

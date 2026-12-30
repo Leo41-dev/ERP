@@ -5,6 +5,7 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { DuzeltmeHatasi } from "@/lib/duzeltme";
+import { kapamaSecimi } from "@/lib/faturaKapama";
 import { evrakDuzelt, hareketDuzelt, tahsilatDuzelt } from "@/lib/finansDuzelt";
 import { hesapYolu } from "@/lib/hesapBolum";
 import { masrafKdvOku } from "@/lib/masrafKdv";
@@ -54,7 +55,7 @@ export async function hareketDuzeltKaydet(id: number, _: DuzeltDurum, f: FormDat
   if (Object.keys(h).length) return { hatalar: h };
   const r = await dene(() => hareketDuzelt(k, id, f, {
     tur, gun, tutar, hesapId: hesapId!, kategoriId, hedefId: no(f, "hedefId"), hedefTutar: sayi(f.get("hedefTutar")), tanimId: no(f, "tanimId"), cariId: no(f, "cariId"),
-    belgeNo: metin(f, "belgeNo") || null, aciklama: metin(f, "aciklama") || null, kdv: kdvOku && !("hata" in kdvOku) ? kdvOku : null,
+    belgeNo: metin(f, "belgeNo") || null, aciklama: metin(f, "aciklama") || null, kdv: kdvOku && !("hata" in kdvOku) ? kdvOku : null, kapat: kapamaSecimi(f),
   }));
   if ("hata" in r) return { genel: r.hata };
   yenile(r.sonuc.cariler);

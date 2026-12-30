@@ -95,8 +95,8 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Parça / hizmet</Etiket> : s.tur === "SERVIS" ? <Etiket renk="sari">Servis</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
-            <Hucre className="max-w-44 truncate 2xl:max-w-64" baslik={s.cari.unvan}><CariBagi id={s.cariId} unvan={s.cari.unvan} /></Hucre>
-            <Hucre className={`${faturaListesi ? "max-w-60" : "max-w-44 2xl:max-w-72"} truncate`}>{s.kalemler.map((x) => (x.arac ? `${x.aciklama} ${x.arac.sase}` : x.aciklama)).join(", ")}{faturaListesi && !!s.servis?.odemeNotlari.length && <div className="mt-1"><OdemeNotlari notlar={s.servis.odemeNotlari} /></div>}</Hucre>
+            <Hucre className="max-w-44 truncate genis:max-w-64" baslik={s.cari.unvan}><CariBagi id={s.cariId} unvan={s.cari.unvan} /></Hucre>
+            <Hucre className={`${faturaListesi ? "max-w-60" : "max-w-44 genis:max-w-72"} truncate`}>{s.kalemler.map((x) => (x.arac ? `${x.aciklama} ${x.arac.sase}` : x.aciklama)).join(", ")}{faturaListesi && !!s.servis?.odemeNotlari.length && <div className="mt-1"><OdemeNotlari notlar={s.servis.odemeNotlari} /></div>}</Hucre>
             {tutar && <Hucre className="text-right tabular-nums">{tl(s.genelToplam)}</Hucre>}
             {tutar && <Hucre className="max-w-28 truncate" baslik={odemeSekli(s.tahsilatlar)}>{odemeSekli(s.tahsilatlar) || <span className="text-zinc-400">-</span>}</Hucre>}
             {tutar && <Hucre className="text-right tabular-nums">{kalanlar.has(s.id) ? <span className="text-amber-700">{tl(kalanlar.get(s.id)!)}</span> : <span className="text-zinc-400">-</span>}</Hucre>}

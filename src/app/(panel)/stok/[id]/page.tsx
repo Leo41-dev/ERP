@@ -36,7 +36,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const yonetebilir = yetkiVar(k, "stok.kart");
   const kosul = hareketKosulu(id, p);
   const sayfa = dilimle(await db.stokHareketi.count({ where: kosul }), p.sayfa);
-  const [hareketler, satis90, yolda, sonAlislar, talepler, giris, cikis, turler] = await Promise.all([
+  const [hareketler, cikis90, yolda, sonAlislar, talepler, giris, cikis, turler] = await Promise.all([
     db.stokHareketi.findMany({
       where: kosul,
       orderBy: { id: "desc" },
@@ -44,7 +44,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       take: sayfa.take,
       include: HAREKET_ICERIK,
     }),
-    db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
+    db.stokHareketi.aggregate({ where: { urunId: id, OR: [{ satisId: { not: null } }, { servisId: { not: null } }], tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
     yoldakiler(db, id),
     maliyet ? db.stokGirisKalemi.findMany({ where: { urunId: id, giris: { iptalZamani: null } }, orderBy: [{ giris: { tarih: "desc" } }, { id: "desc" }], take: 5, select: { id: true, miktar: true, birimFiyat: true, giris: { select: { id: true, tarih: true, tedarikci: { select: { id: true, unvan: true } } } } } }) : [],
     urunTalepleri(db, [id]),
@@ -56,7 +56,8 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const talepYazi = talep && [talep.rafta && `${miktar(talep.rafta)} ${u.birim} müşteriye ayrıldı`, talep.eksik && `${miktar(talep.eksik)} ${u.birim} bekleniyor`].filter(Boolean).join(", ");
   const dagilim = k.cokluDepo && u.tur !== "HIZMET" ? ((await depoDagilimi([id])).get(id) ?? []) : null;
   const d = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
-  const aylikSatis = -Number(satis90._sum.miktar ?? 0) / 3 || 0;
+  // stok durum raporundaki "90 günde çıkan" ile aynı: satış ve servis, dönenler düşülmüş. Daha eski satışın iadesi eksiye düşüremez.
+  const aylikCikis = Math.max(0, -Number(cikis90._sum.miktar ?? 0) / 3);
   const marj = u.satisFiyati ? fiyattanKarOrani(Number(u.satisFiyati), u.ortMaliyet === null ? null : Number(u.ortMaliyet), Number(u.kdvOrani), Number(u.otvOrani), u.vergiler.map(ekVergi)) : null;
 
   const fiyatlar = await hareketFiyatlari(k, hareketler);
@@ -91,7 +92,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
           ek={<span className="text-xs text-zinc-500">KDV {yuzde(u.kdvOrani)}{Number(u.otvOrani) > 0 && ` · ÖTV ${yuzde(u.otvOrani)}`}{u.vergiler.map((v) => ` · ${vergiEtiketi({ ...v.vergi, deger: Number(v.deger) })}${v.vergi.aktif ? "" : " (pasif)"}`)}{maliyet && u.fiyatTipi === "MARJ" && ` · kâr oranı ${yuzde(u.karOrani)}`}</span>}
         />
         {maliyet && <Bilgi ad="Ortalama maliyet (KDV hariç)" deger={tl(u.ortMaliyet)} ek={marj !== null && <span className="text-xs text-zinc-500">Maliyet üzerine kâr {yuzde(marj)}</span>} />}
-        <Bilgi ad="Aylık ortalama satış" deger={`${miktar(Math.round(aylikSatis * 10) / 10)} ${u.birim}`} ek={<span className="text-xs text-zinc-500">son 90 gün</span>} />
+        <Bilgi ad="Aylık ortalama çıkış" deger={`${miktar(Math.round(aylikCikis * 10) / 10)} ${u.birim}`} ek={<span className="text-xs text-zinc-500">son 90 gün, satış ve servis</span>} />
       </div>
       <div className="esit mb-6 grid gap-4 grid-cols-[repeat(auto-fit,minmax(19rem,1fr))]">
       {u.resimler.length > 0 && <ResimGalerisi idler={u.resimler.map((x) => x.id)} ad={u.ad} />}
@@ -175,8 +176,8 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
               <Hucre>{tarihSaat(h.tarih)}</Hucre>
               <Hucre>{STOK_HAREKET_AD[h.tur]}</Hucre>
               {k.cokluDepo && <Hucre className="max-w-40 truncate">{h.depo.ad}</Hucre>}
-              <Hucre className="max-w-56 truncate 2xl:max-w-80" baslik={b.cari?.unvan}>{b.cari ? <CariBagi id={b.cari.id} unvan={b.cari.unvan} /> : ""}</Hucre>
-              <Hucre className="max-w-56 truncate 2xl:max-w-96" baslik={b.ad}>{b.yol ? <Link href={b.yol} className="hover:underline">{b.ad}</Link> : b.ad}</Hucre>
+              <Hucre className="max-w-56 truncate genis:max-w-80" baslik={b.cari?.unvan}>{b.cari ? <CariBagi id={b.cari.id} unvan={b.cari.unvan} /> : ""}</Hucre>
+              <Hucre className="max-w-56 truncate genis:max-w-96" baslik={b.ad}>{b.yol ? <Link href={b.yol} className="hover:underline">{b.ad}</Link> : b.ad}</Hucre>
               <Hucre className="text-right tabular-nums">{x > 0 ? miktar(x) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x < 0 ? miktar(-x) : ""}</Hucre>
               <Hucre className={`text-right tabular-nums ${Number(h.bakiye) < 0 ? "text-red-700" : ""}`}>{miktar(h.bakiye)}</Hucre>

@@ -24,15 +24,3 @@ export function cariFarki(c: { bakiye: number; acikSatis: number; tedarikci: boo
   if (Math.abs(fark) < 0.01) return null;
   return fark > 0 ? { tur: "Diğer cari alacak", giris: fark } : { tur: c.tedarikci ? "Tedarikçi borcu" : "Müşteri avansı ve mahsup", cikis: -fark };
 }
-
-/** Borç eskiden yeniye ödenir sayılır: kalan borç, vadesi yazılı en yeni masraf faturalarına dağıtılır (`faturalar` yeniden eskiye sıralı gelir) */
-export function vadeliBorc<T extends { tutar: number }>(borc: number, faturalar: T[]): { vadeli: { fatura: T; kalan: number }[]; artan: number } {
-  const vadeli: { fatura: T; kalan: number }[] = [];
-  for (const fatura of faturalar) {
-    const kalan = para(Math.min(borc, fatura.tutar));
-    if (kalan < 0.01) break;
-    vadeli.push({ fatura, kalan });
-    borc = para(borc - kalan);
-  }
-  return { vadeli, artan: Math.max(0, borc) };
-}

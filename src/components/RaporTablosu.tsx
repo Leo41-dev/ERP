@@ -15,7 +15,7 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
   const ilkToplam = kolonlar.findIndex(toplamli);
   const etiketKolonu = !ozet && ilkToplam === 0;
   const uzunluk = etiketKolonu ? 1 : ilkToplam < 0 ? kolonlar.length : ilkToplam;
-  const hucre = yazdir ? "border border-zinc-400 px-1.5 py-0.5 align-top" : "px-3 py-1.5";
+  const hucre = yazdir ? "border border-zinc-400 px-1.5 py-0.5 align-top" : "px-2 py-1.5 genis:px-3";
   const sayi = "text-right tabular-nums whitespace-nowrap";
   const eksi = (d: unknown) => typeof d === "number" && d < 0 && "text-red-700";
 
@@ -58,9 +58,9 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
         {etiketKolonu && <td className={hucre} />}
         {kolonlar.map((k, j) => {
           const d = degerYaz(x.s[k.a], k.tur);
-          const uzun = !yazdir && k.tur === "metin" && d.length > 48;
+          const uzun = !yazdir && k.tur === "metin" && d.length > 30;
           return (
-            <td key={k.a} title={uzun ? d : undefined} className={cx(hucre, sagaYasli(k) ? sayi : !yazdir && "whitespace-nowrap", uzun && "max-w-80 truncate", eksi(x.s[k.a]))}>
+            <td key={k.a} title={uzun ? d : undefined} className={cx(hucre, sagaYasli(k) ? sayi : !yazdir && "whitespace-nowrap", uzun && "max-w-56 truncate genis:max-w-80", eksi(x.s[k.a]))}>
               {!yazdir && j === 0 && x.s._yol && d ? <Link href={x.s._yol} className="font-medium hover:underline">{d}</Link> : d}
             </td>
           );

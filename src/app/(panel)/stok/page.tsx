@@ -128,12 +128,12 @@ export default async function Stok({ searchParams }: { searchParams: Promise<Suz
             <tr key={u.id} className={`hover:bg-zinc-50 ${u.aktif ? "" : "text-zinc-400"}`}>
               <Hucre className="w-6"><input type="checkbox" name="u" value={u.id} form="etiket" aria-label={`${u.ad} seç`} /></Hucre>
               <Hucre><Link href={`/stok/${u.id}`} className="font-mono font-medium hover:underline">{u.kod}</Link></Hucre>
-              <Hucre className="max-w-64 truncate 2xl:max-w-96" baslik={u.ad}><Link href={`/stok/${u.id}`} className="hover:underline">{u.ad}</Link>{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-2 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}</Hucre>
+              <Hucre className="max-w-64 truncate genis:max-w-96" baslik={u.ad}><Link href={`/stok/${u.id}`} className="hover:underline">{u.ad}</Link>{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-2 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}</Hucre>
               <Hucre>{u.grup?.ad ?? "-"}</Hucre>
               <Hucre>{u.marka?.ad ?? "-"}</Hucre>
               <Hucre>{u.raf ?? "-"}</Hucre>
               <Hucre className={`text-right tabular-nums ${gosterilen < 0 ? "text-red-700" : ""}`}>{u.tur === "HIZMET" ? "-" : `${miktar(gosterilen)} ${u.birim}`}</Hucre>
-              {dagilim && (depo ? <Hucre className="text-right tabular-nums text-zinc-500">{miktar(m)}</Hucre> : <Hucre className="max-w-32 truncate text-xs text-zinc-500 2xl:max-w-56" baslik={yerler.map((x) => `${x.ad} ${miktar(x.miktar)}`).join(" · ")}>{yerler.map((x) => `${x.ad} ${miktar(x.miktar)}`).join(" · ")}</Hucre>)}
+              {dagilim && (depo ? <Hucre className="text-right tabular-nums text-zinc-500">{miktar(m)}</Hucre> : <Hucre className="text-xs text-zinc-500" baslik={yerler.map((x) => `${x.ad} ${miktar(x.miktar)}`).join(" · ")}>{yerler.map((x) => <span key={x.id} className="flex max-w-36 justify-between gap-2 genis:max-w-56"><span className="truncate">{x.ad}</span><span className="shrink-0 tabular-nums">{miktar(x.miktar)}</span></span>)}</Hucre>)}
               <Hucre>{durum && <Etiket renk={durum[0]}>{durum[1]}</Etiket>}{ek && <span className={`text-xs text-zinc-500 ${durum ? "ml-2" : ""}`}>{ek}</span>}</Hucre>
               <Hucre className="text-right tabular-nums">{tl(u.satisFiyati)}</Hucre>
               {maliyet && <Hucre className="text-right tabular-nums">{tl(u.ortMaliyet)}</Hucre>}

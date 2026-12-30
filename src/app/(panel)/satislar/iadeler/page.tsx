@@ -48,10 +48,10 @@ export default async function Iadeler({ searchParams }: { searchParams: Promise<
             <tr key={i.id} className={i.iptalZamani ? "text-zinc-400" : "hover:bg-zinc-50"}>
               <Hucre className="font-medium">{belgeNoGoster(i.belgeNo, i.iadeNo)}{i.iptalZamani && <span className="ml-2"><Etiket renk="kirmizi">İptal</Etiket></span>}</Hucre>
               <Hucre>{tarih(i.tarih)}</Hucre>
-              <Hucre className="max-w-40 truncate 2xl:max-w-64" baslik={i.satis.cari.unvan}><CariBagi id={i.satis.cari.id} unvan={i.satis.cari.unvan} /></Hucre>
+              <Hucre className="max-w-40 truncate genis:max-w-64" baslik={i.satis.cari.unvan}><CariBagi id={i.satis.cari.id} unvan={i.satis.cari.unvan} /></Hucre>
               <Hucre><Link href={`/satislar/${i.satis.id}`} className="hover:underline">{belgeNoGoster(i.satis.belgeNo, i.satis.formNo)}</Link></Hucre>
-              <Hucre className="max-w-44 truncate 2xl:max-w-72" baslik={iadeKalemleri(i)}>{iadeKalemleri(i)}</Hucre>
-              <Hucre className="max-w-40 truncate 2xl:max-w-64" baslik={i.neden}>{i.neden}</Hucre>
+              <Hucre className="max-w-44 truncate genis:max-w-72" baslik={iadeKalemleri(i)}>{iadeKalemleri(i)}</Hucre>
+              <Hucre className="max-w-40 truncate genis:max-w-64" baslik={i.neden}>{i.neden}</Hucre>
               <Hucre className={`text-right tabular-nums ${i.iptalZamani ? "line-through" : ""}`}>{tl(i.tutar)}</Hucre>
               <Hucre className="max-w-36 truncate" baslik={odeme || undefined}>{odeme || "-"}</Hucre>
               <Hucre className="max-w-28 truncate" baslik={i.kaydeden}>{i.kaydeden}</Hucre>

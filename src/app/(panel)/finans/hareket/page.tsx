@@ -5,6 +5,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { cariDovizi, dovizAcik } from "@/lib/doviz";
 import { ODEME_HESABI, PORTFOY, odemeYontemleri } from "@/lib/finans";
 import { HESAP_BOLUMLERI, bolumOku, hesapBolumu } from "@/lib/hesapBolum";
+import { KAPAMA_ANAHTARI } from "@/lib/kapamaHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { ayAdi } from "@/lib/personelHesap";
 import { beklenenTutar, tekrarlayanlar } from "@/lib/tekrar";
@@ -14,7 +15,7 @@ import { OdemeSekmeleri } from "../OdemeSekmeleri";
 
 export const metadata = { title: "Hesap hareketi" };
 
-export default async function YeniHareket({ searchParams }: { searchParams: Promise<{ bolum?: string; hesap?: string; tur?: string; cari?: string; tutar?: string; tekrar?: string; donem?: string }> }) {
+export default async function YeniHareket({ searchParams }: { searchParams: Promise<{ bolum?: string; hesap?: string; tur?: string; cari?: string; tutar?: string; tekrar?: string; donem?: string; fatura?: string }> }) {
   await yetkiIste("finans.islem");
   const p = await searchParams;
   const bolum = bolumOku(p.bolum);
@@ -33,6 +34,7 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
   const tekrar = t && { id: t.id, donem: p.donem!, ad: `${t.ad}, ${ayAdi(p.donem!)}`, kategoriId: String(t.kategoriId ?? ""), kdvOrani: t.kdvOrani ? String(Number(t.kdvOrani)) : "" };
   const ongorulen = t && beklenenTutar(t);
   const tutar = ongorulen ? ongorulen.toFixed(2).replace(".", ",") : /^\d+([.,]\d{1,2})?$/.test(p.tutar ?? "") ? p.tutar : undefined;
+  const fatura = KAPAMA_ANAHTARI.test(p.fatura ?? "") ? p.fatura : undefined;
   return (
     <>
       <SayfaBaslik baslik={cari && p.tur === "CIKIS" ? "Ödeme yap" : bolum ? `${HESAP_BOLUMLERI[bolum].ad} hareketi` : "Hesap hareketi"} aciklama={tekrar ? [tekrar.ad, cari?.unvan].filter(Boolean).join(" · ") : cari ? cari.unvan : "Masraf, diğer gelir, tedarikçi ödemesi ya da hesaplar arası virman."} />
@@ -42,7 +44,7 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
       {cari && !tekrar && p.tur === "CIKIS" && <OdemeSekmeleri secili="para" cariId={cari.id} tutar={tutar} />}
       <Kart>
         {hesaplar.some((x) => !bolum || hesapBolumu(x.tur) === bolum) ? (
-          <HareketFormu doviz={doviz} bolum={bolum} hesaplar={hesaplar} yontemler={yontemler.filter((y) => !PORTFOY.includes(y.tur))} kategoriler={kategoriler} kdvOranlari={oranlar.map((x) => Number(x.oran))} hesapId={Number(p.hesap) || t?.hesapId || undefined} tekrar={tekrar} tur={p.tur} cari={cari} tutar={tutar} bugun={bugunTr()} />
+          <HareketFormu doviz={doviz} bolum={bolum} hesaplar={hesaplar} yontemler={yontemler.filter((y) => !PORTFOY.includes(y.tur))} kategoriler={kategoriler} kdvOranlari={oranlar.map((x) => Number(x.oran))} hesapId={Number(p.hesap) || t?.hesapId || undefined} tekrar={tekrar} tur={p.tur} cari={cari} tutar={tutar} fatura={fatura} bugun={bugunTr()} />
         ) : (
           <p className="text-sm text-zinc-600">Önce {bolum ? HESAP_BOLUMLERI[bolum].ad : "Kasa ya da Banka"} sayfasından bir hesap açın.</p>
         )}

@@ -102,6 +102,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   };
   const cihazAdi = [s.cihaz, s.marka, s.model, s.seriNo, s.plaka].filter(Boolean).join(" · ");
 
+  // garanti bedeli istenmiş kaydın teslimi geri alınmaz (eylem.ts servisTeslimiGeriAlUcretsiz)
+  const bedelIstenen = s.garantiTalepleri.find((x) => x.durum === "GONDERILDI" || x.durum === "KABUL");
   return (
     <>
       <SayfaBaslik
@@ -204,7 +206,11 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                   <p>Satış: {yetkiVar(k, "satis.gor") && !kendiDisi(k, s.satis.saticiId) ? <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> : belgeNoGoster(s.satis.belgeNo, s.satis.formNo)} · {tl(s.satis.genelToplam)}{s.satis.fisTarihi ? " · KDV'li fişi verildi" : s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
                 ) : <p className="text-zinc-600">Ücretsiz / garanti kapsamında teslim.</p>}
                 {(teslimImza || ayar.ekranImza) && <div className="text-zinc-600">Teslim imzası: {imzaBilgisi(teslimImza) ?? "ekranda alınmadı"}{ayar.ekranImza && yetkiVar(k, "servis.teslim") && <> · <ImzaAl id={s.id} teslim dugme={teslimImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.teslimAlan ?? s.cari.unvan} ozet={[cihazAdi, s.yapilanIslem && `Yapılan işlem: ${s.yapilanIslem}`, `Ücret: ${tl(t.ucretli)}`].filter(Boolean).join("\n")} /></>}</div>}
-                {!s.satis && yetkiVar(k, "servis.teslim") && <NedenPenceresi dugme="Teslimi geri al" baslik="Teslimi geri al" aciklama="Yanlışlıkla teslim edilen kayıt yeniden Teslime hazır olur. Parçalar kayıtta kalır." bitti="Teslim geri alındı." eylem={servisTeslimiGeriAlUcretsiz.bind(null, s.id)} />}
+                {!s.satis && yetkiVar(k, "servis.teslim") && (bedelIstenen ? (
+                  <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-800">
+                    Garanti bedeli istendiği için bu teslim geri alınamaz. Geri almak için önce {yetkiVar(k, "servis.garanti") ? <Link href={`/servis/garanti/${bedelIstenen.id}`} className="font-medium underline">garanti talebini açıp</Link> : "garanti yetkisi olan birine garanti talebini açtırıp"} {bedelIstenen.durum === "KABUL" ? "yanıtı geri alın, sonra talebi iptal edin" : "iptal edin"}; düğme burada yeniden çıkar.
+                  </p>
+                ) : <NedenPenceresi dugme="Teslimi geri al" baslik="Teslimi geri al" aciklama="Yanlışlıkla teslim edilen kayıt yeniden Teslime hazır olur. Parçalar kayıtta kalır." bitti="Teslim geri alındı." eylem={servisTeslimiGeriAlUcretsiz.bind(null, s.id)} />)}
                 {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}{s.bakimKapandi ? " · müşteri gelmeyecek" : s.bakimAraTarihi ? ` · ${tarih(s.bakimAraTarihi)} günü aranacak` : ""}{s.bakimNotu && ` (${s.bakimNotu})`}{s.bakimKapandi && <> <IslemButonu eylem={servisBakimAc.bind(null, s.id)} yazi="Hatırlatmayı aç" /></>}</p>}
               </div>
             ) : <p className="text-sm text-red-700">{s.iptalNedeni}</p>}

@@ -7,7 +7,8 @@ import { FIS_AD, FIS_BAGLARI } from "@/lib/cariFisHesap";
 import { db } from "@/lib/db";
 import { dilimle, type Suzgecler } from "@/lib/liste";
 import { fisListesi } from "@/lib/listeler/cariFis";
-import { yetkiIste } from "@/lib/oturum";
+import { acikFaturalar } from "@/lib/faturaKapama";
+import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { FisIptalButonu } from "./Formlar";
 
@@ -21,6 +22,7 @@ export default async function CariFisleri({ searchParams }: { searchParams: Prom
   const [adet, toplam, kategoriler] = await Promise.all([db.cariFisi.count({ where }), db.cariFisi.aggregate({ where: { AND: [where, { iptalZamani: null }] }, _sum: { tutar: true } }), db.finansKategori.findMany({ where: { cariFisler: { some: {} } }, orderBy: { ad: "asc" }, select: { id: true, ad: true } })]);
   const d = dilimle(adet, p.sayfa);
   const l = await db.cariFisi.findMany({ where, orderBy, skip: d.skip, take: d.take, include: FIS_BAGLARI });
+  const borclu = cariBakiyeGorur(k) ? await acikFaturalar([...new Set(l.filter((x) => x.tur === "MASRAF" && !x.iptalZamani).map((x) => x.cariId))]) : null;
   const cari = (c?: { id: number; unvan: string } | null) => (!c ? "-" : cariGorur ? <Link href={`/musteriler/${c.id}`} className="hover:underline">{c.unvan}</Link> : c.unvan);
   return (
     <>
@@ -40,6 +42,7 @@ export default async function CariFisleri({ searchParams }: { searchParams: Prom
       >
         {l.map((x) => {
           const borc = x.tur === "BORC" || x.tur === "VIRMAN", alt = [x.kategori && x.aciklama, x.faturaNo && `Fatura ${x.faturaNo}`].filter(Boolean).join(" · ");
+          const kalan = !borclu || x.tur !== "MASRAF" || x.iptalZamani ? null : borclu.get(x.cariId)?.faturalar.find((f) => f.anahtar === `m${x.id}`)?.kalan ?? 0;
           return (
             <tr key={x.id} className={`hover:bg-zinc-50 ${x.iptalZamani ? "text-zinc-500" : ""}`}>
               <Hucre>{tarih(x.tarih)}</Hucre>
@@ -48,9 +51,10 @@ export default async function CariFisleri({ searchParams }: { searchParams: Prom
               <Hucre className="max-w-56 truncate">{borc ? cari(x.cari) : "-"}</Hucre>
               <Hucre className="max-w-64 truncate" baslik={[x.kategori?.ad, x.aciklama, x.iptalNedeni].filter(Boolean).join(" · ")}>{x.kategori?.ad ?? x.aciklama ?? "-"}{(x.iptalNedeni || alt) && <span className="block truncate text-xs text-zinc-500">{x.iptalNedeni ? `İptal: ${x.iptalNedeni}` : alt}</span>}</Hucre>
               <Hucre>{x.vade ? tarih(x.vade) : "-"}</Hucre>
-              <Hucre className={`text-right font-medium tabular-nums ${x.iptalZamani ? "line-through" : ""}`}>{tl(x.tutar)}</Hucre>
+              <Hucre className={`text-right font-medium tabular-nums ${x.iptalZamani ? "line-through" : ""}`}>{tl(x.tutar)}{kalan !== null && <span className={`block text-xs font-normal ${kalan ? "text-amber-700" : "text-zinc-500"}`}>{!kalan ? "Ödendi" : kalan < Number(x.tutar) ? `Kalan ${tl(kalan)}` : "Ödenmedi"}</span>}</Hucre>
               <Hucre>
                 <div className="flex items-center gap-3">
+                  {islem && !!kalan && <Link href={`/finans/hareket?tur=CIKIS&cari=${x.cariId}&fatura=m${x.id}`} className="text-xs text-blue-700 hover:underline">Öde</Link>}
                   <Link href={`/yazdir/cari-fis?id=${x.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Yazdır</Link>
                   {!x.iptalZamani && <><DuzeltBagi href={duzelt ? `/cari-fis/${x.id}/duzelt` : null} />{islem && <FisIptalButonu id={x.id} />}</>}
                 </div>
