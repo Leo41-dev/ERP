@@ -236,6 +236,7 @@ model Kullanici {
   randevular     ServisRandevu[]
   surecler       Surec[]
   bildirimler    Bildirim[]
+  raporGorunumleri RaporGorunumu[]
   personel       Personel?
   depoId         Int? // formlarda seçili gelen depo; boşsa varsayılan depo. Kısıtlama değildir.
   depo           Depo?           @relation(fields: [depoId], references: [id], onDelete: SetNull)
@@ -2362,4 +2363,30 @@ model VerilenLisans {
   anahtar   String
   veren     String
   olusturma DateTime  @default(now())
+}
+
+/// Raporun kullanıcı tarafından düzenlenip saklanan hali (src/lib/rapor/gorunum.ts). Yalnız seçimler durur, veri durmaz;
+/// açan kişi kendi yetkisinin gösterdiği sütunları görür.
+model RaporGorunumu {
+  id         Int        @id @default(autoincrement())
+  rapor      String // raporun kısa adı (Rapor.a)
+  ad         String
+  sorgu      String // istekYaz çıktısı
+  sahipId    Int?
+  sahip      Kullanici? @relation(fields: [sahipId], references: [id], onDelete: SetNull)
+  ortak      Boolean    @default(false) // herkes görür
+  varsayilan Boolean    @default(false) // rapor açılınca bu gelir: sahibine, ortaksa kendi seçimi olmayan herkese
+  olusturma  DateTime   @default(now())
+  guncelleme DateTime   @updatedAt
+
+  @@index([rapor])
+  @@index([sahipId])
+}
+
+/// Yazdırılan belgenin düzeni: görünen bölüm ve alanlar, sıraları, adları (src/lib/belgeDuzeni). Kaydı yoksa program düzeni kullanılır.
+model BelgeDuzeni {
+  belge       String   @id
+  duzen       Json
+  guncelleyen String
+  guncelleme  DateTime @updatedAt
 }

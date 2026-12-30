@@ -3,10 +3,12 @@
 import Form from "next/form";
 import { useEffect, useRef, useState } from "react";
 import { Buton, Girdi, Secim } from "@/components/ui";
+import { RaporDuzenle, type RaporDuzenVerisi } from "./RaporDuzenle";
 
 type Secenek = { a: string; ad: string };
 export type RaporFormuVerisi = {
   yol: string;
+  rapor: string;
   donem: { ad: string; secili: string; secenekler: Secenek[]; bas: string; bit: string } | null;
   q: string;
   suzgecler: { a: string; ad: string; secili: string[]; secenekler: { deger: string; adet: number }[]; ek: boolean }[]; // ek: sütunu kapalı, "Diğer süzgeçler" altında
@@ -14,7 +16,8 @@ export type RaporFormuVerisi = {
   gruplar: string[];
   ozet: boolean;
   sirala: string;
-  kolonlar: (Secenek & { acik: boolean })[];
+  gorunum: string;
+  duzen: RaporDuzenVerisi;
 };
 
 const kutu = "flex w-full items-center justify-between gap-2 rounded-md border bg-white px-3 py-2 text-left text-sm";
@@ -73,6 +76,7 @@ export function RaporFormu({ v }: { v: RaporFormuVerisi }) {
   return (
     <Form action={v.yol} scroll={false} className="mb-4 rounded-lg border border-zinc-200 bg-white p-4">
       <input type="hidden" name="sirala" value={v.sirala} />
+      {v.gorunum && <input type="hidden" name="gorunum" value={v.gorunum} />}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8">
         {v.donem && (
           <label><span className={etiket}>{v.donem.ad}</span>
@@ -108,9 +112,9 @@ export function RaporFormu({ v }: { v: RaporFormuVerisi }) {
             </label>
           </>
         )}
-        <CokluSecim ad="Sütunlar" isim="kol" bos="Varsayılan" secenekler={v.kolonlar.map((k) => ({ deger: k.a, ad: k.ad, secili: k.acik }))} />
         <Buton type="submit">Raporu getir</Buton>
       </div>
+      <RaporDuzenle rapor={v.rapor} v={v.duzen} />
     </Form>
   );
 }

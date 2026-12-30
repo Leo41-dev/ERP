@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
+import { BelgeSayfasi } from "@/app/yazdir/BelgeSayfasi";
+import { BelgeGovdesi, deger } from "@/components/BelgeGovdesi";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
-import { YazdirButon } from "@/components/YazdirButon";
+import { belgeDuzeni } from "@/lib/belgeDuzeni";
 import { tarih, tarihSaat, kimlikTelefon, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
@@ -9,9 +11,6 @@ import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "İade belgesi" };
-
-const kenar = "border border-zinc-800 px-2 py-1";
-const etiket = `${kenar} w-[28%] bg-zinc-50 font-semibold`;
 
 export default async function IadeBelgesi({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("satis.gor");
@@ -23,77 +22,45 @@ export default async function IadeBelgesi({ params }: { params: Promise<{ id: st
       })
     : null;
   if (!x || (kendiDisi(k, x.satis.saticiId))) notFound();
+  const duzen = await belgeDuzeni("iade", k);
   const s = x.satis;
   const c = s.cari;
   const kesinti = Number(x.kesintiToplam);
   const geri = x.geriOdemeler.reduce((t, g) => t + Number(g.tutar), 0);
 
+  const kalemTutari = x.kalemler.reduce((t, y) => t + Number(y.tutar), 0);
+  const kalan = Number(x.tutar) - kesinti - geri;
+
   return (
-    <main className="mx-auto max-w-[148mm] bg-white p-6 text-[11px] text-zinc-900 print:p-0">
-      <style>{`@page { size: A5; margin: 8mm; } main { -webkit-print-color-adjust: exact; print-color-adjust: exact; }`}</style>
-      <div className="mb-3 flex justify-end print:hidden"><YazdirButon /></div>
-      <table className="w-full border-collapse">
-        <tbody>
-          <tr>
-            <td className={kenar} colSpan={2}>
-              <BelgeKimligi firmaId={s.firmaId} boy="kucuk" />
-            </td>
-            <td className={`${kenar} w-[34%]`}>
-              <p><b>İade No:</b> {belgeNoGoster(x.belgeNo, x.iadeNo)}</p>
-              <p><b>Tarih:</b> {tarihSaat(x.tarih)}</p>
-            </td>
-          </tr>
-          <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>İADE BELGESİ{x.iptalZamani ? " (İPTAL)" : ""}</th></tr>
-          <tr><td className={etiket}>MÜŞTERİ</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
-          <tr><td className={etiket}>TCKN / VKN</td><td className={kenar} colSpan={2}>{kimlikTelefon(c)}</td></tr>
-          <tr><td className={etiket}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {belgeNoGoster(s.belgeNo, s.formNo)} · {tarih(s.tarih)}{s.faturaNo ? ` · fatura ${s.faturaNo}` : s.fisTarihi ? ` · KDV'li fiş, ${tarih(s.fisTarihi)}` : ""}</td></tr>
-          {x.faturaNo && <tr><td className={etiket}>İADE FATURASI</td><td className={kenar} colSpan={2}>{x.faturaNo}</td></tr>}
-          <tr><td className={etiket}>İADE NEDENİ</td><td className={kenar} colSpan={2}>{x.neden}</td></tr>
-          {x.iptalZamani && <tr><td className={etiket}>İPTAL</td><td className={kenar} colSpan={2}>{tarihSaat(x.iptalZamani)} · {x.iptalEden}: {x.iptalNedeni}</td></tr>}
-        </tbody>
-      </table>
-
-      <table className="mt-2 w-full border-collapse">
-        <thead>
-          <tr className="bg-zinc-200 text-left"><th className={kenar}>İADE EDİLEN</th><th className={`${kenar} text-right`}>ADET</th><th className={`${kenar} text-right`}>TUTAR</th></tr>
-        </thead>
-        <tbody>
-          {x.kalemler.map((y) => (
-            <tr key={y.id}>
-              <td className={kenar}>{y.satisKalemi.aciklama}{y.satisKalemi.arac && <span className="block font-mono text-[10px]">Şase {y.satisKalemi.arac.sase}</span>}</td>
-              <td className={`${kenar} text-right`}>{Number(y.miktar).toLocaleString("tr-TR")}</td>
-              <td className={`${kenar} text-right`}>{tl(y.tutar)}</td>
-            </tr>
-          ))}
-          {x.kalemler.reduce((t, y) => t + Number(y.tutar), 0) - Number(x.tutar) >= 0.01 && (
-            <tr><td className={kenar} colSpan={2}>Kesinti</td><td className={`${kenar} text-right`}>−{tl(x.kalemler.reduce((t, y) => t + Number(y.tutar), 0) - Number(x.tutar))}</td></tr>
-          )}
-          <tr className="font-bold"><td className={`${kenar} bg-zinc-100`} colSpan={2}>İADE TUTARI</td><td className={`${kenar} bg-zinc-100 text-right`}>{tl(x.tutar)}</td></tr>
-          {kesinti > 0 && <tr><td className={kenar} colSpan={2}>Alıcıda kalan tevkifat / stopaj</td><td className={`${kenar} text-right`}>−{tl(kesinti)}</td></tr>}
-          {kesinti > 0 && <tr className="font-bold"><td className={kenar} colSpan={2}>Cari hesaba yazılan</td><td className={`${kenar} text-right`}>{tl(Number(x.tutar) - kesinti)}</td></tr>}
-        </tbody>
-      </table>
-      <p className="mt-1 text-right text-[10px] italic">{tutarYazi(Number(x.tutar))}</p>
-
-      <table className="mt-2 w-full border-collapse">
-        <thead>
-          <tr className="bg-zinc-200 text-left"><th className={kenar} colSpan={2}>MÜŞTERİYE GERİ ÖDEME</th><th className={`${kenar} text-right`}>TUTAR</th></tr>
-        </thead>
-        <tbody>
-          {x.geriOdemeler.map((g) => (
-            <tr key={g.id}><td className={kenar}>{g.tanim.ad}</td><td className={kenar}>{g.aciklama ?? ""}</td><td className={`${kenar} text-right`}>{tl(g.tutar)}</td></tr>
-          ))}
-          {!x.geriOdemeler.length && <tr><td className={kenar} colSpan={3}>Para iadesi yapılmadı; tutar müşterinin cari hesabına alacak yazıldı.</td></tr>}
-          {geri > 0 && Number(x.tutar) - kesinti - geri >= 0.01 && <tr><td className={kenar} colSpan={2}>Cari hesaba alacak kalan</td><td className={`${kenar} text-right`}>{tl(Number(x.tutar) - kesinti - geri)}</td></tr>}
-        </tbody>
-      </table>
-
-      <table className="mt-4 w-full table-fixed border-collapse">
-        <tbody>
-          <tr><th className={`${kenar} bg-zinc-200`}>TESLİM ALAN (FİRMA)</th><th className={`${kenar} bg-zinc-200`}>{geri > 0 ? "PARAYI ALAN (MÜŞTERİ)" : "TESLİM EDEN (MÜŞTERİ)"}</th></tr>
-          <tr><td className={`${kenar} h-16 text-center align-bottom`}>{x.kaydeden}</td><td className={`${kenar} h-16 text-center align-bottom`}>{c.unvan}</td></tr>
-        </tbody>
-      </table>
-    </main>
+    <BelgeSayfasi k={k} duzen={duzen}>
+      <BelgeGovdesi
+        duzen={duzen}
+        kimlik={<BelgeKimligi firmaId={s.firmaId} boy="kucuk" logo={duzen.logo} />}
+        baslikEk={x.iptalZamani ? " (İPTAL)" : ""}
+        degerler={{
+          ust: { alanlar: { no: belgeNoGoster(x.belgeNo, x.iadeNo), tarih: tarihSaat(x.tarih) } },
+          musteri: { alanlar: {
+            unvan: c.unvan, kimlik: kimlikTelefon(c),
+            satis: `Form no ${belgeNoGoster(s.belgeNo, s.formNo)} · ${tarih(s.tarih)}${s.faturaNo ? ` · fatura ${s.faturaNo}` : s.fisTarihi ? ` · KDV'li fiş, ${tarih(s.fisTarihi)}` : ""}`,
+            iadeFatura: x.faturaNo ?? undefined, neden: x.neden, iptal: x.iptalZamani ? `${tarihSaat(x.iptalZamani)} · ${x.iptalEden}: ${x.iptalNedeni}` : undefined,
+          } },
+          kalemler: {
+            satirlar: x.kalemler.map((y) => ({ h: { aciklama: <>{y.satisKalemi.aciklama}{y.satisKalemi.arac && <span className="block font-mono text-[0.91em]">Şase {y.satisKalemi.arac.sase}</span>}</>, adet: Number(y.miktar).toLocaleString("tr-TR"), tutar: tl(y.tutar) } })),
+            alt: [
+              ...(kalemTutari - Number(x.tutar) >= 0.01 ? [{ ad: "Kesinti", h: { tutar: `−${tl(kalemTutari - Number(x.tutar))}` } }] : []),
+              { ad: "İADE TUTARI", h: { tutar: tl(x.tutar) }, kalin: true },
+              ...(kesinti > 0 ? [{ ad: "Alıcıda kalan tevkifat / stopaj", h: { tutar: `−${tl(kesinti)}` } }, { ad: "Cari hesaba yazılan", h: { tutar: tl(Number(x.tutar) - kesinti) }, kalin: true }] : []),
+            ],
+          },
+          yaziyla: { metin: tutarYazi(Number(x.tutar)) },
+          geriOdeme: {
+            bos: "Para iadesi yapılmadı; tutar müşterinin cari hesabına alacak yazıldı.",
+            satirlar: x.geriOdemeler.map((g) => ({ h: { yontem: g.tanim.ad, aciklama: g.aciklama, tutar: tl(g.tutar) } })),
+            alt: geri > 0 && kalan >= 0.01 ? [{ ad: "Cari hesaba alacak kalan", h: { tutar: tl(kalan) } }] : [],
+          },
+          imza: { alanlar: { firma: x.kaydeden, musteri: deger({ ad: geri > 0 ? undefined : "TESLİM EDEN (MÜŞTERİ)", v: c.unvan }) } },
+        }}
+      />
+    </BelgeSayfasi>
   );
 }

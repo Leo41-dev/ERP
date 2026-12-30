@@ -2,7 +2,7 @@ import "server-only";
 import type { OturumKullanici } from "../oturum";
 import { yetkiVar } from "../yetki";
 import { RAPOR_DONEM_AD, raporAraligi } from "./donem";
-import { grupSecenekleri, hazirUygun, istekOku, izinliKolonlar, raporHesapla, suzgecOzeti } from "./hesap";
+import { grupSecenekleri, hazirUygun, istekOku, izinliKolonlar, raporHesapla, raporKolonlari, suzgecOzeti } from "./hesap";
 import { AKIS_RAPORLARI } from "./kaynak/akis";
 import { ARAC_RAPORLARI } from "./kaynak/arac";
 import { ARAC_IADE_RAPORLARI } from "./kaynak/aracIade";
@@ -40,12 +40,12 @@ export function raporlari(k: Pick<OturumKullanici, "rol" | "yetkiler" | "cokluDe
 export async function raporCalistir(a: string, p: URLSearchParams, k: OturumKullanici) {
   const r = RAPORLAR.find((x) => x.a === a);
   if (!r || !raporGorur(k, r)) return null;
-  const izinli = izinliKolonlar(r, k);
+  const izinli = raporKolonlari(p, izinliKolonlar(r, k));
   const istek = istekOku(p, r, izinli);
   const aralik = istek.donem ? raporAraligi(istek.donem, istek) : null;
   const ham = await r.veri({ k, ...(aralik ?? { bas: new Date(0), bit: new Date() }) });
   const sonuc = raporHesapla(r, ham, izinli, istek);
   const gruplar = grupSecenekleri(izinli);
-  return { rapor: r, istek, aralik, sonuc, grupAdlari: istek.gruplar.map((g) => gruplar.find((x) => x.a === g)!.ad), ozet: suzgecOzeti(istek, aralik, istek.donem ? `${r.donem!.ad}, ${RAPOR_DONEM_AD[istek.donem].toLocaleLowerCase("tr-TR")}` : undefined, izinli) };
+  return { rapor: r, baslik: istek.baslik ?? r.ad, istek, aralik, sonuc, grupAdlari: istek.gruplar.map((g) => gruplar.find((x) => x.a === g)!.ad), ozet: suzgecOzeti(istek, aralik, istek.donem ? `${r.donem!.ad}, ${RAPOR_DONEM_AD[istek.donem].toLocaleLowerCase("tr-TR")}` : undefined, izinli) };
 }
 export type CalisanRapor = NonNullable<Awaited<ReturnType<typeof raporCalistir>>>;

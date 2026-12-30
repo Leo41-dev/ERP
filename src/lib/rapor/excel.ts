@@ -24,14 +24,14 @@ const harf = (n: number): string => (n > 26 ? harf(Math.floor((n - 1) / 26)) : "
  * Veri sayfasında toplam satırı ALTTOPLAM formülüdür, Excel'de süzünce kendini yeniler.
  */
 export async function raporExcel(v: CalisanRapor, kim: string, simdi = new Date()): Promise<Buffer> {
-  const { sonuc: s, rapor: r } = v;
+  const { sonuc: s } = v;
   const wb = new ExcelJS.Workbook();
   wb.created = simdi;
   const ustBilgi = (ws: ExcelJS.Worksheet) => {
-    ws.addRow([r.ad]).font = { bold: true, size: 14 };
+    ws.addRow([v.baslik]).font = { bold: true, size: 14 };
     ws.addRow([[...v.ozet, `${s.satirlar.length.toLocaleString("tr-TR")} kayıt`].join(" · ")]);
     ws.addRow([`${tarihSaat(simdi)} · ${kim}`]).font = { color: { argb: "FF71717A" } };
-    ws.addRow([]);
+    ws.addRow([v.istek.altyazi ?? null]);
   };
   const baslikBicimi = (satir: ExcelJS.Row) => {
     satir.font = { bold: true };
