@@ -53,7 +53,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <SayfaBaslik baslik="Müşteriler" aciklama={bakiyeGorur && "Alacaklar carinin bize, borçlar bizim cariye ödeyeceğimiz tutardır. Tablodaki borç ve alacak carinin kendi hesabına göre yazılır."} sag={yetkiVar(k, "cari.duzenle") && (
+      <SayfaBaslik baslik="Müşteriler" aciklama={bakiyeGorur && "Alacaklar carinin bize, borçlar bizim cariye ödeyeceğimiz tutardır. Tablodaki alacak ve borç carinin kendi hesabına göre yazılır."} sag={yetkiVar(k, "cari.duzenle") && (
         <div className="flex gap-2">
           <BaglantiButon href="/musteriler/yukle" tur="ikincil">Excel&apos;den yükle</BaglantiButon>
           <BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>
@@ -80,8 +80,8 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
       </div>
       <ListeOzeti d={d} />
       <Tablo
-        basliklar={["Ad soyad / ünvan", "TCKN / VKN", "Telefon", "İl / ilçe", "Satış", ...(bakiyeGorur ? ["Borç", "Alacak", "Bakiye"] : [])]}
-        sagaYasli={["Borç", "Alacak", "Bakiye"]}
+        basliklar={["Ad soyad / ünvan", "TCKN / VKN", "Telefon", "İl / ilçe", "Satış", ...(bakiyeGorur ? ["Alacak", "Borç", "Bakiye"] : [])]}
+        sagaYasli={["Alacak", "Borç", "Bakiye"]}
         bos={!cariler.length}
       >
         {cariler.map((c) => {
@@ -95,8 +95,8 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
               <Hucre>{c._count.satislar}</Hucre>
               {bakiyeGorur && (
                 <>
-                  <Hucre className="text-right tabular-nums">{b.borc ? tl(b.borc) : "-"}</Hucre>
                   <Hucre className="text-right tabular-nums">{b.alacak ? tl(b.alacak) : "-"}</Hucre>
+                  <Hucre className="text-right tabular-nums">{b.borc ? tl(b.borc) : "-"}</Hucre>
                   <Hucre className={`text-right font-medium tabular-nums ${b.bakiye > 0.004 ? "text-red-600" : b.bakiye < -0.004 ? "text-green-700" : "text-zinc-500"}`}>
                     {tl(Math.abs(b.bakiye))}{b.bakiye > 0.004 ? " borçlu" : b.bakiye < -0.004 ? " alacaklı" : ""}
                   </Hucre>
