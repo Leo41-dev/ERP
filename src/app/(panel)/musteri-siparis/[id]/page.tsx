@@ -20,7 +20,6 @@ import { HaberVer, IslemButonu, VerildiIsaretle } from "./Islemler";
 
 export const metadata = { title: "Müşteri siparişi" };
 
-const ikincil = "border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50";
 
 export default async function MusteriSiparisDetay({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("musteriSiparisi");
@@ -45,13 +44,13 @@ export default async function MusteriSiparisDetay({ params }: { params: Promise<
             <Etiket renk={renk}>{ad}</Etiket>
             {bekler && <NedenPenceresi baslik="Siparişi iptal et" aciklama="Müşterinin beklediği kalan iptal edilir, ayrılan mal boşa çıkar ve sıradaki müşteriye geçer. Alınan kapora ayrıca geri ödenir." eylem={musteriSiparisIptal.bind(null, s.id)} bitti="Müşteri siparişi iptal edildi." dugme="İptal et" />}
             {!s.satirlar.some((x) => x.teslimler.length) && <SilButonu tur="musteriSiparisi" id={s.id} ad={`Müşteri siparişi ${s.belgeNo}`} />}
-            <BaglantiButon href={`/yazdir/musteri-siparisi/${s.id}`} target="_blank" className={ikincil}>Yazdır / PDF</BaglantiButon>
-            {wa && <BaglantiButon href={wa} target="_blank" className={ikincil}>WhatsApp ile yaz</BaglantiButon>}
-            {bekler && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${s.cariId}&kapora=1`} className={ikincil}>Kapora al</BaglantiButon>}
-            {!iptal && <BaglantiButon href={`/musteri-siparis/${s.id}/duzenle`} className={ikincil}>Düzenle</BaglantiButon>}
+            <BaglantiButon href={`/yazdir/musteri-siparisi/${s.id}`} target="_blank" tur="ikincil">Yazdır / PDF</BaglantiButon>
+            {wa && <BaglantiButon href={wa} target="_blank" tur="ikincil">WhatsApp ile yaz</BaglantiButon>}
+            {bekler && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${s.cariId}&kapora=1`} tur="ikincil">Kapora al</BaglantiButon>}
+            {!iptal && <BaglantiButon href={`/musteri-siparis/${s.id}/duzenle`} tur="ikincil">Düzenle</BaglantiButon>}
             {iptal && <IslemButonu buton eylem={musteriSiparisYenidenAc.bind(null, s.id)} yazi="Yeniden aç" />}
-            {verilecek.length > 0 && satinalma && <BaglantiButon href={`/stok/siparis/yeni?musteriSiparis=${s.id}`} className={ikincil}>Tedarikçiye sipariş hazırla</BaglantiButon>}
-            {bekler && !servisAcik && yetkiVar(k, "satis.hizli") && <BaglantiButon href={`/satislar/yeni?musteriSiparis=${s.id}`} className={s.aranacak ? ikincil : ""}>Satışa çevir</BaglantiButon>}
+            {verilecek.length > 0 && satinalma && <BaglantiButon href={`/stok/siparis/yeni?musteriSiparis=${s.id}`} tur="ikincil">Tedarikçiye sipariş hazırla</BaglantiButon>}
+            {bekler && !servisAcik && yetkiVar(k, "satis.hizli") && <BaglantiButon href={`/satislar/yeni?musteriSiparis=${s.id}`} tur={s.aranacak ? "ikincil" : "ana"}>Satışa çevir</BaglantiButon>}
           </div>
         }
       />

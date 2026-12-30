@@ -54,7 +54,7 @@ export default async function Randevular({ searchParams }: { searchParams: Promi
       </li>
     );
   };
-  const dugme = "rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50";
+  const dugme = "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50";
   return (
     <>
       <SayfaBaslik baslik="Servis randevuları" aciklama={`${gunAdi(gunler[0])} - ${gunAdi(gunler[6])}`} sag={verir && <BaglantiButon href="/servis/randevu/yeni">Randevu ver</BaglantiButon>} />

@@ -18,7 +18,6 @@ import { KabulEtiketi } from "../../kabul/KabulEtiketi";
 import { siparisBitir, siparisYenidenAc } from "../eylem";
 import { YenidenAc } from "./YenidenAc";
 
-const ikincil = "border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50";
 
 export default async function SiparisDetay({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("stok.siparis");
@@ -44,11 +43,11 @@ export default async function SiparisDetay({ params }: { params: Promise<{ id: s
             {acik && !kabuller.length && <NedenPenceresi baslik="Siparişi iptal et" aciklama="Sipariş iptal edilir. Tedarikçiye ayrıca haber vermeniz gerekir." eylem={siparisBitir.bind(null, s.id, "IPTAL")} bitti="Sipariş iptal edildi." dugme="İptal et" />}
             {acik && kabuller.length > 0 && d !== "TESLIM" && !sayilan && <NedenPenceresi baslik="Kalanı kapat" aciklama="Kalan miktar artık beklenmez, siparişte yolda görünmez. Gelen mal etkilenmez." eylem={siparisBitir.bind(null, s.id, "KAPALI")} bitti="Siparişin kalanı kapatıldı." dugme="Kalanı kapat" />}
             {!s.kabuller.length && <SilButonu tur="siparis" id={s.id} ad={`Sipariş ${s.belgeNo}`} />}
-            <BaglantiButon href={`/yazdir/siparis/${s.id}`} target="_blank" className={ikincil}>Yazdır / PDF</BaglantiButon>
-            <a href={`/stok/siparis/${s.id}/excel`} className={`inline-flex items-center rounded-md px-3.5 py-2 text-sm font-medium ${ikincil}`}>Excel</a>
-            {s.tedarikci.telefon && acik && <BaglantiButon href={`https://wa.me/90${s.tedarikci.telefon}?text=${encodeURIComponent(mesaj)}`} target="_blank" className={ikincil}>WhatsApp ile gönder</BaglantiButon>}
-            <BaglantiButon href={`/stok/siparis/yeni?kopya=${s.id}`} className={ikincil}>Yeniden sipariş ver</BaglantiButon>
-            {acik && <BaglantiButon href={`/stok/siparis/${s.id}/duzenle`} className={ikincil}>Düzenle</BaglantiButon>}
+            <BaglantiButon href={`/yazdir/siparis/${s.id}`} target="_blank" tur="ikincil">Yazdır / PDF</BaglantiButon>
+            <a href={`/stok/siparis/${s.id}/excel`} className="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:border-zinc-400 hover:bg-zinc-50">Excel</a>
+            {s.tedarikci.telefon && acik && <BaglantiButon href={`https://wa.me/90${s.tedarikci.telefon}?text=${encodeURIComponent(mesaj)}`} target="_blank" tur="ikincil">WhatsApp ile gönder</BaglantiButon>}
+            <BaglantiButon href={`/stok/siparis/yeni?kopya=${s.id}`} tur="ikincil">Yeniden sipariş ver</BaglantiButon>
+            {acik && <BaglantiButon href={`/stok/siparis/${s.id}/duzenle`} tur="ikincil">Düzenle</BaglantiButon>}
             {(s.durum === "KAPALI" || s.durum === "IPTAL") && <YenidenAc eylem={siparisYenidenAc.bind(null, s.id)} />}
             {kabulEder && sayilan && <BaglantiButon href={`/stok/kabul/${sayilan.id}`}>Sayıma devam et</BaglantiButon>}
             {kabulEder && !sayilan && (d === "BEKLIYOR" || d === "KISMI") && <BaglantiButon href={`/stok/kabul/yeni?siparis=${s.id}`}>Mal geldi, kabule başla</BaglantiButon>}

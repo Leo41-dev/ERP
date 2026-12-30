@@ -148,7 +148,7 @@ export function HareketFormu({ personelId, bakiye, ilkTur, hesaplar, bugun }: { 
         </Secim>
       </Alan>
       <p className="text-xs text-zinc-500">{ACIKLAMA[tur]}</p>
-      {tur === "ACILIS" && <Alan etiket="Kim borçlu"><Secim name="yon"><option value="alacak">Firma personele borçlu (ödenmemiş maaş)</option><option value="borc">Personelde avans var</option></Secim></Alan>}
+      {tur === "ACILIS" && <Alan etiket="Bakiye"><Secim name="yon"><option value="alacak">Personelin alacağı (ödenmemiş maaş)</option><option value="borc">Personelin borcu (avans)</option></Secim></Alan>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Alan etiket="Tutar (TL)" hata={h.tutar}><Girdi key={tur} name="tutar" inputMode="decimal" defaultValue={oneri} required /></Alan>
         <Alan etiket="Tarih" hata={h.tarih}><Girdi type="date" name="tarih" defaultValue={bugun} max={bugun} required /></Alan>
@@ -191,7 +191,7 @@ function HareketDuzeltFormu({ x, hesaplar, bugun }: { x: HareketKaydi; hesaplar:
     <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
       <HataKutusu mesaj={d?.genel} />
       <input type="hidden" name="iz" value={x.iz} />
-      {x.tur === "ACILIS" && <Alan etiket="Kim borçlu"><Secim name="yon" defaultValue={x.alacakli ? "alacak" : "borc"}><option value="alacak">Firma personele borçlu (ödenmemiş maaş)</option><option value="borc">Personelde avans var</option></Secim></Alan>}
+      {x.tur === "ACILIS" && <Alan etiket="Bakiye"><Secim name="yon" defaultValue={x.alacakli ? "alacak" : "borc"}><option value="alacak">Personelin alacağı (ödenmemiş maaş)</option><option value="borc">Personelin borcu (avans)</option></Secim></Alan>}
       <Alan etiket="Tutar (TL)" hata={h.tutar}><Girdi name="tutar" inputMode="decimal" defaultValue={x.tutar} required /></Alan>
       {!x.donemli && <Alan etiket="Tarih" hata={h.tarih}><Girdi type="date" name="tarih" defaultValue={x.tarih} max={bugun} required /></Alan>}
       {x.hesapId && <Alan etiket="Hesap"><Secim name="hesapId" defaultValue={String(x.hesapId)}>{hesaplar.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}</Secim></Alan>}

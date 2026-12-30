@@ -24,7 +24,7 @@ export default async function AracIadeSayfasi({ searchParams }: { searchParams: 
       {v.fatura?.iptalZamani ? <HataKutusu mesaj="Bu alış faturası iptal edilmiş, iade yapılamaz." />
         : !v.tedarikci ? <HataKutusu mesaj="Aracın tedarikçisi yazılmamış. Önce araç kartından tedarikçiyi seçin." />
         : (
-          <div className="grid items-start gap-4 xl:grid-cols-[20rem_1fr]">
+          <div className="esit grid gap-4 xl:grid-cols-[20rem_1fr]">
             <CariOzet cariId={v.tedarikci.id} />
             <AracIadeFormu araclar={v.araclar} secili={secili} bugun={bugunTr()} />
           </div>

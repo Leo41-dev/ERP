@@ -31,7 +31,7 @@ export default async function KisiselVeri({ params }: { params: Promise<{ id: st
   return (
     <>
       <SayfaBaslik baslik="Kişisel veriler" aciklama={<><Link href={`/musteriler/${id}`} className="hover:underline">{c.unvan}</Link> · KVKK kapsamında bilgi ve silme istekleri. Müşteriye en geç 30 gün içinde yazılı ya da elektronik yanıt verilmelidir.</>} />
-      <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+      <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
         <div className="space-y-4">
           <Kart baslik="Verisinin dökümünü isteyen müşteri">
             {ortakKart(c) ? <p className="text-sm text-zinc-600">Perakende müşteri ortak karttır; birden çok kişinin işlemi olduğu için döküm verilmez.</p> : (

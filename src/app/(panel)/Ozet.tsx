@@ -92,7 +92,7 @@ export function SatisOzeti({ v, hedefler, hedefDuzenler, gorusmeAcar }: { v: Awa
   const toplam = hedefler && hedefler.length > 1 ? hedefler.reduce((t, h) => ({ ...t, adet: t.adet + h.adet, hedefAdet: t.hedefAdet + h.hedefAdet, ciro: t.ciro + h.ciro, hedefCiro: t.hedefCiro + h.hedefCiro }), { id: 0, ad: "Toplam", kayitli: true, adet: 0, hedefAdet: 0, ciro: 0, hedefCiro: 0 }) : null;
   return (
     <Kart baslik="Satış" sag={gorusmeAcar && <Link href="/akis/yeni" className={bag}>Yeni görüşme</Link>}>
-      <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
+      <div className="ozet grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
         {hedefler && (
           <Bolum baslik="Bu ayın hedefleri" sag={hedefDuzenler && <Link href="/ayarlar/hedefler" className={bag}>Düzenle</Link>}>
             {hedefler.length ? <div className="space-y-3">{toplam && <HedefSatiri h={toplam} />}{hedefler.map((h) => <HedefSatiri key={h.id} h={h} />)}</div> : <p className="text-sm text-zinc-500">Satış rolünde kullanıcı yok; hedefler satış personeline verilir.</p>}
@@ -111,7 +111,7 @@ export function SatisOzeti({ v, hedefler, hedefDuzenler, gorusmeAcar }: { v: Awa
             </Bolum>
           </div>
         )}
-        <div className="md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["İş akışı", "Satış", "Teklif", "Tahsilat ve cari", "Araçlar"]} /></Bolum></div>
+        <div className="son md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["İş akışı", "Satış", "Teklif", "Tahsilat ve cari", "Araçlar"]} /></Bolum></div>
       </div>
     </Kart>
   );
@@ -122,7 +122,7 @@ export function ServisOzeti({ v, tek }: { v: NonNullable<Awaited<ReturnType<type
   const satirlar = v.teslimler.satirlar.map((x) => ({ ...x, ek: x.durum === "HAZIR" ? "teslime hazır" : x.yasal ? "yasal süre" : undefined }));
   return (
     <Kart baslik="Teknik servis" sag={<Link href="/servis/yeni" className={bag}>Servis kabul</Link>}>
-      <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
+      <div className="ozet grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
         <Bolum baslik="Atölyedeki işler" sag={<Link href="/servis?durum=ACIK" className={bag}>{v.acik} açık</Link>}>
           <Asamalar satirlar={v.durumlar.map((d) => ({ ad: SERVIS_DURUM_AD[d.durum], adet: d.adet, href: `/servis?durum=${d.durum}` }))} />
         </Bolum>
@@ -145,7 +145,7 @@ export function ServisOzeti({ v, tek }: { v: NonNullable<Awaited<ReturnType<type
             <GunListesi satirlar={satirlar} yol="/servis" bos={`Önümüzdeki ${YAKIN_GUN} günde teslim günü gelen iş yok.`} />
           </Bolum>
         </div>
-        <div className="md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["Teknik servis", ...(tek ? ["Satış", "Araçlar"] : [])]} /></Bolum></div>
+        <div className="son md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["Teknik servis", ...(tek ? ["Satış", "Araçlar"] : [])]} /></Bolum></div>
       </div>
     </Kart>
   );

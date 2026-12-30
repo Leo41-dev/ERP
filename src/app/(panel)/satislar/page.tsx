@@ -75,7 +75,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
       <SayfaBaslik baslik={!tutar ? "Araç teslimleri" : yetkiVar(k, "satis.tumu") ? "Satışlar" : "Satışlarım"} sag={
           (
             <div className="flex gap-2">
-              {yetkiVar(k, "satis.fatura") && p.durum !== "KAYITLI" && <BaglantiButon href="/satislar?durum=KAYITLI" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Fatura kesilecekler</BaglantiButon>}
+              {yetkiVar(k, "satis.fatura") && p.durum !== "KAYITLI" && <BaglantiButon href="/satislar?durum=KAYITLI" tur="ikincil">Fatura kesilecekler</BaglantiButon>}
               {yetkiVar(k, "satis.arac", "satis.hizli") && <BaglantiButon href="/satislar/yeni">Yeni satış<Tus href="/satislar/yeni" /></BaglantiButon>}
             </div>
           )

@@ -58,7 +58,7 @@ export default async function Tediye({ searchParams }: { searchParams: Promise<{
           evraklar: x.evraklar.length ? { satirlar: x.evraklar.map((e) => ({ h: { ad: e.ad, ayrinti: [e.no && `No ${e.no}`, e.vade && `vade ${tarih(e.vade)}`].filter(Boolean).join(" · ") || "-", tutar: tl(e.tutar) } })) } : undefined,
           toplamlar: { alanlar: { tutar: paraYaz(tutar, x.birim ?? "TRY") } },
           yaziyla: { metin: (x.birim ?? "TRY") === "TRY" ? tutarYazi(tutar) : null },
-          bakiye: { alanlar: { kur: x.karsilik ?? undefined, cariBakiye: `${tl(Math.abs(bakiye.bakiye))} ${bakiye.bakiye > 0.004 ? "(bize borçlu)" : bakiye.bakiye < -0.004 ? "(bizim borcumuz)" : ""}` } },
+          bakiye: { alanlar: { kur: x.karsilik ?? undefined, cariBakiye: `${tl(Math.abs(bakiye.bakiye))} ${bakiye.bakiye > 0.004 ? "(alacağımız)" : bakiye.bakiye < -0.004 ? "(borcumuz)" : ""}` } },
           imza: { alanlar: { odeyen: x.kaydeden, alan: c.unvan } },
         }}
       />

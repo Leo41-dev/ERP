@@ -26,7 +26,7 @@ export default async function YazdirilanBelgeler({ searchParams }: { searchParam
       <p className="mb-4 text-sm text-zinc-500">Belgede görünen alanları açıp kapatın, sırasını ve adını değiştirin, kendi alanınızı ya da bölümünüzü ekleyin. Değişiklik kaydedilince o belgenin bütün baskılarında geçerli olur, eski kayıtlar yeniden yazdırılınca da yeni düzenle çıkar. E-fatura, gider pusulası ve sevk irsaliyesi resmî belgedir, düzenleri değiştirilmez.</p>
       <nav aria-label="Belgeler" className="mb-4 flex flex-wrap gap-2">
         {tanimlar.map((t) => (
-          <Link key={t.a} href={`/ayarlar/yazdirma?belge=${t.a}`} title={t.aciklama} aria-current={t === tanim ? "page" : undefined} className={`rounded-md border px-3 py-1.5 text-sm ${t === tanim ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>
+          <Link key={t.a} href={`/ayarlar/yazdirma?belge=${t.a}`} title={t.aciklama} aria-current={t === tanim ? "page" : undefined} className={`rounded-md border px-3 py-2 text-sm ${t === tanim ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>
             {t.ad}{kayitlar.some((x) => x.belge === t.a) && <span title="Düzenlenmiş" className="ml-1 text-xs opacity-70">✎</span>}
           </Link>
         ))}

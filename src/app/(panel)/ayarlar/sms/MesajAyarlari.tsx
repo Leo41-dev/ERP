@@ -64,7 +64,7 @@ function TaslakFormu({ taslak, turkce, firmaAdi, telefon }: Ortak & { taslak?: T
 /** Servis kaydından elle gönderilen hazır metinler */
 export function Taslaklar({ liste, ...ortak }: Ortak & { liste: Taslak[] }) {
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="esit grid gap-4 lg:grid-cols-2">
       {liste.map((t) => <TaslakFormu key={t.id} taslak={t} {...ortak} />)}
       <TaslakFormu {...ortak} />
     </div>

@@ -17,7 +17,6 @@ import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { EIrsaliyeDurumDugmesi, EIrsaliyeGonder, SatisaBagla } from "../EIrsaliye";
 import { eKapat, irsaliyeBitir } from "../eylem";
 
-const ikincil = "border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50";
 
 export default async function IrsaliyeDetay({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("irsaliye");
@@ -47,8 +46,8 @@ export default async function IrsaliyeDetay({ params }: { params: Promise<{ id: 
             <Etiket renk={IRSALIYE_DURUM[i.durum].renk}>{IRSALIYE_DURUM[i.durum].ad}</Etiket>
             {kapatir && !e && <NedenPenceresi baslik="İrsaliyeyi iptal et" dugme="İptal et" aciklama={`Mal hiç gitmediyse ya da irsaliye yanlış yazıldıysa kullanın.${i.satisId && !i.satistan ? " Stok satışta düşmüş kalır." : stokNotu} Kâğıt irsaliye kestiyseniz bütün nüshalarına "iptal" yazıp saklayın.`} eylem={irsaliyeBitir.bind(null, i.id, "IPTAL")} bitti="İrsaliye iptal edildi." />}
             {kapatir && !(i.satisId && !i.satistan) && <NedenPenceresi baslik="Mal geri geldi" dugme="Mal geri geldi" aciklama={`Mal teslim edilemeden ya da faturası kesilmeden geri geldiyse kullanın.${i.stokDusen ? stokNotu : i.satistan ? " Satış ve stok değişmez; müşteri vazgeçtiyse ayrıca satışı iptal edin ya da iade alın." : " Stok değişmez."}`} eylem={irsaliyeBitir.bind(null, i.id, "DONDU")} bitti="Mal geri geldi olarak kapatıldı." />}
-            {gecerli && !e && <BaglantiButon href={`/irsaliye/${i.id}/duzenle`} className={ikincil}>Sevk bilgilerini düzelt</BaglantiButon>}
-            <BaglantiButon href={`/yazdir/irsaliye/${i.id}`} target="_blank" className={bekler ? ikincil : ""}>Yazdır / PDF</BaglantiButon>
+            {gecerli && !e && <BaglantiButon href={`/irsaliye/${i.id}/duzenle`} tur="ikincil">Sevk bilgilerini düzelt</BaglantiButon>}
+            <BaglantiButon href={`/yazdir/irsaliye/${i.id}`} target="_blank" tur={bekler ? "ikincil" : "ana"}>Yazdır / PDF</BaglantiButon>
             {bekler && satislar.length > 0 && <SatisaBagla id={i.id} satislar={satislar.map((s) => ({ id: s.id, no: belgeNoGoster(s.belgeNo, s.formNo), tarih: tarih(s.tarih), mal: s.kalemler.map((x) => x.aciklama).join(", "), faturali: s.durum === "FATURALANDI" }))} />}
             {bekler && satar && <BaglantiButon href={`/satislar/yeni?irsaliye=${i.id}`}>Satışa çevir</BaglantiButon>}
           </div>
@@ -66,7 +65,7 @@ export default async function IrsaliyeDetay({ params }: { params: Promise<{ id: 
           {digerleri.length > 1 && satar && <> Bu müşterinin {digerleri.length} irsaliyesi bekliyor: <Link href={`/satislar/yeni?irsaliye=${digerleri.map((x) => x.id).join(",")}`} className="font-medium underline">hepsini tek satışa çevir</Link>.</>}
         </p>
       )}
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_24rem]">
+      <div className="esit grid gap-4 xl:grid-cols-[1fr_24rem]">
         <div className="min-w-0">
           <Tablo basliklar={["#", "Kod / şase", "Mal", "Miktar", ...(geriGelen ? ["Geri gelen"] : [])]} sagaYasli={["Miktar", "Geri gelen"]}>
             {i.kalemler.map((x) => (
@@ -81,7 +80,7 @@ export default async function IrsaliyeDetay({ params }: { params: Promise<{ id: 
           </Tablo>
           <KayitGecmisi tablo="Irsaliye" id={i.id} className="mt-6" />
         </div>
-        <div className="grid gap-4">
+        <div className="space-y-4">
           <Kart baslik="Sevk bilgileri">
             <dl className="grid grid-cols-[7rem_1fr] gap-2 text-sm">
               <dt className="text-zinc-500">Kime</dt><dd>{i.cari ? yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${i.cari.id}`} className="hover:underline">{i.cari.unvan}</Link> : i.cari.unvan : "Kendi işyerimiz"}</dd>

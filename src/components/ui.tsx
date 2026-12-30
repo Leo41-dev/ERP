@@ -9,10 +9,10 @@ export function Buton({ tur = "ana", className, ...p }: ComponentProps<"button">
     <button
       {...p}
       className={cx(
-        "inline-flex items-center justify-center rounded-md px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50",
-        tur === "ana" && "bg-marka text-white shadow-sm hover:bg-marka-koyu",
-        tur === "ikincil" && "border border-zinc-300 bg-white text-zinc-800 shadow-xs hover:border-zinc-400 hover:bg-zinc-50",
-        tur === "tehlike" && "border border-red-600 bg-white text-red-700 hover:bg-red-50",
+        "inline-flex items-center justify-center rounded-md border px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50",
+        tur === "ana" && "border-transparent bg-marka text-white shadow-sm hover:bg-marka-koyu",
+        tur === "ikincil" && "border-zinc-300 bg-white text-zinc-800 shadow-xs hover:border-zinc-400 hover:bg-zinc-50",
+        tur === "tehlike" && "border-red-600 bg-white text-red-700 hover:bg-red-50",
         className,
       )}
     />
@@ -24,8 +24,8 @@ export function BaglantiButon({ tur = "ana", className, ...p }: ComponentProps<t
     <Link
       {...p}
       className={cx(
-        "inline-flex items-center rounded-md px-3.5 py-2 text-sm font-medium transition-colors",
-        tur === "ana" ? "bg-marka text-white shadow-sm hover:bg-marka-koyu" : "border border-zinc-300 bg-white text-zinc-800 shadow-xs hover:border-zinc-400 hover:bg-zinc-50",
+        "inline-flex items-center rounded-md border px-3.5 py-2 text-sm font-medium transition-colors",
+        tur === "ana" ? "border-transparent bg-marka text-white shadow-sm hover:bg-marka-koyu" : "border-zinc-300 bg-white text-zinc-800 shadow-xs hover:border-zinc-400 hover:bg-zinc-50",
         className,
       )}
     />

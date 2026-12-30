@@ -64,7 +64,7 @@ export function RaporDuzenle({ rapor, v }: { rapor: string; v: RaporDuzenVerisi 
       <input type="hidden" name="kol" value={gorunen.map(adres).join(",")} />
       {kolonlar.filter((k) => !k.hesap && k.ad.trim() && k.ad.trim() !== k.asil).map((k) => <input key={k.a} type="hidden" name={`ad_${k.a}`} value={k.ad} />)}
       {hesaplar.map((k) => <input key={k.a} type="hidden" name="hesap" value={`${k.hesap}~${k.ad}`} />)}
-      <button type="button" aria-expanded={acik} onClick={() => setAcik(!acik)} className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-50">✎ Raporu düzenle {acik ? "▴" : "▾"}</button>
+      <button type="button" aria-expanded={acik} onClick={() => setAcik(!acik)} className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:bg-zinc-50">✎ Raporu düzenle {acik ? "▴" : "▾"}</button>
       <span className="ml-3 text-xs text-zinc-500">Sütun ekleyin, çıkarın, sırasını ve adını değiştirin; kendi raporunuz olarak saklayın.</span>
       <div className={acik ? "mt-3 grid gap-5 lg:grid-cols-2 2xl:grid-cols-4" : "hidden"}>
         <section>

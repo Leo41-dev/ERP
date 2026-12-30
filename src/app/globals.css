@@ -51,6 +51,38 @@ body {
   .tablo tbody > tr:hover {
     background: var(--color-zinc-50);
   }
+  /* ana ekranda yan yana iki özet kutusu: karşılıklı bölümler de aynı hizada başlar */
+  @media (width >= 80rem) {
+    .ozet-ikili {
+      grid-template-rows: repeat(4, auto);
+    }
+    .ozet-ikili > section,
+    .ozet-ikili > section > div:last-child,
+    .ozet-ikili .ozet {
+      display: grid;
+      grid-template-rows: subgrid;
+    }
+    .ozet-ikili > section {
+      grid-row: span 4;
+      row-gap: 0;
+    }
+    .ozet-ikili > section > div:last-child,
+    .ozet-ikili .ozet {
+      grid-row: span 3;
+    }
+    .ozet-ikili .ozet > .son {
+      grid-row: 3;
+    }
+  }
+  /* yan yana sütunlar aynı hizada biter: kısa sütunun son kutusu (Kart ya da Tablo) aşağı uzar, kayıt geçmişi uzamaz */
+  .esit > * {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+  .esit > :not(section, .tablo) > :is(section, .tablo):not(.gecmis, :has(~ :is(section, .tablo):not(.gecmis))) {
+    flex-grow: 1;
+  }
 }
 
 /* hatalı alan: yazısı gibi kutusu da kırmızı */

@@ -109,7 +109,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
   const parcaStogu = stokGorur && <>
       <h2 className="mb-2 mt-6 text-sm font-semibold">Parça ve aksesuar stoğu</h2>
       <div className="grid gap-4 xl:grid-cols-[1fr_2fr]">
-        <div className="grid grid-cols-2 content-start gap-3 xl:grid-cols-1">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
           <Gosterge ad="Kritik seviyede" deger={parca.kritik ? <span className="text-amber-700">{sayi(parca.kritik)}</span> : "0"} alt="Kritik seviyeye inen ürün" href="/stok?durum=kritik" />
           <Gosterge ad="Eksi stokta" deger={parca.eksi ? <span className="text-red-700">{sayi(parca.eksi)}</span> : "0"} alt="Yönetici onayıyla stoksuz satılan" href="/stok?durum=eksi" />
           {maliyet && <Gosterge ad="Parça stok değeri" deger={kisa(parca.deger)} alt="Ortalama maliyetle" href="/stok" />}
@@ -132,7 +132,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
       <SayfaBaslik baslik={`Merhaba, ${k.adSoyad}`} aciklama="Yapılacaklar ve işletmenin özeti" />
       <KurulumAdimlari k={k} />
       {(satisGorur || satis || servis) && (
-        <div className={`mb-6 grid grid-cols-1 items-start gap-4 ${(satisGorur || satis) && servis ? "xl:grid-cols-2" : ""}`}>
+        <div className={`mb-6 grid grid-cols-1 gap-4 ${(satisGorur || satis) && servis ? "ozet-ikili xl:grid-cols-2" : ""}`}>
           {(satisGorur || satis) && <SatisOzeti v={satis} hedefler={satisGorur ? v.hedefler : null} hedefDuzenler={yetkiVar(k, "ayarlar") && !satisRolu} gorusmeAcar={!!satis} />}
           {servis && <ServisOzeti v={servis} tek={!satisGorur && !satis} />}
         </div>
@@ -174,7 +174,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             {teklifGorur && <Gosterge ad="Teklif dönüşümü" deger={yuzde(o.teklifDonusum)} alt={`Dönemde ${sayi(o.teklifDonem)} teklif · sonuçlananlar içinde`} />}
           </div>
 
-          <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
+          <div className="mt-4 esit grid gap-4 xl:grid-cols-2">
           <Kart baslik="Ciro" sag={<span className="text-xs text-zinc-500">{gunSayisi <= 62 ? "Günlük" : "Aylık"} · üzerine gelince ayrıntı</span>}>
             {o.ciro ? <Trend kovalar={kovalar} /> : <p className="py-8 text-center text-sm text-zinc-500">Bu dönemde satış yok.</p>}
           </Kart>
@@ -188,7 +188,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
             </Kart>
           </div>
 
-          <div className="grid items-start gap-x-6 2xl:grid-cols-2">
+          <div className="esit grid gap-x-6 2xl:grid-cols-2">
           <div className="min-w-0">
           <h2 className="mb-2 mt-6 text-sm font-semibold">Model bazında araç satışı</h2>
           <Tablo basliklar={["Model", "Adet", "Ciro", ...(maliyet ? ["Kâr", "Kârlılık"] : []), "Ort. satış süresi"]} bos={!v.markalar.length}>

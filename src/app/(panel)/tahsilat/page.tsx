@@ -81,8 +81,9 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         <Kart><p className="text-xs text-zinc-500">Vadesi geçen</p><p className={`mt-1 text-xl font-semibold ${vadesiGecen.length ? "text-red-600" : ""}`}>{vadesiGecen.length} · {tl(vadesiGecen.reduce((t, s) => t + Number(s.tutar), 0))}</p></Kart>
       </div>
 
-      <div className="grid items-start gap-x-6 2xl:grid-cols-2">
-      <div className="min-w-0">
+      <div className="@container">
+      <div className="esit grid gap-6 @min-[106rem]:grid-cols-2">
+      <div>
       <h2 id="acik" className="mb-2 scroll-mt-24 text-sm font-semibold">Ödemesi kalan satışlar</h2>
       <ListeOzeti d={acikDilim} birim="satış" />
       <Tablo basliklar={["Satış", "Tarih", "Vade", "Müşteri", "Tutar", "Tahsil edilen", "Kalan", ""]} bos={!acik.length}>
@@ -90,7 +91,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
           <tr key={s.id}>
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
-            <Hucre>{tarih(s.vade)}{s.vade && s.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
+            <Hucre>{tarih(s.vade)}{s.vade && s.vade < bugun && <span className="ml-2"><Etiket renk="kirmizi">Geçti</Etiket></span>}</Hucre>
             <Hucre className="max-w-64 truncate" baslik={s.unvan}><Link href={`/musteriler/${s.cariId}`} className="hover:underline">{s.unvan}</Link></Hucre>
             <Hucre>{tl(s.genelToplam)}</Hucre>
             <Hucre>{tl(s.tahsil)}</Hucre>
@@ -100,33 +101,10 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         ))}
       </Tablo>
       <Sayfalar yol="/tahsilat" p={p} d={acikDilim} ad="acik" capa="acik" />
-
-      <div id="portfoy" className="mb-2 mt-6 flex scroll-mt-24 items-center justify-between">
-        <h2 className="text-sm font-semibold">Senet ve çek portföyü</h2>
-        {yetkiVar(k, "finans.gor") && <Link href="/cek-senet" className="text-sm text-zinc-600 hover:underline">Verdiğimiz çek ve senetler</Link>}
       </div>
-      <ListeOzeti d={portfoyDilim} birim="senet / çek" />
-      <Tablo basliklar={["Vade", "Tür", "Müşteri", "Telefon", "Tutar", "Satış", "Açıklama", ""]} bos={!portfoy.length}>
-        {kes(portfoy, portfoyDilim).map((t) => (
-          <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
-            <Hucre>{tarih(t.vade)}{t.vade && t.vade < bugun && <Etiket renk="kirmizi">Geçti</Etiket>}</Hucre>
-            <Hucre>{t.tanim.ad}</Hucre>
-            <Hucre className="max-w-64 truncate" baslik={t.cari.unvan}><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
-            <Hucre>{telefonGoster(t.cari.telefon)}</Hucre>
-            <Hucre>{tl(t.tutar)}</Hucre>
-            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
-            <Hucre className="max-w-48 truncate">{t.aciklama ?? "-"}</Hucre>
-            <Hucre><span className="flex items-center gap-3">{yonet && <SenetTahsilButonu id={t.id} />}<DuzeltBagi href={duzelt ? `/tahsilat/${t.id}/duzelt` : null} /></span></Hucre>
-          </tr>
-        ))}
-      </Tablo>
-      <Sayfalar yol="/tahsilat" p={p} d={portfoyDilim} ad="portfoy" capa="portfoy" />
-
-      </div>
-      <div className="min-w-0 max-2xl:mt-6">
       {bakiye && (
-        <>
-          <h2 id="borclu" className="mb-2 scroll-mt-24 text-sm font-semibold">Borçlu müşteriler (cari bakiye)</h2>
+        <div>
+          <h2 id="borclu" className="mb-2 scroll-mt-24 text-sm font-semibold">Alacaklar (cari bakiye)</h2>
           <ListeOzeti d={borcluDilim} birim="müşteri" toplamlar={[`Toplam ${tl(borclu.reduce((t, c) => t + c.bakiye, 0))}`]} />
           <Tablo basliklar={["Müşteri", "Telefon", "Bakiye", "Son hareket"]} bos={!borclu.length}>
             {kes(borclu, borcluDilim).map((c) => (
@@ -139,14 +117,38 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             ))}
           </Tablo>
           <Sayfalar yol="/tahsilat" p={p} d={borcluDilim} ad="borclu" capa="borclu" />
-        </>
+        </div>
       )}
-
-      <h2 id="alinan" className={`mb-2 scroll-mt-24 text-sm font-semibold ${bakiye ? "mt-6" : ""}`}>Alınan tahsilatlar</h2>
-      <SuzgecFormu yol="/tahsilat" p={p} suz={["q", "onay"]} tarih="Tarih" capa="alinan" className="mb-2">
-        <Girdi name="q" defaultValue={q} placeholder="Müşteri, makbuz ya da satış no" className="!w-auto min-w-56 flex-1" />
-        <Secim name="onay" defaultValue={p.onay ?? ""} className="!w-44" aria-label="Muhasebe onayı"><option value="">Bütün ödemeler</option>{Object.entries(ONAY_AD).map(([a, x]) => <option key={a} value={a}>{x.ad}</option>)}</Secim>
-      </SuzgecFormu>
+      <div>
+      <div id="portfoy" className="mb-2 flex min-h-[2.375rem] scroll-mt-24 items-center justify-between">
+        <h2 className="text-sm font-semibold">Senet ve çek portföyü</h2>
+        {yetkiVar(k, "finans.gor") && <Link href="/cek-senet" className="text-sm text-zinc-600 hover:underline">Verdiğimiz çek ve senetler</Link>}
+      </div>
+      <ListeOzeti d={portfoyDilim} birim="senet / çek" />
+      <Tablo basliklar={["Vade", "Tür", "Müşteri", "Telefon", "Tutar", "Satış", "Açıklama", ""]} bos={!portfoy.length}>
+        {kes(portfoy, portfoyDilim).map((t) => (
+          <tr key={t.id} className={t.vade && t.vade < bugun ? "bg-red-50" : ""}>
+            <Hucre>{tarih(t.vade)}{t.vade && t.vade < bugun && <span className="ml-2"><Etiket renk="kirmizi">Geçti</Etiket></span>}</Hucre>
+            <Hucre>{t.tanim.ad}</Hucre>
+            <Hucre className="max-w-64 truncate" baslik={t.cari.unvan}><Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.cari.unvan}</Link></Hucre>
+            <Hucre>{telefonGoster(t.cari.telefon)}</Hucre>
+            <Hucre>{tl(t.tutar)}</Hucre>
+            <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
+            <Hucre className="max-w-48 truncate">{t.aciklama ?? "-"}</Hucre>
+            <Hucre><span className="flex items-center gap-3">{yonet && <SenetTahsilButonu id={t.id} />}<DuzeltBagi href={duzelt ? `/tahsilat/${t.id}/duzelt` : null} /></span></Hucre>
+          </tr>
+        ))}
+      </Tablo>
+      <Sayfalar yol="/tahsilat" p={p} d={portfoyDilim} ad="portfoy" capa="portfoy" />
+      </div>
+      <div className={bakiye ? "" : "@min-[106rem]:col-span-2"}>
+      <div id="alinan" className="mb-2 flex scroll-mt-24 flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Alınan tahsilatlar</h2>
+        <SuzgecFormu yol="/tahsilat" p={p} suz={["q", "onay"]} tarih="Tarih" capa="alinan" className="">
+          <Girdi name="q" defaultValue={q} placeholder="Müşteri, makbuz ya da satış no" className="!w-56" />
+          <Secim name="onay" defaultValue={p.onay ?? ""} className="!w-44" aria-label="Muhasebe onayı"><option value="">Bütün ödemeler</option>{Object.entries(ONAY_AD).map(([a, x]) => <option key={a} value={a}>{x.ad}</option>)}</Secim>
+        </SuzgecFormu>
+      </div>
       <ListeOzeti d={sonDilim} birim="tahsilat" toplamlar={[`Toplam ${tl(alinan._sum.tutar ?? 0)} (iptaller hariç)`]} />
       <Tablo basliklar={["Zaman", "Müşteri", "Yöntem", "Tutar", "Satış", "Kaydeden", "Muhasebe", ""]} bos={!son.length}>
         {son.map((t) => (
@@ -173,6 +175,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         ))}
       </Tablo>
       <Sayfalar yol="/tahsilat" p={p} d={sonDilim} capa="alinan" />
+      </div>
       </div>
       </div>
     </>

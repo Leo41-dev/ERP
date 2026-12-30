@@ -58,7 +58,7 @@ export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, ayarY
 
   return (
     // buradaki seçimler kayıt değildir; pencere kapanırken "kaydedilmedi" sorusu çıkmasın
-    <div onInput={(e) => e.stopPropagation()} className="grid items-start gap-4 lg:grid-cols-[1fr_27rem]">
+    <div onInput={(e) => e.stopPropagation()} className="esit grid gap-4 lg:grid-cols-[1fr_27rem]">
       <div className="min-w-0 space-y-3">
         <UrunSecici deger={yazi} secili={false} autoFocus placeholder="Ürün ekle: ad, kod ya da barkod okut" onYazi={setYazi} onSec={(u) => { setYazi(""); ekle(u.id); }} />
         <HataKutusu mesaj={hata} />
@@ -80,7 +80,7 @@ export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, ayarY
             </>
           )}
         </div>
-        <div className="max-h-[55vh] overflow-auto rounded-lg border border-zinc-200 bg-white">
+        <div className="tablo max-h-[55vh] overflow-auto rounded-lg border border-zinc-200 bg-white">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-zinc-50 text-left text-xs text-zinc-500">
               <tr>{["Kod", "Ürün", "Barkod", "Stok", "Etiket adedi", ""].map((b, i) => <th key={i} className="whitespace-nowrap px-3 py-2 font-medium">{b}</th>)}</tr>

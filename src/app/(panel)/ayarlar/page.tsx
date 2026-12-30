@@ -18,7 +18,7 @@ export default async function GenelAyarlar() {
   return (
     <>
       <p className="mb-4 text-sm text-zinc-500">Firma bilgileri ve bütün belgelerde ortak olan alanlar. Kullanılmayan tanım silinebilir; işlem görmüş olan silinmez, pasif yapılır ki eski kayıtlar bozulmasın.</p>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="esit grid gap-4 lg:grid-cols-2">
         <Kart baslik="Firma bilgileri">
           {[...firmalar, null].map((f) => (
             <div key={f?.id ?? "yeni"} className="mb-4 last:mb-0">

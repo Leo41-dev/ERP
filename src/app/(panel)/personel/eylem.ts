@@ -340,7 +340,7 @@ export async function personelHareketDuzelt(id: number, _: PersonelDurum, f: For
         const gunDegisti = yeniTarih.getTime() !== x.tarih.getTime();
         await tx.hesapHareketi.update({ where: { id: x.hesapHareketi.id }, data: { hesapId: hesap.id, giris: alacakli ? tutar! : 0, cikis: alacakli ? 0 : tutar!, ...(gunDegisti ? { tarih: yeniTarih.getTime() === bugun().getTime() ? new Date() : new Date(yeniTarih.getTime() + 12 * 3_600_000) } : {}) } });
       }
-      const yazi = (z: typeof y, t: number, hesap: string) => ({ Tutar: tl(t), Tarih: tarihYaz(z.tarih), Hesap: hesap, Yön: x.tur === "ACILIS" ? (Number(z.alacak) ? "firma borçlu" : "personelde avans") : "", Açıklama: z.aciklama ?? "" });
+      const yazi = (z: typeof y, t: number, hesap: string) => ({ Tutar: tl(t), Tarih: tarihYaz(z.tarih), Hesap: hesap, Yön: x.tur === "ACILIS" ? (Number(z.alacak) ? "personelin alacağı" : "personelin borcu (avans)") : "", Açıklama: z.aciklama ?? "" });
       const fark = yaziliFark(yazi(x, eski, x.hesapHareketi?.hesap.ad ?? ""), yazi(y, tutar!, yeniHesap), ["Açıklama"]);
       if (fark.degisen) await denetim(tx, k.kullaniciAdi, "DUZELT", "Personel", on.personelId, { ...fark, neden: HAREKET_AD[x.tur] });
     });

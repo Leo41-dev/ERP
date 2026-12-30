@@ -147,8 +147,8 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           </div>
         </Kart>
       )}
-      <div className="grid items-start gap-4 xl:grid-cols-[24rem_1fr]">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+      <div className="esit grid gap-4 xl:grid-cols-[24rem_1fr]">
+      <div className="grid gap-4 md:grid-cols-2 xl:flex xl:flex-col">
         <Kart baslik="Müşteri">
           <p className="text-sm font-medium"><Link href={`/musteriler/${s.cari.id}`} className="hover:underline">{s.cari.unvan}</Link></p>
           <p className="mt-1 text-sm text-zinc-600">{kimlikTelefon(s.cari)}</p>

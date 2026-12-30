@@ -88,7 +88,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
       {a.alisIadeleri.map(({ iade: i }) => (
         <p key={i.id} className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{a.durum === "IADE" ? `Bu araç ${tarih(i.tarih)} tarihinde tedarikçiye iade edildi: ` : `Bu araç ${tarih(i.tarih)} tarihinde tedarikçiye iade edilmiş, sonra yeniden alınmıştır: `}{yetkiVar(k, "arac.iade") ? <Link href={`/araclar/alis-iade/${i.id}`} className="font-medium underline">{i.belgeNo}</Link> : i.belgeNo}</p>
       ))}
-      <div className="grid items-start gap-4 xl:grid-cols-[28rem_1fr]">
+      <div className="esit grid gap-4 xl:grid-cols-[28rem_1fr]">
       <div className="space-y-4">
         <Kart baslik="Bilgiler">
           <dl className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">

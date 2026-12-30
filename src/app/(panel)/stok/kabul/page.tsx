@@ -64,7 +64,7 @@ export default async function MalKabuller({ searchParams }: { searchParams: Prom
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-1 text-sm">
           {SEKMELER.map(([x, ad]) => (
-            <Link key={x} href={listeAdresi("/stok/kabul", { durum: x, q, bas: p.bas, bit: p.bit })} className={`rounded-md px-3 py-1.5 ${(p.durum ?? "") === x ? "bg-marka text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{sayac[x] ? ` (${sayac[x]})` : ""}</Link>
+            <Link key={x} href={listeAdresi("/stok/kabul", { durum: x, q, bas: p.bas, bit: p.bit })} className={`rounded-md border border-transparent px-3 py-2 ${(p.durum ?? "") === x ? "bg-marka text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{sayac[x] ? ` (${sayac[x]})` : ""}</Link>
           ))}
         </nav>
         <SuzgecFormu yol="/stok/kabul" p={p} suz={["q"]} koru={["durum"]} tarih="Geliş" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, tedarikçi, irsaliye, fatura" className="!w-64" /></SuzgecFormu>

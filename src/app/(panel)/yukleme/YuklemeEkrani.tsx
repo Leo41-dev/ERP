@@ -155,7 +155,7 @@ export function YuklemeEkrani({ tur, alanlar, kdvOranlari, gecmis }: { tur: Yukl
             <div className={okunuyor ? "opacity-50" : ""}>
               <div className="mb-3 flex flex-wrap gap-2">
                 {(Object.keys(DURUM) as Durum[]).filter((d) => o.adet[d]).map((d) => (
-                  <button key={d} type="button" onClick={() => setSekme(d)} className={`rounded-md border px-3 py-1.5 text-sm ${sekme === d ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white"}`}>{DURUM[d].ad} ({sayi(o.adet[d])})</button>
+                  <button key={d} type="button" onClick={() => setSekme(d)} className={`rounded-md border px-3 py-2 text-sm ${sekme === d ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white"}`}>{DURUM[d].ad} ({sayi(o.adet[d])})</button>
                 ))}
               </div>
               <p className="mb-2 text-sm text-zinc-600">

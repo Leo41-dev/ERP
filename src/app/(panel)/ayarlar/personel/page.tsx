@@ -14,7 +14,7 @@ export default async function PersonelAyarlari() {
   const [acik, kategoriler, secili] = await Promise.all([personelAcik(), db.finansKategori.findMany({ where: { tur: "GIDER", aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true } }), maasKategorisi()]);
   if (secili && !kategoriler.some((x) => x.id === secili.id)) kategoriler.push(secili);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="esit grid gap-4 lg:grid-cols-2">
       <Kart baslik="Personel bölümü" sag={<Etiket renk={acik ? "yesil" : "gri"}>{acik ? "Açık" : "Kapalı"}</Etiket>}>
         <div className="space-y-3 text-sm text-zinc-700">
           <p>Personel kartları, izinler, net maaş, avans ve ödemeler burada tutulur. Ödemeler Kasa ve Banka&apos;ya işlenir, maaş gelir gider özetine bir kez yazılır.</p>

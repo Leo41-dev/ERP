@@ -44,8 +44,8 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
       <SayfaBaslik baslik="Araçlar" sag={
           yetkiVar(k, "arac.yonet") && (
             <div className="flex gap-2">
-              <BaglantiButon href="/araclar/yukle" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Excel&apos;den yükle</BaglantiButon>
-              <BaglantiButon href="/araclar/fatura" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Fatura ile giriş</BaglantiButon>
+              <BaglantiButon href="/araclar/yukle" tur="ikincil">Excel&apos;den yükle</BaglantiButon>
+              <BaglantiButon href="/araclar/fatura" tur="ikincil">Fatura ile giriş</BaglantiButon>
               <BaglantiButon href="/araclar/yeni">Araç girişi</BaglantiButon>
             </div>
           )

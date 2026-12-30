@@ -23,7 +23,6 @@ import { faturaIsle, musteriBul } from "../eylem";
 import { SatisFormu, type IlkKalem } from "../SatisFormu";
 
 const virgul = (n: number, hane = 2) => n.toLocaleString("tr-TR", { maximumFractionDigits: hane, useGrouping: false });
-const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
 
 /** Tek satış ekranı: araç, parça ve hizmet aynı satışta. Kaydedince aynı ekranda belge bağlantıları ve yetkisi olana fatura adımı görünür. */
 export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; urun?: string; irsaliye?: string; cari?: string; tekrar?: string; musteriSiparis?: string }> }) {
@@ -127,7 +126,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
       <SayfaBaslik
         baslik={faturaKeser ? "Satış / fatura" : "Yeni satış"}
         aciklama={faturaKeser ? "Araç, parça ve hizmet aynı satışta. Kaydedince fatura adımı bu ekranda açılır." : "Araç, parça ve hizmet aynı satışta. Kaydettiğiniz satışın faturasını yetkili kişi keser."}
-        sag={faturaKeser && <BaglantiButon href="/satislar?durum=KAYITLI" className={ikincil}>Fatura kesilecekler</BaglantiButon>}
+        sag={faturaKeser && <BaglantiButon href="/satislar?durum=KAYITLI" tur="ikincil">Fatura kesilecekler</BaglantiButon>}
       />
       {kayit && (
         <Kart className="mb-4 border-green-300 !bg-green-50">
@@ -139,11 +138,11 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {kayit.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${kayit.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
-                <BaglantiButon href={`/yazdir/fis/${kayit.id}`} target="_blank" className={kayit.tur === "ARAC" ? ikincil : ""}>Fişi yazdır</BaglantiButon>
-                <BaglantiButon href={`/satislar/${kayit.id}`} className={ikincil}>Satışı aç</BaglantiButon>
-                {irsaliyeOlur && <BaglantiButon href={`/irsaliye/yeni?satis=${kayit.id}`} className={ikincil}>İrsaliye hazırla</BaglantiButon>}
-                {yetkiVar(k, "cari.gor") && !perakendeMi(kayit.cari) && <BaglantiButon href={`/musteriler/${kayit.cariId}`} className={ikincil}>Müşteri kartı</BaglantiButon>}
-                {donus && <BaglantiButon href={`/akis/${donus.id}`} className={ikincil}>İş akışına dön</BaglantiButon>}
+                <BaglantiButon href={`/yazdir/fis/${kayit.id}`} target="_blank" tur={kayit.tur === "ARAC" ? "ikincil" : "ana"}>Fişi yazdır</BaglantiButon>
+                <BaglantiButon href={`/satislar/${kayit.id}`} tur="ikincil">Satışı aç</BaglantiButon>
+                {irsaliyeOlur && <BaglantiButon href={`/irsaliye/yeni?satis=${kayit.id}`} tur="ikincil">İrsaliye hazırla</BaglantiButon>}
+                {yetkiVar(k, "cari.gor") && !perakendeMi(kayit.cari) && <BaglantiButon href={`/musteriler/${kayit.cariId}`} tur="ikincil">Müşteri kartı</BaglantiButon>}
+                {donus && <BaglantiButon href={`/akis/${donus.id}`} tur="ikincil">İş akışına dön</BaglantiButon>}
               </div>
             </div>
             {faturaKeser && kayit.durum === "KAYITLI" && (

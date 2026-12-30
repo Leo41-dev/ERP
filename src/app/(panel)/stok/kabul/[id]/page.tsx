@@ -123,7 +123,7 @@ export default async function KabulDetay({ params }: { params: Promise<{ id: str
             {alinmayan.length} kalemde mal eksik ya da hasarlı geldi{maliyet && farkTutari > 0 ? `; KDV dahil karşılığı ${tl(farkTutari)}` : ""}.
             {x.sonrakiler.length ? <> Eksikler için <Link href={`/stok/kabul/${x.sonrakiler[0].id}`} className="underline">{x.sonrakiler[0].belgeNo}</Link> açıldı.</> : x.stokGirisId ? (eksikIade.length ? <> Tedarikçiye iade yapıldı: {eksikIade.map((y) => y.belgeNo).join(", ")}.</> : " Mal gelmeyecekse tedarikçiye iade edin, borcumuzdan düşülür.") : ""}
           </span>
-          {!x.sonrakiler.length && !eksikIade.length && x.stokGirisId && yetkiVar(k, "alis.iade") && <BaglantiButon href={`/stok/giris/${x.stokGirisId}/iade?eksik=1`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Tedarikçiye iade et</BaglantiButon>}
+          {!x.sonrakiler.length && !eksikIade.length && x.stokGirisId && yetkiVar(k, "alis.iade") && <BaglantiButon href={`/stok/giris/${x.stokGirisId}/iade?eksik=1`} tur="ikincil">Tedarikçiye iade et</BaglantiButon>}
           {!x.sonrakiler.length && !eksikIade.length && <EksikKabulButonu eylem={eksikKabulAc.bind(null, x.id)} />}
         </div>
       )}

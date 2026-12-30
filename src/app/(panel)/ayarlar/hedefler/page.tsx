@@ -15,7 +15,7 @@ export default async function Hedefler({ searchParams }: { searchParams: Promise
   const q = (await searchParams).ay ?? "";
   const ay = /^\d{4}-(0[1-9]|1[0-2])$/.test(q) ? q : buAy();
   const t = await hedefTablosu(ay);
-  const bag = "rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50";
+  const bag = "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50";
   return (
     <>
       <SayfaBaslik

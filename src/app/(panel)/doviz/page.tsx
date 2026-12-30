@@ -18,7 +18,7 @@ export default async function DovizKurlari() {
   return (
     <>
       <SayfaBaslik baslik="Döviz kurları" aciklama={`Dövizli carilerin işlemleri bu kurlarla yazılır. O gün için kur yoksa en çok ${KUR_GUN_SINIRI} gün önceki son kur kullanılır.`} />
-      <div className="grid items-start gap-4 lg:grid-cols-[24rem_1fr]">
+      <div className="esit grid gap-4 lg:grid-cols-[24rem_1fr]">
         <Kart baslik="Kur gir">
           <KurFormu bugun={bugunTr()} />
           <div className="mt-4 border-t border-zinc-100 pt-4">

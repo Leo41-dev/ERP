@@ -83,6 +83,10 @@ describe("rapor hesabı", () => {
     expect(c("")).toMatchObject({ karisikPara: true, toplam: { t: null } });
     expect(c("s_para=EUR")).toMatchObject({ karisikPara: false, toplam: { t: 7 } });
   });
+  it("adı değişen bakiye durumu eski kayıtlı görünümde de süzer", () => {
+    const k = [{ a: "durum", ad: "Bakiye durumu", tur: "metin" as const, suz: true as const }];
+    expect(istekOku(new URLSearchParams("s_durum=Bize borçlu&s_durum=Biz borçluyuz"), { sirala: "durum" }, k).suz).toEqual({ durum: ["Alacağımız", "Borcumuz"] });
+  });
   it("adres yazılıp okununca aynı istek çıkar; geçersiz değerler düşer", () => {
     const { istek, izinli } = calistir("donem=ozel&bas=2026-01-01&bit=2026-02-31&s_satici=ALİ&s_satici=A %26 B&g1=satici&g2=tarih@hafta&gor=ozet&sirala=-kar&kol=net&kol=kar&q=a b");
     expect(istek.bit).toBeUndefined();

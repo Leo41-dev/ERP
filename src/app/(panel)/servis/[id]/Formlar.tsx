@@ -139,11 +139,11 @@ export function PaketFormu({ id, paketler, garantiVarsayilan, depolar }: { id: n
   return (
     <form onSubmit={(e) => { setOnaylanan(secim); sifirlamadan(gonder)(e); }} className="mb-3 space-y-2 border-b border-zinc-100 pb-3">
       {onay && <input type="hidden" name="eksiOnay" value="1" />}
-      <div className="flex flex-wrap items-center gap-3 text-sm">
+      <div className="flex flex-wrap items-end gap-3 text-sm">
         <Secim name="paketId" value={paketId} onChange={(e) => setPaketId(e.target.value)} aria-label="Hazır iş" className="!w-80"><option value="">Hazır iş seçin</option>{paketler.map((p) => <option key={p.id} value={p.id}>{p.ad}</option>)}</Secim>
         <DepoAlani secim={depolar} etiket="Parçanın çıkacağı depo" className="max-w-60" deger={depoId} onDegis={setDepoId} />
         <Buton tur="ikincil" disabled={bekliyor || !paketId}>{onay ? "Onayla ve ekle" : "Hazır iş ekle"}</Buton>
-        <label className="flex items-center gap-2"><input type="checkbox" name="garanti" defaultChecked={garantiVarsayilan} /> Garanti kapsamında</label>
+        <label className="flex min-h-[2.375rem] items-center gap-2"><input type="checkbox" name="garanti" defaultChecked={garantiVarsayilan} /> Garanti kapsamında</label>
       </div>
       <Sonuc d={d?.onayIste && !onay ? undefined : d} />
     </form>

@@ -27,7 +27,6 @@ export const metadata = { title: "Personel kartı" };
 
 const gunYazi = (d: Date) => d.toISOString().slice(0, 10);
 const gunYaz = (n: number) => `${n.toLocaleString("tr-TR")} gün`;
-const ikincil = "!bg-white !text-zinc-800 ring-1 ring-zinc-300";
 
 function Bilgi({ l }: { l: [string, ReactNode][] }) {
   return <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">{l.map(([a, d]) => <div key={a} className="contents"><dt className="text-zinc-500">{a}</dt><dd className="break-words">{d || "-"}</dd></div>)}</dl>;
@@ -67,9 +66,9 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
         sag={
           <div className="flex flex-wrap items-center gap-2">
             {islem && <BaglantiButon href={`/personel/hareket?personel=${id}&tur=${bakiye > 0 ? "ODEME" : "AVANS"}`}>Avans / ödeme gir</BaglantiButon>}
-            {izinGir && <BaglantiButon href={`/personel/izin/yeni?personel=${id}`} className={ikincil}>İzin gir</BaglantiButon>}
-            {duzenle && <BaglantiButon href={`${yol}/duzenle`} className={ikincil}>Düzenle</BaglantiButon>}
-            <BaglantiButon href={`/yazdir${yol}`} target="_blank" className={ikincil}>Yazdır</BaglantiButon>
+            {izinGir && <BaglantiButon href={`/personel/izin/yeni?personel=${id}`} tur="ikincil">İzin gir</BaglantiButon>}
+            {duzenle && <BaglantiButon href={`${yol}/duzenle`} tur="ikincil">Düzenle</BaglantiButon>}
+            <BaglantiButon href={`/yazdir${yol}`} target="_blank" tur="ikincil">Yazdır</BaglantiButon>
             {duzenle && <SilButonu tur="personel" id={id} ad={x.adSoyad} />}
           </div>
         }
@@ -83,7 +82,7 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
       {!izin.devirli && tamYil(x.iseGiris, x.olusturma) >= 1 && izin.kalan > 0 && duzenle && (
         <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Kart açılmadan önce kullandığı izinler bilinmiyor, bu yüzden kalan izin fazla görünebilir. <Link href={`${yol}/duzenle`} className="font-medium underline">Bugüne kalan izni yazın</Link>.</p>
       )}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="esit grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {maas && (
             <section id="hesap">
@@ -106,7 +105,7 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
               <Sayfalar yol={yol} p={q} d={hareketD} capa="hesap" />
             </section>
           )}
-          <section id="izinler">
+          <section id="izinler" className="flex flex-col [&>.tablo]:grow">
             <h2 className="mb-2 text-sm font-semibold">İzinler</h2>
             <Tablo basliklar={["Tür", "İlk gün", "Son gün", "Gün", ...(turGor ? ["Açıklama"] : []), ""]} sagaYasli={["Gün"]} bos={!izinler.length}>
               {izinler.map((i) => (

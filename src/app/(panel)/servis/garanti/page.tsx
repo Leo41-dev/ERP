@@ -45,7 +45,7 @@ export default async function GarantiTalepleri({ searchParams }: { searchParams:
       <SayfaBaslik baslik="Garanti talepleri" aciklama="Garantiden yaptığınız işin bedelini üretici ya da distribütörden isteyin, yanıtını buradan izleyin." />
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Garanti talepleri">
         {(Object.keys(SEKMELER) as (keyof typeof SEKMELER)[]).map((x) => (
-          <Link key={x} href={listeAdresi("/servis/garanti", p, { durum: x, sayfa: undefined })} aria-current={x === sekme ? "page" : undefined} className={`rounded-md border px-3 py-1.5 text-sm ${x === sekme ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{SEKMELER[x]} ({adet[x]})</Link>
+          <Link key={x} href={listeAdresi("/servis/garanti", p, { durum: x, sayfa: undefined })} aria-current={x === sekme ? "page" : undefined} className={`rounded-md border px-3 py-2 text-sm ${x === sekme ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{SEKMELER[x]} ({adet[x]})</Link>
         ))}
       </nav>
       <SuzgecFormu yol="/servis/garanti" p={p} suz={["q"]} koru={["durum"]} tarih={sekme === "acilacak" ? "Teslim tarihi" : "Talep tarihi"}>
