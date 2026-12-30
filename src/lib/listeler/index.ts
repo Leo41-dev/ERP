@@ -8,7 +8,6 @@ import { alinanEvrakExcel, verilenEvrakExcel } from "./cekSenet";
 import { alinanOdemeExcel, kalanSatisExcel } from "./tahsilat";
 import { aracExcel } from "./arac";
 import { hareketExcel } from "./hesapHareket";
-import { iadeExcel } from "./iade";
 import { masrafExcel } from "./masraf";
 import { irsaliyeExcel, musteriSiparisExcel } from "./depo";
 import { iadeExcel } from "./iade";
