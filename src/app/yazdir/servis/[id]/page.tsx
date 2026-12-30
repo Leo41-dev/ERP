@@ -9,7 +9,7 @@ import { KendiligindenYazdir } from "@/components/KendiligindenYazdir";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
-import { gecerliImza, imzadanSonra, isGunuEkle, servisToplam } from "@/lib/servisHesap";
+import { gecerliImza, imzadanSonra, isGunuEkle, servisToplam, odemeIslenecek } from "@/lib/servisHesap";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
@@ -28,7 +28,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   const p = await searchParams;
   const teslim = p.tip === "teslim";
   const s = Number.isInteger(id)
-    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
+    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
     : null;
   if (!s || (teslim && (s.durum !== "TESLIM" || !ucret))) notFound();
   const [ayar, duzen] = await Promise.all([servisAyarlari(), belgeDuzeni(teslim ? "servis-teslim" : "servis-kabul", k)]);
@@ -37,6 +37,8 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   const imza = gecerliImza(s.imzalar, teslim, s.teslimTarihi);
   const sonra = imza ? imzadanSonra(s.gecmis, imza.zaman) : [];
   const odeme = teslim && s.satis && s.satis.durum !== "IPTAL" ? odemeDokumu(s.satis) : null;
+  // ödemeyi muhasebe henüz işlemediyse fişe "kalan" yazılmaz: parayı ödeyen müşteriye borçlu fişi verilmesin
+  const islenecek = !!s.satis && odemeIslenecek(s.satis, ayar.odemeMuhasebede, s.odemeNotlari.length > 0);
   const adres = [s.cari.acikAdres, s.cari.ilce, s.cari.il].filter(Boolean).join(", ");
 
   const cihaz = {
@@ -72,7 +74,7 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
             },
             toplamlar: { alanlar: { garanti: t.garanti > 0 ? tl(t.garanti) : undefined, ucret: tl(t.ucretli) } },
             yaziyla: { metin: t.ucretli > 0 ? tutarYazi(t.ucretli) : null },
-            odemeler: odeme ? { alanlar: { liste: odeme.satirlar.length ? deger({ ciftler: odeme.satirlar.map(([ad, tutar]) => [ad, tl(tutar)]) }) : undefined, kalan: tl(odeme.kalan) } } : undefined,
+            odemeler: odeme ? { alanlar: { liste: odeme.satirlar.length ? deger({ ciftler: odeme.satirlar.map(([ad, tutar]) => [ad, tl(tutar)]) }) : undefined, kalan: islenecek && odeme.kalan >= 0.01 ? undefined : tl(odeme.kalan) } } : undefined,
             bakim: { metin: s.sonrakiBakimTarihi ? <><b>Sonraki bakım:</b> {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` veya ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</> : null },
           } : {}),
           sorumluluk: { metin: imza?.metin ?? ayar.sorumluluk },

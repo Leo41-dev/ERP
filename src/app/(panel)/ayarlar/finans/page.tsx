@@ -69,7 +69,7 @@ export default async function FinansAyarlari() {
           <AyarFormu eylem={onayAyariKaydet} buton="Kaydet" className="flex flex-wrap items-end gap-2">
             <Secim key={kapsam} name="kapsam" defaultValue={kapsam} aria-label="Hangi ödemeler onaya düşsün" className="!w-auto flex-1">{Object.entries(ONAY_KAPSAMLARI).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
           </AyarFormu>
-          <p className="mt-3 text-xs text-zinc-500">Servis, satış ve tahsilatta alınan ödeme <Link href="/tahsilat/onay" className="underline">Ödeme onayı</Link> listesine düşer; onaylayan ve zamanı kayıtta kalır. Para, ödeme alındığı anda kasaya işlenir, onayı beklemez. Değişiklik yeni ödemelerde geçerlidir. Onaylama yetkisi Kullanıcılar&apos;dan verilir.</p>
+          <p className="mt-3 text-xs text-zinc-500">Servis, satış ve tahsilatta alınan ödeme <Link href="/tahsilat/onay" className="underline">Ödeme onayı</Link> listesine düşer; onaylayan ve zamanı kayıtta kalır. Para, ödeme alındığı anda kasaya işlenir, onayı beklemez. Biten servis işinin ödemesini muhasebe kendisi işlediyse ayrıca onay beklemez. Değişiklik yeni ödemelerde geçerlidir. Onaylama yetkisi Kullanıcılar&apos;dan verilir.</p>
         </Kart>
         <Kart baslik="Dövizli cari hesap" sag={doviz && <Link href="/doviz" className="text-sm text-zinc-600 hover:underline">Döviz kurları</Link>}>
           <AyarFormu eylem={dovizAyariKaydet} buton="Kaydet" className="grid justify-items-start gap-3">

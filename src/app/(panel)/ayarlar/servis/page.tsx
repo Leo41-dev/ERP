@@ -16,6 +16,12 @@ export default async function ServisAyarlari() {
       <div className="grid gap-4 lg:grid-cols-2">
         <BelgeAyarKarti baslik="Süre ve tanımlar" anahtarlar={["belge.servisAzamiGun", "belge.servisUyariGun", "belge.servisTatiller", "belge.servisCihazlar"]} />
         <BelgeAyarKarti baslik="Servis fişleri" anahtarlar={["belge.servisKabulBaslik", "belge.servisTeslimBaslik", "belge.servisSorumluluk"]} />
+        <Kart baslik="Biten işin ödemesi" className="lg:col-span-2">
+          <AyarFormu eylem={belgeAyarKaydet} buton="Kaydet" className="flex flex-wrap items-end gap-2">
+            <Alan etiket="İş teslim edilince" className="max-w-xl flex-1"><Secim key={String(ayar.odemeMuhasebede)} name="belge.servisOdeme" defaultValue={ayar.odemeMuhasebede ? "muhasebe" : "teslim"}><option value="muhasebe">Fatura ve ödeme muhasebeye düşsün, personel yalnız ödeme notu yazsın</option><option value="teslim">Teslim eden personel tahsilatı kendisi kaydetsin</option></Secim></Alan>
+          </AyarFormu>
+          <p className="mt-3 text-sm text-zinc-600">İki durumda da ücretli iş Fatura kesilecekler listesine düşer. Birincisinde para, muhasebe ödemeyi işleyince kasaya girer ve makbuz o zaman basılır. Ücretsiz ve garanti kapsamındaki iş listeye düşmez.</p>
+        </Kart>
         <Kart baslik="Müşteri imzası" className="lg:col-span-2">
           <AyarFormu key={`${ayar.ekranImza}-${ayar.nusha}`} eylem={belgeAyarKaydet} buton="Kaydet" className="space-y-3">
             {/* işaretliyse kutunun, değilse arkasındaki gizli alanın değeri okunur */}

@@ -192,10 +192,10 @@ export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number })
 
 /** Teslim: ödeme alınır (bölünebilir); tahsil edilmeyen kısım müşterinin hesabına yazılır */
 /** alacak: müşterinin bizde duran parası (kapora); ödeme onu düşerek önerilir, kasiyer tamamını alırsa kapora müşterinin hesabında kalır */
-export function TeslimFormu({ sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { sorumluluk: string | null; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
+export function TeslimFormu({ muhasebede, sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { muhasebede: boolean; sorumluluk: string | null; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
-  const [odemeler, setOdemeler] = useState<Odeme[]>(() => (tutar - alacak >= 0.01 ? [yeniOdeme()] : []));
+  const [odemeler, setOdemeler] = useState<Odeme[]>(() => (!muhasebede && tutar - alacak >= 0.01 ? [yeniOdeme()] : []));
   const toplam = para(odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0));
   const dusulen = Math.max(0, Math.min(alacak, para(tutar - toplam))), kalan = para(tutar - toplam - dusulen);
   return (
@@ -206,15 +206,16 @@ export function TeslimFormu({ sorumluluk, id, tutar, alacak, vkn, fisSiniri, hes
       <Alan etiket="Teslim alan" hata={h.teslimAlan} className="max-w-sm"><Girdi name="teslimAlan" defaultValue={musteri} /></Alan>
       {tutar > 0 ? (
         <>
-          <p className="text-sm">Müşteriden alınacak: <b>{tl(alacak ? Math.max(0, para(tutar - alacak)) : tutar)}</b>{alacak > 0 && <span className="ml-2 text-zinc-600">(servis ücreti {tl(tutar)})</span>}{Math.abs(kalan) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
-          {!toplam && kalan >= 0.01 && <p className="text-xs text-zinc-500">Ödemeyi aldıysanız yöntemini seçin, tutar kendiliğinden dolar. Alınmadıysa boş bırakın; tutar müşterinin borcuna yazılır.</p>}
+          <p className="text-sm">Müşteriden alınacak: <b>{tl(alacak ? Math.max(0, para(tutar - alacak)) : tutar)}</b>{alacak > 0 && <span className="ml-2 text-zinc-600">(servis ücreti {tl(tutar)})</span>}{!muhasebede && Math.abs(kalan) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
+          {!muhasebede && !toplam && kalan >= 0.01 && <p className="text-xs text-zinc-500">Ödemeyi aldıysanız yöntemini seçin, tutar kendiliğinden dolar. Alınmadıysa boş bırakın; tutar müşterinin borcuna yazılır.</p>}
           {alacak > 0 && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">Müşterinin bizde {tl(alacak)} parası var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu servisten düşülecek.</b> : "Ücretin tamamı ayrıca alınıyor; bu para müşterinin hesabında kalır."}</p>}
-          <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} kalan={kalan} guncelle={(a, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, ...v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
-          <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme()])}>Ödeme satırı ekle</Buton>
+          {!muhasebede && <><OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} kalan={kalan} guncelle={(a, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, ...v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
+          <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme()])}>Ödeme satırı ekle</Buton></>}
           {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}
-          {kalan >= 0.01 && <Alan etiket={`Borca kalan ${tl(kalan)} için vade`} hata={h.vade} className="max-w-60"><Girdi name="vade" type="date" /></Alan>}
-          <Alan etiket="Ödeme notu (muhasebe görür, isteğe bağlı)"><Girdi name="odemeNotu" maxLength={NOT_SINIRI} placeholder="Ör. Kalanı cuma günü havale edecek" /></Alan>
-          <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} />
+          {!muhasebede && kalan >= 0.01 && <Alan etiket={`Borca kalan ${tl(kalan)} için vade`} hata={h.vade} className="max-w-60"><Girdi name="vade" type="date" /></Alan>}
+          <Alan etiket={muhasebede ? "Ödeme notu (muhasebe görür)" : "Ödeme notu (muhasebe görür, isteğe bağlı)"}><Girdi name="odemeNotu" maxLength={NOT_SINIRI} placeholder={muhasebede ? "Ör. 3.300 TL nakit alındı, kasada" : "Ör. Kalanı cuma günü havale edecek"} /></Alan>
+          {muhasebede && <p className="text-xs text-zinc-500">Parayı aldıysanız tutarını ve nasıl alındığını yazın, almadıysanız onu yazın. Kayıt muhasebenin Fatura kesilecekler listesine düşer; faturayı ve ödemeyi muhasebe işler.</p>}
+          {!muhasebede && <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} />}
         </>
       ) : (
         <p className="text-sm text-zinc-600">Ücretli kalem yok; satış ve tahsilat oluşmaz.</p>

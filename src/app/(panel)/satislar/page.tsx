@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prisma, SatisDurum, SatisTur } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { OdemeNotlari } from "@/components/OdemeNotlari";
 import { CariBagi } from "@/components/CariBagi";
 import { Tus } from "@/components/Tus";
 import { SATIS_DURUM_AD, SATIS_DURUM_RENK, satisDurumAd, tarih, tl } from "@/lib/bicim";
@@ -63,16 +64,16 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
     orderBy: { formNo: "desc" },
     skip: d.skip,
     take: d.take,
-    include: { cari: true, satici: true, kalemler: { include: { arac: true } } },
+    include: { cari: true, satici: true, kalemler: { include: { arac: true } }, servis: { select: { id: true, odemeNotlari: { orderBy: { id: "asc" } } } } },
   });
   const kalanlar = new Map(tutar && satislar.length ? (await acikSatislar({ idler: satislar.map((s) => s.id) })).map((s) => [s.id, s.kalan]) : []);
   // fatura kesilecekler: fişi zaten verilmiş satışlar topluca listeden çıkarılabilir
-  const toplu = p.durum === "KAYITLI" && yetkiVar(k, "satis.fatura") && satislar.length > 0;
+  const faturaListesi = p.durum === "KAYITLI" && yetkiVar(k, "satis.fatura"), toplu = faturaListesi && satislar.length > 0;
   const sinir = toplu ? await fisSiniri() : null;
   const uygun = new Set(toplu ? satislar.filter((s) => !fisEngeli({ aracli: s.kalemler.some((x) => x.aracId), vkn: s.cari.vkn, tutar: Number(s.genelToplam), sinir })).map((s) => s.id) : []);
   return (
     <>
-      <SayfaBaslik baslik={!tutar ? "Araç teslimleri" : yetkiVar(k, "satis.tumu") ? "Satışlar" : "Satışlarım"} sag={
+      <SayfaBaslik aciklama={faturaListesi ? "Kaydedilen satışlar ve teslim edilen servis işleri. Faturayı ve ödemeyi buradan işleyin; servis personelinin ödeme notu satırda yazar." : undefined} baslik={faturaListesi ? "Fatura kesilecekler" : !tutar ? "Araç teslimleri" : yetkiVar(k, "satis.tumu") ? "Satışlar" : "Satışlarım"} sag={
           (
             <div className="flex gap-2">
               {yetkiVar(k, "satis.fatura") && p.durum !== "KAYITLI" && <BaglantiButon href="/satislar?durum=KAYITLI" tur="ikincil">Fatura kesilecekler</BaglantiButon>}
@@ -102,7 +103,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
       </SuzgecFormu>
       {toplu && <TopluFis uygun={uygun.size} />}
       <ListeOzeti d={d} birim={tutar ? "satış" : "araç satışı"} toplamlar={[tutar && toplam > 0 && `Toplam ${tl(toplam)} (iptal ve iadeler hariç)`]} />
-      <Tablo basliklar={[...(toplu ? [""] : []), "Form no", "Tarih", "Tür", "Müşteri", "Araç / kalemler", ...(tutar ? ["Tutar", "Kalan"] : []), "Durum", "Satıcı"]} bos={!satislar.length}>
+      <Tablo basliklar={[...(toplu ? [""] : []), "Form no", "Tarih", "Tür", "Müşteri", "Araç / kalemler", ...(tutar ? ["Tutar", "Kalan"] : []), faturaListesi ? "İşlem" : "Durum", "Satıcı"]} bos={!satislar.length}>
         {satislar.map((s) => (
           <tr key={s.id} className="hover:bg-zinc-50">
             {toplu && <Hucre>{uygun.has(s.id) && <input type="checkbox" name="satis" value={s.id} form={TOPLU_FIS_FORMU} aria-label={`${belgeNoGoster(s.belgeNo, s.formNo)} seç`} />}</Hucre>}
@@ -110,10 +111,10 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
             <Hucre>{tarih(s.tarih)}</Hucre>
             <Hucre>{s.tur === "HIZLI" ? <Etiket renk="mavi">Parça / hizmet</Etiket> : s.tur === "SERVIS" ? <Etiket renk="sari">Servis</Etiket> : <Etiket>Araç</Etiket>}</Hucre>
             <Hucre className="max-w-64 truncate" baslik={s.cari.unvan}><CariBagi id={s.cariId} unvan={s.cari.unvan} /></Hucre>
-            <Hucre className="max-w-72 truncate">{s.kalemler.map((x) => (x.arac ? `${x.aciklama} ${x.arac.sase}` : x.aciklama)).join(", ")}</Hucre>
+            <Hucre className={`${faturaListesi ? "max-w-60" : "max-w-72"} truncate`}>{s.kalemler.map((x) => (x.arac ? `${x.aciklama} ${x.arac.sase}` : x.aciklama)).join(", ")}{faturaListesi && !!s.servis?.odemeNotlari.length && <div className="mt-1"><OdemeNotlari notlar={s.servis.odemeNotlari} /></div>}</Hucre>
             {tutar && <Hucre>{tl(s.genelToplam)}</Hucre>}
             {tutar && <Hucre>{kalanlar.has(s.id) ? <span className="text-amber-700">{tl(kalanlar.get(s.id)!)}</span> : <span className="text-zinc-400">-</span>}</Hucre>}
-            <Hucre><Etiket renk={SATIS_DURUM_RENK[s.durum]}>{satisDurumAd(s)}</Etiket></Hucre>
+            <Hucre>{faturaListesi ? <span className="flex flex-col gap-1 text-xs"><Link href={`/satislar/${s.id}`} className="text-blue-700 hover:underline">Fatura kes</Link>{kalanlar.has(s.id) && yetkiVar(k, "tahsilat.al") && <Link href={`/tahsilat/yeni?satis=${s.id}`} className="text-blue-700 hover:underline">Ödemeyi işle</Link>}</span> : <Etiket renk={SATIS_DURUM_RENK[s.durum]}>{satisDurumAd(s)}</Etiket>}</Hucre>
             <Hucre>{s.satici?.adSoyad ?? "-"}</Hucre>
           </tr>
         ))}
