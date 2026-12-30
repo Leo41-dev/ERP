@@ -3,12 +3,13 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { BildirimSaglayici } from "@/components/Pencere";
 import { Tema } from "@/components/Tema";
-import { Tus } from "@/components/Tus";
+import { KisayolSaglayici, Tus } from "@/components/Tus";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { ROL_AD } from "@/lib/bicim";
 import { denemeMi } from "@/lib/deneme";
 import { isleriBul } from "@/lib/isler";
-import { GENEL_ARAMA, KISAYOLLAR, kisayolTusu } from "@/lib/kisayol";
+import { kisayollari } from "@/lib/kisayol";
+import { kisayolHaritasi } from "@/lib/kisayolAyar";
 import { YENI_SATIS, gorur, menuOgeleri } from "@/lib/moduller";
 import { yetkiIste } from "@/lib/oturum";
 import { lisansDurumu } from "@/lib/lisans";
@@ -24,10 +25,12 @@ import { SilindiBildirimi } from "./SilindiBildirimi";
 /** pencere: @pencere yuvası; form sayfaları uygulama içinden açılınca burada, alttaki ekranın üstünde görünür */
 export default async function PanelDuzeni({ children, pencere }: { children: ReactNode; pencere: ReactNode }) {
   const k = await yetkiIste();
-  const [isler, cerez, lisans, ad] = await Promise.all([isleriBul(k), cookies(), lisansDurumu(), uygulamaAdi()]);
+  const [isler, cerez, lisans, ad, tuslar] = await Promise.all([isleriBul(k), cookies(), lisansDurumu(), uygulamaAdi(), kisayolHaritasi()]);
+  const kisayollar = kisayollari(k, tuslar);
   const ayarYetkisi = yetkiVar(k, "ayarlar");
   const uyari = lisansUyarisi(lisans, ayarYetkisi);
   return (
+    <KisayolSaglayici liste={kisayollar}>
     <BildirimSaglayici>
       <IsSaglayici ilk={isler} sabitAcik={cerez.get("is_takibi")?.value !== "kapali"}>
       <div className="min-h-screen bg-zinc-50">
@@ -43,14 +46,14 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
             <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-semibold text-white"><span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-lg bg-marka text-sm font-bold ring-1 ring-inset ring-white/15">{ad.trim().charAt(0).toLocaleUpperCase("tr-TR")}</span>{ad}</Link>
             <div className="order-last w-full min-w-0"><Menu ogeler={menuOgeleri(k, k.menu)} /></div>
             <div className="ml-auto flex min-w-0 items-center gap-3 max-sm:w-full max-sm:flex-wrap max-sm:justify-between max-sm:gap-y-2 sm:shrink-0">
-              <GenelArama tus={kisayolTusu(`#${GENEL_ARAMA}`)} />
+              <GenelArama />
               <IsTakibiDugmesi />
               {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-marka px-3 py-1.5 text-sm font-medium text-white ring-1 ring-inset ring-white/15 hover:bg-marka-koyu">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}<Tus href={YENI_SATIS.href} /></Link>}
               <div className="text-right text-xs leading-tight">
                 <Link href="/hesabim" className="block whitespace-nowrap text-zinc-100 hover:text-white hover:underline" title={`${ROL_AD[k.rol]} · Hesabım, şifre değiştirme`}>{k.adSoyad}</Link>
                 <div className="flex flex-wrap justify-end gap-x-2 whitespace-nowrap text-zinc-400 sm:flex-nowrap">
                   <Link href="/menu" title="Üst menünün sırasını değiştir, kullanmadıklarını kaldır" aria-label="Menüyü düzenle" className="hover:text-white">Menü<span className="max-sm:hidden">yü düzenle</span></Link>
-                  <Link href="/yardim" title="Kısayollar ve kullanım (F1)" className="hover:text-white">Yardım</Link>
+                  <Link href="/yardim" title="Kısayollar ve kullanım" className="hover:text-white">Yardım</Link>
                   <form action={cikisEylemi}><button className="hover:text-white">Çıkış yap</button></form>
                 </div>
               </div>
@@ -67,9 +70,10 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
         <IsTakibi />
         </div>
       </div>
-      <KisayolDinleyici liste={KISAYOLLAR.filter((x) => !x.yetki || yetkiVar(k, ...x.yetki))} />
+      <KisayolDinleyici liste={kisayollar} />
       {pencere}
       </IsSaglayici>
     </BildirimSaglayici>
+    </KisayolSaglayici>
   );
 }

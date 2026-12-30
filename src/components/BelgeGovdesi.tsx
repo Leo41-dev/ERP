@@ -1,4 +1,5 @@
 import { Fragment, isValidElement, type ReactNode } from "react";
+import { hizaStili, yaziStili, type BaslikBicimi, type Paragraf } from "../lib/belgeDuzeni/bicim";
 import type { Duzen, DuzenAlani, DuzenBolumu } from "@/lib/belgeDuzeni/hesap";
 
 /**
@@ -22,6 +23,9 @@ export type BelgeDegerleri = Record<string, BolumDegeri | undefined>;
 
 const kenar = "border border-zinc-800 px-2 py-1";
 const YAZI = { kucuk: "text-[9.5px]", normal: "text-[11px]", buyuk: "text-[12.5px]" };
+/** Yukarıdaki sınıfların px karşılığı; düzenleyici puntoyu buna oranla gösterir */
+export const BELGE_PX = { kucuk: 9.5, normal: 11, buyuk: 12.5 };
+export const RULO_PX = { kucuk: 9.7, normal: 11, buyuk: 12.7 };
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 const ac = (d: BelgeDegeri): Omit<Nesne, "nesne"> => (d && typeof d === "object" && !isValidElement(d) && "nesne" in d ? d : { v: d as ReactNode });
 const bosluk = (v: ReactNode) => (v === null || v === undefined || v === "" || v === false ? " " : v);
@@ -39,8 +43,17 @@ function basilacak(b: DuzenBolumu, v: Record<string, BelgeDegeri>) {
 const sinif = (x: DuzenAlani) => cx(x.esit && "font-mono", x.kalin && "font-bold");
 const tekli = (v: BolumDegeri["alanlar"]) => (Array.isArray(v) ? v[0] : v) ?? {};
 
+const baslikStili = (x: BaslikBicimi | undefined) => (x ? { ...hizaStili(x.h), ...yaziStili(x) } : undefined);
+
+/** Kullanıcının biçimlendirdiği yazı */
+const Bicimli = ({ l }: { l: Paragraf[] }) => l.map((x, i) => (
+  <div key={i} className="whitespace-pre-wrap [overflow-wrap:anywhere]" style={hizaStili(x.h)}>
+    {x.p.length ? x.p.map((y, j) => <span key={j} style={yaziStili(y)}>{y.t}</span>) : "\u00a0"}
+  </div>
+));
+
 function Baslik({ b, kolon }: { b: DuzenBolumu; kolon: number }) {
-  return b.baslik ? <tr><th colSpan={kolon} className={`${kenar} bg-zinc-200 text-left font-bold tracking-wide`}>{b.baslik}</th></tr> : null;
+  return b.baslik ? <tr><th colSpan={kolon} className={`${kenar} bg-zinc-200 text-left font-bold tracking-wide`} style={baslikStili(b.baslikBicim)}>{b.baslik}</th></tr> : null;
 }
 
 function Alanlar({ b, v }: { b: DuzenBolumu; v: BolumDegeri }) {
@@ -120,7 +133,7 @@ function Toplam({ b, v }: { b: DuzenBolumu; v: BolumDegeri }) {
 }
 
 function Metin({ b, v }: { b: DuzenBolumu; v: BolumDegeri }) {
-  const metin = b.ek ? b.metin : v.metin;
+  const metin = b.bicim ? <Bicimli l={b.bicim} /> : b.ek ? b.metin : v.metin;
   if (b.stil === "kutu") return <table className="mb-2 w-full border-collapse"><tbody><Baslik b={b} kolon={1} /><tr><td className={cx(kenar, "whitespace-pre-line align-top", !b.ek && "h-12")}>{bosluk(metin)}</td></tr></tbody></table>;
   if (!metin) return null;
   return <p className={cx("mb-2 whitespace-pre-line text-[0.91em]", b.stil === "italik" && "italic", b.stil === "kalin" && "font-bold italic", b.stil === "sag" && "text-right italic", b.stil === "orta" && "text-center")}>{metin}</p>;
@@ -192,8 +205,8 @@ export function RuloGovdesi({ duzen, degerler, kimlik, baslikEk }: { duzen: Duze
       );
     }
     if (b.tur === "metin") {
-      const metin = b.ek ? b.metin : v.metin;
-      return metin || (b.ek && b.baslik) ? <div className={b.stil === "orta" ? "text-center text-[0.9em]" : ""}>{b.ek && b.baslik && <p className="font-bold">{b.baslik}</p>}<p className="whitespace-pre-line">{metin}</p></div> : null;
+      const metin = b.bicim ? <Bicimli l={b.bicim} /> : b.ek ? b.metin : v.metin;
+      return metin || (b.ek && b.baslik) ? <div className={b.stil === "orta" ? "text-center text-[0.9em]" : ""}>{b.ek && b.baslik && <p className="font-bold" style={baslikStili(b.baslikBicim)}>{b.baslik}</p>}<div className="whitespace-pre-line">{metin}</div></div> : null;
     }
     if (!l.length) return null;
     if (b.tur === "imza") return <>{l.map((o, i) => <p key={i} className="mt-6 border-t border-zinc-500 pt-0.5 text-center">{o.ad}</p>)}</>;

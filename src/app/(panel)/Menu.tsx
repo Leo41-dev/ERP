@@ -2,8 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { SyntheticEvent } from "react";
-import { Tus } from "@/components/Tus";
-import { kisayolTusu } from "@/lib/kisayol";
+import { BaslikTusu, Tus } from "@/components/Tus";
 import type { MenuOgesi } from "@/lib/moduller";
 import { MenuRozeti } from "./IsTakibi";
 
@@ -14,7 +13,7 @@ const sigdir = (e: SyntheticEvent<HTMLElement>) => {
   const kutu = e.currentTarget.querySelector<HTMLElement>(".acilan");
   if (kutu) kutu.style.left = `${Math.min(0, document.documentElement.clientWidth - 8 - e.currentTarget.getBoundingClientRect().left - kutu.offsetWidth)}px`;
 };
-const dugmeSinif = (aktif: boolean) => `flex items-center whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors ${aktif ? "bg-marka font-medium text-white ring-1 ring-inset ring-white/15" : "text-zinc-300 hover:bg-white/10 hover:text-white group-hover:bg-white/10 group-hover:text-white"}`;
+const dugmeSinif = (aktif: boolean) => `relative flex items-center whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm lg:pb-3 lg:pt-1 transition-colors ${aktif ? "bg-marka font-medium text-white ring-1 ring-inset ring-white/15" : "text-zinc-300 hover:bg-white/10 hover:text-white group-hover:bg-white/10 group-hover:text-white"}`;
 
 /** Üst menü: modüller yan yana; üzerine gelince modülün sık işlemleri açılır (formlar pencerede gelir). Kişinin kaldırdıkları sonda "Diğer" altındadır. Dar ekranda yatay kayar. */
 export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {
@@ -28,11 +27,11 @@ export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {
         <div key={o.href} onPointerEnter={sigdir} onFocus={sigdir} className="group relative">
           <Link
             href={o.href}
-            title={kisayolTusu(o.href) && `Kısayol: ${kisayolTusu(o.href)}`}
             aria-current={o.href === aktif ? "page" : undefined}
             className={dugmeSinif(o.href === aktif)}
           >
             {o.ad}
+            <BaslikTusu href={o.href} />
             {o.modul && <MenuRozeti modul={o.modul} />}
           </Link>
           {o.islemler.length > 0 && (
@@ -58,7 +57,7 @@ export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {
             <div className="max-h-[75vh] w-80 overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-xl">
               {gizliler.map((o) => (
                 <div key={o.href} className="border-b border-zinc-100 py-1">
-                  <Link href={o.href} onClick={(e) => e.currentTarget.blur()} aria-current={o.href === aktif ? "page" : undefined} className="flex items-center px-3 py-1 text-sm font-medium text-zinc-800 hover:bg-zinc-100">{o.ad}{o.modul && <MenuRozeti modul={o.modul} />}</Link>
+                  <Link href={o.href} onClick={(e) => e.currentTarget.blur()} aria-current={o.href === aktif ? "page" : undefined} className="flex items-center px-3 py-1 text-sm font-medium text-zinc-800 hover:bg-zinc-100">{o.ad}{o.modul && <MenuRozeti modul={o.modul} />}<Tus href={o.href} /></Link>
                   {o.islemler.length > 0 && (
                     <div className="flex flex-wrap gap-x-3 px-3 text-xs">
                       {o.islemler.map((i) => <Link key={i.href} href={i.href} onClick={(e) => e.currentTarget.blur()} className="py-1 text-blue-700 hover:underline">{i.ad}</Link>)}

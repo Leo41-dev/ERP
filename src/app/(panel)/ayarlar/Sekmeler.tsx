@@ -17,6 +17,7 @@ export const AYAR_BOLUMLERI = [
   { href: "/ayarlar/sms", ad: "SMS", yollar: ["/ayarlar/sms"] },
   { href: "/ayarlar/personel", ad: "Personel", yollar: ["/ayarlar/personel"] },
   { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", yollar: ["/ayarlar/kullanicilar"] },
+  { href: "/ayarlar/kisayollar", ad: "Kısayol tuşları", yollar: ["/ayarlar/kisayollar"] },
   { href: "/ayarlar/lisans", ad: "Lisans", yollar: ["/ayarlar/lisans"] },
 ];
 
