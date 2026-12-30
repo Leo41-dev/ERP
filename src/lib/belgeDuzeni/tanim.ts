@@ -226,7 +226,7 @@ export const BELGE_TANIMLARI: readonly BelgeTanimi[] = [
     bolumler: [
       { a: "ust", ad: "Üst bilgi", tur: "ust", ...Z, alanlar: [al("tarih", "Tarih", "30.12.2026", Z), al("donem", "Dönem", "01.01.2026 - Bugün", Z)] },
       { a: "cari", ad: "Cari bilgileri", tur: "alanlar", ...Z, alanlar: [al("unvan", "ÜNVAN", MUSTERI, Z), al("kimlik", "TCKN / VKN", "11111111110"), al("telefon", "TELEFON", "0532 000 00 00"), al("adres", "ADRES", ADRES), al("eposta", "E-POSTA", "ayse@ornek.com", { gizli: true }), al("vergiDairesi", "VERGİ DAİRESİ", "KARTEPE", { gizli: true })] },
-      { a: "hareketler", ad: "Hareketler", tur: "tablo", ...Z, alanlar: [al("tarih", "TARİH", "30.12.2026", { ...Z, dar: true }), al("aciklama", "AÇIKLAMA", "Satış SAT2026000124"), al("borc", "BORÇ", "₺900,00", { ...S, ...Z }), al("alacak", "ALACAK", "", { ...S, ...Z }), al("bakiye", "BAKİYE", "₺900,00 B", { ...S, ...Z })] },
+      { a: "hareketler", ad: "Hareketler", tur: "tablo", ...Z, alanlar: [al("tarih", "TARİH", "30.12.2026", { ...Z, dar: true }), al("aciklama", "AÇIKLAMA", "Satış SAT2026000124"), al("alacak", "ALACAK", "", { ...S, ...Z }), al("borc", "BORÇ", "₺900,00", { ...S, ...Z }), al("bakiye", "BAKİYE", "₺900,00 B", { ...S, ...Z })] },
       { a: "aciklama", ad: "B / A açıklaması", tur: "metin", metin: "B: müşteri borçlu, A: müşteri alacaklı.", ...Z },
       { a: "imza", ad: "İmzalar", tur: "imza", gizli: true, alanlar: [al("firma", "FİRMA YETKİLİSİ", ""), al("cari", "CARİ", MUSTERI)] },
     ],

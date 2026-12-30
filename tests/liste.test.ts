@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belgeNoAra, dilimle, gunler, kes, listeAdresi, tarihKosulu, sirala, siraOku, siraSec } from "../src/lib/liste";
+import { belgeNoAra, dilimle, gunler, hazirTarihler, kes, listeAdresi, tarihKosulu, sirala, siraOku, siraSec } from "../src/lib/liste";
 
 describe("sayfalama", () => {
   it("kayıt aralığını verir, son sayfa eksik kalabilir", () => {
@@ -34,6 +34,14 @@ describe("tarih süzgeci", () => {
     expect(tarihKosulu({ bas: "2026-12-28" }, true)).toEqual({ gte: new Date("2026-12-28") });
     expect(tarihKosulu({ bit: "2026-12-28" }, true)).toEqual({ lt: new Date("2026-12-29") });
     expect(gunler({ bas: "2026-12-28", bit: "2026-12-01" })).toEqual({ bas: "2026-12-01", bit: "2026-12-28" });
+  });
+});
+
+describe("hazır tarihler", () => {
+  const h = (g: string) => Object.fromEntries(hazirTarihler(g).map((x) => [x.ad, `${x.bas} ${x.bit}`]));
+  it("ay ve yıl başında önceki aya döner, hafta pazartesi başlar", () => {
+    expect(h("2027-01-01")).toEqual({ "Bugün": "2027-01-01 2027-01-01", "Dün": "2026-12-31 2026-12-31", "Bu hafta": "2026-12-28 2027-01-03", "Bu ay": "2027-01-01 2027-01-31", "Geçen ay": "2026-12-01 2026-12-31", "Bu yıl": "2027-01-01 2027-12-31" });
+    expect(h("2028-03-05")).toMatchObject({ "Bu hafta": "2028-02-28 2028-03-05", "Geçen ay": "2028-02-01 2028-02-29" });
   });
 });
 
