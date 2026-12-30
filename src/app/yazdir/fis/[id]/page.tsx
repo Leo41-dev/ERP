@@ -1,3 +1,4 @@
+import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
 import { notFound } from "next/navigation";
 import { islemZamani, tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { BelgeLogosu } from "@/components/BelgeKimligi";
@@ -17,12 +18,12 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
   const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
-    ? await db.satis.findUnique({ where: { id }, include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } } } })
+    ? await db.satis.findUnique({ where: { id }, include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, vergiler: { orderBy: { id: "asc" } } } }, mahsuplar: ETKIN_MAHSUP, tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } } } })
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
   const [ayar, kimlik] = await Promise.all([belgeAyarlari(), belgeKimligi(s.firmaId)]);
   const firma = kimlik.firma;
-  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0) >= 0.01;
+  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0) - mahsupToplami(s.mahsuplar) >= 0.01;
   const perakende = !s.cari.tckn && !s.cari.vkn && !s.cari.telefon;
 
   // KDV oranına göre özet
@@ -101,6 +102,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
             <span>{tl(t.tutar)}</span>
           </div>
         ))}
+        {s.mahsuplar.length > 0 && <div className="flex justify-between"><span>Önceki ödemesinden (kapora)</span><span>{tl(mahsupToplami(s.mahsuplar))}</span></div>}
         {borcta && s.vade && <div className="flex justify-between"><span>Kalan borcun vadesi</span><span>{tarih(s.vade)}</span></div>}
         {s.not && <p className="mt-1 whitespace-pre-line">{s.not}</p>}
         <div className={cizgi} />

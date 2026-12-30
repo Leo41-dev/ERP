@@ -1056,6 +1056,7 @@ model Satis {
   guncelleme      DateTime       @updatedAt
   kalemler        SatisKalemi[]
   tahsilatlar     Tahsilat[]
+  mahsuplar       SatisMahsubu[]
   stokHareketleri StokHareketi[]
   cariHareketleri CariHareket[]
   teslimKontrol   TeslimKontrol?
@@ -1252,6 +1253,20 @@ model Tahsilat {
   @@index([satisId])
   @@index([cariId])
   @@index([tarih])
+}
+
+/// Müşterinin alacağından (kapora, genel tahsilat) satışın ödemesine sayılan kısım. Para hareketi değildir: cari ve kasa değişmez (lib/satis/mahsup.ts).
+model SatisMahsubu {
+  id          Int       @id @default(autoincrement())
+  satisId     Int
+  satis       Satis     @relation(fields: [satisId], references: [id])
+  tutar       Decimal   @db.Decimal(14, 2)
+  tarih       DateTime  @default(now())
+  kaydeden    String
+  iptalZamani DateTime?
+  iptalEden   String?
+
+  @@index([satisId])
 }
 
 // Teklif cari açmaz: müşteri bilgisi teklifin üzerinde durur; kimlik ya da telefon kayıtlıysa cariye bağlanır.

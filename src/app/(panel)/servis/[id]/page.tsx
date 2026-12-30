@@ -1,3 +1,4 @@
+import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CariOzet } from "@/components/CariOzet";
@@ -44,7 +45,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           smsler: { orderBy: { id: "desc" } },
           fotolar: { orderBy: { id: "asc" }, omit: { veri: true } },
           imzalar: { omit: { imza: true, metin: true } },
-          satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } } } },
+          satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } }, mahsuplar: ETKIN_MAHSUP } },
         },
       })
     : null;
@@ -77,7 +78,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
     return <>{i.adSoyad}, {tarihSaat(i.zaman)}{sonra.length > 0 && <span className="text-amber-700"> · imzadan sonra düzeltilen: {sonra.join(", ")}</span>}</>;
   };
   const cihazAdi = [s.cihaz, s.marka, s.model, s.seriNo, s.plaka].filter(Boolean).join(" · ");
-  const tahsil = s.satis?.tahsilatlar.reduce((a, x) => a + Number(x.tutar), 0) ?? 0;
+  const tahsil = s.satis ? s.satis.tahsilatlar.reduce((a, x) => a + Number(x.tutar), 0) + mahsupToplami(s.satis.mahsuplar) : 0;
 
   return (
     <>

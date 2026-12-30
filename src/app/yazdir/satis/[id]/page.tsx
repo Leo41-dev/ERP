@@ -1,3 +1,4 @@
+import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -84,7 +85,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
           cari: true,
           satici: true,
           kalemler: { orderBy: { id: "asc" }, include: { arac: { include: { model: { include: { marka: true } } } } } },
-          tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } },
+          mahsuplar: ETKIN_MAHSUP, tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } },
           teslimKontrol: true,
         },
       })
@@ -102,7 +103,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
   const kimlik = c.vkn ? `${c.vkn}${c.vergiDairesi ? " / " + c.vergiDairesi : ""}` : c.tckn;
   const adres = [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ");
   const kontrolEden = s.teslimKontrol?.kontrolEden || ayar["belge.kontrolEden"];
-  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0) >= 0.01;
+  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0) - mahsupToplami(s.mahsuplar) >= 0.01;
   const satisFormu = secim !== "pdi";
   const pdi = secim !== "satis";
   const ust = { firmaId: s.firmaId, formNo: s.belgeNo ?? s.formNo, tarihMetni: tarih(s.tarih) };
@@ -198,7 +199,8 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
                   <td className={`${kenar} px-2 py-1 text-right`}>{tl(t.tutar)}</td>
                 </tr>
               ))}
-              {!s.tahsilatlar.length && <tr><td colSpan={5} className={`${kenar} px-2 py-1 text-zinc-500`}>Ödeme girilmemiş.</td></tr>}
+              {s.mahsuplar.length > 0 && <tr><td className={`${kenar} px-2 py-1`}>-</td><td className={`${kenar} px-2 py-1`}>Önceki ödemesinden</td><td className={`${kenar} px-2 py-1`}>-</td><td className={`${kenar} px-2 py-1`}>Kapora / alacak</td><td className={`${kenar} px-2 py-1 text-right`}>{tl(mahsupToplami(s.mahsuplar))}</td></tr>}
+              {!s.tahsilatlar.length && !s.mahsuplar.length && <tr><td colSpan={5} className={`${kenar} px-2 py-1 text-zinc-500`}>Ödeme girilmemiş.</td></tr>}
               {borcta && s.vade && <tr><td colSpan={5} className={`${kenar} px-2 py-1`}><b>KALAN BORCUN VADESİ:</b> {tarih(s.vade)}</td></tr>}
             </tbody>
           </table>

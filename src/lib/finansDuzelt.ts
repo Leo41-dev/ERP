@@ -16,6 +16,7 @@ import type { MasrafKdv } from "./masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "./personel";
 import type { OdemeSatiri } from "./satis/hesap";
 import { satisKilitle } from "./satis/fatura";
+import { mahsupDengele } from "./satis/mahsup";
 
 /**
  * Girilmiş para hareketlerini yerinde düzeltme. Kayıt ve makbuz numarası aynı kalır; hesap, cari hesap ve satışın kalanı
@@ -133,6 +134,11 @@ async function tekHareket(tx: Tx, k: Kim, x: Okunan["x"], y: HareketBilgisi) {
     if (c) await tx.cariHareket.update({ where: { id: c.id }, data: veri });
     else await tx.cariHareket.create({ data: { ...veri, hesapHareketiId: x.id } });
   } else if (c) await tx.cariHareket.delete({ where: { id: c.id } }); // cari bağı kaldırıldı; kimden kaldırıldığı geçmişte numarayla kalır
+  if (!dovizli) {
+    const etki = eskiTur === "GIRIS" ? eskiTutar : -eskiTutar, yeniEtki = giris ? y.tutar : -y.tutar;
+    if (x.cariId && x.cariId !== cari?.id) await mahsupDengele(tx, k, x.cariId, etki);
+    if (cari) await mahsupDengele(tx, k, cari.id, (x.cariId === cari.id ? etki : 0) - yeniEtki);
+  }
 
   const yazi = (h: FinansHesabi, o: typeof yeni, kat: string | undefined, tan: string | undefined, birCari: { id: number } | null) => ({
     İşlem: Number(o.giris) > 0 ? "Giriş" : "Çıkış", Hesap: h.ad, Tutar: paraYaz(Number(o.giris) || Number(o.cikis), h.paraBirimi), Tarih: tarihYaz(o.tarih), Kategori: kat ?? "", "Ödeme yöntemi": tan ?? "",
@@ -180,6 +186,8 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
     const yeni = await tx.tahsilat.update({ where: { id }, data: { cariId: cari.id, tarih: zamani, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, hesapId: hesap?.id ?? null, aciklama: y.aciklama } });
     const metin = `Tahsilat (${o.ad})${t.satis ? `, satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}` : ""}`;
     if (ch) await tx.cariHareket.update({ where: { id: ch.id }, data: { cariId: cari.id, tarih: zamani, alacak: dec(o.tutar), aciklama: metin } });
+
+    if (!dovizli && !t.satisId) await mahsupDengele(tx, k, t.cariId, Number(t.tutar) - (cari.id === t.cariId ? o.tutar : 0));
 
     const eskiHareket = t.hesapHareketi;
     if (hesap) {

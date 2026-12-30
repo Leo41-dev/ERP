@@ -47,11 +47,12 @@ export async function cariEkstre(cariId: number, basla?: Date, bitis?: Date) {
 }
 
 /** İptal edilmemiş satışların tahsil edilmemiş kısmı (iadeler düşülür, müşteriye geri ödenen eklenir) */
-export async function acikSatislar(filtre: { cariId?: number; saticiId?: number; idler?: number[] } = {}) {
-  const rows = await db.$queryRaw<{ id: number; formNo: number; belgeNo: string | null; cariId: number; unvan: string; tarih: Date; vade: Date | null; genelToplam: Prisma.Decimal; tahsil: Prisma.Decimal; iade: Prisma.Decimal; geri: Prisma.Decimal; kesinti: Prisma.Decimal; iadeKesinti: Prisma.Decimal }[]>`
+export async function acikSatislar(filtre: { cariId?: number; saticiId?: number; idler?: number[] } = {}, tx: Prisma.TransactionClient = db) {
+  const rows = await tx.$queryRaw<{ id: number; formNo: number; belgeNo: string | null; cariId: number; unvan: string; tarih: Date; vade: Date | null; genelToplam: Prisma.Decimal; tahsil: Prisma.Decimal; iade: Prisma.Decimal; geri: Prisma.Decimal; kesinti: Prisma.Decimal; iadeKesinti: Prisma.Decimal }[]>`
     SELECT * FROM (
       SELECT s.id, s."formNo", s."belgeNo", s."cariId", c.unvan, s.tarih, s.vade, s."genelToplam", s."kesintiToplam" AS kesinti,
-             (SELECT COALESCE(SUM(t.tutar - t."kurFarki"), 0) FROM "Tahsilat" t WHERE t."satisId" = s.id AND t."iptalZamani" IS NULL) AS tahsil,
+             (SELECT COALESCE(SUM(t.tutar - t."kurFarki"), 0) FROM "Tahsilat" t WHERE t."satisId" = s.id AND t."iptalZamani" IS NULL)
+               + (SELECT COALESCE(SUM(m.tutar), 0) FROM "SatisMahsubu" m WHERE m."satisId" = s.id AND m."iptalZamani" IS NULL) AS tahsil,
              (SELECT COALESCE(SUM(i.tutar), 0) FROM "Iade" i WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL) AS iade,
              (SELECT COALESCE(SUM(i."kesintiToplam"), 0) FROM "Iade" i WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL) AS "iadeKesinti",
              (SELECT COALESCE(SUM(g.tutar), 0) FROM "GeriOdeme" g JOIN "Iade" i ON i.id = g."iadeId" WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL) AS geri

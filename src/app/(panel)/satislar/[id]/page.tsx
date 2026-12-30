@@ -15,6 +15,8 @@ import { KALEM_VERGI, kalemMaliyetleri, kalemVergisi } from "@/lib/rapor/kaynak/
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { giderPusulasiOlur } from "@/lib/satis/giderPusulasi";
+import { AlacaktanDus } from "@/components/AlacaktanDus";
+import { mahsupToplami, satistanDusulebilir } from "@/lib/satis/mahsup";
 import { satisKalani } from "@/lib/satis/iade";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { iadeIptal } from "./iade/eylem";
@@ -32,7 +34,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: KALEM_VERGI, arac: { include: { maliyetler: true } } } }, tahsilatlar: { orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, irsaliyeler: { where: { durum: "GECERLI" }, orderBy: { id: "asc" }, include: { eIrsaliyeler: GECERLI_E_IRSALIYE } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: { include: { tanim: { select: { ad: true } } } }, kalemler: { include: { satisKalemi: true } } } } },
+        include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: KALEM_VERGI, arac: { include: { maliyetler: true } } } }, mahsuplar: { where: { iptalZamani: null }, orderBy: { id: "asc" } }, tahsilatlar: { orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, irsaliyeler: { where: { durum: "GECERLI" }, orderBy: { id: "asc" }, include: { eIrsaliyeler: GECERLI_E_IRSALIYE } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: { include: { tanim: { select: { ad: true } } } }, kalemler: { include: { satisKalemi: true } } } } },
       })
     : null;
   const tutar = yetkiVar(k, "satis.gor");
@@ -72,7 +74,8 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       </>
     );
   }
-  const tahsil = s.tahsilatlar.filter((x) => !x.iptalZamani).reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0);
+  const mahsup = mahsupToplami(s.mahsuplar);
+  const tahsil = mahsup + s.tahsilatlar.filter((x) => !x.iptalZamani).reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0);
   const iadeler = s.iadeler.filter((x) => !x.iptalZamani);
   const iadeToplam = iadeler.reduce((t, x) => t + Number(x.tutar), 0);
   const iadeKesinti = iadeler.reduce((t, x) => t + Number(x.kesintiToplam), 0);
@@ -80,6 +83,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   // iptal edilen satıştan alacak kalmaz
   const kalan = s.durum === "IPTAL" ? 0 : satisKalani({ genelToplam: Number(s.genelToplam), iade: iadeToplam, tahsil, geriOdeme, kesinti: Number(s.kesintiToplam), iadeKesinti });
   const borcta = kalan >= 0.01 && (s.durum === "KAYITLI" || s.durum === "FATURALANDI");
+  const alacak = borcta && yetkiVar(k, "tahsilat.al") ? Math.min(kalan, await satistanDusulebilir(s.cariId)) : 0;
   const iadeAlinir = yetkiVar(k, "satis.iade") && (s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"));
   const sonIade = iadeler.find((x) => x.id === yeniIade);
   // kâr, raporlardaki gibi: araçta lib/aracKar, stok kartında vergisiz tutar − stok maliyeti; maliyeti bilinmeyen satır sayılmaz
@@ -121,7 +125,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           s.fisTarihi ? { ad: "Fiş", deger: tarih(s.fisTarihi) } : { ad: "Fatura", deger: s.faturaNo ?? (s.durum === "FATURALANDI" ? "kesildi" : "kesilmedi"), bos: !s.faturaNo && s.durum !== "FATURALANDI" },
           (() => {
             const g = s.tahsilatlar.filter((x) => !x.iptalZamani);
-            return { ad: "Tahsilat", deger: g.length ? `${g.length} makbuz · ${tl(tahsil)}` : "yok", href: g.length ? `/yazdir/makbuz?id=${g.map((x) => x.id).join(",")}` : undefined, bos: !g.length, yeniSekme: true };
+            return { ad: "Tahsilat", deger: g.length ? `${g.length} makbuz · ${tl(tahsil)}` : mahsup ? `${tl(mahsup)} alacağından` : "yok", href: g.length ? `/yazdir/makbuz?id=${g.map((x) => x.id).join(",")}` : undefined, bos: !g.length && !mahsup, yeniSekme: true };
           })(),
           ...(iadeler.length ? [{ ad: "İade", deger: `${iadeler.map((x) => belgeNoGoster(x.belgeNo, x.iadeNo)).join(", ")} · ${tl(iadeToplam)}`, href: `/yazdir/iade/${iadeler[iadeler.length - 1].id}`, yeniSekme: true }] : []),
           { ad: "Kalan", deger: tl(kalan), bos: kalan < 0.01 },
@@ -210,12 +214,25 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           {(s.durum === "KAYITLI" || s.durum === "FATURALANDI") && yetkiVar(k, "tahsilat.al") && <Link href={`/tahsilat/yeni?satis=${s.id}`} className="text-sm text-zinc-600 hover:underline">Tahsilat ekle</Link>}
         </div>
       </div>
-      <Tablo basliklar={["Tarih", "Yöntem", "Tutar", "Taksit / vade", "Açıklama", "Kaydeden", ""]} bos={!s.tahsilatlar.length}>
+      {alacak >= 0.01 && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
+          <p>Müşterinin bizde bu satışa sayılabilecek <b>{tl(alacak)}</b> parası var (kapora, önceki ödeme).</p>
+          <AlacaktanDus cariId={s.cariId} satisId={s.id} yazi="Bu satıştan düş" />
+        </div>
+      )}
+      <Tablo basliklar={["Tarih", "Yöntem", "Tutar", "Taksit / vade", "Açıklama", "Kaydeden", ""]} bos={!s.tahsilatlar.length && !s.mahsuplar.length}>
         {s.tahsilatlar.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
             <Hucre>{tarih(t.tarih)}</Hucre><Hucre>{t.tanim.ad}</Hucre><Hucre>{tl(t.tutar)}</Hucre>
             <Hucre>{t.taksit ? `${t.taksit} taksit` : t.vade ? `vade ${tarih(t.vade)}${t.ciroTarihi ? " · ciro edildi" : ""}` : "-"}</Hucre><Hucre>{t.aciklama ?? "-"}</Hucre><Hucre>{t.kaydeden ?? "-"}</Hucre>
             <Hucre>{t.iptalZamani ? <span className="text-xs">İptal: {t.iptalNedeni}</span> : <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}{!t.iptalZamani && s.durum !== "IPTAL" && yetkiVar(k, "tahsilat.duzelt") && <span className="ml-3"><DuzeltBagi href={`/tahsilat/${t.id}/duzelt`} /></span>}</Hucre>
+          </tr>
+        ))}
+        {s.mahsuplar.map((m) => (
+          <tr key={`m${m.id}`}>
+            <Hucre>{tarih(m.tarih)}</Hucre><Hucre>Alacağından düşüldü</Hucre><Hucre>{tl(m.tutar)}</Hucre>
+            <Hucre>-</Hucre><Hucre>Önceki ödemesinden; kasaya yeni para girmedi</Hucre><Hucre>{m.kaydeden}</Hucre>
+            <Hucre>{m === s.mahsuplar[0] && s.durum !== "IPTAL" && yetkiVar(k, "tahsilat.al") && <AlacaktanDus geriAl satisId={s.id} yazi="Geri al" />}</Hucre>
           </tr>
         ))}
       </Tablo>

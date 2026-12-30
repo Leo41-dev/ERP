@@ -1,4 +1,5 @@
 "use server";
+import { mahsupEt, satistanDusulebilir } from "@/lib/satis/mahsup";
 import { Prisma, type ServisDurum } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -392,8 +393,10 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   if (!hesap && odemeler.length) return { genel: "Ücretli kalem yok; ödeme alınamaz." };
   const { fark } = odemeFarki(tahsilEdilecek, odemeler);
   if (hesap && fark < -0.009) return { genel: `Ödemeler tutardan ${tl(Math.abs(fark))} fazla.` };
+  // önceden verdiği kapora ya da genel ödeme varsa önce o sayılır
+  const mahsup = hesap && fark > 0.009 ? Math.min(fark, await satistanDusulebilir(kayit.cariId)) : 0, borcaKalan = para(fark - mahsup);
   if (hesap && fark > 0.009 && f.get("acikOnay") !== "1") {
-    return { uyari: `${tl(fark)} tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
+    return { uyari: `${mahsup >= 0.01 ? `${tl(mahsup)} müşterinin daha önce verdiği paradan (kapora) düşülecek. ` : ""}${borcaKalan >= 0.01 ? `${tl(borcaKalan)} tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. ` : ""}Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
   }
 
   const fisli = !!hesap && fisSecimi(f);
@@ -435,6 +438,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.belgeNo ?? kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
         await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.belgeNo ?? kayit.servisNo}`);
       }
+      if (mahsup >= 0.01) await mahsupEt(tx, k, kayit.cariId, { satisId: s.id, enCok: mahsup });
       if (fisli) {
         const engel = await satisFislendi(tx, s.id, { tarih: new Date(`${bugunTr()}T00:00:00.000Z`), sinir });
         if (engel) throw new Error(engel);
