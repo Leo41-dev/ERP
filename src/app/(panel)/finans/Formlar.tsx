@@ -6,6 +6,7 @@ import { sifirlamadan } from "@/components/form";
 import { DovizSecimi, simge } from "@/components/DovizSecimi";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
+import { tl } from "@/lib/bicim";
 import { icindekiKdv } from "@/lib/masrafKdv";
 import { sayi } from "@/lib/normalize";
 import { HESAP_BOLUMLERI, HESAP_TUR_AD, bolumTurleri, hesapBolumu, type HesapBolumu } from "@/lib/hesapBolum";
@@ -101,6 +102,10 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
   const cikanBirim = birimi(secili), girenBirim = tur === "VIRMAN" ? birimi(hedef) : undefined;
   const isaret = (b?: ParaBirimi) => (!b ? "" : ` (${b === "TRY" ? "₺" : simge(b)})`);
   const cevirme = !!cikanBirim && !!girenBirim && cikanBirim !== girenBirim;
+  const [kesinti, setKesinti] = useState("");
+  const giderler = kategoriler.filter((k) => k.tur === "GIDER");
+  // kart parası bankaya kesintiyle geçer; kasa ve banka arasındaki virmanda sorulmaz
+  const kesintili = tur === "VIRMAN" && !cevirme && hesaplar.find((x) => String(x.id) === secili)?.tur === "POS";
   const [hedefTutar, setHedefTutar] = useState("");
   const [t1, t2] = [sayi(tutar), sayi(hedefTutar)];
   const kats = kategoriler.filter((k) => k.tur === (tur === "GIRIS" ? "GELIR" : "GIDER"));
@@ -144,12 +149,21 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
           </Secim>
         </Alan>
       )}
-      <Alan etiket={`${cevirme ? "Çıkan tutar" : "Tutar"}${isaret(cikanBirim)}`} hata={h.tutar}><Girdi name="tutar" inputMode="decimal" value={tutar} onChange={(e) => setTutar(e.target.value)} required /></Alan>
+      <Alan etiket={`${cevirme ? "Çıkan tutar" : kesintili ? "POS'tan çıkan toplam" : "Tutar"}${isaret(cikanBirim)}`} hata={h.tutar}><Girdi name="tutar" inputMode="decimal" value={tutar} onChange={(e) => setTutar(e.target.value)} required /></Alan>
       {cevirme && (
         <Alan etiket={`Giren tutar${isaret(girenBirim)}`} hata={h.hedefTutar}>
           <Girdi name="hedefTutar" inputMode="decimal" value={hedefTutar} onChange={(e) => setHedefTutar(e.target.value)} required />
           {t1 && t2 ? <span className="mt-1 block text-xs text-zinc-500">Kur {kurYaz(cikanBirim === "TRY" ? t1 / t2 : t2 / t1)}</span> : null}
         </Alan>
+      )}
+      {kesintili && (
+        <>
+          <Alan etiket="Bankanın kestiği komisyon (varsa)" hata={h.komisyon}>
+            <Girdi name="komisyon" inputMode="decimal" value={kesinti} onChange={(e) => setKesinti(e.target.value)} />
+            {sayi(tutar) && sayi(kesinti) ? <span className="mt-1 block text-xs text-zinc-500">Bankaya geçecek: {tl(sayi(tutar)! - sayi(kesinti)!)}</span> : null}
+          </Alan>
+          {sayi(kesinti) ? <Alan etiket="Komisyonun kategorisi" hata={h.komisyonKategori}><Secim name="komisyonKategori" defaultValue={String(giderler.find((x) => /komisyon/i.test(x.ad))?.id ?? "")} required><option value="" disabled>Seçin</option>{giderler.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}</Secim></Alan> : null}
+        </>
       )}
       <Alan etiket="Tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
       <Alan etiket="Belge no (dekont, fatura)"><Girdi name="belgeNo" /></Alan>
@@ -169,7 +183,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
       {doviz && tur !== "VIRMAN" && <DovizSecimi cariId={cariId} tutar={!cikanBirim || cikanBirim === "TRY" ? sayi(tutar) : null} className="md:col-span-3" yalnizKur={!!cikanBirim && cikanBirim !== "TRY"} />}
       <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" defaultValue={tekrar?.ad} /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-3">
-        Cari seçilirse cari hesaba da işlenir: giriş cariyi alacaklandırır, çıkış borçlandırır (ör. tedarikçiye ödeme). Müşteriden satış tahsilatı için Tahsilat ekranını kullanın.
+        {tur === "VIRMAN" ? (kesintili ? "Kart satışlarının parası hesaba geçince girin: kalan tutar bankaya girer, komisyon masraf yazılır. Virman iptal edilirse komisyon da iptal olur." : "Para bir hesaptan çıkar, öbürüne girer; gelir ya da gider yazılmaz.") : "Cari seçilirse cari hesaba da işlenir: giriş cariyi alacaklandırır, çıkış borçlandırır (ör. tedarikçiye ödeme). Müşteriden satış tahsilatı için Tahsilat ekranını kullanın."}
       </p>
       <div className="md:col-span-3"><FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton></FormAlt></div>
     </form>

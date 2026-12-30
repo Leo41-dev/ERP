@@ -137,6 +137,11 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   if (kategoriId && !(await db.finansKategori.findFirst({ where: { id: kategoriId, tur: tur === "GIRIS" ? "GELIR" : "GIDER" } }))) h.kategoriId = "Kategori bu işleme uymuyor.";
   if (tanimId && !(await db.odemeTanimi.findFirst({ where: { id: tanimId, aktif: true, tur: { notIn: PORTFOY } } }))) h.tanimId = "Bu ödeme yöntemi kullanılamıyor, yeniden seçin.";
   if (tur === "CIKIS" && kategoriId && !h.kategoriId && (await elleGirilmeyenKategori()) === kategoriId) h.kategoriId = MAAS_KATEGORI_UYARISI;
+  // POS'tan bankaya geçişte kesilen: çıkan tutarın içindedir, çıkan hesaptan ayrı masraf olarak yazılır
+  const komisyon = tur === "VIRMAN" && metin(f, "komisyon") ? sayi(f.get("komisyon")) : 0, komisyonKategori = Number(f.get("komisyonKategori")) || null;
+  if (komisyon === null || komisyon < 0 || (tutar && komisyon >= tutar)) h.komisyon = "Kesinti, çıkan tutardan küçük olmalı.";
+  else if (komisyon && hedefTutar) h.komisyon = "Farklı para birimli hesaplar arasında kesinti ayrı masraf olarak girilir.";
+  else if (komisyon && !(await db.finansKategori.findFirst({ where: { id: komisyonKategori ?? 0, tur: "GIDER", aktif: true } }))) h.komisyonKategori = "Kesintinin kategorisi seçilmeli.";
   const cari = cariId ? await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { id: true, unvan: true } }) : null;
   if (cariId && !cari) h.cariId = "Cari bulunamadı.";
   let d: IslemDovizi | null = null;
@@ -165,8 +170,9 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
     if (tur === "VIRMAN") {
       const virmanNo = randomUUID();
       const ortak = { tarih: t, aciklama: aciklama ?? "Virman", belgeNo, virmanNo, kaynak: "VIRMAN" as const, kaydeden: k.adSoyad };
-      hareketId = (await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(tutar!) } })).id;
-      await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(hedefTutar ?? tutar!) } });
+      hareketId = (await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(para(tutar! - (komisyon ?? 0))) } })).id;
+      await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(hedefTutar ?? para(tutar! - (komisyon ?? 0))) } });
+      if (komisyon) await tx.hesapHareketi.create({ data: { hesapId, tarih: t, cikis: dec(komisyon), aciklama: `${hesap!.ad} kesintisi${aciklama ? `: ${aciklama}` : ""}`, belgeNo, kategoriId: komisyonKategori, masrafVirmanNo: virmanNo, kaynak: "MANUEL", kaydeden: k.adSoyad } });
     } else {
       const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, kdvOrani: kdv && dec(kdv.kdvOrani), kdvTutar: kdv && dec(kdv.kdvTutar), tanimId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad, ...(tekrarId ? { tekrarlayanId: tekrarId, tekrarDonem } : {}) } });
       hareketId = x.id;
@@ -181,7 +187,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
         if (tur === "CIKIS") await mahsupDengele(tx, k, cari.id, tl);
       }
     }
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hareketId), detay: { hesapId, tutar, hedefId, cariId, kategoriId, ...(d ? { doviz: d.birim, kur: d.kur } : {}), ...(hedefTutar ? { hedefTutar } : {}), ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hareketId), detay: { hesapId, tutar, hedefId, cariId, kategoriId, ...(d ? { doviz: d.birim, kur: d.kur } : {}), ...(hedefTutar ? { hedefTutar } : {}), ...(komisyon ? { komisyon } : {}), ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
     return hareketId;
   });
   if (typeof hareketId === "string") return { genel: hareketId };
@@ -190,13 +196,13 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   revalidatePath("/banka", "layout");
   if (cari) revalidatePath(`/musteriler/${cari.id}`);
   return tamamla(f, `${hesapYolu(hesap!)}?kayit=1`, {
-    mesaj: `${tur === "VIRMAN" ? "Virman" : cari ? cari.unvan : tur === "GIRIS" ? "Giriş" : "Çıkış"}: ${paraYaz(tutar, hesap!.paraBirimi)} kaydedildi.`,
+    mesaj: komisyon ? `${paraYaz(para(tutar! - komisyon), hesap!.paraBirimi)} karşı hesaba geçti, ${paraYaz(komisyon, hesap!.paraBirimi)} kesinti masraf yazıldı.` : `${tur === "VIRMAN" ? "Virman" : cari ? cari.unvan : tur === "GIRIS" ? "Giriş" : "Çıkış"}: ${paraYaz(tutar, hesap!.paraBirimi)} kaydedildi.`,
     baglantilar: tur === "VIRMAN" ? [{ ad: "Fişi yazdır", href: `/yazdir/virman?id=${hareketId}`, yeniSekme: true }] : cari && tur === "CIKIS" ? [{ ad: "Makbuzu yazdır", href: `/yazdir/tediye?id=${hareketId}`, yeniSekme: true }] : [{ ad: "Hesap dökümü", href: hesapYolu(hesap!) }],
   });
 }
 
 /**
- * Elle girilen hareket ve virman iptal edilir (silinmez); virmanın iki bacağı birlikte, cariye bağlıysa ters kayıt atılır.
+ * Elle girilen hareket ve virman iptal edilir (silinmez); virmanın iki bacağı ve kesintisi birlikte, cariye bağlıysa ters kayıt atılır.
  * Tahsilat ve iade ödemesinden gelen hareketler kendi ekranlarından iptal edilir.
  */
 export async function hareketIptal(id: number, neden: string): Promise<{ hata?: string }> {
@@ -210,7 +216,7 @@ export async function hareketIptal(id: number, neden: string): Promise<{ hata?: 
   if (x.kaynak === "TAHSILAT" || x.kaynak === "GERI_ODEME") return { hata: "Bu hareket tahsilattan ya da iade ödemesinden geliyor; o kayıttan iptal edin." };
   const veri = { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden };
   const iptal = await db.$transaction(async (tx) => {
-    const g = await tx.hesapHareketi.updateMany({ where: x.virmanNo ? { virmanNo: x.virmanNo, iptalZamani: null } : { id, iptalZamani: null }, data: veri });
+    const g = await tx.hesapHareketi.updateMany({ where: x.virmanNo ? { OR: [{ virmanNo: x.virmanNo }, { masrafVirmanNo: x.virmanNo }], iptalZamani: null } : { id, iptalZamani: null }, data: veri });
     if (!g.count) return false; // aynı anda iptal edilmiş; cariye ikinci ters kayıt atılmaz
     if (x.cariHareket) {
       const c = x.cariHareket;

@@ -1,5 +1,5 @@
 import "server-only";
-import { HESAP_TUR_AD, hesapYolu } from "../../hesapBolum";
+import { HESAP_TUR_AD, hesapYolu, KAYNAK_AD } from "../../hesapBolum";
 import { yuzde } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { aracVergisi } from "../../aracAlisIadeHesap";
@@ -13,7 +13,6 @@ import { GECERLI, KALEM_VERGI, evet, kalemVergisi, s0, satisBelgeNo, satisBelges
 import { garantiBedelleri } from "../../garanti";
 import { kurFarkiKayitlari } from "./doviz";
 
-const KAYNAK_AD = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi", PERSONEL: "Personel" } as const;
 
 const hareketler: Rapor = {
   a: "hesap-hareketleri", modul: "finans", ad: "Kasa ve banka hareketleri", yetki: ["finans.gor"], donem: { ad: "Tarih", varsayilan: "ay" }, sirala: "-tarih", olcu: "giris", paraBirimi: "para",

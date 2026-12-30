@@ -7,6 +7,8 @@ import { fisExcel } from "./cariFis";
 import { alinanEvrakExcel, verilenEvrakExcel } from "./cekSenet";
 import { alinanOdemeExcel, kalanSatisExcel } from "./tahsilat";
 import { aracExcel } from "./arac";
+import { hareketExcel } from "./hesapHareket";
+import { masrafExcel } from "./masraf";
 import { irsaliyeExcel, musteriSiparisExcel } from "./depo";
 import { iadeExcel } from "./iade";
 import { alisIadeExcel, girisExcel, kabulExcel, siparisExcel } from "./satinalma";
@@ -26,6 +28,8 @@ export const LISTELER: Record<string, ListeKaynagi> = {
   satislar: satisExcel,
   cariler: cariExcel,
   "cari-fisleri": fisExcel,
+  "hesap-hareketleri": hareketExcel,
+  masraflar: masrafExcel,
   "cari-bakiyeler": bakiyeExcel,
   tahsilatlar: alinanOdemeExcel,
   "kalan-satislar": kalanSatisExcel,

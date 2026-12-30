@@ -181,6 +181,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Masrafları izleme, kart parasının bankaya geçişi", yetki: ["finans.gor"],
+    adimlar: [
+      <><b>Kasa → Masraflar</b> bu ayın bütün masraflarını kategori toplamlarıyla gösterir. Kategoriye basınca yalnız onun satırları kalır; sağ üstten <b>Masraf gir</b>&apos;e basın.</>,
+      <>Kart satışlarının parası bankaya geçince <b>Banka → POS&apos;tan bankaya geçen</b>&apos;e basın. POS&apos;tan çıkan toplamı ve bankanın kestiği komisyonu yazın: kalan tutar bankaya girer, komisyon masraf yazılır.</>,
+      <>Kasa ve Banka listelerinde her satırda o hareketten sonra hesapta kalan para yazar. Arama, yön, kategori ve tarihle süzüp <b>Excel&apos;e aktar</b>&apos;a basabilirsiniz.</>,
+    ],
+  },
+  {
     ad: "Yanlış açılan kasa ya da banka hesabını düzeltme", yetki: ["finans.duzelt"],
     adimlar: [
       <><b>Kasa</b> ya da <b>Banka</b>&apos;yı açın; hesabın satırında sağdaki <b>Düzelt</b>&apos;e basın.</>,

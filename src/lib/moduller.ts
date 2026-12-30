@@ -76,6 +76,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/kasa", ad: "Kasa", yetki: ["finans.gor"] },
     islemler: [
       { href: "/finans/hareket?bolum=kasa&tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
+      { href: "/finans/masraflar", ad: "Masraflar", yetki: ["finans.gor"] },
       { href: "/cari-fis/yeni?tur=MASRAF", ad: "Sonra ödenecek masraf faturası", yetki: ["finans.islem"] },
       { href: "/finans/hareket?bolum=kasa&tur=VIRMAN", ad: "Bankaya yatır", yetki: ["finans.islem"] },
       { href: "/finans/tekrar", ad: "Tekrarlayan giderler", yetki: ["finans.islem"] },

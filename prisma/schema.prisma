@@ -1708,6 +1708,7 @@ model HesapHareketi {
   verilenEvrakId Int? // ödeme geri alınıp yeniden yapılabilir: evrak başına iptal edilmemiş tek hareket
   verilenEvrak   VerilenEvrak?   @relation(fields: [verilenEvrakId], references: [id])
   virmanNo       String? // aynı virmanın iki bacağı
+  masrafVirmanNo String? // virman sırasında kesilen komisyon: o virmanın numarası; virman iptal edilince birlikte iptal olur
   kaynak         HareketKaynak   @default(MANUEL)
   disReferans    String?
   kaydeden       String?
@@ -1723,6 +1724,7 @@ model HesapHareketi {
   tekrarDonem     String?
 
   @@index([tekrarlayanId])
+  @@index([masrafVirmanNo])
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])
 }

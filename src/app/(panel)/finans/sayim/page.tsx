@@ -3,7 +3,7 @@ import { Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { paraYaz, tarihSaat } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
-import { hesapDokumu } from "@/lib/finans";
+import { hesapOzeti } from "@/lib/finans";
 import { kasaBakiyesi } from "@/lib/kasaSayim";
 import { yetkiIste } from "@/lib/oturum";
 import { sayimIptal } from "./eylem";
@@ -19,7 +19,7 @@ export default async function KasaSayimi({ searchParams }: { searchParams: Promi
   if (!h) return <><SayfaBaslik baslik="Kasa sayımı" /><Kart><p className="text-sm">Önce Kasa sayfasından bir kasa açın.</p></Kart></>;
   const bas = new Date(`${bugunTr()}T00:00:00+03:00`);
   const [gun, beklenen, sayimlar] = await Promise.all([
-    hesapDokumu(h.id, bas, new Date(bas.getTime() + 86_400_000)),
+    hesapOzeti(h.id, bas, new Date(bas.getTime() + 86_400_000)),
     kasaBakiyesi(db, h),
     db.kasaSayimi.findMany({ where: { hesapId: h.id }, orderBy: { id: "desc" }, take: 15, include: { hareket: { select: { iptalZamani: true } } } }),
   ]);
