@@ -12,7 +12,7 @@ import { teklifMusterisi, type TeklifDurumu } from "./eylem";
 import { secenekli } from "@/lib/vergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
 
-export type ModelSecenek = { id: number; etiket: string; otv: number | null; stok: number };
+export type ModelSecenek = { id: number; etiket: string; otv: number | null; stok: number; fiyat: number | null };
 export type TeklifBaslangic = {
   cari: CariBulunan | null;
   musteriAd: string; telefon: string; eposta: string; kimlikNo: string; gecerlilik: string; odemeKosullari: string; not: string; firmaId: number | null;
@@ -71,6 +71,9 @@ export function TeklifFormu({ iz, eylem, modeller, otvOranlari, kdvOranlari, one
           // karttan seçilmiş ad değiştirilirse satır serbest metne döner
           if (k.urun) Object.assign(yeni, { urun: null, otv: "0" });
           if (m && m.otv !== null && yeni.otv === "0") yeni.otv = String(m.otv);
+          // modelin satış fiyatı gelir; elle yazılmış fiyata dokunulmaz
+          const onceki = modeller.find((x) => x.id === k.modelId)?.fiyat;
+          if (m && (!k.fiyat || (onceki && k.fiyat === virgul(onceki)))) yeni.fiyat = m.fiyat ? virgul(m.fiyat) : "";
         }
         return yeni;
       }),
@@ -83,7 +86,7 @@ export function TeklifFormu({ iz, eylem, modeller, otvOranlari, kdvOranlari, one
   const yerelAra = (q: string): UrunBulunan[] => {
     const kelimeler = q.split(/\s+/).map(anahtar).filter(Boolean);
     const uyar = (ad: string) => kelimeler.length > 0 && kelimeler.every((w) => anahtar(ad).includes(w));
-    const satir = (id: number, ad: string, tur: string): UrunBulunan => ({ id, kod: "", ad, birim: "Adet", tur, miktar: 0, satisFiyati: null, kdvOrani: 0, otvOrani: 0, barkod: null });
+    const satir = (id: number, ad: string, tur: string): UrunBulunan => ({ id, kod: "", ad, birim: "Adet", tur, miktar: 0, satisFiyati: tur === "ARAC" ? modeller.find((m) => m.id === id)?.fiyat ?? null : null, kdvOrani: 0, otvOrani: 0, barkod: null });
     return [
       ...modeller.filter((m) => uyar(m.etiket)).slice(0, 8).map((m) => satir(m.id, m.etiket, "ARAC")),
       ...oneriler.filter((o) => uyar(o) && anahtar(o) !== anahtar(q)).slice(0, 3).map((o, i) => satir(i, o, "SERBEST")),

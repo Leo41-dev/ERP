@@ -93,6 +93,10 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni, iz }: 
             </Secim>
           </Alan>
         </div>
+        <div className="mt-4 grid items-end gap-4 md:grid-cols-3">
+          <Alan etiket="Satış fiyatı (vergiler dahil ₺)" hata={h.satisFiyati}><Girdi name="satisFiyati" inputMode="decimal" defaultValue={v.satisFiyati} /></Alan>
+          <label className="flex items-center gap-2 pb-2 text-sm md:col-span-2"><input type="checkbox" name="ayniModel" value="1" /> Stoktaki aynı model, yıl ve kondisyondaki araçlara da yaz</label>
+        </div>
         {yeni && (
           <div className="mt-4 grid items-start gap-4 md:grid-cols-3">
             <div className="md:col-span-2"><GirisTuru deger={girisTuru} degistir={setGirisTuru} hata={h.girisTuru} /></div>

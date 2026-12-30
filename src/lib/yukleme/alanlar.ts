@@ -69,6 +69,7 @@ export const ARAC_ALANLARI: Alan[] = [
   { a: "alis", ad: "Alış fiyatı", adlar: ["alış", "alış bedeli", "maliyet", "alış maliyeti", "birim fiyat", "alış birim fiyatı"], finansal: true, ornek: "360.000,00", aciklama: "KDV ve ÖTV hariç, iskonto düşülmüş, TL. Araç maliyetine yazılır" },
   { a: "otvTutari", ad: "ÖTV tutarı", adlar: ["ötv masrafı", "ödenen ötv"], finansal: true, ornek: "90.000,00", aciklama: "Araç maliyetine yazılır, TL" },
   { a: "masraf", ad: "Diğer masraf", adlar: ["masraf", "masraflar", "nakliye", "ek maliyet"], finansal: true, ornek: "5.000,00", aciklama: "Nakliye, aksesuar gibi; araç maliyetine eklenir" },
+  { a: "satis", ad: "Satış fiyatı", adlar: ["satış", "satış fiyat", "liste fiyatı", "perakende satış fiyatı", "satış bedeli"], ornek: "720.000,00", aciklama: "KDV ve ÖTV dahil, TL. Satışa ve teklife kendiliğinden gelir" },
   { a: "kdv", ad: "KDV oranı", adlar: ["kdv", "kdv yüzdesi"], ornek: "20", aciklama: "Yüzde olarak" },
   { a: "otv", ad: "ÖTV oranı", adlar: ["ötv", "ötv yüzdesi"], ornek: "25", aciklama: "Yüzde olarak. Boşsa araç tipinin önerilen oranı" },
   { a: "tescil", ad: "Tescil durumu", adlar: ["tescil", "ruhsat durumu"], ornek: "Tescilsiz", aciklama: "Tescilsiz, Başvuruda ya da Tescilli; boşsa plakası olan tescilli sayılır" },

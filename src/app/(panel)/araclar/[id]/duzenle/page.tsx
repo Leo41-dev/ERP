@@ -19,7 +19,7 @@ export default async function AracDuzenle({ params }: { params: Promise<{ id: st
   const v: AracVarsayilan = {
     sase: a.sase, motorNo: str(a.motorNo), modelId: str(a.modelId), yil: str(a.yil), renk: str(a.renk), euroStandart: str(a.euroStandart),
     kondisyon: a.kondisyon, konumId: str(a.konumId), gelisTarihi: gun(a.gelisTarihi), tedarikciId: str(a.tedarikciId),
-    alisFaturaNo: str(a.alisFaturaNo), alisSekli: str(a.alisSekli), kdvOrani: str(a.kdvOrani?.toNumber()), otvOrani: str(a.otvOrani?.toNumber()),
+    alisFaturaNo: str(a.alisFaturaNo), alisSekli: str(a.alisSekli), kdvOrani: str(a.kdvOrani?.toNumber()), otvOrani: str(a.otvOrani?.toNumber()), satisFiyati: a.satisFiyati ? Number(a.satisFiyati).toLocaleString("tr-TR", { useGrouping: false }) : undefined,
     tescilDurum: a.tescilDurum, plaka: str(a.plaka), ruhsatSeriNo: str(a.ruhsatSeriNo), tescilTarihi: gun(a.tescilTarihi), not: str(a.not),
     // maliyeti göremeyenin formuna maliyet verisi hiç gönderilmez
     ...Object.fromEntries((maliyetGorur(k) ? a.maliyetler : []).map((m) => [`maliyet_${m.tur}`, String(m.tutar)])),

@@ -28,6 +28,7 @@ export const MODULLER: Modul[] = [
       { href: "/satislar/yeni", ad: "Yeni satış", yetki: ["satis.arac", "satis.hizli"] },
       { href: "/musteri-siparis", ad: "Müşteri siparişleri", yetki: ["musteriSiparisi"] },
       { href: "/satislar?durum=KAYITLI", ad: "Fatura kesilecekler", yetki: ["satis.fatura"] },
+      { href: "/satislar/iadeler", ad: "Müşteri iadeleri", yetki: ["satis.gor"] },
       { href: "/irsaliye", ad: "Sevk irsaliyeleri", yetki: ["irsaliye"] },
       { href: "/raporlar?modul=satis", ad: "Raporlar", yetki: ["satis.gor"] },
     ],

@@ -10,6 +10,7 @@ import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { belgeKimligi } from "@/lib/belgeKimligi";
 import { db } from "@/lib/db";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { indirimsiz } from "@/lib/satis/indirim";
 import { satisKalani } from "@/lib/satis/iade";
 import { kendiDisi } from "@/lib/yetki";
 import { FisSecenek } from "./FisSecenek";
@@ -68,7 +69,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
           degerler={{
             ust: { alanlar: { no: belgeNoGoster(s.belgeNo, s.formNo), tarih: islemZamani(s.tarih) } },
             musteri: perakende ? undefined : { alanlar: { ad: s.cari.unvan, telefon: s.cari.telefon ? telefonGoster(s.cari.telefon) : undefined, bakiye: bakiye ? `${tl(Math.abs(bakiye.bakiye))}${bakiye.bakiye > 0.004 ? " (borç)" : bakiye.bakiye < -0.004 ? " (alacak)" : ""}` : undefined } },
-            kalemler: { satirlar: s.kalemler.map((x) => ({ h: { aciklama: x.aciklama, kod: x.urun?.kod, sase: x.arac?.sase, ayrinti: `${Number(x.miktar).toLocaleString("tr-TR")} x ${tl(Number(x.tutar) / Number(x.miktar))} · KDV ${yuzde(x.kdvOrani)}`, tutar: tl(x.tutar) } })) },
+            kalemler: { satirlar: s.kalemler.map((x) => ({ h: { aciklama: x.aciklama, kod: x.urun?.kod, sase: x.arac?.sase, ayrinti: `${Number(x.miktar).toLocaleString("tr-TR")} x ${tl(Number(x.tutar) / Number(x.miktar))}${Number(x.iskontoOrani) ? ` (${tl(indirimsiz(Number(x.tutar) / Number(x.miktar), Number(x.iskontoOrani)))} yerine, ${yuzde(x.iskontoOrani)} indirimli)` : ""} · KDV ${yuzde(x.kdvOrani)}`, tutar: tl(x.tutar) } })) },
             vergiler: { alanlar: {
               otv: Number(s.otvToplam) > 0 ? tl(s.otvToplam) : undefined, ekler: deger({ ciftler: ekSatirlari(false) }),
               kdv: deger({ ciftler: [...kdvOzet.entries()].map(([o, v]) => [`KDV ${o} (matrah ${tl(v.matrah)})`, tl(v.kdv)]) }),
