@@ -26,6 +26,7 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { gunTr } from "@/lib/dogrulama/teklif";
 import { vadeDurumu } from "@/lib/satis/vade";
 import { BelgeZinciri } from "@/components/BelgeZinciri";
+import { DigerIslemler } from "@/components/DigerIslemler";
 
 export default async function SatisDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ iade?: string }> }) {
   const k = await yetkiIste("satis.gor", "satis.teslim");
@@ -110,10 +111,12 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           <div className="flex flex-wrap items-center gap-2">
             <Etiket renk={SATIS_DURUM_RENK[s.durum]}>{satisDurumAd(s)}</Etiket>
             {yetkiVar(k, "akis") && (s.surec ? yetkiVar(k, "akis.tumu") || s.surec.saticiId === k.id : s.tur === "ARAC" && kayitli) && <IsAkisiDugmesi tur="satis" id={s.id} surecId={s.surecId} />}
-            {yetkiVar(k, "satis.hizli") && s.tur !== "SERVIS" && s.kalemler.some((x) => !x.arac) && <BaglantiButon href={`/satislar/yeni?tekrar=${s.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tekrarla</BaglantiButon>}
-            {sevkEder && <BaglantiButon href={`/irsaliye/yeni?satis=${s.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">İrsaliye hazırla</BaglantiButon>}
-            <BaglantiButon href={`/yazdir/fis/${s.id}`} target="_blank" className={s.tur === "ARAC" ? "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50" : ""}>Fişi yazdır</BaglantiButon>
-            {s.tur === "ARAC" && <BaglantiButon href={`/yazdir/satis/${s.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon>}
+            {s.tur === "ARAC" ? <BaglantiButon href={`/yazdir/satis/${s.id}`} target="_blank">Satış formu ve PDI yazdır</BaglantiButon> : <BaglantiButon href={`/yazdir/fis/${s.id}`} target="_blank">Fişi yazdır</BaglantiButon>}
+            <DigerIslemler islemler={[
+              s.tur === "ARAC" && { ad: "Fişi yazdır", href: `/yazdir/fis/${s.id}`, yeniSekme: true },
+              sevkEder && { ad: "İrsaliye hazırla", href: `/irsaliye/yeni?satis=${s.id}` },
+              yetkiVar(k, "satis.hizli") && s.tur !== "SERVIS" && s.kalemler.some((x) => !x.arac) && { ad: "Tekrarla", href: `/satislar/yeni?tekrar=${s.id}` },
+            ]} />
           </div>
         }
       />

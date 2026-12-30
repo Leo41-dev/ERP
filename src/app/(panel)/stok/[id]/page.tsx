@@ -22,6 +22,7 @@ import { ResimGalerisi } from "./ResimGalerisi";
 import { StokDuzeltFormu } from "./StokDuzeltFormu";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { BarkodDugmesi } from "./BarkodDugmesi";
+import { DigerIslemler } from "@/components/DigerIslemler";
 
 const DURUM = { eksi: ["kirmizi", "Eksi stok"], yok: ["gri", "Stokta yok"], kritik: ["sari", "Kritik seviyede"], normal: ["yesil", "Stokta"] } as const;
 
@@ -79,7 +80,21 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       <SayfaBaslik
         baslik={u.ad}
         aciklama={<><span className="font-mono">{u.kod}</span>{u.tur === "HIZMET" && " · hizmet"}{u.grup ? ` · ${u.grup.ad}` : ""}{u.marka ? ` · ${u.marka.ad}` : ""}{!u.aktif && " · pasif"}</>}
-        sag={<div className="flex flex-wrap gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}{u.tur !== "HIZMET" && u.aktif && yetkiVar(k, "musteriSiparisi") && <BaglantiButon href={`/musteri-siparis/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Müşteri siparişi al</BaglantiButon>}{u.tur !== "HIZMET" && yetkiVar(k, "stok.siparis") && <BaglantiButon href={`/stok/siparis/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sipariş ver</BaglantiButon>}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Düzenle</BaglantiButon>}{u.aktif && u.tur !== "HIZMET" && yetkiVar(k, "stok.giris") && <BaglantiButon href={`/stok/giris/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Stok girişi</BaglantiButon>}{u.aktif && yetkiVar(k, "satis.hizli") && <BaglantiButon href={`/satislar/yeni?urun=${u.id}`}>Sat</BaglantiButon>}</div>}
+        sag={
+          <div className="flex flex-wrap gap-2">
+            {u.aktif && yetkiVar(k, "satis.hizli") && <BaglantiButon href={`/satislar/yeni?urun=${u.id}`}>Sat</BaglantiButon>}
+            {u.aktif && u.tur !== "HIZMET" && yetkiVar(k, "stok.giris") && <BaglantiButon tur="ikincil" href={`/stok/giris/yeni?urun=${u.id}`}>Stok girişi</BaglantiButon>}
+            {yonetebilir && <BaglantiButon tur="ikincil" href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}
+            <DigerIslemler islemler={[
+              { ad: "Etiket bas", href: `/stok/etiket?u=${u.id}` },
+              u.tur !== "HIZMET" && yetkiVar(k, "stok.siparis") && { ad: "Sipariş ver", href: `/stok/siparis/yeni?urun=${u.id}` },
+              u.tur !== "HIZMET" && u.aktif && yetkiVar(k, "musteriSiparisi") && { ad: "Müşteri siparişi al", href: `/musteri-siparis/yeni?urun=${u.id}` },
+              yonetebilir && { ad: "Kopyala", href: `/stok/yeni?kopya=${u.id}` },
+            ]}>
+              {yonetebilir && <SilButonu liste tur="urun" id={u.id} ad={u.ad} />}
+            </DigerIslemler>
+          </div>
+        }
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Ürün kartı kaydedildi.</p>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">

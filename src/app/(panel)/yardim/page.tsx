@@ -88,7 +88,16 @@ const KONULAR: Konu[] = [
       <>Yapılan işlemi yazın (teslim fişine basılır), durumu <b>Teslime hazır</b> yapın.</>,
       <><b>Teslim et</b>&apos;e basın; tutar dolu gelir, müşterinin kaporası varsa düşülmüş olur. Ödeme şeklini seçin, iki ayrı şekilde ödeniyorsa <b>Ödeme satırı ekle</b>.</>,
       <>Müşteri şimdi ödemiyorsa tutarı düşürün; kalan, onayınızla müşterinin borcuna yazılır.</>,
-      <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın.</>,
+      <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın; fişte alınan para, kapora ve kalan borç da yazar.</>,
+    ],
+  },
+  {
+    ad: "Servis: garanti bedelini üreticiden isteme", yetki: ["servis.garanti"],
+    adimlar: [
+      <><b>Servis → Garanti talepleri</b>&apos;nde garantiden yaptığınız işler <b>Talep açılacak</b> sekmesindedir. <b>Bedelini iste</b>&apos;ye basın, firmayı ve tutarı yazın. Program firmaya bir şey göndermez; talebi firmaya siz iletirsiniz.</>,
+      <>Yanıt gelince <b>Yanıtı işle</b>&apos;ye basın. Kabul edilen tutar firmanın hesabına alacağınız olarak yazılır, para gelince <b>Tahsilat al</b> ile kapatırsınız. Bedel yerine parça geldiyse tutara 0 yazın.</>,
+      <>Bu bedeli Satış ekranından ayrıca fatura edecekseniz <b>Firmanın hesabına alacağımız olarak yaz</b> işaretini kaldırın, yoksa iki kez yazılır.</>,
+      <>Yanlış işlediyseniz talebin sayfasında <b>Yanıtı geri al</b>. Bedel size kalacaksa listede <b>İstenmeyecek</b>&apos;e basın.</>,
     ],
   },
   {
@@ -100,7 +109,7 @@ const KONULAR: Konu[] = [
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
       <>Dünkü satışı giriyorsanız <b>Satış tarihi</b>&apos;ni seçin. Kutu yoksa bu yetki sizde değildir.</>,
       <>Pazarlık yaptıysanız <b>İndirim</b>&apos;e basıp anlaşılan toplamı ya da yüzdeyi yazın; satır fiyatları aynı oranda değişir.</>,
-      <>Aynı parçaları yeniden alan müşteri için eski satışın sayfasında <b>Tekrarla</b>&apos;ya basın; ürünler bugünkü fiyatla gelir.</>,
+      <>Aynı parçaları yeniden alan müşteri için eski satışın sayfasında <b>Tekrarla</b>&apos;ya basın (görünmüyorsa <b>Diğer işlemler</b>&apos;de); ürünler bugünkü fiyatla gelir.</>,
     ],
   },
   {
@@ -123,7 +132,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Tedarikçiye ödeme, çek ve senet", yetki: ["finans.islem"],
     adimlar: [
-      <>Tedarikçinin kartında <b>Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
+      <>Tedarikçinin kartında <b>Diğer işlemler → Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
       <>Çek verilince borcunuz düşer, banka değişmez. Vadesi gelince <b>Banka → Çek ve senet</b> ekranında <b>Ödendi</b>&apos;ye basın; para o zaman hesaptan çıkar.</>,
       <>Ciro ettiğiniz çek karşılıksız çıkarsa aynı ekranda <b>İptal</b>&apos;e basın: borcunuz geri gelir, çek yeniden portföyünüze girer.</>,
     ],
@@ -177,6 +186,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Kira gibi tekrarlayan gideri hatırlatma", yetki: ["finans.islem"],
+    adimlar: [
+      <><b>Kasa → Tekrarlayan giderler</b>&apos;de <b>Yeni tekrarlayan gider</b>&apos;e basın; adını, türünü, tutarını, ilk ödeme gününü ve sıklığını yazın. Tutar her seferinde değişiyorsa boş bırakın.</>,
+      <>Günü yaklaşınca İş takibinde görünür. <b>Ödemeyi gir</b>&apos;e basın; form dolu gelir, hesabı seçip kaydedin.</>,
+      <>O dönem ödenmeyecekse <b>Bu dönemi atla</b>&apos;ya basın; giderin sayfasından geri alabilirsiniz. Girilen ödeme iptal edilirse dönem yeniden ödenmemiş görünür.</>,
+      <>Önümüzdeki 3 ayın ödemeleri <b>Raporlar → Nakit akışı</b>nda da sayılır.</>,
+    ],
+  },
+  {
     ad: "Gün sonunda kasayı sayma", yetki: ["finans.islem"],
     adimlar: [
       <><b>Kasa → Kasayı say</b>&apos;a basın. Üstte gün başındaki para, bugün giren, çıkan ve kasada olması gereken tutar yazar.</>,
@@ -197,7 +215,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Sevk irsaliyesi hazırlama", yetki: ["irsaliye"],
     adimlar: [
-      <>Satışı girilmiş mal için satışı açıp <b>İrsaliye hazırla</b>&apos;ya basın. Mal parça parça gidecekse miktarı değiştirin, kalan için sonra yeni irsaliye hazırlayın.</>,
+      <>Satışı girilmiş mal için satışı açıp <b>İrsaliye hazırla</b>&apos;ya basın; düğme görünmüyorsa <b>Diğer işlemler</b>&apos;dedir. Mal parça parça gidecekse miktarı değiştirin, kalan için sonra yeni irsaliye hazırlayın.</>,
       <>Faturası sonra kesilecek mal için <b>Satış → Sevk irsaliyeleri → Yeni irsaliye</b>. Mal stoktan hemen düşer.</>,
       <>Teslim adresini, aracın plakasını ve şoförü ya da kargo firmasını yazıp <b>İrsaliyeyi kaydet</b>, sonra <b>Yazdır / PDF</b>&apos;e basın. Matbu irsaliye kullanıyorsanız üzerindeki numarayı da yazın.</>,
       <>Faturası için irsaliyeyi açıp <b>Satışa çevir</b>&apos;e basın; stok ikinci kez düşmez. Fatura, mal teslim edildikten sonra en geç 7 gün içinde kesilir.</>,
@@ -208,7 +226,7 @@ const KONULAR: Konu[] = [
     ad: "Elde olmayan parçayı müşteri için isteme", yetki: ["musteriSiparisi"],
     adimlar: [
       <><b>Satış → Müşteri siparişleri → Yeni sipariş</b>; müşteriyi ve istediği ürünü yazıp <b>Siparişi kaydet</b>&apos;e basın. Araç servisteyse servis kaydındaki <b>Stokta olmayan parça iste</b>&apos;den başlayın. Stok kartı olmayan ürünün yalnız adını yazabilirsiniz.</>,
-      <>Müşteri kapora verdiyse siparişin ekranında <b>Kapora al</b>. Müşteriye fişi <b>Yazdır / PDF</b> ile verin.</>,
+      <>Müşteri kapora verdiyse siparişin ekranında <b>Kapora al</b>; para müşterinin eski borcuna sayılmaz, sipariş satışa dönünce düşer. Müşteriye fişi <b>Yazdır / PDF</b> ile verin.</>,
       <>Sipariş verilecek ürünler <b>Stok → Sipariş önerisi</b>&apos;nde ve İş takibi&apos;nde görünür. Mal kabul tamamlanınca ürün müşteriye kendiliğinden ayrılır.</>,
       <>İş takibi&apos;ndeki <b>Müşteri aranacak: siparişi geldi</b>&apos;den siparişi açıp müşteriyi arayın, <b>Müşteri arandı</b>&apos;ya basın.</>,
       <>Müşteri gelince <b>Satışa çevir</b>. Servisteki araç için gelen parçada <b>Kayda ekle</b>; servisten önce ısmarlanan parça da servis kaydında görünür. Müşteri vazgeçtiyse <b>İptal et</b>; ayrılan mal sıradaki müşteriye geçer.</>,
@@ -250,7 +268,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Aracı tedarikçiye iade etme", yetki: ["arac.iade"],
     adimlar: [
-      <><b>Araçlar</b>&apos;dan aracı açıp <b>Tedarikçiye iade</b>&apos;ye basın. Aynı faturadaki birkaç aracı birlikte iade edecekseniz araç alış faturasını açıp oradan başlayın.</>,
+      <><b>Araçlar</b>&apos;dan aracı açıp <b>Diğer işlemler → Tedarikçiye iade</b>&apos;ye basın. Aynı faturadaki birkaç aracı birlikte iade edecekseniz araç alış faturasını açıp oradan başlayın.</>,
       <>Nedeni ve tarihi yazıp <b>İadeyi kaydet</b>&apos;e basın. Araç stoktan çıkar, kartı ve geçmişi kalır; tedarikçiye borcunuz aracın vergiler dahil payı kadar düşer.</>,
       <>Program iade faturasını göndermez. Faturayı ayrıca kesip numarasını iade kaydına yazın.</>,
       <>Satılmış, serviste kaydı olan ya da tescil edilmiş sıfır araç iade edilemez. Yanlış olduysa iadeyi açıp nedenini yazarak iptal edin.</>,
@@ -268,7 +286,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Müşteri kişisel verisini isterse ya da sildirmek isterse", yetki: ["kvkk.dokum"],
     adimlar: [
-      <>Müşterinin kartında <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
+      <>Müşterinin kartında <b>Diğer işlemler → Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
       <>Silmek için aynı ekranda nelerin silinip nelerin kalacağını okuyun, müşterinin adını yazıp <b>Kalıcı olarak sil</b>&apos;e basın. Geri alınamaz.</>,
       <>Sonra <b>Müşteriye yanıt yazısı</b>&apos;nı yazdırıp verin. Yanıt en geç 30 gün içinde yazılı ya da elektronik verilmelidir.</>,
     ],

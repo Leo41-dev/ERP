@@ -27,6 +27,7 @@ import { AcilisBakiyesi } from "./AcilisBakiyesi";
 import { DovizEkstresi, DovizKarti } from "./DovizHesabi";
 import { cariDovizi } from "@/lib/doviz";
 import { RiskLimiti } from "./RiskLimiti";
+import { DigerIslemler } from "@/components/DigerIslemler";
 
 export default async function MusteriDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("cari.gor");
@@ -82,17 +83,18 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
           <div className="flex flex-wrap items-center gap-2">
             {kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>}
             {!kapali && yetkiVar(k, "satis.arac", "satis.hizli") && <BaglantiButon href={perakende ? "/satislar/yeni" : `/satislar/yeni?cari=${c.id}`}>Satış yap</BaglantiButon>}
-            {!kapali && !perakende && servisGorur && <BaglantiButon href={`/servis/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Servise al</BaglantiButon>}
-            {!kapali && !perakende && yetkiVar(k, "servis.randevu") && <BaglantiButon href={`/servis/randevu/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Randevu ver</BaglantiButon>}
-            {!kapali && !perakende && teklifGorur && <BaglantiButon href={`/teklifler/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Teklif ver</BaglantiButon>}
-            {!kapali && !perakende && yetkiVar(k, "musteriSiparisi") && <BaglantiButon href={`/musteri-siparis/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Sipariş al</BaglantiButon>}
-            {!kapali && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tahsilat al</BaglantiButon>}
-            {!kapali && yetkiVar(k, "finans.islem") && (
-              <BaglantiButon href={`/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Ödeme yap</BaglantiButon>
-            )}
-            {yetkiVar(k, "kayit.sil") && <SilButonu tur="cari" id={c.id} ad={c.unvan} />}
-            {yetkiVar(k, "kvkk.dokum") && <BaglantiButon href={`/musteriler/${c.id}/kisisel-veri`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Kişisel veriler</BaglantiButon>}
-            {!kapali && yetkiVar(k, "cari.duzenle") && <BaglantiButon href={`/musteriler/${c.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Düzenle</BaglantiButon>}
+            {!kapali && !perakende && servisGorur && <BaglantiButon tur="ikincil" href={`/servis/yeni?cari=${c.id}`}>Servise al</BaglantiButon>}
+            {!kapali && yetkiVar(k, "tahsilat.al") && <BaglantiButon tur="ikincil" href={`/tahsilat/yeni?cari=${c.id}`}>Tahsilat al</BaglantiButon>}
+            {!kapali && yetkiVar(k, "cari.duzenle") && <BaglantiButon tur="ikincil" href={`/musteriler/${c.id}/duzenle`}>Düzenle</BaglantiButon>}
+            <DigerIslemler islemler={[
+              !kapali && !perakende && teklifGorur && { ad: "Teklif ver", href: `/teklifler/yeni?cari=${c.id}` },
+              !kapali && !perakende && yetkiVar(k, "musteriSiparisi") && { ad: "Sipariş al", href: `/musteri-siparis/yeni?cari=${c.id}` },
+              !kapali && !perakende && yetkiVar(k, "servis.randevu") && { ad: "Randevu ver", href: `/servis/randevu/yeni?cari=${c.id}` },
+              !kapali && yetkiVar(k, "finans.islem") && { ad: "Ödeme yap", href: `/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}` },
+              yetkiVar(k, "kvkk.dokum") && { ad: "Kişisel veriler", href: `/musteriler/${c.id}/kisisel-veri` },
+            ]}>
+              {yetkiVar(k, "kayit.sil") && <SilButonu liste tur="cari" id={c.id} ad={c.unvan} />}
+            </DigerIslemler>
           </div>
         }
       />

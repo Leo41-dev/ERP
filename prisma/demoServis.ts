@@ -187,6 +187,10 @@ async function main() {
     ...parca.map((u) => ({ sira: 0, urunId: u.id, aciklama: u.ad, miktar: 1, kdvOrani: u.kdvOrani })),
     { sira: 1, aciklama: "BAKIM İŞÇİLİĞİ", miktar: 1, birimFiyat: 1500, kdvOrani: 0.2 },
   ] } } });
+  // garantiden yapılan işin bedeli distribütörden istenmiş, yanıtı gecikmiş
+  const garantili = await db.servisKaydi.findFirst({ where: { durum: "TESLIM", kalemler: { some: { garanti: true } } }, orderBy: { id: "asc" }, include: { arac: { select: { tedarikciId: true } }, kalemler: { where: { garanti: true } } } });
+  const uretici = garantili?.arac?.tedarikciId ?? (await db.cari.findFirst({ where: { rol: { not: "MUSTERI" } }, orderBy: { id: "asc" } }))?.id;
+  if (garantili && uretici) await db.garantiTalebi.create({ data: { servisId: garantili.id, cariId: uretici, talepNo: "GRN-1042", tarih: new Date(gunOnce(20).toISOString().slice(0, 10)), tutar: garantili.kalemler.reduce((t, x) => t.add(x.tutar), dec(0)), not: "Eski parça kargoyla gönderildi.", kaydeden: kabulEden.adSoyad } });
   console.log(`Örnek servis verisi: ${n} kayıt, girişler mehmet / servis12345, zeynep / muhasebe12345, deniz / depo12345.`);
 }
 

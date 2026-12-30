@@ -89,6 +89,13 @@ async function main() {
   const borclular = await db.cariHareket.groupBy({ by: ["cariId"], where: { cari: { rol: "MUSTERI" } }, _sum: { borc: true, alacak: true } });
   const bakiyeler = borclular.map((x) => ({ id: x.cariId, bakiye: Number(x._sum.borc ?? 0) - Number(x._sum.alacak ?? 0) })).sort((a, b) => b.bakiye - a.bakiye).slice(0, 2);
   for (const [i, x] of bakiyeler.entries()) if (x.bakiye > 0) await db.cari.updateMany({ where: { id: x.id, riskLimiti: null }, data: { riskLimiti: Math.max(1000, Math.round((x.bakiye * (i ? 1.5 : 0.8)) / 1000) * 1000) } });
+  // tekrarlayan giderler: ikisi de yarın ödenecek, elektriğin tutarı her ay değişir
+  const kira = await db.finansKategori.findFirst({ where: { tur: "GIDER", ad: "Kira" } }), fatura = await db.finansKategori.findFirst({ where: { tur: "GIDER", ad: { not: "Kira" } }, orderBy: { id: "asc" } });
+  const yarin = new Date(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
+  if (kira && fatura) await db.tekrarlayanGider.createMany({ data: [
+    { ad: "DÜKKÂN KİRASI", kategoriId: kira.id, hesapId: banka.id, tutar: dec(45_000), ilkTarih: yarin, kaydeden: "Demo" },
+    { ad: "ELEKTRİK", kategoriId: fatura.id, hesapId: banka.id, ilkTarih: yarin, kaydeden: "Demo" },
+  ] });
   console.log(`Örnek finans verisi: 3 hesap, ${tahsilatlar.length} tahsilat ve ${geriOdemeler.length} iade ödemesi işlendi.`);
 }
 

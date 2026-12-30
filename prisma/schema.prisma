@@ -428,6 +428,8 @@ model Cari {
   randevular       ServisRandevu[]
   servisler        ServisKaydi[]
   irsaliyeler      Irsaliye[]
+  garantiTalepleri GarantiTalebi[]
+  tekrarlayanlar   TekrarlayanGider[]
   musteriSiparisleri MusteriSiparisi[]
 
   @@index([tckn])
@@ -474,6 +476,8 @@ model CariHareket {
   dovizTers       Boolean           @default(false) // önceki bir hareketi geri alan kayıt (iptal, iade)
   kurFarkiId      Int?
   kurFarki        KurFarki?         @relation(fields: [kurFarkiId], references: [id])
+  garantiTalebiId Int? // üreticinin kabul ettiği garanti bedeli (borç); sonuç geri alınınca ters kayıt (alacak)
+  garantiTalebi   GarantiTalebi?    @relation(fields: [garantiTalebiId], references: [id])
 
   @@index([cariId, tarih])
   @@index([satisId])
@@ -1533,6 +1537,7 @@ model FinansHesabi {
   geriOdemeler GeriOdeme[]
   verilenler   VerilenEvrak[]
   odemeler     OdemeTanimi[]
+  tekrarlayanlar TekrarlayanGider[]
 }
 
 /// Ayarlar → Finans'ta tanımlanan ödeme yöntemi (ör. "Garanti POS", tur KART)
@@ -1556,8 +1561,34 @@ model FinansKategori {
   tur        KategoriTur
   aktif      Boolean         @default(true)
   hareketler HesapHareketi[]
+  tekrarlayanlar TekrarlayanGider[]
 
   @@unique([tur, ad])
+}
+
+/// Kira, abonelik, sigorta gibi belli aralıkla ödenen gider. Ödenmemiş dönemler kaydedilmez, hesaplanır (lib/tekrarHesap.ts):
+/// ilk ödeme gününden bugüne kadarki dönemlerden, etkin hareketi olanlar ve atlananlar düşülür.
+model TekrarlayanGider {
+  id          Int             @id @default(autoincrement())
+  ad          String
+  kategoriId  Int?
+  kategori    FinansKategori? @relation(fields: [kategoriId], references: [id])
+  cariId      Int?
+  cari        Cari?           @relation(fields: [cariId], references: [id])
+  hesapId     Int? // ödeme penceresinde hazır gelen kasa ya da banka
+  hesap       FinansHesabi?   @relation(fields: [hesapId], references: [id])
+  tutar       Decimal?        @db.Decimal(14, 2) // boşsa her seferinde değişir (elektrik gibi)
+  kdvOrani    Decimal?        @db.Decimal(6, 4)
+  ilkTarih    DateTime        @db.Date // ilk ödeme günü; ayın günü buradan gelir
+  ayAraligi   Int             @default(1)
+  bitis       DateTime?       @db.Date
+  hatirlatGun Int             @default(3)
+  not         String?
+  aktif       Boolean         @default(true)
+  atlanan     String[]        @default([]) // ödenmeyecek dönemler, YYYY-AA
+  kaydeden    String
+  olusturma   DateTime        @default(now())
+  hareketler  HesapHareketi[]
 }
 
 // Hesap hareketi silinmez, iptal edilir. Entegrasyonla gelen satırlar disReferans ile tekilleşir.
@@ -1596,7 +1627,11 @@ model HesapHareketi {
   cariHareket    CariHareket?
   personelHareket PersonelHareket?
   kasaSayimi      KasaSayimi?
+  tekrarlayanId   Int? // tekrarlayan giderin bu dönemi (YYYY-AA) ödendi
+  tekrarlayan     TekrarlayanGider? @relation(fields: [tekrarlayanId], references: [id])
+  tekrarDonem     String?
 
+  @@index([tekrarlayanId])
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])
 }
@@ -1667,6 +1702,7 @@ model ServisKaydi {
   iptalNedeni        String?
   olusturma          DateTime        @default(now())
   guncelleme         DateTime        @updatedAt
+  garantiTalepleri GarantiTalebi[]
   kalemler           ServisKalemi[]
   gecmis             ServisGecmisi[]
   stokHareketleri    StokHareketi[]
@@ -1681,6 +1717,42 @@ model ServisKaydi {
   @@index([aracId])
   @@index([seriNo])
   @@index([plaka])
+}
+
+enum GarantiTalepDurum {
+  GONDERILDI
+  KABUL
+  RET
+  EDILMEYECEK
+}
+
+/// Garantiden yapılan işin bedelini üreticiden ya da distribütörden isteme. Kabul edilen tutar o firmanın carisine borç yazılır.
+/// EDILMEYECEK: bedel bize kalır; servis kaydı "talep açılacaklar"dan düşsün diye yazılır.
+model GarantiTalebi {
+  id             Int               @id @default(autoincrement())
+  servisId       Int
+  servis         ServisKaydi       @relation(fields: [servisId], references: [id])
+  cariId         Int? // bedeli ödeyecek firma
+  cari           Cari?             @relation(fields: [cariId], references: [id])
+  durum          GarantiTalepDurum @default(GONDERILDI)
+  talepNo        String? // üreticinin verdiği numara
+  tarih          DateTime          @db.Date
+  tutar          Decimal           @default(0) @db.Decimal(14, 2) // istenen, KDV dahil
+  not            String?
+  sonucTarihi    DateTime?         @db.Date
+  kabulTutar     Decimal?          @db.Decimal(14, 2) // cariye yazılan, KDV dahil; parça gönderildiyse 0
+  kdvOrani       Decimal?          @db.Decimal(6, 4)
+  belgeNo        String? // kestiğimiz fatura ya da dekont no
+  sonucNotu      String?
+  kaydeden       String
+  olusturma      DateTime          @default(now())
+  iptalZamani    DateTime?
+  iptalEden      String?
+  iptalNedeni    String?
+  cariHareketler CariHareket[]
+
+  @@index([servisId])
+  @@index([durum])
 }
 
 /// Parça, işçilik ya da dış hizmet satırı. Garantili satır müşteriye ücret yansıtmaz.

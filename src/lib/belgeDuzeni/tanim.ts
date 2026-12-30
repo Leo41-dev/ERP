@@ -153,6 +153,7 @@ export const BELGE_TANIMLARI: readonly BelgeTanimi[] = [
       { a: "kalemler", ad: "Parça ve işçilik", tur: "tablo", baslik: "PARÇA VE İŞÇİLİK", alanlar: [al("sira", "#", "1", { dar: true }), al("aciklama", "AÇIKLAMA", "BUJİ", Z), al("miktar", "MİKTAR", "1", S), al("birimFiyat", "BİRİM FİYAT", "₺350,00", S), al("kdv", "KDV", "%20", S), al("tutar", "TUTAR", "₺350,00", S)] },
       { a: "toplamlar", ad: "Ücret", tur: "toplam", ...Y, alanlar: [al("garanti", "GARANTİ KAPSAMINDA", ""), al("ucret", "MÜŞTERİYE ÜCRET (KDV DAHİL)", "₺350,00", { ...Y, kalin: true })] },
       { ...yaziyla, metin: "Üç yüz elli Türk lirası" },
+      { a: "odemeler", ad: "Ödemeler", tur: "toplam", alanlar: [al("liste", "Ödeme satırları", "₺200,00"), al("kalan", "KALAN BORÇ", "₺150,00", { kalin: true })] },
       { a: "bakim", ad: "Sonraki bakım", tur: "metin", metin: "Sonraki bakım: 30.06.2027" },
       sorumluluk, servisImza("TESLİM ALAN (MÜŞTERİ)"),
     ],

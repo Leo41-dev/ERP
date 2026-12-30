@@ -2,6 +2,7 @@ import "server-only";
 import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
+import { GARANTI_TALEP_DURUM } from "../../garantiHesap";
 import { para } from "../../normalize";
 import { gunFarki, trKunye } from "../../panoHesap";
 import { RANDEVU_DURUM_AD } from "../../randevuHesap";
@@ -161,4 +162,35 @@ const randevular: Rapor = {
     })),
 };
 
-export const SERVIS_RAPORLARI = [kayitlar, kalemler, randevular, bakimlar];
+const garantiler: Rapor = {
+  a: "garanti-talepleri", modul: "servis", ad: "Garanti talepleri", yetki: ["servis.garanti"], donem: { ad: "Talep tarihi", varsayilan: "365" }, sirala: "-tarih", olcu: "kabul",
+  aciklama: "Garantiden yapılan işin bedeli için üretici ve distribütörden istenenler, kabul edilen ve reddedilen tutarlar. İptal edilen talepler girmez. Parça maliyeti, servis kaydındaki garantili parçaların stok maliyetidir.",
+  kolonlar: [
+    { a: "belge", ad: "Servis no", tur: "metin" },
+    { a: "tarih", ad: "Talep tarihi", tur: "tarih" },
+    { a: "firma", ad: "Firma", tur: "metin", suz: true, grup: true },
+    { a: "talepNo", ad: "Talep no", tur: "metin" },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true, gizli: true },
+    { a: "cihaz", ad: "Marka / model", tur: "metin", grup: true },
+    { a: "seri", ad: "Şase / seri no", tur: "metin" },
+    { a: "durum", ad: "Durum", tur: "metin", suz: true, grup: true },
+    { a: "sonuc", ad: "Yanıt tarihi", tur: "tarih" },
+    { a: "sure", ad: "Yanıt süresi", tur: "gun", top: "ort", gizli: true },
+    { a: "istenen", ad: "İstenen", tur: "tl", top: "toplam" },
+    { a: "kabul", ad: "Kabul edilen", tur: "tl", top: "toplam" },
+    { a: "maliyet", ad: "Parça maliyeti", tur: "tl", top: "toplam", yetki: "maliyet" },
+    { a: "belgeNo", ad: "Fatura / dekont no", tur: "metin", gizli: true },
+    { a: "not", ad: "Yanıt notu", tur: "metin", gizli: true },
+  ],
+  hazir: [{ ad: "Talep listesi", sorgu: "" }, { ad: "Firmaya göre", sorgu: "g1=firma&gor=ozet" }, { ad: "Yanıt bekleyenler", sorgu: `donem=tumu&s_durum=${GARANTI_TALEP_DURUM.GONDERILDI.ad}&sirala=tarih` }, { ad: "Modele göre", sorgu: "g1=cihaz&gor=ozet" }],
+  veri: async (b) => {
+    const l = await db.garantiTalebi.findMany({ where: { iptalZamani: null, tarih: gunAraligi(b) }, include: { cari: { select: { unvan: true } }, servis: { include: { cari: { select: { unvan: true } }, kalemler: { where: { garanti: true }, select: { id: true } } } } } });
+    const mal = await kalemMaliyetleri({ servisIdler: [...new Set(l.map((t) => t.servisId))] });
+    return l.map((t): Satir => ({
+      _yol: `/servis/garanti/${t.id}`, belge: belgeNoGoster(t.servis.belgeNo, t.servis.servisNo), tarih: t.tarih, firma: t.cari?.unvan ?? null, talepNo: t.talepNo, musteri: t.servis.cari.unvan, cihaz: cihaz(t.servis), seri: t.servis.seriNo, durum: GARANTI_TALEP_DURUM[t.durum].ad,
+      sonuc: t.sonucTarihi, sure: t.sonucTarihi ? gunFarki(t.tarih, t.sonucTarihi) : null, istenen: s0(t.tutar), kabul: s0(t.kabulTutar), maliyet: topla(t.servis.kalemler, (k) => mal.get(`servis:${k.id}`)), belgeNo: t.belgeNo, not: t.sonucNotu ?? t.not,
+    }));
+  },
+};
+
+export const SERVIS_RAPORLARI = [kayitlar, kalemler, randevular, bakimlar, garantiler];

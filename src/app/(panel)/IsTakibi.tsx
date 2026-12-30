@@ -109,8 +109,8 @@ function Grup({ g, acik }: { g: IsGrubu; acik: boolean }) {
         <span className={`text-xs tabular-nums ${g.gec ? "font-semibold text-red-700" : "text-zinc-500"}`}>{g.adet}</span>
       </summary>
       <ul className="pb-2">
-        {isler.map((x) => (
-          <li key={x.id}>
+        {isler.map((x, i) => (
+          <li key={`${x.id}-${i}`}>
             <Link href={x.href} className="block py-1.5 pl-8 pr-4 hover:bg-zinc-50">
               <span className="block truncate text-sm">{x.ad}</span>
               {x.not && <span className={`block truncate text-xs ${x.gec ? "text-red-700" : "text-zinc-500"}`} title={x.not}>{x.not}</span>}

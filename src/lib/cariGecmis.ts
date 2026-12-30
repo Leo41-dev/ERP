@@ -5,6 +5,7 @@ import { SUREC_DURUM_AD, SUREC_DURUM_RENK } from "./akisHesap";
 import { belgeNoGoster } from "./belgeSeriHesap";
 import { SATIS_DURUM_RENK, satisDurumAd, teklifDurum, tl } from "./bicim";
 import { db } from "./db";
+import { GARANTI_TALEP_DURUM } from "./garantiHesap";
 import { IRSALIYE_DURUM } from "./irsaliyeHesap";
 import { dilimle, tarihKosulu, type Suzgecler } from "./liste";
 import { siparisSatirlari } from "./musteriSiparis";
@@ -86,6 +87,11 @@ function kaynaklar(k: OturumKullanici, cariId: number, zaman: Tarih, gun: Tarih)
       (await db.kurFarki.findMany({ where, orderBy: SIRA, take })).map((x) => ({ id: `kur${x.id}`, tarih: x.tarih, tur: "Kur farkı", no: x.belgeNo, ozet: x.aciklama ?? x.doviz, durum: x.iptalZamani ? IPTAL : undefined, tutar: Number(x.tutar) })));
     ekle<Prisma.CariHareketWhereInput>({ acilisCariId: cariId, tarih: zaman }, (a) => db.cariHareket.count(a), async (where, take) =>
       (await db.cariHareket.findMany({ where, take })).map((x) => ({ id: `acilis${x.id}`, tarih: x.tarih, tur: "Açılış bakiyesi", no: "-", ozet: Number(x.borc) > 0 ? "Müşteri borçlu" : "Müşteri alacaklı", tutar: Number(x.borc) || Number(x.alacak) })));
+  }
+  if (yetkiVar(k, "servis.garanti")) {
+    // üretici ya da distribütörün kartında: ondan istenen garanti bedelleri
+    ekle<Prisma.GarantiTalebiWhereInput>({ cariId, tarih: gun }, (a) => db.garantiTalebi.count(a), async (where, take) =>
+      (await db.garantiTalebi.findMany({ where, orderBy: SIRA, take, include: { servis: { select: { belgeNo: true, servisNo: true, marka: true, model: true, cihaz: true, seriNo: true } } } })).map((x) => ({ id: `garanti${x.id}`, tarih: x.tarih, tur: "Garanti talebi", no: x.talepNo ?? belgeNoGoster(x.servis.belgeNo, x.servis.servisNo), href: `/servis/garanti/${x.id}`, ozet: `Servis ${belgeNoGoster(x.servis.belgeNo, x.servis.servisNo)} · ${[[x.servis.marka, x.servis.model].filter(Boolean).join(" ") || x.servis.cihaz, x.servis.seriNo].filter(Boolean).join(" ")}`, durum: x.iptalZamani ? IPTAL : GARANTI_TALEP_DURUM[x.durum], tutar: Number(x.kabulTutar ?? x.tutar) })));
   }
   if (yetkiVar(k, "irsaliye")) {
     ekle<Prisma.IrsaliyeWhereInput>({ cariId, duzenleme: zaman }, (a) => db.irsaliye.count(a), async (where, take) =>

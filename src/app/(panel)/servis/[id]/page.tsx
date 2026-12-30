@@ -26,7 +26,9 @@ import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
 import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
 import { kayitIzi } from "@/lib/duzeltme";
+import { GARANTI_TALEP_DURUM } from "@/lib/garantiHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+import { DigerIslemler } from "@/components/DigerIslemler";
 
 export const metadata = { title: "Servis kaydı" };
 
@@ -48,6 +50,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           gecmis: { orderBy: { zaman: "desc" } },
           smsler: { orderBy: { id: "desc" } },
           fotolar: { orderBy: { id: "asc" }, omit: { veri: true } },
+          garantiTalepleri: { where: { iptalZamani: null }, orderBy: { id: "desc" }, include: { cari: { select: { unvan: true } } } },
           imzalar: { omit: { imza: true, metin: true } },
           satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } }, mahsuplar: ETKIN_MAHSUP } },
         },
@@ -79,6 +82,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.belgeNo ?? s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: ucret ? t.ucretli || null : null, tahmini: !ucret || s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
   const fiyatsiz = s.kalemler.filter((x) => !x.garanti && Number(x.birimFiyat) === 0).length;
   const wa = whatsappBaglanti(s.cari.telefon, mesaj);
+  const waOnde = !!wa && (s.durum === "HAZIR" || s.durum === "ONAY_BEKLIYOR"); // müşteriye haber verilecek anda düğme önde durur
   const kabulImza = gecerliImza(s.imzalar, false, null), teslimImza = gecerliImza(s.imzalar, true, s.teslimTarihi);
   const imzaBilgisi = (i: typeof kabulImza) => {
     if (!i) return null;
@@ -97,9 +101,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           <div className="flex flex-wrap items-center gap-2">
             <Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket>
             {s.garanti && <Etiket renk="yesil">Garanti</Etiket>}
-            {wa && <a href={wa} target="_blank" rel="noreferrer" className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">WhatsApp ile bildir</a>}
-            {s.durum !== "IPTAL" && yetkiVar(k, "servis.duzelt") && <BaglantiButon href={`/servis/${s.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Bilgileri düzelt</BaglantiButon>}
-            <BaglantiButon href={`/yazdir/servis/${s.id}`} target="_blank" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Kabul fişi</BaglantiButon>
+            {s.durum === "TESLIM" && ucret && <BaglantiButon href={`/yazdir/servis/${s.id}?tip=teslim`} target="_blank">Teslim fişi</BaglantiButon>}
             {acik && yetkiVar(k, "servis.teslim") && (
               <AcilirPencere dugme="Teslim et" baslik={`Servis ${belgeNoGoster(s.belgeNo, s.servisNo)} · teslim`} genislik="islem">
                 {s.durum !== "HAZIR" && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Kayıt henüz &quot;Teslime hazır&quot; değil.</p>}
@@ -110,9 +112,15 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 </div>
               </AcilirPencere>
             )}
-            {!acik && <BaglantiButon href={`/servis/yeni?servis=${s.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Yeniden servise al</BaglantiButon>}
-            {s.durum === "TESLIM" && yetkiVar(k, "servis.randevu") && <BaglantiButon href={`/servis/randevu/yeni?servis=${s.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Randevu ver</BaglantiButon>}
-            {s.durum === "TESLIM" && ucret && <BaglantiButon href={`/yazdir/servis/${s.id}?tip=teslim`} target="_blank">Teslim fişi</BaglantiButon>}
+            {wa && waOnde && <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50">WhatsApp ile bildir</a>}
+            {s.durum !== "IPTAL" && yetkiVar(k, "servis.duzelt") && <BaglantiButon tur="ikincil" href={`/servis/${s.id}/duzenle`}>Bilgileri düzelt</BaglantiButon>}
+            {acik && <BaglantiButon tur="ikincil" href={`/yazdir/servis/${s.id}`} target="_blank">Kabul fişi</BaglantiButon>}
+            <DigerIslemler islemler={[
+              wa && !waOnde && { ad: "WhatsApp ile bildir", href: wa, yeniSekme: true },
+              !acik && { ad: "Yeniden servise al", href: `/servis/yeni?servis=${s.id}` },
+              s.durum === "TESLIM" && yetkiVar(k, "servis.randevu") && { ad: "Randevu ver", href: `/servis/randevu/yeni?servis=${s.id}` },
+              !acik && { ad: "Kabul fişi", href: `/yazdir/servis/${s.id}`, yeniSekme: true },
+            ]} />
           </div>
         }
       />
@@ -245,6 +253,21 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         {ucret && s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
         {acik && <div className="mt-4 border-t border-zinc-100 pt-3">{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
       </Kart>
+
+      {yetkiVar(k, "servis.garanti") && s.durum !== "IPTAL" && (s.garantiTalepleri.length > 0 || s.kalemler.some((x) => x.garanti)) && (
+        <Kart baslik="Garanti bedeli (üreticiden)" className="mt-4" sag={s.garantiTalepleri.every((x) => x.durum === "RET") && s.kalemler.some((x) => x.garanti) && <Link href={`/servis/garanti/yeni?servis=${s.id}`} className="text-sm text-blue-700 hover:underline">{s.garantiTalepleri.length ? "Yeniden iste" : "Bedelini iste"}</Link>}>
+          {s.garantiTalepleri.length === 0 ? <p className="text-sm text-zinc-600">Garantiden yapılan {tl(t.garanti)} değerindeki işin bedeli henüz istenmedi.</p> : (
+            <ul className="divide-y divide-zinc-100 text-sm">
+              {s.garantiTalepleri.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                  <span>{tarih(x.tarih)}{x.cari && <> · {x.cari.unvan}</>}{x.talepNo && ` · talep ${x.talepNo}`}{x.durum !== "EDILMEYECEK" && ` · ${tl(x.kabulTutar ?? x.tutar)}`}</span>
+                  <span className="flex items-center gap-3"><Etiket renk={GARANTI_TALEP_DURUM[x.durum].renk}>{GARANTI_TALEP_DURUM[x.durum].ad}</Etiket><Link href={`/servis/garanti/${x.id}`} className="text-blue-700 hover:underline">{x.durum === "GONDERILDI" ? "Yanıtı işle" : "Aç"}</Link></span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Kart>
+      )}
 
       {acik && (
         <Kart baslik="Teknik bilgiler" className="mt-4">

@@ -15,7 +15,7 @@ import { TahsilatFormu } from "./TahsilatFormu";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-export default async function YeniTahsilat({ searchParams }: { searchParams: Promise<{ cari?: string; satis?: string }> }) {
+export default async function YeniTahsilat({ searchParams }: { searchParams: Promise<{ cari?: string; satis?: string; kapora?: string }> }) {
   const k = await yetkiIste("tahsilat.al");
   const p = await searchParams;
   let cariId = Number(p.cari) || null;
@@ -73,6 +73,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
             key={`${cari.id}-${satisId ?? ""}`}
             cariId={cari.id}
             secili={satisId}
+            kapora={p.kapora === "1"}
             bugun={bugunTr()}
             satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, kalan: s.kalan, doviz: dovizler.get(s.id) ? { kur: dovizler.get(s.id)!.kur, acik: dovizler.get(s.id)!.acikDoviz } : null, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
           />

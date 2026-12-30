@@ -12,6 +12,7 @@ import { servisKalemEsleri } from "../../servisHesap";
 import { gunAraligi } from "../donem";
 import type { Baglam, Rapor, Satir } from "../tur";
 import { GECERLI, kalemMaliyetleri, modelYaz, s0 } from "./ortak";
+import { garantiBedelleri } from "../../garanti";
 import { kurFarkiKayitlari } from "./doviz";
 import { satisKalemleri } from "./satis";
 
@@ -99,6 +100,10 @@ const kurFarklari = async (b: Baglam): Promise<Satir[]> =>
   (await kurFarkiKayitlari(b)).map(({ x, lehimize, tutar, kdv, matrah, ad }) =>
     satir({ yol: `/musteriler/${x.cariId}`, tarih: x.tarih, bolum: lehimize ? BOLUM.gelir : BOLUM.gider, kalem: lehimize ? "Kur farkı geliri" : "Kur farkı gideri", belge: x.belgeNo, cari: x.cari.unvan, aciklama: [ad, x.aciklama].filter(Boolean).join(" · "), ...(lehimize ? { gelir: matrah } : { gider: matrah }), kdv, toplam: tutar }));
 
+/** Üreticinin kabul edip carisine yazdığımız garanti bedeli, KDV hariç; garantide kullanılan parça gider bölümündedir */
+const garantiGelirleri = async (b: Baglam): Promise<Satir[]> =>
+  (await garantiBedelleri(b)).map(({ t, tutar, kdv, matrah }) => satir({ yol: `/servis/${t.servisId}`, tarih: t.sonucTarihi!, bolum: BOLUM.gelir, kalem: "Üreticiden alınan garanti bedeli", belge: t.belgeNo ?? belgeNoGoster(t.servis.belgeNo, t.servis.servisNo), cari: t.cari?.unvan, aciklama: t.talepNo && `Talep ${t.talepNo}`, gelir: matrah, kdv, toplam: tutar }));
+
 /**
  * Personel gideri hak edişle yazılır (maaş, ek ödeme, eksi kesinti); avans ve ödeme kasada görünür ama burada sayılmaz.
  * Kişi adı ve kişi başı tutar yazılmaz: raporu maaş görme yetkisi olmayan da açabilir.
@@ -142,7 +147,7 @@ const gelirGider: Rapor = {
     { ad: "Giderler, türüne göre", sorgu: `s_bolum=${BOLUM.gider}&g1=kalem&gor=ozet&sirala=-gider&kol=toplam,kdv,gider` },
     { ad: "Kayıt kayıt döküm", sorgu: "" },
   ],
-  veri: async (b) => (await Promise.all([satislar(b), garantiParcalari(b), stokKayiplari(b), hizmetAlislari(b), kasaBanka(b), kurFarklari(b), personelGideri(b)])).flat(),
+  veri: async (b) => (await Promise.all([satislar(b), garantiParcalari(b), stokKayiplari(b), hizmetAlislari(b), kasaBanka(b), kurFarklari(b), garantiGelirleri(b), personelGideri(b)])).flat(),
 };
 
 export const GELIR_GIDER_RAPORLARI = [gelirGider];

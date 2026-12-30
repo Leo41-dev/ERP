@@ -59,6 +59,7 @@ export const SILINEBILIR = {
     engel: async (id) => ((await db.servisRandevu.count({ where: { id, servisId: { not: null } } })) ? "Servise alınmış randevu silinemez." : null),
   },
   servisPaketi: { model: "ServisPaketi", ad: "hazır servis işi", yetki: "servis.paket", liste: "/servis/isler" },
+  tekrarlayan: { model: "TekrarlayanGider", ad: "tekrarlayan gider", yetki: "finans.islem", liste: "/finans/tekrar" },
   personel: { model: "Personel", ad: "personel kartı", yetki: "personel.duzenle", liste: "/personel" },
   siparis: { model: "SatinalmaSiparisi", ad: "satın alma siparişi", yetki: "stok.siparis", liste: "/stok/siparis" },
   musteriSiparisi: {
@@ -136,6 +137,8 @@ const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   ServisKalemi: "servis satırı",
   ServisPaketKalemi: "hazır servis işi",
   KasaSayimi: "kasa sayımı",
+  GarantiTalebi: "garanti talebi",
+  TekrarlayanGider: "tekrarlayan gider",
   DepoTransfer: "depo transferi",
   DepoTransferKalemi: "depo transferi satırı",
   Sayim: "sayım",
