@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { RaporTablosu } from "@/components/RaporTablosu";
 import { SayfaBaslik } from "@/components/ui";
 import { yetkiIste } from "@/lib/oturum";
 import { raporCalistir, raporlari } from "@/lib/rapor";
+import { acilisGorunumu, gorunumAdresi, gorunumler } from "@/lib/rapor/gorunum";
 import { RAPOR_DONEM_AD } from "@/lib/rapor/donem";
-import { degerYaz, grupSecenekleri, istekYaz, tabloSatirlari, toplamli } from "@/lib/rapor/hesap";
+import { EN_COK_HESAP, HESAP_ISLEMLERI, degerYaz, grupSecenekleri, hesabaGirer, istekYaz, tabloSatirlari, toplamli } from "@/lib/rapor/hesap";
 import { aramaParametreleri } from "@/lib/rapor/istek";
 import { RAPOR_MODULLERI } from "@/lib/rapor/tur";
 import { yetkiVar } from "@/lib/yetki";
@@ -25,12 +26,20 @@ export default async function RaporSayfasi({ params, searchParams }: { params: P
   const k = await yetkiIste();
   const a = (await params).rapor;
   const p = aramaParametreleri(await searchParams);
+  const kayitli = await gorunumler(k, a);
+  if (![...p.keys()].length) {
+    const g = acilisGorunumu(kayitli);
+    if (g) redirect(gorunumAdresi(g));
+  }
   const v = await raporCalistir(a, p, k);
   if (!v) notFound();
   const { rapor: r, istek, sonuc: s } = v;
   const tanim = raporlari(k).find((x) => x.a === a)!;
   const sorgu = istekYaz(istek);
   const yol = `/raporlar/${r.a}`;
+  const acik = kayitli.find((g) => String(g.id) === istek.gorunum);
+  const paylasir = yetkiVar(k, "rapor.ortak");
+  const cip = "rounded-full border px-3 py-1 text-xs hover:border-zinc-500";
 
   const toplamSatir = tabloSatirlari(s, istek.ozet).length;
   const sayfaSayisi = Math.max(1, Math.ceil(toplamSatir / SAYFA));
@@ -49,7 +58,7 @@ export default async function RaporSayfasi({ params, searchParams }: { params: P
   return (
     <>
       <SayfaBaslik
-        baslik={r.ad}
+        baslik={v.baslik}
         aciklama={r.aciklama}
         sag={
           <div className="flex flex-wrap gap-2">
@@ -64,18 +73,26 @@ export default async function RaporSayfasi({ params, searchParams }: { params: P
         }
       />
       <nav aria-label="Hazır görünümler" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        {tanim.hazir.map((h) => <Link key={h.ad} href={`${yol}?${h.sorgu}`} className="rounded-full border border-zinc-300 bg-white px-3 py-1 text-xs hover:border-zinc-500">{h.ad}</Link>)}
+        {kayitli.map((g) => <Link key={g.id} href={gorunumAdresi(g)} aria-current={g === acik ? "page" : undefined} title={g.benim ? "Sizin kaydettiğiniz rapor" : `Paylaşan: ${g.sahip ?? "-"}`} className={`${cip} ${g === acik ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-500 bg-white font-medium"}`}>★ {g.ad}{g.ortak ? " (ortak)" : ""}</Link>)}
+        {tanim.hazir.map((h) => <Link key={h.ad} href={`${yol}?${h.sorgu || "gorunum=yok"}`} className={`${cip} border-zinc-300 bg-white`}>{h.ad}</Link>)}
       </nav>
       <RaporFormu
         key={sorgu}
         v={{
-          yol,
+          yol, rapor: r.a, gorunum: istek.gorunum ?? "",
           donem: r.donem && istek.donem ? { ad: r.donem.ad, secili: istek.donem, secenekler: Object.entries(RAPOR_DONEM_AD).map(([x, ad]) => ({ a: x, ad })), bas: istek.bas ?? "", bit: istek.bit ?? "" } : null,
           q: istek.q,
           suzgecler: s.kolonlar.filter((x) => s.secenekler[x.a]).map((x) => ({ a: x.a, ad: x.ad, secili: istek.suz[x.a] ?? [], secenekler: s.secenekler[x.a], ek: !!x.gizli })),
           grupSecenekleri: grupSecenekleri(s.kolonlar),
           gruplar: istek.gruplar, ozet: istek.ozet, sirala: istek.sirala,
-          kolonlar: s.kolonlar.map((x) => ({ a: x.a, ad: x.ad, acik: s.gorunen.includes(x) })),
+          duzen: {
+            kolonlar: [...s.gorunen, ...s.kolonlar.filter((x) => !s.gorunen.includes(x))].map((x) => ({ a: x.a, ad: x.ad, asil: x.asilAd ?? x.ad, acik: s.gorunen.includes(x), ...(x.hesap ? { hesap: `${x.hesap.sol}~${x.hesap.islem}~${x.hesap.sag}` } : {}) })),
+            hesaplanabilir: s.kolonlar.filter(hesabaGirer).map((x) => ({ a: x.a, ad: x.ad })),
+            islemler: Object.entries(HESAP_ISLEMLERI).map(([x, d]) => ({ a: x, ...d })), enCokHesap: EN_COK_HESAP,
+            baslik: istek.baslik ?? "", varsayilanBaslik: r.ad, altyazi: istek.altyazi ?? "", yon: istek.yon ?? "", boy: istek.boy ?? "", logo: !istek.logosuz,
+            acik: acik ? { id: acik.id, ad: acik.ad, ortak: acik.ortak, varsayilan: acik.varsayilan, degistirir: acik.ortak ? paylasir : acik.benim } : null,
+            paylasir, aktarir: yetkiVar(k, "rapor.aktar"),
+          },
         }}
       />
       <p className="mb-3 text-xs text-zinc-500">{[...v.ozet, `${s.satirlar.length.toLocaleString("tr-TR")} kayıt`].join(" · ")}</p>

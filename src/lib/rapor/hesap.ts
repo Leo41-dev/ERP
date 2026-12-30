@@ -4,7 +4,7 @@ import { anahtar, para } from "../normalize";
 import { trKunye } from "../panoHesap";
 import { yetkiVar, type Yetkili } from "../yetki";
 import { RAPOR_DONEM_AD, gunMu, type RaporDonem } from "./donem";
-import type { Deger, Kolon, Rapor, Satir } from "./tur";
+import type { Deger, HesapIslemi, Kolon, Rapor, Satir } from "./tur";
 
 /* ---------- tarih grupları ---------- */
 
@@ -33,7 +33,15 @@ export type Istek = {
   gruplar: string[]; // "satici" ya da "tarih@ay"; en çok iki
   ozet: boolean; // yalnız grup toplamları
   sirala: string;
-  kolonlar: string[] | null; // null: varsayılan görünüm
+  kolonlar: string[] | null; // görünen sütunlar, sırasıyla; null: varsayılan görünüm
+  adlar?: Record<string, string>; // kullanıcının değiştirdiği sütun adları
+  hesaplar?: string[]; // kullanıcının eklediği hesaplanan sütunlar (hesapYaz)
+  baslik?: string; // raporun kullanıcıya özel başlığı
+  altyazi?: string; // yazdırmada ve Excel'de başlığın altındaki not
+  yon?: "dikey" | "yatay"; // yazdırma; yoksa sütun sayısına göre
+  boy?: "kucuk" | "buyuk"; // yazdırmada yazı boyu
+  logosuz?: true;
+  gorunum?: string; // açık olan kayıtlı görünümün numarası; "yok": varsayılan görünüm uygulanmasın
 };
 
 export const BOS = "(boş)";
@@ -43,6 +51,50 @@ const tarihMi = (k: Kolon) => k.tur === "tarih" || k.tur === "zaman";
 export function izinliKolonlar(r: Pick<Rapor, "kolonlar">, k: Pick<Yetkili, "rol" | "yetkiler"> & { cokluDepo?: boolean }): Kolon[] {
   const l = r.kolonlar.filter((x) => (!x.yetki || yetkiVar(k, x.yetki)) && (!x.cokluDepo || k.cokluDepo));
   return l.filter((x) => !x.oran || x.oran.every((o) => l.some((y) => y.a === o)));
+}
+
+/* ---------- kullanıcının eklediği sütunlar ---------- */
+
+export const HESAP_ISLEMLERI: Record<HesapIslemi, { isaret: string; ad: string }> = {
+  arti: { isaret: "+", ad: "topla (+)" }, eksi: { isaret: "−", ad: "çıkar (−)" }, carpi: { isaret: "×", ad: "çarp (×)" }, bolu: { isaret: "÷", ad: "böl (÷)" }, yuzde: { isaret: "%", ad: "yüzdesi (%)" },
+};
+export const EN_COK_HESAP = 5;
+const kisalt = (s: string | null, n: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+/** Hesapta kullanılabilen sütun: sayı olan, yürüyen toplam ya da oran olmayan */
+export const hesabaGirer = (k: Kolon) => sagaYasli(k) && k.tur !== "yuzde" && !k.biriken && !k.hesap;
+export const hesapYaz = (k: Kolon) => `${k.hesap!.sol}~${k.hesap!.islem}~${k.hesap!.sag}~${k.asilAd ?? k.ad}`;
+
+/** Adresteki tarif (sol~işlem~sağ~ad) sütuna çevrilir; görülemeyen sütunu kullanan tarif düşer, sırası (hs1, hs2) değişmez */
+export function hesapKolonlari(p: URLSearchParams, izinli: readonly Kolon[]): Kolon[] {
+  return p.getAll("hesap").slice(0, EN_COK_HESAP).flatMap((x, i): Kolon[] => {
+    const [solA, islem, sagA, ...ad] = x.split("~");
+    const sol = izinli.find((k) => k.a === solA && hesabaGirer(k)), sag = izinli.find((k) => k.a === sagA && hesabaGirer(k));
+    if (!sol || !sag || !Object.hasOwn(HESAP_ISLEMLERI, islem)) return [];
+    const is = islem as HesapIslemi;
+    const paraMi = [sol, sag].find((k) => k.tur === "tl" || k.tur === "tutar");
+    const tur: Kolon["tur"] = is === "yuzde" ? "yuzde" : is === "bolu" && paraMi && paraMi !== sol ? "miktar" : is === "bolu" && sol.tur === sag.tur ? "miktar" : paraMi?.tur ?? (is === "bolu" || is === "carpi" || sol.tur !== sag.tur ? "miktar" : sol.tur);
+    return [{
+      a: `hs${i + 1}`, ad: kisalt(ad.join("~"), 60) || `${sol.ad} ${HESAP_ISLEMLERI[is].isaret} ${sag.ad}`, tur, hesap: { sol: sol.a, islem: is, sag: sag.a },
+      // oranın toplamı satır oranlarından değil toplamlardan bulunur; bölme sütununun toplamı anlamsızdır
+      ...(is === "yuzde" ? { oran: [sol.a, sag.a] as const } : is === "bolu" ? {} : is === "carpi" || (sol.top === "toplam" && sag.top === "toplam") ? { top: "toplam" as const } : {}),
+    }];
+  });
+}
+function hesapla(s: Satir, h: NonNullable<Kolon["hesap"]>): number | null {
+  const a = s[h.sol], b = s[h.sag];
+  if (typeof a !== "number" || typeof b !== "number") return null; // biri bilinmiyorsa sonuç da bilinmez
+  if (h.islem === "arti") return para(a + b);
+  if (h.islem === "eksi") return para(a - b);
+  if (h.islem === "carpi") return para(a * b);
+  return b === 0 ? null : h.islem === "bolu" ? a / b : (a / b) * 100;
+}
+
+/** Kullanıcının göreceği sütunlar: yetkisi olanlar, kendi eklediği hesaplar ve kendi verdiği adlar */
+export function raporKolonlari(p: URLSearchParams, izinli: readonly Kolon[]): Kolon[] {
+  return [...izinli, ...hesapKolonlari(p, izinli)].map((k) => {
+    const ad = k.hesap ? "" : kisalt(p.get(`ad_${k.a}`), 60); // hesaplanan sütunun adı tarifindedir
+    return ad && ad !== k.ad ? { ...k, ad, asilAd: k.ad } : k;
+  });
 }
 
 /** Gruplama seçenekleri: gruplanabilir sütunlar ve tarih sütunlarının gün, hafta, ay, çeyrek, yıl kırılımları */
@@ -61,7 +113,10 @@ export function istekOku(p: URLSearchParams, r: Pick<Rapor, "donem" | "sirala">,
   const gruplar = [...new Set([p.get("g1"), p.get("g2")].filter((g): g is string => !!g && grupAdlari.has(g)))];
   const d = p.get("donem");
   const s = p.get("sirala") ?? "";
-  const kol = p.getAll("kol").flatMap((x) => x.split(",")).filter((x) => adlar.has(x));
+  const kol = p.getAll("kol").flatMap((x) => x.split(",")).filter((x, i, l) => adlar.has(x) && l.indexOf(x) === i);
+  const yeniAdlar = Object.fromEntries(kolonlar.flatMap((k) => (k.asilAd && !k.hesap ? [[k.a, k.ad]] : [])));
+  const hesaplar = kolonlar.filter((k) => k.hesap).map(hesapYaz);
+  const baslik = kisalt(p.get("baslik"), 120), altyazi = kisalt(p.get("altyazi"), 300), yon = p.get("yon"), boy = p.get("boy"), gorunum = p.get("gorunum") ?? "";
   return {
     donem: r.donem ? (d && Object.hasOwn(RAPOR_DONEM_AD, d) ? (d as RaporDonem) : r.donem.varsayilan) : null,
     bas: gunMu(p.get("bas")) ? p.get("bas")! : undefined,
@@ -71,6 +126,12 @@ export function istekOku(p: URLSearchParams, r: Pick<Rapor, "donem" | "sirala">,
     ozet: p.get("gor") === "ozet" && gruplar.length > 0,
     sirala: adlar.has(s.replace(/^-/, "")) ? s : adlar.has(r.sirala.replace(/^-/, "")) ? r.sirala : "",
     kolonlar: kol.length ? kol : null,
+    ...(Object.keys(yeniAdlar).length ? { adlar: yeniAdlar } : {}),
+    ...(hesaplar.length ? { hesaplar } : {}),
+    ...(baslik ? { baslik } : {}), ...(altyazi ? { altyazi } : {}),
+    ...(yon === "dikey" || yon === "yatay" ? { yon } : {}), ...(boy === "kucuk" || boy === "buyuk" ? { boy } : {}),
+    ...(p.get("logo") === "0" ? { logosuz: true as const } : {}),
+    ...(/^(\d{1,9}|yok)$/.test(gorunum) ? { gorunum } : {}),
   };
 }
 
@@ -85,6 +146,10 @@ export function istekYaz(i: Istek): string {
   if (i.ozet) p.set("gor", "ozet");
   if (i.sirala) p.set("sirala", i.sirala);
   if (i.kolonlar) p.set("kol", i.kolonlar.join(","));
+  for (const [a, ad] of Object.entries(i.adlar ?? {})) p.set(`ad_${a}`, ad);
+  for (const h of i.hesaplar ?? []) p.append("hesap", h);
+  for (const a of ["baslik", "altyazi", "yon", "boy", "gorunum"] as const) if (i[a]) p.set(a, i[a]);
+  if (i.logosuz) p.set("logo", "0");
   return p.toString();
 }
 
@@ -98,6 +163,17 @@ export function hazirUygun(sorgu: string, kolonlar: readonly Kolon[]) {
     ...(p.get("kol")?.split(",") ?? []), ...(p.get("sirala") ? [p.get("sirala")!.replace(/^-/, "")] : []),
   ];
   return istenen.every((a) => adlar.has(a));
+}
+
+/**
+ * Kayıtlı görünüm bu kullanıcıya açılabilir mi? Süzgeç, grup ya da sırasında göremediği bir sütun varsa açılmaz (süzgeç
+ * düşseydi başka bir rapor çıkardı); yalnız sütun listesinde varsa o sütunlar düşer, geriye sütun kalıyorsa açılır.
+ */
+export function gorunumUygun(sorgu: string, izinli: readonly Kolon[]) {
+  const p = new URLSearchParams(sorgu), kolonlar = raporKolonlari(p, izinli), adlar = new Set(kolonlar.map((k) => k.a));
+  const kol = p.get("kol")?.split(",") ?? [];
+  p.delete("kol");
+  return hazirUygun(p.toString(), kolonlar) && (!kol.length || kol.some((a) => adlar.has(a)));
 }
 
 /* ---------- toplamlar ---------- */
@@ -132,6 +208,7 @@ export function topla(satirlar: readonly Satir[], kolonlar: readonly Kolon[], pa
   }
   for (const k of kolonlar) {
     if (!k.oran) continue;
+    if (karisik && k.hesap && k.oran.some((o) => ["tl", "tutar"].includes(kolonlar.find((x) => x.a === o)?.tur ?? ""))) { t[k.a] = null; continue; }
     // pay ile payda aynı satırlardan toplanır (maliyeti bilinmeyen satış kârlılığı düşürmesin)
     let pay = 0, payda = 0;
     for (const s of satirlar) { const a = s[k.oran[0]], b = s[k.oran[1]]; if (typeof a === "number" && typeof b === "number") { pay += a; payda += b; } }
@@ -165,7 +242,10 @@ function karsilastir(a: Deger | undefined, b: Deger | undefined, yon: number) {
 
 export function raporHesapla(r: Pick<Rapor, "olcu" | "paraBirimi">, ham: readonly Satir[], izinli: readonly Kolon[], i: Istek): RaporSonucu {
   // yetkisi olmayan alan burada düşer; bundan sonraki hiçbir adım onu göremez
+  const hesaplanan = izinli.filter((k) => k.hesap);
   const hepsi: Satir[] = ham.map((s) => ({ ...Object.fromEntries(izinli.map((k) => [k.a, s[k.a] ?? null])), ...(s._yol ? { _yol: s._yol } : {}) }) as Satir);
+
+  if (hesaplanan.length) for (const s of hepsi) for (const k of hesaplanan) s[k.a] = hesapla(s, k.hesap!);
 
   const secenekler: RaporSonucu["secenekler"] = {};
   for (const k of izinli) {
@@ -215,7 +295,7 @@ export function raporHesapla(r: Pick<Rapor, "olcu" | "paraBirimi">, ham: readonl
 
   return {
     kolonlar: [...izinli],
-    gorunen: i.kolonlar ? izinli.filter((k) => i.kolonlar!.includes(k.a)) : izinli.filter((k) => !k.gizli),
+    gorunen: i.kolonlar ? i.kolonlar.flatMap((a) => izinli.find((k) => k.a === a) ?? []) : izinli.filter((k) => !k.gizli),
     secenekler, satirlar, gruplar: grupla(satirlar, i.gruplar), toplam, olcu,
     karisikPara: !!r.paraBirimi && new Set(satirlar.map((s) => s[r.paraBirimi!])).size > 1,
   };

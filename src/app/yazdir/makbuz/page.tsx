@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
+import { BelgeSayfasi } from "@/app/yazdir/BelgeSayfasi";
+import { BelgeGovdesi } from "@/components/BelgeGovdesi";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
-import { YazdirButon } from "@/components/YazdirButon";
+import { belgeDuzeni } from "@/lib/belgeDuzeni";
 import { islemZamani, tarih, kimlikTelefon, paraYaz, tl } from "@/lib/bicim";
 import { acikSatislar, cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
@@ -12,8 +14,6 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Tahsilat makbuzu" };
 
-const kenar = "border border-zinc-800 px-2 py-1";
-
 export default async function Makbuz({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const k = await yetkiIste("tahsilat.al", "satis.gor", "servis.teslim");
   const idler = String((await searchParams).id ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 20);
@@ -21,7 +21,8 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
   if (!liste.length || new Set(liste.map((t) => t.cariId)).size > 1) notFound();
   const c = liste[0].cari;
   const satis = liste.find((t) => t.satis)?.satis ?? null;
-  const [bakiye, acik] = await Promise.all([
+  const [duzen, bakiye, acik] = await Promise.all([
+    belgeDuzeni("makbuz", k),
     cariBakiyeGorur(k) ? cariBakiye(c.id) : Promise.resolve(null),
     satis ? acikSatislar({ cariId: c.id }) : Promise.resolve([]),
   ]);
@@ -30,65 +31,30 @@ export default async function Makbuz({ searchParams }: { searchParams: Promise<{
   const satisKalan = satis ? (acik.find((s) => s.id === satis.id)?.kalan ?? 0) : null;
 
   return (
-    <main className="mx-auto max-w-[148mm] bg-white p-6 text-[11px] text-zinc-900 print:p-0">
-      <style>{`@page { size: A5; margin: 8mm; } main { -webkit-print-color-adjust: exact; print-color-adjust: exact; }`}</style>
-      <div className="mb-3 flex justify-end print:hidden"><YazdirButon /></div>
-      <table className="w-full border-collapse">
-        <tbody>
-          <tr>
-            <td className={kenar} colSpan={2}>
-              <BelgeKimligi firmaId={satis?.firmaId ?? null} boy="kucuk" />
-            </td>
-            <td className={`${kenar} w-[34%]`}>
-              <p><b>Makbuz No:</b> {liste[0].belgeNo ?? liste[0].id}{liste.length > 1 ? ` – ${liste[liste.length - 1].belgeNo ?? liste[liste.length - 1].id}` : ""}</p>
-              <p><b>Tarih:</b> {islemZamani(liste[0].tarih)}</p>
-            </td>
-          </tr>
-          <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>TAHSİLAT MAKBUZU{gecerli.length < liste.length ? " (İPTAL SATIR VAR)" : ""}</th></tr>
-          <tr><td className={`${kenar} w-[28%] bg-zinc-50 font-semibold`}>ÖDEYEN</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
-          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar} colSpan={2}>{kimlikTelefon(c)}</td></tr>
-          {satis && <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>İLGİLİ SATIŞ</td><td className={kenar} colSpan={2}>Form no {belgeNoGoster(satis.belgeNo, satis.formNo)} · {tl(satis.genelToplam)}</td></tr>}
-        </tbody>
-      </table>
-
-      <table className="mt-2 w-full border-collapse">
-        <thead>
-          <tr className="bg-zinc-200 text-left">
-            <th className={kenar}>ÖDEME ŞEKLİ</th><th className={kenar}>AÇIKLAMA</th><th className={`${kenar} text-right`}>TUTAR</th>
-          </tr>
-        </thead>
-        <tbody>
-          {liste.map((t) => (
-            <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
-              <td className={kenar}>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}{t.vade ? ` · vade ${tarih(t.vade)}` : ""}</td>
-              <td className={kenar}>{t.aciklama ?? ""}{t.doviz && t.kur && <span className="block">{paraYaz(t.dovizTutar, t.doviz)} · kur {kurYaz(Number(t.kur))}</span>}</td>
-              <td className={`${kenar} text-right`}>{tl(t.tutar)}</td>
-            </tr>
-          ))}
-          <tr className="font-bold">
-            <td className={kenar} colSpan={2}>TOPLAM</td>
-            <td className={`${kenar} text-right text-[12px]`}>{tl(toplam)}</td>
-          </tr>
-          <tr><td className={`${kenar} italic`} colSpan={3}>{tutarYazi(toplam)}</td></tr>
-        </tbody>
-      </table>
-
-      <table className="mt-2 w-full border-collapse">
-        <tbody>
-          {satisKalan !== null && <tr><td className={`${kenar} w-[50%] bg-zinc-50 font-semibold`}>SATIŞTAN KALAN</td><td className={kenar}>{tl(satisKalan)}</td></tr>}
-          {bakiye && <tr><td className={`${kenar} w-[50%] bg-zinc-50 font-semibold`}>GÜNCEL CARİ BAKİYE</td><td className={kenar}>{tl(bakiye.bakiye)} {bakiye.bakiye > 0 ? "(borç)" : bakiye.bakiye < 0 ? "(alacak)" : ""}</td></tr>}
-        </tbody>
-      </table>
-
-      <table className="mt-2 w-full border-collapse">
-        <tbody>
-          <tr><th className={`${kenar} w-1/2 bg-zinc-200`}>ÖDEYEN</th><th className={`${kenar} bg-zinc-200`}>TAHSİL EDEN</th></tr>
-          <tr>
-            <td className={`${kenar} h-16 text-center align-bottom`}>{c.unvan}</td>
-            <td className={`${kenar} h-16 text-center align-bottom`}>{liste[0].kaydeden ?? ""}</td>
-          </tr>
-        </tbody>
-      </table>
-    </main>
+    <BelgeSayfasi k={k} duzen={duzen}>
+      <BelgeGovdesi
+        duzen={duzen}
+        kimlik={<BelgeKimligi firmaId={satis?.firmaId ?? null} boy="kucuk" logo={duzen.logo} />}
+        baslikEk={gecerli.length < liste.length ? " (İPTAL SATIR VAR)" : ""}
+        degerler={{
+          ust: { alanlar: { no: `${liste[0].belgeNo ?? liste[0].id}${liste.length > 1 ? ` – ${liste[liste.length - 1].belgeNo ?? liste[liste.length - 1].id}` : ""}`, tarih: islemZamani(liste[0].tarih) } },
+          kisi: { alanlar: { odeyen: c.unvan, kimlik: kimlikTelefon(c), satis: satis ? `Form no ${belgeNoGoster(satis.belgeNo, satis.formNo)} · ${tl(satis.genelToplam)}` : undefined } },
+          odemeler: {
+            satirlar: liste.map((t) => ({
+              sinif: t.iptalZamani ? "text-zinc-400 line-through" : "",
+              h: {
+                sekil: `${t.tanim.ad}${t.taksit ? ` · ${t.taksit} taksit` : ""}${t.vade ? ` · vade ${tarih(t.vade)}` : ""}`,
+                aciklama: <>{t.aciklama ?? ""}{t.doviz && t.kur && <span className="block">{paraYaz(t.dovizTutar, t.doviz)} · kur {kurYaz(Number(t.kur))}</span>}</>,
+                tutar: tl(t.tutar),
+              },
+            })),
+            alt: [{ ad: "TOPLAM", h: { tutar: tl(toplam) }, kalin: true }],
+          },
+          yaziyla: { metin: tutarYazi(toplam) },
+          bakiye: { alanlar: { satisKalan: satisKalan !== null ? tl(satisKalan) : undefined, cariBakiye: bakiye ? `${tl(bakiye.bakiye)} ${bakiye.bakiye > 0 ? "(borç)" : bakiye.bakiye < 0 ? "(alacak)" : ""}` : undefined } },
+          imza: { alanlar: { odeyen: c.unvan, tahsilEden: liste[0].kaydeden } },
+        }}
+      />
+    </BelgeSayfasi>
   );
 }

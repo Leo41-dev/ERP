@@ -1,7 +1,9 @@
 import type { Cari, ParaBirimi } from "@prisma/client";
 import { notFound } from "next/navigation";
+import { BelgeSayfasi } from "@/app/yazdir/BelgeSayfasi";
+import { BelgeGovdesi } from "@/components/BelgeGovdesi";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
-import { YazdirButon } from "@/components/YazdirButon";
+import { belgeDuzeni } from "@/lib/belgeDuzeni";
 import { tarih, tarihSaat, kimlikTelefon, paraYaz, tl } from "@/lib/bicim";
 import { cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
@@ -11,8 +13,6 @@ import { yetkiIste } from "@/lib/oturum";
 import { tutarYazi } from "@/lib/sayiYazi";
 
 export const metadata = { title: "Tediye makbuzu" };
-
-const kenar = "border border-zinc-800 px-2 py-1";
 
 type Belge = { no: string; tarih: Date; tutar: number; odeme: string; aciklama: string | null; kaydeden: string | null; iptal: boolean; birim?: ParaBirimi; karsilik?: string | null; cari: Cari; evraklar: { ad: string; no: string | null; vade: Date | null; tutar: number }[] };
 
@@ -37,53 +37,31 @@ async function hareketMakbuzu(id: number): Promise<Belge | null> {
 
 /** Kasadan / bankadan cariye yapılan ödemenin belgesi (tedarikçiye ödeme, müşteriye para iadesi dışı ödemeler) */
 export default async function Tediye({ searchParams }: { searchParams: Promise<{ id?: string; evrak?: string }> }) {
-  await yetkiIste("finans.gor");
+  const k = await yetkiIste("finans.gor");
   const p = await searchParams;
   const idler = (p.evrak ?? p.id ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 2 ** 31).slice(0, 100);
   const x = !idler.length ? null : p.evrak ? await evrakMakbuzu(idler) : await hareketMakbuzu(idler[0]);
   if (!x) notFound();
   const c = x.cari;
-  const bakiye = await cariBakiye(c.id);
+  const [bakiye, duzen] = await Promise.all([cariBakiye(c.id), belgeDuzeni("tediye", k)]);
   const tutar = x.tutar;
 
   return (
-    <main className="mx-auto max-w-[148mm] bg-white p-6 text-[11px] text-zinc-900 print:p-0">
-      <style>{`@page { size: A5; margin: 8mm; } main { -webkit-print-color-adjust: exact; print-color-adjust: exact; }`}</style>
-      <div className="mb-3 flex justify-end print:hidden"><YazdirButon /></div>
-      <table className="w-full border-collapse">
-        <tbody>
-          <tr>
-            <td className={kenar} colSpan={2}>
-              <BelgeKimligi firmaId={null} boy="kucuk" />
-            </td>
-            <td className={`${kenar} w-[34%]`}>
-              <p><b>Makbuz No:</b> {x.no}</p>
-              <p><b>Tarih:</b> {tarihSaat(x.tarih)}</p>
-            </td>
-          </tr>
-          <tr><th colSpan={3} className={`${kenar} bg-zinc-300 text-center text-[13px] tracking-wide`}>TEDİYE MAKBUZU{x.iptal ? " (İPTAL)" : ""}</th></tr>
-          <tr><td className={`${kenar} w-[28%] bg-zinc-50 font-semibold`}>ÖDENEN</td><td className={kenar} colSpan={2}>{c.unvan}</td></tr>
-          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>TCKN / VKN</td><td className={kenar} colSpan={2}>{kimlikTelefon(c)}</td></tr>
-          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>ÖDEME</td><td className={kenar} colSpan={2}>{x.odeme}</td></tr>
-          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>AÇIKLAMA</td><td className={kenar} colSpan={2}>{x.aciklama ?? "-"}</td></tr>
-          {x.evraklar.map((e, i) => (
-            <tr key={i}><td className={kenar}>{e.ad}</td><td className={kenar}>{[e.no && `No ${e.no}`, e.vade && `vade ${tarih(e.vade)}`].filter(Boolean).join(" · ") || "-"}</td><td className={`${kenar} text-right`}>{tl(e.tutar)}</td></tr>
-          ))}
-          <tr className="font-bold"><td className={kenar}>TUTAR</td><td className={`${kenar} text-right text-[13px]`} colSpan={2}>{paraYaz(tutar, x.birim ?? "TRY")}</td></tr>
-          {(x.birim ?? "TRY") === "TRY" && <tr><td className={`${kenar} italic`} colSpan={3}>{tutarYazi(tutar)}</td></tr>}
-          {x.karsilik && <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>KUR</td><td className={kenar} colSpan={2}>{x.karsilik}</td></tr>}
-          <tr><td className={`${kenar} bg-zinc-50 font-semibold`}>GÜNCEL CARİ BAKİYE</td><td className={kenar} colSpan={2}>{tl(Math.abs(bakiye.bakiye))} {bakiye.bakiye > 0.004 ? "(bize borçlu)" : bakiye.bakiye < -0.004 ? "(bizim borcumuz)" : ""}</td></tr>
-        </tbody>
-      </table>
-      <table className="mt-2 w-full border-collapse">
-        <tbody>
-          <tr><th className={`${kenar} w-1/2 bg-zinc-200`}>ÖDEYEN</th><th className={`${kenar} bg-zinc-200`}>TESLİM ALAN</th></tr>
-          <tr>
-            <td className={`${kenar} h-16 text-center align-bottom`}>{x.kaydeden ?? ""}</td>
-            <td className={`${kenar} h-16 text-center align-bottom`}>{c.unvan}</td>
-          </tr>
-        </tbody>
-      </table>
-    </main>
+    <BelgeSayfasi k={k} duzen={duzen}>
+      <BelgeGovdesi
+        duzen={duzen}
+        kimlik={<BelgeKimligi firmaId={null} boy="kucuk" logo={duzen.logo} />}
+        baslikEk={x.iptal ? " (İPTAL)" : ""}
+        degerler={{
+          ust: { alanlar: { no: x.no, tarih: tarihSaat(x.tarih) } },
+          kisi: { alanlar: { odenen: c.unvan, kimlik: kimlikTelefon(c), odeme: x.odeme, aciklama: x.aciklama ?? "-" } },
+          evraklar: x.evraklar.length ? { satirlar: x.evraklar.map((e) => ({ h: { ad: e.ad, ayrinti: [e.no && `No ${e.no}`, e.vade && `vade ${tarih(e.vade)}`].filter(Boolean).join(" · ") || "-", tutar: tl(e.tutar) } })) } : undefined,
+          toplamlar: { alanlar: { tutar: paraYaz(tutar, x.birim ?? "TRY") } },
+          yaziyla: { metin: (x.birim ?? "TRY") === "TRY" ? tutarYazi(tutar) : null },
+          bakiye: { alanlar: { kur: x.karsilik ?? undefined, cariBakiye: `${tl(Math.abs(bakiye.bakiye))} ${bakiye.bakiye > 0.004 ? "(bize borçlu)" : bakiye.bakiye < -0.004 ? "(bizim borcumuz)" : ""}` } },
+          imza: { alanlar: { odeyen: x.kaydeden, alan: c.unvan } },
+        }}
+      />
+    </BelgeSayfasi>
   );
 }
