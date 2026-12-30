@@ -5,6 +5,7 @@ import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { belgeDuzeni } from "@/lib/belgeDuzeni";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { KendiligindenYazdir } from "@/components/KendiligindenYazdir";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
@@ -20,11 +21,12 @@ export const metadata = { title: "Servis fişi" };
  * servisin unvanı ve iletişim bilgisi, teslim tarihi, arıza ve yapılan işlem, garanti dışıysa ücret,
  * yetkili imzası, tüketicinin adı, adresi, telefonu ve imzası; m.10'daki sorumluluklar alt metinde.
  */
-export default async function ServisFisi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tip?: string }> }) {
+export default async function ServisFisi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tip?: string; yazdir?: string }> }) {
   const k = await yetkiIste("servis.islem");
   const ucret = yetkiVar(k, "servis.ucret");
   const id = Number((await params).id);
-  const teslim = (await searchParams).tip === "teslim";
+  const p = await searchParams;
+  const teslim = p.tip === "teslim";
   const s = Number.isInteger(id)
     ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
     : null;
@@ -43,16 +45,18 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   };
   const kabuldekiDurum = <>{s.gorselDurum ?? " "}{s._count.fotolar > 0 && <span className="block text-[0.91em] text-zinc-600">Kabulde {s._count.fotolar} fotoğraf çekildi, servis kaydında saklıdır.</span>}</>;
   const tahmini = s.garanti && !Number(s.tahminiTutar ?? 0) ? "Garanti kapsamında ücretsiz" : s.tahminiTutar !== null ? (ucret ? tl(s.tahminiTutar) : "Servis yetkilisi bildirecek") : "Tespitten sonra bildirilecek";
+  // ıslak imza için ad satırının üstünde boş yer
+  const imzaYeri = <span className="block h-20" />;
   const musteriImzasi = (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {imza && <img src={`/servis/imza/${imza.id}`} alt="Müşterinin imzası" className="mx-auto h-16 object-contain" />}
-      {imza ? <>{imza.adSoyad}<span className="block text-[9px] text-zinc-600">{tarihSaat(imza.zaman)} tarihinde ekranda imzalandı</span></> : teslim ? (s.teslimAlan ?? s.cari.unvan) : s.cari.unvan}
+      {imza ? <>{imza.adSoyad}<span className="block text-[9px] text-zinc-600">{tarihSaat(imza.zaman)} tarihinde ekranda imzalandı</span></> : <>{imzaYeri}{teslim ? (s.teslimAlan ?? s.cari.unvan) : s.cari.unvan}</>}
     </>
   );
 
-  return (
-    <BelgeSayfasi k={k} duzen={duzen}>
+  const govde = (
+    <>
       <BelgeGovdesi
         duzen={duzen}
         kimlik={<BelgeKimligi firmaId={s.firmaId} boy={duzen.kagit === "A5" ? "kucuk" : "normal"} logo={duzen.logo} />}
@@ -72,10 +76,24 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
             bakim: { metin: s.sonrakiBakimTarihi ? <><b>Sonraki bakım:</b> {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` veya ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</> : null },
           } : {}),
           sorumluluk: { metin: imza?.metin ?? ayar.sorumluluk },
-          imza: { alanlar: { yetkili: teslim ? (s.teknisyen?.adSoyad ?? s.kabulEden) : s.kabulEden, musteri: musteriImzasi } },
+          imza: { alanlar: { yetkili: <>{imzaYeri}{teslim ? (s.teknisyen?.adSoyad ?? s.kabulEden) : s.kabulEden}</>, musteri: musteriImzasi } },
         }}
       />
       {sonra.length > 0 && <p className="mt-1 text-[10px]">İmzadan sonra düzeltilen bilgiler: {sonra.join(", ")}.</p>}
+    </>
+  );
+  // Ekranda imzalanan fiş tek basılır; kâğıtta imzalanacak fişin bir nüshası serviste, bir nüshası müşteride kalır (m.10)
+  const nushalar = imza || ayar.nusha === 1 ? [null] : ["1. nüsha · müşteri imzalar, serviste kalır", "2. nüsha · müşteriye verilir"];
+
+  return (
+    <BelgeSayfasi k={k} duzen={duzen}>
+      {p.yazdir === "1" && <KendiligindenYazdir />}
+      {nushalar.map((n, i) => (
+        <section key={i} className={`sayfa ${i ? "mt-10 print:mt-0" : ""}`}>
+          {n && <p className="mb-1 text-right text-[10px] text-zinc-600">{n}</p>}
+          {govde}
+        </section>
+      ))}
     </BelgeSayfasi>
   );
 }
