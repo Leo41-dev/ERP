@@ -70,9 +70,9 @@ export function IsSaglayici({ ilk, sabitAcik, children }: { ilk: IsVerisi; sabit
   return <Baglam.Provider value={deger}>{children}</Baglam.Provider>;
 }
 
-const renk = (r: Rozet) => (r.gec ? "bg-red-600 text-white" : "bg-blue-700 text-white");
+const renk = (r: Rozet) => (r.gec ? "bg-amber-400 text-zinc-950" : "bg-zinc-500 text-white"); // geciken iş sarı: kırmızı menüde kaybolmaz
 function Sayi({ r, className = "" }: { r: Rozet; className?: string }) {
-  return <span className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums ${renk(r)} ${className}`}>{rozetYazisi(r.adet)}<span className="sr-only"> bekleyen iş</span></span>;
+  return <span className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums ${renk(r)} ${className}`}>{rozetYazisi(r.adet)}<span className="sr-only"> {r.gec ? "bekleyen iş, geciken var" : "bekleyen iş"}</span></span>;
 }
 
 /** Üst menüde modülün, birkaç modülün toplamının ("Diğer") ya da açılan listedeki bağlantının yanındaki bekleyen iş sayısı */
@@ -89,7 +89,7 @@ export function IsTakibiDugmesi() {
   const { toplam } = rozetler(veri);
   const haber = veri.haberler.length;
   return (
-    <button type="button" onClick={degistir} className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">
+    <button type="button" onClick={degistir} className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-white/20 bg-white/5 px-3 py-1.5 text-sm text-zinc-100 hover:bg-white/15">
       İş takibi
       {toplam.adet > 0 && <Sayi r={toplam} />}
       {haber > 0 && <span className="inline-flex h-4 items-center rounded-full bg-green-700 px-1.5 text-[10px] font-semibold leading-none text-white">{haber} yeni</span>}

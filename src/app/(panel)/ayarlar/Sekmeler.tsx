@@ -28,7 +28,7 @@ export function AyarSekmeleri({ ayarlar, kullanicilar }: { ayarlar: boolean; kul
         <Link
           key={b.href}
           href={b.href}
-          className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm ${b.href === aktif ? "border-zinc-900 font-medium text-zinc-900" : "border-transparent text-zinc-500 hover:text-zinc-900"}`}
+          className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm ${b.href === aktif ? "border-marka font-medium text-zinc-900" : "border-transparent text-zinc-500 hover:text-zinc-900"}`}
         >
           {b.ad}
         </Link>

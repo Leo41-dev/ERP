@@ -22,9 +22,9 @@ const kisa = (n: number) => (Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toLoc
 
 function Gosterge({ ad, deger, alt, href }: { ad: string; deger: ReactNode; alt?: ReactNode; href?: string }) {
   const ic = (
-    <Kart className={href ? "h-full hover:border-zinc-400" : "h-full"}>
+    <Kart className={href ? "h-full transition-colors hover:border-marka-cizgi hover:shadow-md" : "h-full"}>
       <p className="text-xs text-zinc-500">{ad}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{deger}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{deger}</p>
       {alt && <p className="mt-1 text-xs text-zinc-500">{alt}</p>}
     </Kart>
   );

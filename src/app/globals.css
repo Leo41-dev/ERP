@@ -3,12 +3,22 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* marka rengi: varsayılanı lib/tema.ts ile aynı, firmanın seçtiği components/Tema.tsx ile gelir.
+     Marka dolu zeminde (düğme, seçili menü) kullanılır. Hata, borç ve silme red-* ile yazılır, dolu zemin olmaz; ikisi böyle ayrılır. */
+  --marka: #c1121f;
+  --marka-koyu: #9a0e19;
+  --marka-acik: #fbeeef;
+  --marka-cizgi: #e9acb1;
   --ust-cubuk: 3.25rem; /* üst menünün yüksekliği, IsTakibi.tsx ölçüp günceller (menü iki satıra inebilir) */
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-marka: var(--marka);
+  --color-marka-koyu: var(--marka-koyu);
+  --color-marka-acik: var(--marka-acik);
+  --color-marka-cizgi: var(--marka-cizgi);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -16,7 +26,43 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-zinc-900);
+    outline-offset: 2px;
+  }
+  #ust-cubuk :focus-visible {
+    outline-color: var(--color-white);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--marka);
+  }
+  ::selection {
+    background: var(--marka-cizgi);
+  }
+}
+
+@layer components {
+  /* satırın kendi rengi varsa (gecikti, seçili) o kalır */
+  .tablo tbody > tr:hover {
+    background: var(--color-zinc-50);
+  }
+}
+
+/* hatalı alan: yazısı gibi kutusu da kırmızı */
+[data-hatali] :is(input, select, textarea) {
+  border-color: var(--color-red-500);
+}
+
+/* sayfa başlığının yanındaki marka çizgisi */
+.sayfa-baslik > .yazi,
+.sayfa-baslik > :is(h1, h2) {
+  border-left: 4px solid var(--marka);
+  padding-left: 0.75rem;
 }
 
 /* açılır pencere (components/Pencere.tsx): başlık üstte, kaydet düğmeleri altta sabit; arkadaki sayfa kaymaz */

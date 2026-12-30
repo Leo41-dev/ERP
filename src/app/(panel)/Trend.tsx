@@ -37,8 +37,8 @@ export function Trend({ kovalar }: { kovalar: Kova[] }) {
             <g key={k.etiket + i} className="group">
               {/* üzerine gelme alanı sütundan geniş tutulur */}
               <rect x={i * genislik} y={0} width={genislik} height={Y} fill="transparent" />
-              {h > 0 && (cubuk < 8 || h < 4) && <rect x={x} y={Y - h} width={cubuk} height={h} className="fill-blue-600 group-hover:fill-blue-800" />}
-              {h >= 4 && cubuk >= 8 && <path d={`M${x},${Y} v${-Math.max(h - 4, 0)} q0,-4 4,-4 h${cubuk - 8} q4,0 4,4 v${Math.max(h - 4, 0)} z`} className="fill-blue-600 group-hover:fill-blue-800" />}
+              {h > 0 && (cubuk < 8 || h < 4) && <rect x={x} y={Y - h} width={cubuk} height={h} className="fill-zinc-700 group-hover:fill-marka" />}
+              {h >= 4 && cubuk >= 8 && <path d={`M${x},${Y} v${-Math.max(h - 4, 0)} q0,-4 4,-4 h${cubuk - 8} q4,0 4,4 v${Math.max(h - 4, 0)} z`} className="fill-zinc-700 group-hover:fill-marka" />}
               <title>{`${k.ipucu}: ${tl(k.ciro)}${k.adet ? ` · ${k.adet} araç` : ""}`}</title>
               {i % etiketAdim === 0 && <text x={i * genislik + genislik / 2} y={Y + 15} textAnchor="middle" className="fill-zinc-500 text-[10px]">{k.etiket}</text>}
             </g>

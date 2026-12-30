@@ -29,7 +29,7 @@ function Ilerleme({ ad, deger, hedef, yazi }: { ad: string; deger: number; hedef
     <div>
       <p className="mb-1 truncate text-xs tabular-nums text-zinc-600">{yazi}</p>
       <div className="h-2 rounded-full bg-zinc-100" role="meter" aria-label={ad} aria-valuenow={Math.round(oran * 100)} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-2 rounded-full ${oran >= 1 ? "bg-green-600" : "bg-blue-600"}`} style={{ width: `${Math.min(Math.max(oran, 0), 1) * 100}%` }} />
+        <div className={`h-2 rounded-full ${oran >= 1 ? "bg-green-600" : "bg-zinc-700"}`} style={{ width: `${Math.min(Math.max(oran, 0), 1) * 100}%` }} />
       </div>
     </div>
   );
@@ -53,7 +53,7 @@ function Asamalar({ satirlar }: { satirlar: { ad: string; adet: number; href?: s
   return (
     <ul className="-mx-1 text-sm">
       {satirlar.map((x) => {
-        const ic = <><span className="truncate">{x.ad}</span><span className="h-2 rounded-full bg-zinc-100"><span className="block h-2 rounded-full bg-blue-600" style={{ width: `${(x.adet / en) * 100}%` }} /></span><span className="text-right font-medium tabular-nums">{x.adet}</span></>;
+        const ic = <><span className="truncate">{x.ad}</span><span className="h-2 rounded-full bg-zinc-100"><span className="block h-2 rounded-full bg-zinc-700" style={{ width: `${(x.adet / en) * 100}%` }} /></span><span className="text-right font-medium tabular-nums">{x.adet}</span></>;
         const sinif = "grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_1.75rem] items-center gap-2 rounded px-1 py-1";
         return <li key={x.ad}>{x.href ? <Link href={x.href} className={`${sinif} hover:bg-zinc-50`}>{ic}</Link> : <div className={sinif}>{ic}</div>}</li>;
       })}

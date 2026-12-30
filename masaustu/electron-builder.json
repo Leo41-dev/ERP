@@ -21,6 +21,7 @@
     "destek.html",
     "sifreYenile.cjs",
     "sifre.html",
+    "kaynak/icon.ico",
     "package.json",
     "node_modules/**"
   ],

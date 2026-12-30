@@ -30,7 +30,7 @@ export function BildirimSaglayici({ children }: { children: ReactNode }) {
         <div key={bildirim.no} role="status" className="fixed bottom-5 right-5 z-40 flex max-w-xl flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-green-300 bg-green-50 py-3 pl-4 pr-2 text-sm text-green-900 shadow-lg">
           <span className="font-medium">{bildirim.b.mesaj}</span>
           {bildirim.b.baglantilar?.map((x) => (
-            <Link key={x.href} href={x.href} target={x.yeniSekme ? "_blank" : undefined} className="rounded-md bg-zinc-900 px-3 py-1.5 text-white hover:bg-zinc-700">{x.ad}</Link>
+            <Link key={x.href} href={x.href} target={x.yeniSekme ? "_blank" : undefined} className="rounded-md bg-marka px-3 py-1.5 text-white hover:bg-marka-koyu">{x.ad}</Link>
           ))}
           <button type="button" onClick={() => setBildirim(null)} aria-label="Bilgiyi kapat" className="rounded px-2 py-1 text-lg leading-none text-green-800 hover:bg-green-100">×</button>
         </div>
@@ -80,7 +80,7 @@ function Kabuk({ genislik, baslik, onKapat, onBitir, children }: { genislik: Pen
       <PencereBaglami.Provider value={deger}>
         <button type="button" onClick={deger.kapat} aria-label="Pencereyi kapat" title="Kapat (Esc)" className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-md text-xl leading-none text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900">×</button>
         <div className="max-h-[95vh] overflow-y-auto px-5 pb-5">
-          {baslik && <div className="sayfa-baslik mb-6"><h2 className="text-xl font-semibold">{baslik}</h2></div>}
+          {baslik && <div className="sayfa-baslik mb-6"><h2 className="text-xl font-semibold tracking-tight">{baslik}</h2></div>}
           {children}
         </div>
       </PencereBaglami.Provider>
