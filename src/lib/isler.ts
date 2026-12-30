@@ -18,7 +18,7 @@ import { gunFarki, trKunye } from "./panoHesap";
 import { tekrarlayanlar } from "./tekrar";
 import { hatirlatmaSonu, odenmeyenler } from "./tekrarHesap";
 import { gunBasi } from "./randevuHesap";
-import { servisAyarlari } from "./servis";
+import { bakimiGelenler, servisAyarlari } from "./servis";
 import { ACIK_DURUMLAR, isGunuEkle, odemeIslenecek, sureDurumu } from "./servisHesap";
 import { olayGecerli, smsAdi } from "./sms/metin";
 import { acikMusteriSiparisleri } from "./musteriSiparis";
@@ -207,9 +207,12 @@ async function servis(k: Kisi, simdi: Date): Promise<{ gruplar: (IsGrubu | null)
     if (g) yer[g].push({ id: s.id, ad: s.cari.unvan, href: `/servis/${s.id}`, gec, not: yaz(sozGecti ? `söz ${tarih(s.sozTarihi)}` : gec ? "yasal süre aşıldı" : sure(s.kabulTarihi, simdi), g === "ONARIM" && s.teknisyenId === null && "teknisyen atanmadı", [s.cihaz, s.marka, s.model].filter(Boolean).join(" ")) });
   }
   const grup = (g: keyof typeof SERVIS_GRUP) => isGrubu({ kod: `servis${g}`, modul: "Teknik servis", ad: SERVIS_GRUP[g].ad, href: SERVIS_GRUP[g].href, isler: yer[g] });
+  // bakım günü gelen, randevusu olmayan ve bugün aranacak müşteriler
+  const bakimlar = yetkiVar(k, "servis.randevu") ? (await bakimiGelenler(bugun)).filter((b) => !b.randevu && (b.bakimAraTarihi ? b.bakimAraTarihi <= bugun : b.sonrakiBakimTarihi.getTime() <= bugun.getTime() + 7 * 86_400_000)) : [];
+  const bakimGrubu = isGrubu({ kod: "servisBakim", modul: "Teknik servis", ad: "Bakıma çağrılacak müşteri", href: "/servis#bakim", isler: bakimlar.map((b) => ({ id: b.id, ad: b.unvan, href: "/servis#bakim", not: yaz(`bakım ${tarih(b.sonrakiBakimTarihi)}`, [b.marka, b.model].filter(Boolean).join(" ") || b.cihaz, b.bakimNotu) })) });
   const smsGrubu = isGrubu({ kod: "servisSms", modul: "Teknik servis", ad: "SMS gitmedi, müşteri aranacak", isler: gitmeyen.map((m) => ({ id: m.servis.id, ad: m.servis.cari.unvan, href: `/servis/${m.servis.id}`, not: smsAdi(m).toLocaleLowerCase("tr-TR") })) });
   const randevuGrubu = isGrubu({ kod: "servisRandevu", modul: "Teknik servis", ad: "Servis randevusu", href: "/servis/randevu", isler: randevular.map((r) => ({ id: r.id, ad: r.musteriAd, href: "/servis/randevu", gec: r.tarih < simdi, not: yaz(r.tarih < gunBasi(simdi) ? tarih(r.tarih) : `bugün ${saat(r.tarih)}`, r.konu) })) });
-  return { gruplar: [randevuGrubu, smsGrubu, grup("GECIKEN"), grup("PARCA_GELDI"), grup("ONARIM"), grup("ONAY"), grup("HAZIR")], bekleyen: grup("PARCA") };
+  return { gruplar: [randevuGrubu, smsGrubu, grup("GECIKEN"), grup("PARCA_GELDI"), grup("ONARIM"), grup("ONAY"), grup("HAZIR"), bakimGrubu], bekleyen: grup("PARCA") };
 }
 
 async function musteriSiparisleri(k: Kisi, simdi: Date): Gruplar {

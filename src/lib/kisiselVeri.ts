@@ -244,7 +244,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
     const temiz = (m: string | null) => (m === null ? null : kimlikAyikla(m, kimlik));
     for (const s of await tx.servisKaydi.findMany({ where: { id: { in: is.servisler } }, select: { id: true, onTespit: true, yapilanIslem: true } })) {
       // teknik bilgi aracın geçmişi için kalır, içinden kişiyi gösteren ifadeler çıkarılır
-      await tx.servisKaydi.update({ where: { id: s.id }, data: { sikayet: SILINDI, onTespit: temiz(s.onTespit), yapilanIslem: temiz(s.yapilanIslem), plaka: null, teslimAlan: null, teslimAlinanlar: null, gorselDurum: null, onayNotu: null, iptalNedeni: null } });
+      await tx.servisKaydi.update({ where: { id: s.id }, data: { sikayet: SILINDI, onTespit: temiz(s.onTespit), yapilanIslem: temiz(s.yapilanIslem), plaka: null, teslimAlan: null, teslimAlinanlar: null, gorselDurum: null, onayNotu: null, iptalNedeni: null, bakimNotu: null, bakimAraTarihi: null, bakimKapandi: true } });
     }
     await tx.servisGecmisi.updateMany({ where: { servisId: { in: is.servisler } }, data: { aciklama: null, degisiklik: Prisma.DbNull } });
     await tx.odemeNotu.updateMany({ where: { servisId: { in: is.servisler } }, data: { metin: SILINDI } });

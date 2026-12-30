@@ -40,6 +40,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Servis</b> ekranının altındaki <b>Bakımı gelen müşteriler</b> bölümünde günü yaklaşanlar ve günü geçtiği halde gelmeyenler durur.</>,
       <><b>WhatsApp</b> hazır mesajı açar, siz gönderirsiniz. <b>Randevu ver</b> müşteri ve araç bilgisi dolu açılır.</>,
+      <>Aradıktan sonra <b>Arandı</b>&apos;ya basıp ne zaman yeniden aranacağını ya da gelmeyeceğini yazın. Aranacak gün gelince iş takibinde yeniden çıkar.</>,
       <>Araç yeniden servise alınınca listeden kendiliğinden düşer.</>,
     ],
   },
@@ -55,7 +56,8 @@ const KONULAR: Konu[] = [
     ad: "Servis: tespit ve müşteri onayı", yetki: ["servis.islem"],
     adimlar: [
       <>Kaydı açın, <b>Teknik bilgiler</b> bölümüne tespiti yazıp <b>Kaydet</b>&apos;e basın. Ücreti görebiliyorsanız tahmini ücreti de yazın.</>,
-      <>Durumu <b>Müşteri onayı bekleniyor</b> yapın. <b>WhatsApp ile bildir</b> hazır mesajı açar, siz gönderirsiniz.</>,
+      <>Durumu <b>Müşteri onayı bekleniyor</b> yapın. <b>WhatsApp ile bildir</b> hazır mesajı açar, siz gönderirsiniz. Mesajları Ayarlar → Teknik servis&apos;ten değiştirebilirsiniz.</>,
+      <>Parça ve işçiliği tek tek göstermek için <b>Onarım teklifi</b>&apos;ni yazdırın ya da <b>Diğer işlemler → Teklifi WhatsApp&apos;tan gönder</b>&apos;e basın.</>,
       <>Müşteri kabul edince onayı nasıl aldığınızı yazıp <b>Onayı kaydet</b>&apos;e basın; kayıt kendiliğinden Onarımda olur.</>,
     ],
   },
@@ -75,6 +77,15 @@ const KONULAR: Konu[] = [
       <>Stok kartı olan parça eklenince stoktan düşer. Miktarı, fiyatı ya da adı yanlışsa satırdaki <b>Düzelt</b>; parça yanlışsa <b>Sil</b>, stoğa geri girer.</>,
       <>Parça garantiden karşılanıyorsa eklemeden önce o satırın garanti kutusunu işaretleyin; müşteriye ücreti yansımaz.</>,
       <>Parça yoksa durumu <b>Parça bekleniyor</b> yapın.</>,
+    ],
+  },
+  {
+    ad: "Servis: iş emri, kontrol listesi ve görüşme notu", yetki: ["servis.islem"],
+    adimlar: [
+      <>Atölyeye verilecek fiyatsız kâğıt için kayıtta <b>Diğer işlemler → İş emri yazdır</b>.</>,
+      <>Bakımda <b>Kontrol listesi</b> bölümünden <b>Listeyi doldur</b>&apos;a basıp maddeleri İyi, Dikkat ya da Değişti diye işaretleyin; teslim fişine basılır. Maddeler Ayarlar → Teknik servis&apos;ten değişir.</>,
+      <>Müşteriyle konuştuğunuzu ya da bir iç notu <b>Geçmiş ve görüşmeler</b> bölümüne yazıp <b>Not ekle</b>&apos;ye basın; durum değişmez.</>,
+      <>Listeden çıkmadan durumu değiştirmek için satırdaki <b>Durum</b>&apos;a basın.</>,
     ],
   },
   {
@@ -100,6 +111,7 @@ const KONULAR: Konu[] = [
       <><b>Teslim et</b>&apos;e basın; alınacak tutar yazar, müşterinin kaporası varsa düşülmüş olur. Parayı aldıysanız <b>Ödeme notu</b>&apos;na tutarını ve nasıl alındığını, almadıysanız onu yazın.</>,
       <>Kayıt muhasebenin <b>Fatura kesilecekler</b> listesine düşer; faturayı ve ödemeyi muhasebe işler. Teslimden sonra da servis kaydındaki <b>Ödeme notu yaz</b> ile not eklenir.</>,
       <>Tahsilatı teslimde personel kaydetsin isterseniz Ayarlar → Teknik servis → Biten işin ödemesi. O zaman teslimde ödeme yöntemi seçilir, seçince tutar dolar; ödenmeyen kısım onayınızla müşterinin borcuna yazılır.</>,
+      <>Ücretsiz teslim yanlışlıkla yapıldıysa kayıttaki <b>Teslimi geri al</b>&apos;a basın. Ücretli teslim, satışı iptal edilerek geri alınır.</>,
       <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın; fişte işlenmiş ödeme, kapora ve kalan borç da yazar. Ödeme muhasebede işlenmeyi beklerken fişe kalan borç yazılmaz.</>,
     ],
   },

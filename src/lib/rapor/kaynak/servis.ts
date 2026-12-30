@@ -1,5 +1,5 @@
 import "server-only";
-import { telefonGoster } from "../../bicim";
+import { tarih, telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { GARANTI_TALEP_DURUM } from "../../garantiHesap";
@@ -110,14 +110,14 @@ const kalemler: Rapor = {
   veri: async (b) => {
     const l = await db.servisKalemi.findMany({
       where: { servis: { kabulTarihi: { gte: b.bas, lt: b.bit }, durum: { not: "IPTAL" } } },
-      include: { urun: { select: { kod: true, tur: true, grup: { select: { ad: true } } } }, servis: { include: ORTAK } },
+      include: { teknisyen: { select: { adSoyad: true } }, urun: { select: { kod: true, tur: true, grup: { select: { ad: true } } } }, servis: { include: ORTAK } },
     });
     const mal = await kalemMaliyetleri({ servisIdler: [...new Set(l.map((x) => x.servisId))] });
     return l.map((x): Satir => {
       const deger = para(s0(x.miktar) * s0(x.birimFiyat));
       return {
         _yol: `/servis/${x.servisId}`, belge: belgeNoGoster(x.servis.belgeNo, x.servis.servisNo), kabul: x.servis.kabulTarihi, kod: x.urun?.kod ?? null, kalem: x.aciklama,
-        cins: x.urun ? (x.urun.tur === "HIZMET" ? "İşçilik / hizmet" : "Parça") : "Serbest satır", grup: x.urun?.grup?.ad ?? null, musteri: x.servis.cari.unvan, cihaz: cihaz(x.servis), teknisyen: x.servis.teknisyen?.adSoyad ?? null,
+        cins: x.urun ? (x.urun.tur === "HIZMET" ? "İşçilik / hizmet" : "Parça") : "Serbest satır", grup: x.urun?.grup?.ad ?? null, musteri: x.servis.cari.unvan, cihaz: cihaz(x.servis), teknisyen: x.teknisyen?.adSoyad ?? x.servis.teknisyen?.adSoyad ?? null,
         durum: SERVIS_DURUM_AD[x.servis.durum], garanti: evet(x.garanti), ekleyen: x.ekleyen, miktar: s0(x.miktar), tutar: x.garanti ? 0 : deger, garantiTutar: x.garanti ? deger : 0, maliyet: mal.get(`servis:${x.id}`) ?? null,
       };
     });
@@ -138,12 +138,15 @@ const bakimlar: Rapor = {
     { a: "belge", ad: "Son servis", tur: "metin" },
     { a: "teslim", ad: "Son teslim", tur: "tarih" },
     { a: "islem", ad: "Yapılan işlem", tur: "metin" },
+    { a: "arama", ad: "Arama sonucu", tur: "metin" },
+    { a: "kapandi", ad: "Gelmeyecek", tur: "metin", suz: true, grup: true, gizli: true },
   ],
   hazir: [{ ad: "Önümüzdeki 90 gün", sorgu: "" }, { ad: "Tarihi geçenler dahil hepsi", sorgu: "donem=tumu" }],
   veri: async (b) =>
     (await db.servisKaydi.findMany({ where: { durum: "TESLIM", sonrakiBakimTarihi: gunAraligi(b) }, include: ORTAK })).map((s): Satir => ({
       _yol: `/servis/${s.id}`, bakim: s.sonrakiBakimTarihi, bakimSayac: s.sonrakiBakimSayac === null ? null : `${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}`, musteri: s.cari.unvan, telefon: s.cari.telefon ? telefonGoster(s.cari.telefon) : null,
       cihaz: cihaz(s), seri: s.seriNo, plaka: s.plaka, belge: belgeNoGoster(s.belgeNo, s.servisNo), teslim: s.teslimTarihi, islem: s.yapilanIslem,
+      arama: [s.bakimKapandi ? "Gelmeyecek" : s.bakimAraTarihi ? `${tarih(s.bakimAraTarihi)} aranacak` : null, s.bakimNotu].filter(Boolean).join(" · ") || null, kapandi: evet(s.bakimKapandi),
     })),
 };
 

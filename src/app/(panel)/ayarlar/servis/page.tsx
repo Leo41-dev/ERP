@@ -2,6 +2,7 @@ import { Alan, Kart, Secim } from "@/components/ui";
 import { AyarFormu } from "../Formlar";
 import { belgeAyarKaydet } from "../eylem";
 import { BelgeAyarKarti } from "../ortak";
+import { SMS_ALAN_ADLARI } from "@/lib/sms/metin";
 import { yetkiIste } from "@/lib/oturum";
 import { servisAyarlari } from "@/lib/servis";
 
@@ -14,8 +15,12 @@ export default async function ServisAyarlari() {
     <>
       <p className="mb-4 text-sm text-zinc-500">Servis kayıtlarının süre takibi, kabulde seçilen cihaz türleri ve servis fişlerinin metinleri. İşçilik kalemleri Stok&apos;ta hizmet kartı olarak açılır (ör. &quot;Saat işçilik&quot;, &quot;Periyodik bakım&quot;).</p>
       <div className="grid gap-4 lg:grid-cols-2">
-        <BelgeAyarKarti baslik="Süre ve tanımlar" anahtarlar={["belge.servisAzamiGun", "belge.servisUyariGun", "belge.servisTatiller", "belge.servisCihazlar"]} />
-        <BelgeAyarKarti baslik="Servis fişleri" anahtarlar={["belge.servisKabulBaslik", "belge.servisTeslimBaslik", "belge.servisSorumluluk"]} />
+        <BelgeAyarKarti baslik="Süre ve tanımlar" anahtarlar={["belge.servisAzamiGun", "belge.servisUyariGun", "belge.servisSozGun", "belge.servisBakimAy", "belge.servisTatiller", "belge.servisCihazlar", "belge.servisKontrol"]} />
+        <BelgeAyarKarti baslik="Servis fişleri" anahtarlar={["belge.servisKabulBaslik", "belge.servisTeslimBaslik", "belge.servisIsEmriBaslik", "belge.servisTeklifBaslik", "belge.servisTeklifNotu", "belge.servisSorumluluk"]} />
+        <div className="lg:col-span-2">
+          <BelgeAyarKarti baslik="WhatsApp mesajları" anahtarlar={["belge.waKabul", "belge.waOnay", "belge.waParca", "belge.waHazir", "belge.waTeslim", "belge.waBakim"]} />
+          <p className="mt-2 text-xs text-zinc-500">Servis kaydındaki “WhatsApp ile bildir” ve bakım listesi bu metinlerle açılır; göndermeden önce WhatsApp&apos;ta düzeltilebilir. Kullanılabilen alanlar: {SMS_ALAN_ADLARI.map((a) => `{${a}}`).join(" ")}. Kayıtta olmayan bilginin geçtiği cümle yazılmaz.</p>
+        </div>
         <Kart baslik="Biten işin ödemesi" className="lg:col-span-2">
           <AyarFormu eylem={belgeAyarKaydet} buton="Kaydet" className="flex flex-wrap items-end gap-2">
             <Alan etiket="İş teslim edilince" className="max-w-xl flex-1"><Secim key={String(ayar.odemeMuhasebede)} name="belge.servisOdeme" defaultValue={ayar.odemeMuhasebede ? "muhasebe" : "teslim"}><option value="muhasebe">Fatura ve ödeme muhasebeye düşsün, personel yalnız ödeme notu yazsın</option><option value="teslim">Teslim eden personel tahsilatı kendisi kaydetsin</option></Secim></Alan>

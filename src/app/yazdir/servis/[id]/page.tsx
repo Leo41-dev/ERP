@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { BelgeSayfasi } from "@/app/yazdir/BelgeSayfasi";
 import { BelgeGovdesi, deger } from "@/components/BelgeGovdesi";
 import { BelgeKimligi } from "@/components/BelgeKimligi";
+import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { belgeDuzeni } from "@/lib/belgeDuzeni";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -9,7 +10,7 @@ import { KendiligindenYazdir } from "@/components/KendiligindenYazdir";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
-import { gecerliImza, imzadanSonra, isGunuEkle, servisToplam, odemeIslenecek } from "@/lib/servisHesap";
+import { gecerliImza, imzadanSonra, isGunuEkle, kontrolOku, kontrolSatirlari, KONTROL_AD, servisToplam, odemeIslenecek } from "@/lib/servisHesap";
 import { tutarYazi } from "@/lib/sayiYazi";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
@@ -17,7 +18,8 @@ import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
 export const metadata = { title: "Servis fişi" };
 
 /**
- * Servis kabul ve teslim fişi (A4). Satış Sonrası Hizmetler Yönetmeliği m.11'deki alanlar:
+ * Servis kabul ve teslim fişi (A4); tip=teklif onarım teklifi, tip=isemri fiyatsız atölye kâğıdı.
+ * Satış Sonrası Hizmetler Yönetmeliği m.11'deki alanlar:
  * servisin unvanı ve iletişim bilgisi, teslim tarihi, arıza ve yapılan işlem, garanti dışıysa ücret,
  * yetkili imzası, tüketicinin adı, adresi, telefonu ve imzası; m.10'daki sorumluluklar alt metinde.
  */
@@ -26,15 +28,16 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
   const ucret = yetkiVar(k, "servis.ucret");
   const id = Number((await params).id);
   const p = await searchParams;
-  const teslim = p.tip === "teslim";
+  const teslim = p.tip === "teslim", teklif = p.tip === "teklif", isEmri = p.tip === "isemri";
   const s = Number.isInteger(id)
-    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
+    ? await db.servisKaydi.findUnique({ where: { id }, include: { cari: true, satis: { include: SATIS_ODEMESI }, teknisyen: { select: { adSoyad: true } }, kalemler: { orderBy: { id: "asc" }, include: { teknisyen: { select: { adSoyad: true } } } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 }, gecmis: { select: { zaman: true, degisiklik: true } }, imzalar: { omit: { imza: true } }, _count: { select: { fotolar: { where: { durum: "KABUL" } } } } } })
     : null;
-  if (!s || (teslim && (s.durum !== "TESLIM" || !ucret))) notFound();
-  const [ayar, duzen] = await Promise.all([servisAyarlari(), belgeDuzeni(teslim ? "servis-teslim" : "servis-kabul", k)]);
+  if (!s || (teslim && (s.durum !== "TESLIM" || !ucret)) || (teklif && !ucret)) notFound();
+  const [ayar, duzen, altMetin] = await Promise.all([servisAyarlari(), belgeDuzeni(teslim ? "servis-teslim" : teklif ? "servis-teklif" : isEmri ? "servis-is-emri" : "servis-kabul", k), belgeAyarlari()]);
   const t = servisToplam(s.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
   const sonGun = isGunuEkle(s.kabulTarihi, ayar.azamiGun, ayar.tatiller);
-  const imza = gecerliImza(s.imzalar, teslim, s.teslimTarihi);
+  const imza = teklif || isEmri ? null : gecerliImza(s.imzalar, teslim, s.teslimTarihi);
+  const kontrol = kontrolOku(s.kontrol);
   const sonra = imza ? imzadanSonra(s.gecmis, imza.zaman) : [];
   const odeme = teslim && s.satis && s.satis.durum !== "IPTAL" ? odemeDokumu(s.satis) : null;
   // ödemeyi muhasebe henüz işlemediyse fişe "kalan" yazılmaz: parayı ödeyen müşteriye borçlu fişi verilmesin
@@ -57,24 +60,61 @@ export default async function ServisFisi({ params, searchParams }: { params: Pro
     </>
   );
 
+  const kalemler = {
+    bos: "Kalem yok",
+    satirlar: s.kalemler.map((x, i) => ({ h: { sira: i + 1, aciklama: `${x.aciklama}${x.garanti ? " (GARANTİ)" : ""}`, miktar: miktar(x.miktar), birimFiyat: tl(x.birimFiyat), kdv: yuzde(x.kdvOrani), tutar: x.garanti ? tl(0) : tl(x.tutar) } })),
+  };
+  const kimlik = <BelgeKimligi firmaId={s.firmaId} boy={duzen.kagit === "A5" ? "kucuk" : "normal"} logo={duzen.logo} />;
+  const ust = { no: belgeNoGoster(s.belgeNo, s.servisNo), kabul: tarihSaat(s.kabulTarihi), soz: tarih(s.sozTarihi), teslim: tarihSaat(s.teslimTarihi), tarih: tarih(new Date()) };
+  const musteri = { unvan: s.cari.unvan, telefon: telefonGoster(s.cari.telefon), kimlik: s.cari.tckn ?? s.cari.vkn, adres };
+
+  if (teklif) {
+    // satır yazılmadıysa tahmini ücret teklif olur
+    const toplam = t.ucretli || (s.kalemler.length ? 0 : Number(s.tahminiTutar ?? 0));
+    return (
+      <BelgeSayfasi k={k} duzen={duzen}>
+        <BelgeGovdesi duzen={duzen} kimlik={kimlik} degerler={{
+          ust: { alanlar: ust }, musteri: { alanlar: musteri }, cihaz: { alanlar: cihaz }, ariza: { alanlar: { sikayet: s.sikayet, tespit: s.onTespit } },
+          kalemler: { ...kalemler, bos: "Parça ve işçilik dökümü henüz yazılmadı" },
+          toplamlar: { alanlar: { garanti: t.garanti > 0 ? tl(t.garanti) : undefined, ucret: tl(toplam) } },
+          yaziyla: { metin: toplam > 0 ? tutarYazi(toplam) : null },
+          altmetin: { metin: altMetin["belge.servisTeklifNotu"] },
+          imza: { alanlar: { yetkili: <>{imzaYeri}{s.teknisyen?.adSoyad ?? s.kabulEden}</>, musteri: <>{imzaYeri}{s.cari.unvan}</> } },
+        }} />
+      </BelgeSayfasi>
+    );
+  }
+  if (isEmri)
+    return (
+      <BelgeSayfasi k={k} duzen={duzen}>
+        <BelgeGovdesi duzen={duzen} kimlik={kimlik} degerler={{
+          ust: { alanlar: ust }, is: { alanlar: { unvan: s.cari.unvan, teknisyen: s.teknisyen?.adSoyad ?? null } }, cihaz: { alanlar: cihaz },
+          ariza: { alanlar: { sikayet: s.sikayet, alinanlar: s.teslimAlinanlar, durum: kabuldekiDurum, tespit: s.onTespit } },
+          // sonradan elle yazılabilsin diye boş satır bırakılır
+          kalemler: { satirlar: [...s.kalemler.map((x) => ({ h: { aciklama: x.aciklama, miktar: miktar(x.miktar), yapan: x.teknisyen?.adSoyad ?? s.teknisyen?.adSoyad, yapildi: "☐" } })), ...Array.from({ length: Math.max(1, 4 - s.kalemler.length) }, () => ({ h: { aciklama: "\u00a0", yapildi: "☐" } }))] },
+          kontrol: { satirlar: kontrolSatirlari(kontrol, ayar.kontrol).map((x) => ({ h: { madde: x.ad, sonuc: x.sonuc ? KONTROL_AD[x.sonuc] : "☐ İyi  ☐ Dikkat  ☐ Değişti", not: x.not } })) },
+          not: { metin: null },
+          imza: { alanlar: { teknisyen: <>{imzaYeri}{s.teknisyen?.adSoyad}</>, kontrol: imzaYeri } },
+        }} />
+      </BelgeSayfasi>
+    );
+
   const govde = (
     <>
       <BelgeGovdesi
         duzen={duzen}
-        kimlik={<BelgeKimligi firmaId={s.firmaId} boy={duzen.kagit === "A5" ? "kucuk" : "normal"} logo={duzen.logo} />}
+        kimlik={kimlik}
         degerler={{
-          ust: { alanlar: { no: belgeNoGoster(s.belgeNo, s.servisNo), kabul: tarihSaat(s.kabulTarihi), soz: tarih(s.sozTarihi), teslim: tarihSaat(s.teslimTarihi) } },
-          musteri: { alanlar: { unvan: s.cari.unvan, telefon: telefonGoster(s.cari.telefon), kimlik: s.cari.tckn ?? s.cari.vkn, adres } },
+          ust: { alanlar: ust },
+          musteri: { alanlar: musteri },
           cihaz: { alanlar: cihaz },
           ariza: { alanlar: { sikayet: s.sikayet, alinanlar: s.teslimAlinanlar, durum: kabuldekiDurum, tahmini, azami: `${ayar.azamiGun} iş günü (en geç ${tarih(sonGun)})`, tespit: s.onTespit, islem: s.yapilanIslem } },
           ...(teslim ? {
-            kalemler: {
-              bos: "Kalem yok",
-              satirlar: s.kalemler.map((x, i) => ({ h: { sira: i + 1, aciklama: `${x.aciklama}${x.garanti ? " (GARANTİ)" : ""}`, miktar: miktar(x.miktar), birimFiyat: tl(x.birimFiyat), kdv: yuzde(x.kdvOrani), tutar: x.garanti ? "0,00 ₺" : tl(x.tutar) } })),
-            },
+            kalemler,
             toplamlar: { alanlar: { garanti: t.garanti > 0 ? tl(t.garanti) : undefined, ucret: tl(t.ucretli) } },
             yaziyla: { metin: t.ucretli > 0 ? tutarYazi(t.ucretli) : null },
             odemeler: odeme ? { alanlar: { liste: odeme.satirlar.length ? deger({ ciftler: odeme.satirlar.map(([ad, tutar]) => [ad, tl(tutar)]) }) : undefined, kalan: islenecek && odeme.kalan >= 0.01 ? undefined : tl(odeme.kalan) } } : undefined,
+            kontrol: kontrol.some((x) => x.sonuc) ? { satirlar: kontrol.filter((x) => x.sonuc).map((x) => ({ h: { madde: x.ad, sonuc: KONTROL_AD[x.sonuc!], not: x.not } })) } : undefined,
             bakim: { metin: s.sonrakiBakimTarihi ? <><b>Sonraki bakım:</b> {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` veya ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</> : null },
           } : {}),
           sorumluluk: { metin: imza?.metin ?? ayar.sorumluluk },
