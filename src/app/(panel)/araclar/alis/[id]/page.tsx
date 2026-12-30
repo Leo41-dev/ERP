@@ -36,9 +36,10 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
       />
       {f.iptalZamani && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">İptal edildi. {f.iptalEden}, {tarihSaat(f.iptalZamani)}: {f.iptalNedeni}</p>}
       <Kart className="mb-4">
-        <dl className="grid gap-4 text-sm md:grid-cols-3">
+        <dl className="grid gap-4 text-sm md:grid-cols-4">
           <div><dt className="text-xs text-zinc-500">Tedarikçi</dt><dd>{yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${f.tedarikciId}`} className="hover:underline">{f.tedarikci.unvan}</Link> : f.tedarikci.unvan}</dd></div>
           <div><dt className="text-xs text-zinc-500">Fatura no</dt><dd>{f.faturaNo ?? "-"}</dd></div>
+          <div><dt className="text-xs text-zinc-500">Ödeme vadesi</dt><dd>{f.vade ? tarih(f.vade) : "Yazılmadı"}</dd></div>
           {maliyet && <div><dt className="text-xs text-zinc-500">Tedarikçi borcuna yazılan (vergiler dahil)</dt><dd className="text-base font-semibold tabular-nums">{tl(toplam)}</dd></div>}
         </dl>
         {f.iadeler.length > 0 && <p className="mt-3 text-sm text-zinc-600">Tedarikçiye iade: {f.iadeler.map((x, i) => <span key={x.id}>{i > 0 && ", "}{yetkiVar(k, "arac.iade") ? <Link href={`/araclar/alis-iade/${x.id}`} className="underline">{x.belgeNo}</Link> : x.belgeNo}{maliyet && ` (${tl(x.genelToplam)})`}</span>)}</p>}

@@ -65,12 +65,12 @@ export const tedarikciKilitle = (tx: Tx, id: number) => tx.$queryRaw`SELECT 1 FR
  */
 export async function alisFaturasiYaz(
   tx: Tx,
-  v: { tedarikciId: number | null; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML"; not: string | null; satirlar: GirisSatiri[]; doviz?: IslemDovizi | null },
+  v: { tedarikciId: number | null; faturaNo: string | null; tarih: Date; vade?: Date | null; kaynak: "ELLE" | "XML"; not: string | null; satirlar: GirisSatiri[]; doviz?: IslemDovizi | null },
   kaydeden: string,
 ) {
   const t = girisToplam(v.satirlar);
   const g = await tx.stokGiris.create({
-    data: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, tarih: v.tarih, araToplam: dec(t.araToplam), kdvToplam: dec(t.kdvToplam), genelToplam: dec(t.genelToplam), kaynak: v.kaynak, not: v.not, kaydeden },
+    data: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, tarih: v.tarih, vade: v.vade ?? null, araToplam: dec(t.araToplam), kdvToplam: dec(t.kdvToplam), genelToplam: dec(t.genelToplam), kaynak: v.kaynak, not: v.not, kaydeden },
   });
   // alış faturası tedarikçinin carisine alacak yazılır: ödeme banka/kasa ekranından cariye bağlı çıkışla kapanır
   if (v.tedarikciId && t.genelToplam > 0) {

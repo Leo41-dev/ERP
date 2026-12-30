@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DosyaSec } from "@/components/DosyaSec";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
+import { VadeAlani } from "@/components/VadeAlani";
 import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
 import type { ModelSatiri } from "@/lib/fatura/esle";
 import { GirisTuru } from "../GirisTuru";
@@ -25,6 +26,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
   const [modeller, setModeller] = useState(p.modeller);
   const [secim, setSecim] = useState<Record<string, number | null>>({});
   const [alinacak, setAlinacak] = useState<Record<string, boolean>>({});
+  const [vade, setVade] = useState<Record<string, string>>({});
   const [konumId, setKonumId] = useState(p.konumlar[0]?.id ? String(p.konumlar[0].id) : "");
   const [girisTuru, setGirisTuru] = useState("YENI");
   const [sonuc, setSonuc] = useState<StogaAlSonucu | null>(null);
@@ -55,6 +57,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
       const o = await faturaOnizle(f);
       setOnizleme(o);
       setHata(o.hata ?? null);
+      setVade(Object.fromEntries(o.faturalar.map((x) => [x.dosya, x.vade])));
       setSecim(Object.fromEntries(o.satirlar.map((x) => [x.sase, x.esleme.modelId])));
       setAlinacak(Object.fromEntries(o.satirlar.map((x) => [x.sase, !x.stoktaVar])));
     });
@@ -73,6 +76,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
     if (modelsiz.length) return setHata(`${modelsiz.length} araç için model seçilmedi.`);
     const f = formVerisi();
     f.set("secim", JSON.stringify(Object.fromEntries(secilenler.map((x) => [x.sase, secim[x.sase]]))));
+    f.set("vade", JSON.stringify(vade));
     f.set("konumId", konumId);
     f.set("girisTuru", girisTuru);
     basla(async () => {
@@ -127,6 +131,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
             <Etiket>{onizleme.satirlar.filter((x) => x.dosya === f.dosya).length} araç</Etiket>
             {f.iskontoOrani > 0 && <Etiket renk="mavi">Fatura iskontosu %{(f.iskontoOrani * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}</Etiket>}
           </div>
+          {girisTuru === "YENI" && onizleme.satirlar.some((x) => x.dosya === f.dosya && !x.stoktaVar) && <VadeAlani key={f.dosya} tarih={f.faturaTarihi} belgede={f.vade} degisti={(v) => setVade((l) => ({ ...l, [f.dosya]: v }))} className="mt-3 max-w-56" />}
           {f.uyarilar.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-amber-700">{f.uyarilar.map((u) => <li key={u}>{u}</li>)}</ul>}
         </Kart>
       ))}

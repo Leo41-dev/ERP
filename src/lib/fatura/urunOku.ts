@@ -1,5 +1,5 @@
 import { tl } from "../bicim";
-import { ayristirici, liste, saticiVknBul, sayi, vergiOranlari, yazi, yy, type Dugum } from "./oku";
+import { ayristirici, faturaVadesi, liste, saticiVknBul, sayi, vergiOranlari, yazi, yy, type Dugum } from "./oku";
 import { norm } from "./esle";
 
 /**
@@ -21,7 +21,7 @@ export type FaturaUrun = {
 
 export type FaturaUrunSonuc =
   | { ok: false; hata: string }
-  | { ok: true; tur: "FATURA" | "IRSALIYE"; faturaNo: string; faturaTarihi: string; saticiUnvan: string; saticiVkn: string; paraBirimi: string; satirlar: FaturaUrun[]; uyarilar: string[] };
+  | { ok: true; tur: "FATURA" | "IRSALIYE"; faturaNo: string; faturaTarihi: string; vade: string; saticiUnvan: string; saticiVkn: string; paraBirimi: string; satirlar: FaturaUrun[]; uyarilar: string[] };
 
 // UN/ECE birim kodlarının sık görülenleri
 const BIRIM: Record<string, string> = { C62: "Adet", NIU: "Adet", EA: "Adet", H87: "Adet", PR: "Çift", SET: "Takım", LTR: "Litre", KGM: "Kg", MTR: "Metre", PA: "Paket", HUR: "Saat" };
@@ -74,6 +74,7 @@ export function faturaUrunOku(xml: string): FaturaUrunSonuc {
     tur: "FATURA",
     faturaNo: yy(kok, "ID"),
     faturaTarihi: yy(kok, "IssueDate"),
+    vade: faturaVadesi(kok),
     saticiUnvan: yy(kok, "AccountingSupplierParty/Party/PartyName/Name") || yy(kok, "AccountingSupplierParty/Party/PartyLegalEntity/RegistrationName"),
     saticiVkn: saticiVknBul(kok),
     paraBirimi,
@@ -108,6 +109,7 @@ function irsaliyeOku(kok: Dugum): FaturaUrunSonuc {
     tur: "IRSALIYE",
     faturaNo: yy(kok, "ID"),
     faturaTarihi: yy(kok, "IssueDate"),
+    vade: "",
     saticiUnvan: yy(kok, "DespatchSupplierParty/Party/PartyName/Name") || yy(kok, "DespatchSupplierParty/Party/PartyLegalEntity/RegistrationName"),
     saticiVkn: saticiVknBul(kok, "DespatchSupplierParty"),
     paraBirimi: "TRY",

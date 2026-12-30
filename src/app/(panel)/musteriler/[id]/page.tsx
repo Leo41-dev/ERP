@@ -117,6 +117,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
     ["Adres", [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ") || "-"],
     ["Doğum tarihi", tarih(c.dogumTarihi)],
     ["KVKK aydınlatması", c.kvkkOnay ? "Yapıldı" : "Yapılmadı"],
+    ...(c.rol !== "MUSTERI" && c.vadeGun !== null ? [["Alış faturası vadesi", `${c.vadeGun} gün`] as [string, string]] : []),
   ];
   return (
     <>

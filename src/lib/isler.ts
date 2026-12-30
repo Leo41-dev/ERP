@@ -16,7 +16,8 @@ import { garantiKullaniliyor, TALEPSIZ } from "./garanti";
 import { YANIT_GUNU } from "./garantiHesap";
 import { gunFarki, trKunye } from "./panoHesap";
 import { tekrarlayanlar } from "./tekrar";
-import { odenecekMasraflar } from "./faturaKapama";
+import { ODENECEK_LISTESI, ODENECEK_YETKI } from "./nakitHesap";
+import { FATURA_TUR_AD, odenecekFaturalar } from "./faturaKapama";
 import { hatirlatmaSonu, odenmeyenler } from "./tekrarHesap";
 import { gunBasi } from "./randevuHesap";
 import { bakimiGelenler, servisAyarlari } from "./servis";
@@ -164,12 +165,12 @@ async function odenecekEvrak(k: Kisi, simdi: Date): Gruplar {
   return [isGrubu({ kod: "verilenEvrak", modul: "Banka", ad: "Çek / senet ödenecek", href: "/cek-senet?taraf=verilen", isler: l.map((e) => ({ id: e.id, ad: e.cari.unvan, href: "/cek-senet?taraf=verilen", gec: !!e.vade && e.vade < bugun, not: yaz([e.yontem === "SENET" ? "senet" : "çek", e.evrakNo].filter(Boolean).join(" "), `vade ${tarih(e.vade)}`) })) })];
 }
 
-/** Sonra ödenecek masraf faturaları: vadesine 3 gün kala, cari hesapta borcu duruyorsa */
-async function odenecekMasraf(k: Kisi, simdi: Date): Gruplar {
+/** Vadesi yazılı masraf ve alış faturaları: vadesine 3 gün kala, cari hesapta borcu duruyorsa */
+async function odenecekFatura(k: Kisi, simdi: Date): Gruplar {
   if (!yetkiVar(k, "finans.islem")) return [];
   const bugun = trKunye(simdi), cari = yetkiVar(k, "cari.bakiye");
-  const l = await odenecekMasraflar(new Date(bugun.getTime() + 3 * 86_400_000));
-  return [isGrubu({ kod: "masrafFaturasi", modul: "Kasa", ad: "Masraf faturası ödenecek", href: "/cari-fis", isler: l.map((x) => ({ id: Number(x.anahtar.slice(1)), ad: x.cari.unvan, href: cari ? `/finans/hareket?tur=CIKIS&cari=${x.cariId}&fatura=${x.anahtar}` : "/cari-fis", gec: x.vade < bugun, not: yaz(x.no, `vade ${tarih(x.vade)}`) })) })];
+  const l = await odenecekFaturalar(new Date(bugun.getTime() + 3 * 86_400_000));
+  return [isGrubu({ kod: "masrafFaturasi", modul: "Kasa", ad: "Fatura ödenecek", href: ODENECEK_YETKI.every((y) => yetkiVar(k, y)) ? ODENECEK_LISTESI : "/cari-fis", isler: l.map((x) => ({ id: Number(x.anahtar.slice(1)), ad: x.cari.unvan, href: cari ? `/finans/hareket?tur=CIKIS&cari=${x.cariId}&fatura=${x.anahtar}` : "/cari-fis", gec: x.vade < bugun, not: yaz(FATURA_TUR_AD[x.tur].toLocaleLowerCase("tr-TR"), x.no, `vade ${tarih(x.vade)}`) })) })];
 }
 
 /** Kira, abonelik gibi giderler: seçilen gün kadar önceden, dönem dönem */
@@ -331,7 +332,7 @@ const dolu = (l: (IsGrubu | null)[]) => l.filter((g): g is IsGrubu => g !== null
 export async function isleriBul(k: Kisi): Promise<IsVerisi> {
   const simdi = new Date();
   const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, tekrar, masraf, garanti, istek, onay, gorev, belge, haberler] = await Promise.all([
-    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi), tekrarlayanGider(k, simdi), odenecekMasraf(k, simdi), garantiBedeli(k, simdi), musteriSiparisleri(k, simdi), odemeOnayi(k, simdi),
+    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi), tekrarlayanGider(k, simdi), odenecekFatura(k, simdi), garantiBedeli(k, simdi), musteriSiparisleri(k, simdi), odemeOnayi(k, simdi),
     gorevler(k, simdi), personelBelgeleri(k, simdi),
     db.bildirim.findMany({ where: { kullaniciId: k.id, okundu: null }, orderBy: { id: "desc" }, take: 20, select: { id: true, mesaj: true, href: true, zaman: true } }),
   ]);

@@ -26,7 +26,7 @@ export default async function YeniGiris({ searchParams }: { searchParams: Promis
       </>
     );
   }
-  const tedarikciler = await db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] }, ...KULLANILABILIR }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } });
+  const tedarikciler = await db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] }, ...KULLANILABILIR }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true, vadeGun: true } });
   const urun = Number(p.urun) > 0 ? await db.urun.findFirst({ where: { id: Number(p.urun) || -1, aktif: true, tur: { not: "ARAC" } }, include: URUN_VERGILERI }) : null;
   return (
     <>
@@ -51,5 +51,5 @@ function kabulFaturasi(l: FaturalanacakKabul[], maliyet: boolean): KabulFaturasi
       miktar: adet, fiyat: fiyat === null ? null : Number(fiyat),
     });
   }
-  return { idler: l.map((k) => k.id), belgeler: l.map((k) => k.belgeNo).join(", "), tedarikci: { id: l[0].tedarikciId, unvan: l[0].tedarikci.unvan }, faturaNo: l.find((k) => k.faturaNo)?.faturaNo ?? "", satirlar: [...m.values()] };
+  return { idler: l.map((k) => k.id), belgeler: l.map((k) => k.belgeNo).join(", "), tedarikci: { id: l[0].tedarikciId, unvan: l[0].tedarikci.unvan, vadeGun: l[0].tedarikci.vadeGun }, faturaNo: l.find((k) => k.faturaNo)?.faturaNo ?? "", satirlar: [...m.values()] };
 }

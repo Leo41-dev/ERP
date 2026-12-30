@@ -26,13 +26,14 @@ export default async function Girisler({ searchParams }: { searchParams: Promise
         <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-48" aria-label="Durum"><option value="">Tüm girişler</option><option value="GECERLI">Geçerli</option><option value="FATURASIZ">Fatura no yazılmamış</option><option value="IPTAL">İptal</option></Secim>
       </SuzgecFormu>
       <ListeOzeti d={d} birim="giriş" toplamlar={[toplam && `Toplam ${tl(toplam._sum.genelToplam ?? 0)} (iptaller hariç)`]}><ExcelBagi ad="stok-girisleri" k={k} p={p} /></ListeOzeti>
-      <Tablo sirala={{ yol: "/stok/giris", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Tedarikçi: "tedarikci", ...(maliyet ? { "Tutar (KDV dahil)": "tutar" } : {}) } }} sagaYasli={["Kalem", "Tutar (KDV dahil)"]} basliklar={["No", "Tarih", "Tedarikçi", "Fatura no", "Ürünler", "Kalem", "Kaynak", ...(maliyet ? ["Tutar (KDV dahil)"] : []), "Kaydeden", "İşlem"]} bos={!girisler.length}>
+      <Tablo sirala={{ yol: "/stok/giris", p, secili: sira.secili, sutunlar: { No: "no", Tarih: "tarih", Vade: "vade", Tedarikçi: "tedarikci", ...(maliyet ? { "Tutar (KDV dahil)": "tutar" } : {}) } }} sagaYasli={["Kalem", "Tutar (KDV dahil)"]} basliklar={["No", "Tarih", "Tedarikçi", "Fatura no", "Vade", "Ürünler", "Kalem", "Kaynak", ...(maliyet ? ["Tutar (KDV dahil)"] : []), "Kaydeden", "İşlem"]} bos={!girisler.length}>
         {girisler.map((g) => (
           <tr key={g.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/stok/giris/${g.id}`} className="font-medium hover:underline">{g.girisNo}</Link></Hucre>
             <Hucre>{tarih(g.tarih)}</Hucre>
             <Hucre className="max-w-64 truncate" baslik={g.tedarikci?.unvan}>{g.tedarikci ? <CariBagi id={g.tedarikci.id} unvan={g.tedarikci.unvan} /> : "-"}</Hucre>
             <Hucre>{g.faturaNo ?? "-"}</Hucre>
+            <Hucre>{g.vade ? tarih(g.vade) : "-"}</Hucre>
             <Hucre className="max-w-64 truncate text-zinc-500 genis:max-w-96" baslik={g.kalemler.map((x) => x.urun.ad).join(", ")}>{g.kalemler.map((x) => x.urun.ad).join(", ")}</Hucre>
             <Hucre className="text-right tabular-nums">{g.kalemler.length}</Hucre>
             <Hucre>{g.iptalZamani ? <Etiket renk="kirmizi">İptal</Etiket> : g.kaynak === "XML" ? "E-fatura" : "Elle"}</Hucre>

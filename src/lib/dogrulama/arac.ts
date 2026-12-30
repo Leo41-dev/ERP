@@ -1,3 +1,5 @@
+import { vadeOku } from "../alisVade";
+import { bugunTr } from "./teklif";
 import { metin, oran, sase as saseCoz, sayi } from "../normalize";
 import type { Hatalar } from "./cari";
 
@@ -44,13 +46,15 @@ const gun = (v: string) => {
 };
 
 /** Yeni araç girişinde tedarikçiye yazılacak borç. Açılış stoğunda, konsinyede ve tedarikçisiz girişte borç yoktur (null). */
-export function alisBorcuOku(g: Record<string, string | undefined>, v: Pick<AracVeri, "tedarikciId" | "kondisyon">): { tutar: number | null; hatalar: Hatalar } {
+export function alisBorcuOku(g: Record<string, string | undefined>, v: Pick<AracVeri, "tedarikciId" | "kondisyon"> & Partial<Pick<AracVeri, "gelisTarihi">>): { tutar: number | null; vade?: Date | null; hatalar: Hatalar } {
   const tur = g.girisTuru;
   if (tur !== "YENI" && tur !== "ACILIS") return { tutar: null, hatalar: { girisTuru: "Yeni alış mı, açılış stoğu mu, seçin." } };
   if (tur === "ACILIS" || !v.tedarikciId || v.kondisyon === "KONSINYE") return { tutar: null, hatalar: {} };
   const n = sayi((g.alisTutari ?? "").trim());
   if (n === null || n <= 0) return { tutar: null, hatalar: { alisTutari: "Faturanın vergiler dahil tutarını yazın." } };
-  return { tutar: Math.round(n * 100) / 100, hatalar: {} };
+  const vade = vadeOku(g.alisVadesi, v.gelisTarihi ?? new Date(bugunTr()));
+  if ("hata" in vade) return { tutar: null, hatalar: { alisVadesi: vade.hata } };
+  return { tutar: Math.round(n * 100) / 100, vade: vade.vade, hatalar: {} };
 }
 
 export function aracDogrula(g: Record<string, string | undefined>): { veri: AracVeri; maliyetler: { tur: MaliyetTurKod; tutar: number }[]; hatalar: Hatalar } {

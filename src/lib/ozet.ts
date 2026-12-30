@@ -11,7 +11,8 @@ import { ACIK_DURUMLAR, isGunuEkle } from "./servisHesap";
 import { gunBasi } from "./randevuHesap";
 import { beklenenTutar, tekrarlayanlar } from "./tekrar";
 import { odenmeyenler } from "./tekrarHesap";
-import { odenecekMasraflar } from "./faturaKapama";
+import { ODENECEK_LISTESI, ODENECEK_YETKI } from "./nakitHesap";
+import { odenecekFaturalar } from "./faturaKapama";
 import { satisSuzgeci, yetkiVar, type Yetkili } from "./yetki";
 
 /** Ana ekran satış özeti: görüşmeler ve iş akışının aşamaları. Kişi yalnız kendi süreçlerini görür (akis.tumu yoksa). */
@@ -103,7 +104,7 @@ export async function bugunOzeti(k: Yetkili): Promise<BugunKutusu[]> {
     finans ? hesapBakiyeleri("banka") : null,
     finans ? db.verilenEvrak.findMany({ where: { tahsilatId: null, odemeTarihi: null, iptalZamani: null, vade: { lte: hafta } }, select: { tutar: true, vade: true } }) : null,
     finans ? tekrarlayanlar({ aktif: true }) : null,
-    finans ? odenecekMasraflar(hafta) : null,
+    finans ? odenecekFaturalar(hafta) : null,
     servis ? db.servisKaydi.count({ where: { durum: { not: "IPTAL" }, kabulTarihi: { gte: bas } } }) : null,
     servis ? db.servisKaydi.count({ where: { durum: "TESLIM", teslimTarihi: { gte: bas } } }) : null,
     servis ? db.servisRandevu.count({ where: { durum: "BEKLIYOR", tarih: { gte: bas, lt: new Date(bas.getTime() + 86_400_000) } } }) : null,
@@ -123,7 +124,7 @@ export async function bugunOzeti(k: Yetkili): Promise<BugunKutusu[]> {
   if (evrak && tekrar && masraf) {
     const giderler = tekrar.flatMap((t) => odenmeyenler(t, t.odenen, hafta).map((d) => ({ vade: d.vade as Date | null, tutar: beklenenTutar(t) ?? 0 })));
     const odenecek = [...evrak.map((e) => ({ vade: e.vade, tutar: Number(e.tutar) })), ...giderler, ...masraf.map((m) => ({ vade: m.vade, tutar: m.kalan }))], geciken = odenecek.filter((o) => o.vade && o.vade < bugun).length;
-    l.push({ ad: "7 günde ödenecek", deger: para(odenecek.reduce((t, o) => t + o.tutar, 0)), para: true, alt: geciken ? `${geciken} tanesi gecikti` : "Çek, senet, masraf ve düzenli gider", href: masraf.length && !evrak.length && !giderler.length ? "/cari-fis" : yetkiVar(k, "finans.islem") && (giderler.length || !evrak.length) ? "/finans/tekrar" : "/cek-senet?taraf=verilen", uyar: geciken > 0 });
+    l.push({ ad: "7 günde ödenecek", deger: para(odenecek.reduce((t, o) => t + o.tutar, 0)), para: true, alt: geciken ? `${geciken} tanesi gecikti` : "Çek, senet, fatura ve düzenli gider", href: ODENECEK_YETKI.every((y) => yetkiVar(k, y)) ? ODENECEK_LISTESI : masraf.length && !evrak.length && !giderler.length ? "/cari-fis" : yetkiVar(k, "finans.islem") && (giderler.length || !evrak.length) ? "/finans/tekrar" : "/cek-senet?taraf=verilen", uyar: geciken > 0 });
   }
   if (kabul !== null && l.length) l.push({ ad: "Bugün servise gelen", deger: kabul, alt: `${teslim} teslim · ${randevu} randevu`, href: `/servis?${gunSuz}` });
   // yalnız serviste çalışanda aynı bilgi üç kutuya ayrılır

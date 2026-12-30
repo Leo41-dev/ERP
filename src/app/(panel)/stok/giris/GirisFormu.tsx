@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
+import { VadeAlani } from "@/components/VadeAlani";
 import { DepoAlani } from "@/components/DepoAlani";
 import type { DepoSecimi } from "@/lib/depo";
 import { BIRIMLER } from "@/lib/dogrulama/urun";
@@ -24,9 +25,9 @@ const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currenc
 const ESLESME: Record<string, string> = { kayitli: "önceki eşleme", barkod: "barkoddan", kod: "koddan", ad: "addan" };
 
 /** Faturası işlenecek mal kabuller: tedarikçi sabittir, satırlar kabul edilen miktarlarla dolu gelir */
-export type KabulFaturasi = { idler: number[]; belgeler: string; tedarikci: { id: number; unvan: string }; faturaNo: string; satirlar: { urun: UrunBulunan; miktar: number; fiyat: number | null }[] };
+export type KabulFaturasi = { idler: number[]; belgeler: string; tedarikci: { id: number; unvan: string; vadeGun: number | null }; faturaNo: string; satirlar: { urun: UrunBulunan; miktar: number; fiyat: number | null }[] };
 
-export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, depolar, ilkUrun }: { ilkUrun?: { urun: UrunBulunan; tedarikciId: number | null } /* ürün kartından açılınca */; depolar?: DepoSecimi | null; tedarikciler: { id: number; unvan: string }[]; bugun: string; kdvOranlari: string[]; efatura?: string; kabul?: KabulFaturasi }) {
+export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, depolar, ilkUrun }: { ilkUrun?: { urun: UrunBulunan; tedarikciId: number | null } /* ürün kartından açılınca */; depolar?: DepoSecimi | null; tedarikciler: { id: number; unvan: string; vadeGun: number | null }[]; bugun: string; kdvOranlari: string[]; efatura?: string; kabul?: KabulFaturasi }) {
   const [durum, gonder, bekliyor] = useFormEylemi(girisKaydet);
   const [okunuyor, baslat] = useTransition();
   const [xmlHata, setXmlHata] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
     : [bos()]);
   const [tedarikciId, setTedarikciId] = useState(ilkUrun?.tedarikciId ? String(ilkUrun.tedarikciId) : "");
   const [yeniTed, setYeniTed] = useState({ unvan: "", vkn: "" });
-  const [baslik, setBaslik] = useState({ faturaNo: kabul?.faturaNo ?? "", tarih: bugun, kaynak: "ELLE", anahtar: 0 });
+  const [baslik, setBaslik] = useState({ faturaNo: kabul?.faturaNo ?? "", tarih: bugun, vade: "", kaynak: "ELLE", anahtar: 0 });
   const h = durum?.hatalar ?? {};
 
   const guncelle = (a: number, d: Partial<Satir>) => setSatirlar((l) => l.map((x) => (x.anahtar === a ? { ...x, ...d } : x)));
@@ -60,7 +61,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
       if (r.tur === "IRSALIYE") return setXmlHata("Bu bir e-irsaliye; fiyat bilgisi yok. Malı Stok → Mal kabul ekranından teslim alın, faturası gelince işlersiniz.");
       if (kabul && r.tedarikci.id !== kabul.tedarikci.id) return setXmlHata(`Bu fatura ${r.tedarikci.unvan} tarafından kesilmiş; mal kabul ${kabul.tedarikci.unvan} adına.`);
       setUyarilar(r.uyarilar);
-      setBaslik({ faturaNo: r.faturaNo, tarih: r.tarih > bugun ? bugun : r.tarih, kaynak: "XML", anahtar: Date.now() });
+      setBaslik({ faturaNo: r.faturaNo, tarih: r.tarih > bugun ? bugun : r.tarih, vade: r.vade, kaynak: "XML", anahtar: Date.now() });
       if (r.tedarikci.id) setTedarikciId(String(r.tedarikci.id));
       else { setTedarikciId("yeni"); setYeniTed({ unvan: r.tedarikci.unvan, vkn: r.tedarikci.vkn }); }
       setSatirlar(r.satirlar.map((x) => ({
@@ -115,7 +116,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
             </Secim>)}
           </Alan>
           <Alan etiket="Fatura / irsaliye no"><Girdi name="faturaNo" defaultValue={baslik.faturaNo} className="uppercase" /></Alan>
-          <Alan etiket="Tarih" hata={h.tarih}><Girdi type="date" name="tarih" defaultValue={baslik.tarih} max={bugun} /></Alan>
+          <Alan etiket="Tarih" hata={h.tarih}><Girdi type="date" name="tarih" value={baslik.tarih} onChange={(e) => setBaslik({ ...baslik, tarih: e.target.value })} max={bugun} /></Alan>
         </div>
         {kabul ? null : tedarikciId === "yeni" ? (
           <div className="mt-3 grid gap-3 rounded-md bg-zinc-50 p-3 md:grid-cols-[1fr_12rem_auto]">
@@ -126,8 +127,11 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
         ) : (
           <button type="button" onClick={() => setTedarikciId("yeni")} className="mt-2 text-xs text-zinc-600 hover:underline">Listede yok, yeni tedarikçi ekle</button>
         )}
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <VadeAlani key={baslik.anahtar} tarih={baslik.tarih} belgede={baslik.vade} gun={kabul ? kabul.tedarikci.vadeGun : tedarikciler.find((t) => String(t.id) === tedarikciId)?.vadeGun} hata={h.vade} />
+          <DepoAlani secim={depolar} etiket="Malın gireceği depo" />
+        </div>
         <DovizSecimi cariId={kabul ? kabul.tedarikci.id : tedarikciId === "yeni" ? null : tedarikciId} tutar={ara + kdv || null} className="mt-3" />
-        <DepoAlani secim={depolar} etiket="Malın gireceği depo" className="mt-3 max-w-60" />
       </Kart>
 
       </div>

@@ -2,7 +2,7 @@ import "server-only";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { acikSatislar, cariBakiyeleri } from "../../cari";
 import { db } from "../../db";
-import { acikFaturalar } from "../../faturaKapama";
+import { FATURA_TUR_AD, acikFaturalar } from "../../faturaKapama";
 import { PORTFOYDE, hesapBakiyeleri } from "../../finans";
 import { hesapYolu } from "../../hesapBolum";
 import { NAKIT_ZAMAN, cariFarki, nakitZamani } from "../../nakitHesap";
@@ -21,7 +21,7 @@ const ACIK = `s_zaman=${Object.values(NAKIT_ZAMAN).slice(0, 6).join("&s_zaman=")
 const nakitAkisi: Rapor = {
   a: "nakit-akisi", modul: "finans", ad: "Nakit akışı (beklenen)", yetki: ["finans.gor", "tahsilat.yonet", "cari.bakiye"], sirala: "vade", olcu: "giris",
   aciklama:
-    "Bugünkü kasa ve banka parasıyla başlar; vadesi gelecek çek, senet ve alacakları ekler, ödenecekleri düşer. “Birikimli”, o güne kadar hepsi beklendiği gibi gerçekleşirse elde kalacak paradır. Vadesi geçmiş olanlar bugün beklenir sayılır. Sonra ödenecek masraf faturaları vadelerinde çıkar. Vadesi yazılmamış alacak ve borçlar en sonda, tarihsizdir. Yalnız TL hesaplar; yazılıp ödenmemiş maaşlar tek satırdadır. Kira gibi tekrarlayan giderler (Kasa → Tekrarlayan giderler) önümüzdeki 3 ay için sayılır, tutarı değişenlerde son ödenen tutar alınır. Sonraki ayların maaşı gibi henüz girilmemiş giderler yoktur.",
+    "Bugünkü kasa ve banka parasıyla başlar; vadesi gelecek çek, senet ve alacakları ekler, ödenecekleri düşer. “Birikimli”, o güne kadar hepsi beklendiği gibi gerçekleşirse elde kalacak paradır. Vadesi geçmiş olanlar bugün beklenir sayılır. Vadesi yazılı masraf ve alış faturaları vadelerinde çıkar. Vadesi yazılmamış alacak ve borçlar en sonda, tarihsizdir. Yalnız TL hesaplar; yazılıp ödenmemiş maaşlar tek satırdadır. Kira gibi tekrarlayan giderler (Kasa → Tekrarlayan giderler) önümüzdeki 3 ay için sayılır, tutarı değişenlerde son ödenen tutar alınır. Sonraki ayların maaşı gibi henüz girilmemiş giderler yoktur.",
   kolonlar: [
     { a: "zaman", ad: "Ne zaman", tur: "metin", suz: true, grup: true, adaGore: true },
     { a: "vade", ad: "Beklenen gün", tur: "tarih" },
@@ -68,10 +68,10 @@ const nakitAkisi: Rapor = {
     const farklar = cariler.flatMap((c) => {
       const f = cariFarki({ bakiye: bakiye.get(c.id)?.bakiye ?? 0, acikSatis: satisToplami.get(c.id) ?? 0, tedarikci: c.rol !== "MUSTERI" });
       if (!f) return [];
-      // vadesi yazılı olmayan alış faturaları ve kalan borç tarihsizdir
+      // vadesi yazılmamış faturalar ve kalan borç tarihsizdir
       const yol = `/musteriler/${c.id}`, vadeli = f.cikis ? (acikFatura.get(c.id)?.faturalar ?? []).filter((x) => x.vade) : [], artan = para((f.cikis ?? 0) - vadeli.reduce((t, x) => t + x.kalan, 0));
       return [
-        ...vadeli.map((x) => satir({ yol, tur: "Masraf faturası", cari: c.unvan, vade: x.vade, belge: x.no, cikis: x.kalan })),
+        ...vadeli.map((x) => satir({ yol, tur: FATURA_TUR_AD[x.tur], cari: c.unvan, vade: x.vade, belge: x.no, cikis: x.kalan })),
         ...(!f.cikis || artan >= 0.01 ? [satir({ yol, cari: c.unvan, vade: null, ...f, ...(f.cikis ? { cikis: artan } : {}) })] : []),
       ];
     });

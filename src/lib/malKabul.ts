@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { vadeOner } from "./alisVade";
 import { alisFaturasiYaz, kartAc, tedarikciKilitle } from "./alisFaturasi";
 import { db } from "./db";
 import { DovizHatasi, otomatikDoviz } from "./doviz";
@@ -86,9 +87,11 @@ export async function kabulTamamla(tx: Tx, id: number, v: { fatura: boolean; not
     const doviz = await otomatikDoviz(tx, kabul.tedarikciId, kabul.faturaTarihi ?? kabul.tarih).catch((e) => {
       throw e instanceof DovizHatasi ? new KabulHatasi(e.message) : e;
     });
+    const faturaTarihi = kabul.faturaTarihi ?? kabul.tarih, { vadeGun } = await tx.cari.findUniqueOrThrow({ where: { id: kabul.tedarikciId }, select: { vadeGun: true } });
+    const vade = vadeOner(faturaTarihi.toISOString().slice(0, 10), vadeGun);
     const f = await alisFaturasiYaz(tx, {
       doviz,
-      tedarikciId: kabul.tedarikciId, faturaNo: kabul.faturaNo, tarih: kabul.faturaTarihi ?? kabul.tarih, kaynak: "XML", not: `Mal kabul ${kabul.belgeNo}`,
+      tedarikciId: kabul.tedarikciId, faturaNo: kabul.faturaNo, tarih: faturaTarihi, vade: vade ? new Date(vade) : null, kaynak: "XML", not: `Mal kabul ${kabul.belgeNo}`,
       satirlar: kalemler.map((x): GirisSatiri => ({
         urunId: x.urunId, yeniAd: x.belgeAdi ?? "", birim: x.birim, barkod: x.barkod, faturaAdi: x.belgeAdi, anahtar: x.anahtar,
         miktar: Number(x.beklenen), birimFiyat: Number(x.birimFiyat), kdvOrani: Number(x.kdvOrani ?? 0.2),
@@ -148,7 +151,7 @@ export async function kabulIptalEt(tx: Tx, id: number, neden: string, k: { kulla
 
 /** Faturası işlenecek kabuller: hepsi tamamlanmış, faturasız ve aynı tedarikçiden olmalı */
 export async function faturalanacakKabuller(tx: Tx, idler: number[]) {
-  const l = await tx.malKabul.findMany({ where: { id: { in: idler } }, orderBy: { id: "asc" }, include: { tedarikci: { select: { unvan: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: true } } } });
+  const l = await tx.malKabul.findMany({ where: { id: { in: idler } }, orderBy: { id: "asc" }, include: { tedarikci: { select: { unvan: true, vadeGun: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: true } } } });
   const hata =
     l.length !== new Set(idler).size ? "Seçilen mal kabullerden biri bulunamadı."
     : l.some((x) => x.durum !== "TAMAMLANDI" || x.stokGirisId || x.bedelsiz) ? "Seçilen mal kabullerden birinin faturası işlenmiş ya da kabul tamamlanmamış."
