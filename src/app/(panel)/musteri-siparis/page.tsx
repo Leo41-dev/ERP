@@ -36,7 +36,7 @@ export default async function MusteriSiparisleri({ searchParams }: { searchParam
       <SayfaBaslik baslik="Müşteri siparişleri" aciklama="Elde olmayan parça ve ürünü bekleyen müşteriler. Mal gelince müşteriye ayrılır, aranacaklar burada ve İş takibi'nde görünür." sag={<BaglantiButon href="/musteri-siparis/yeni">Yeni sipariş</BaglantiButon>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-1 text-sm">
-          {SEKMELER.map(([d, ad]) => <Link key={d} href={listeAdresi("/musteri-siparis", { durum: d, q, bas: p.bas, bit: p.bit })} className={`rounded-md px-3 py-1.5 ${durum === d ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{kume[d]?.length ? ` (${kume[d].length})` : ""}</Link>)}
+          {SEKMELER.map(([d, ad]) => <Link key={d} href={listeAdresi("/musteri-siparis", { durum: d, q, bas: p.bas, bit: p.bit })} className={`rounded-md px-3 py-1.5 ${durum === d ? "bg-marka text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{ad}{kume[d]?.length ? ` (${kume[d].length})` : ""}</Link>)}
         </nav>
         <SuzgecFormu yol="/musteri-siparis" p={p} suz={["q"]} koru={["durum"]} tarih="Sipariş" className=""><Girdi name="q" defaultValue={p.q} placeholder="No, müşteri, telefon ya da ürün" className="!w-64" /></SuzgecFormu>
       </div>
