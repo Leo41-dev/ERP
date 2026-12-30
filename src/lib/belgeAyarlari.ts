@@ -58,6 +58,7 @@ export const BELGE_AYARLARI = {
   "belge.servisKabulBaslik": { ad: "Servis kabul fişi başlığı", varsayilan: "SERVİS KABUL FİŞİ", cokSatir: false },
   "belge.servisTeslimBaslik": { ad: "Servis teslim fişi başlığı", varsayilan: "SERVİS TESLİM FİŞİ", cokSatir: false },
   // müşteri imzası (Ayarlar → Teknik servis): kapalıyken fiş kâğıtta imzalanır, önceden atılan ekran imzaları görünmeye devam eder
+  "belge.servisOdeme": { ad: "Biten servis işinin ödemesini kim işler (muhasebe / teslim)", varsayilan: "muhasebe", cokSatir: false },
   "belge.servisEkranImza": { ad: "Ekranda müşteri imzası (evet / hayır)", varsayilan: "hayır", cokSatir: false },
   "belge.servisNusha": { ad: "Servis fişi nüshası (1 / 2)", varsayilan: "2", cokSatir: false },
   "belge.servisSorumluluk": {

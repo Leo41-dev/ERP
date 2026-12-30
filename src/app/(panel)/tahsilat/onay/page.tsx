@@ -8,7 +8,7 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { islemZamani, tarihSaat, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
-import { INCELENECEK_NOT, ONAY_BEKLEYEN, ONAY_ICIN, odemeninNotlari } from "@/lib/odemeOnay";
+import { ONAY_BEKLEYEN, ONAY_ICIN, incelenecekNot, odemeninNotlari } from "@/lib/odemeOnay";
 import { ONAY_AD, onayIzi } from "@/lib/odemeOnayHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { buyukHarfler } from "@/lib/stokTanim";
@@ -32,7 +32,7 @@ export default async function OdemeOnayi({ searchParams }: { searchParams: Promi
   const [adet, yontemler, notlar] = await Promise.all([
     db.tahsilat.count({ where }),
     db.tahsilat.groupBy({ by: ["tanimId"], where, _sum: { tutar: true } }),
-    db.odemeNotu.findMany({ where: INCELENECEK_NOT, orderBy: { id: "asc" }, take: 100, include: { servis: { select: { id: true, servisNo: true, belgeNo: true, cari: { select: { id: true, unvan: true } } } }, tahsilat: { select: { belgeNo: true, tutar: true, cari: { select: { id: true, unvan: true } }, tanim: { select: { ad: true } } } } } }),
+    db.odemeNotu.findMany({ where: incelenecekNot(k), orderBy: { id: "asc" }, take: 100, include: { servis: { select: { id: true, servisNo: true, belgeNo: true, satis: { select: { id: true, durum: true } }, cari: { select: { id: true, unvan: true } } } }, tahsilat: { select: { belgeNo: true, tutar: true, cari: { select: { id: true, unvan: true } }, tanim: { select: { ad: true } } } } } }),
   ]);
   const d = dilimle(adet, p.sayfa);
   const eski = durum === "BEKLEYEN" || durum === "SORU" ? "asc" : "desc"; // bekleyenin en eskisi üstte
@@ -77,7 +77,7 @@ export default async function OdemeOnayi({ searchParams }: { searchParams: Promi
       {notlar.length > 0 && (
         <>
           <h2 id="notlar" className="mb-1 mt-6 scroll-mt-24 text-sm font-semibold">İncelenecek ödeme notları ({notlar.length})</h2>
-          <p className="mb-2 text-xs text-zinc-500">Ödemesi alınmamış ya da daha önce onaylanmış kayıtlara yazılan notlar.</p>
+          <p className="mb-2 text-xs text-zinc-500">Ödemesi işlenmemiş ya da daha önce onaylanmış kayıtlara yazılan notlar. Faturası kesilmemiş servislerin notları Fatura kesilecekler listesindedir.</p>
           <Tablo basliklar={["Zaman", "Müşteri", "Kaynak", "Not", "Yazan", ""]}>
             {notlar.map((n) => {
               const cari = (n.servis ?? n.tahsilat)!.cari;
@@ -88,7 +88,7 @@ export default async function OdemeOnayi({ searchParams }: { searchParams: Promi
                   <Hucre>{n.servis ? <Link href={`/servis/${n.servis.id}`} className="hover:underline">Servis {belgeNoGoster(n.servis.belgeNo, n.servis.servisNo)}</Link> : `Makbuz ${n.tahsilat!.belgeNo ?? n.tahsilatId} · ${n.tahsilat!.tanim.ad} ${tl(n.tahsilat!.tutar)}`}</Hucre>
                   <Hucre className="!whitespace-pre-line">{n.metin}</Hucre>
                   <Hucre>{n.yazan}</Hucre>
-                  <Hucre><span className="flex justify-end"><NotGorulduButonu id={n.id} /></span></Hucre>
+                  <Hucre><span className="flex items-center justify-end gap-3">{n.servis?.satis && n.servis.satis.durum !== "IPTAL" && <Link href={`/tahsilat/yeni?satis=${n.servis.satis.id}`} className="text-xs text-blue-700 hover:underline">Ödemeyi işle</Link>}<NotGorulduButonu id={n.id} /></span></Hucre>
                 </tr>
               );
             })}

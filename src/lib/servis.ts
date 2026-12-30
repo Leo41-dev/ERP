@@ -22,6 +22,8 @@ export async function servisAyarlari() {
     kabulBaslik: b["belge.servisKabulBaslik"],
     teslimBaslik: b["belge.servisTeslimBaslik"],
     sorumluluk: b["belge.servisSorumluluk"],
+    // iş bitince ödemeyi muhasebe işler (varsayılan) ya da teslim eden personel tahsilatı kaydeder
+    odemeMuhasebede: b["belge.servisOdeme"] !== "teslim",
     ekranImza: b["belge.servisEkranImza"] === "evet",
     nusha: b["belge.servisNusha"] === "1" ? 1 : 2,
   };

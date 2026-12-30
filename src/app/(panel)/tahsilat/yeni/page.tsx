@@ -12,6 +12,8 @@ import { yetkiIste } from "@/lib/oturum";
 import { yalnizKendi } from "@/lib/yetki";
 import { CariDegistir } from "./CariDegistir";
 import { TahsilatFormu } from "./TahsilatFormu";
+import { OdemeNotlari } from "@/components/OdemeNotlari";
+import { satisinServisNotlari } from "@/lib/odemeOnay";
 import { odemeHesapSecenekleri } from "@/lib/finans";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -52,6 +54,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
   }
 
   const acik = await acikSatislar({ cariId: cari.id, ...yalnizKendi(k) });
+  const servisNotlari = await satisinServisNotlari(k, satisId);
   const kalemler = await db.satisKalemi.findMany({ where: { satisId: { in: acik.map((s) => s.id) } }, select: { satisId: true, aciklama: true } });
   const alacak = acik.length ? await satistanDusulebilir(cari.id) : 0;
   const birim = await cariDovizi(db, cari.id);
@@ -62,6 +65,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
       <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
         <CariOzet cariId={cari.id} satisId={satisId} sag={<Link replace scroll={false} href="/tahsilat/yeni" className="shrink-0 text-xs text-blue-700 hover:underline">Değiştir</Link>} />
         <div className="space-y-4">
+          {servisNotlari.length > 0 && <div className="rounded-md bg-amber-50 px-3 py-2"><p className="mb-1 text-xs font-semibold text-amber-900">Servisin ödeme notu</p><OdemeNotlari notlar={servisNotlari} /></div>}
           {!acik.length && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">Bu müşterinin görebildiğiniz ödemesi kalan satışı yok. Kapora ya da genel tahsilat girebilirsiniz.</p>}
           {alacak > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">

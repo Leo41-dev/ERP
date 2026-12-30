@@ -19,11 +19,11 @@ import { tekrarlayanlar } from "./tekrar";
 import { hatirlatmaSonu, odenmeyenler } from "./tekrarHesap";
 import { gunBasi } from "./randevuHesap";
 import { servisAyarlari } from "./servis";
-import { ACIK_DURUMLAR, isGunuEkle, sureDurumu } from "./servisHesap";
+import { ACIK_DURUMLAR, isGunuEkle, odemeIslenecek, sureDurumu } from "./servisHesap";
 import { olayGecerli, smsAdi } from "./sms/metin";
 import { acikMusteriSiparisleri } from "./musteriSiparis";
 import { talepEksigi } from "./musteriSiparisHesap";
-import { INCELENECEK_NOT, soruYolu } from "./odemeOnay";
+import { incelenecekNot, soruYolu } from "./odemeOnay";
 import { maasBekleyenler } from "./personel";
 import { ayAdi } from "./personelHesap";
 import { bekleyenSiparisler, siparisOnerileri } from "./siparis";
@@ -67,12 +67,12 @@ async function musteriTakibi(k: Kisi, simdi: Date): Gruplar {
 }
 
 const faturaBekleyenler = (where: Prisma.SatisWhereInput) =>
-  db.satis.findMany({ where: { AND: [FATURA_BEKLEYEN_SATIS, where] }, orderBy: { tarih: "asc" }, select: { id: true, formNo: true, belgeNo: true, tarih: true, cari: { select: { unvan: true } }, satici: { select: { adSoyad: true } } } });
+  db.satis.findMany({ where: { AND: [FATURA_BEKLEYEN_SATIS, where] }, orderBy: { tarih: "asc" }, select: { id: true, formNo: true, belgeNo: true, tarih: true, cari: { select: { unvan: true } }, satici: { select: { adSoyad: true } }, _count: { select: { tahsilatlar: { where: { iptalZamani: null } } } }, servis: { select: { _count: { select: { odemeNotlari: { where: { gorulme: null, soru: false } } } } } } } });
 
 async function faturaKesilecek(k: Kisi, simdi: Date): Gruplar {
   if (!yetkiVar(k, "satis.fatura")) return [];
   const l = await faturaBekleyenler(yalnizKendi(k));
-  return [isGrubu({ kod: "fatura", modul: "Satış", ad: "Fatura kesilecek", href: "/satislar?durum=KAYITLI", isler: l.map((s) => ({ id: s.id, ad: s.cari.unvan, href: `/satislar/${s.id}`, not: yaz(belgeNoGoster(s.belgeNo, s.formNo), s.satici?.adSoyad, sure(s.tarih, simdi)) })) })];
+  return [isGrubu({ kod: "fatura", modul: "Satış", ad: "Fatura kesilecek", href: "/satislar?durum=KAYITLI", isler: l.map((s) => ({ id: s.id, ad: s.cari.unvan, href: `/satislar/${s.id}`, not: yaz(s.servis && "servis", !s._count.tahsilatlar && !!s.servis?._count.odemeNotlari && "ödeme notu var", belgeNoGoster(s.belgeNo, s.formNo), s.satici?.adSoyad, sure(s.tarih, simdi)) })) })];
 }
 
 /** Fatura kesemeyen satıcının kendi satışları: sıra muhasebede, satıcı yalnız durumunu izler */
@@ -114,7 +114,13 @@ async function teklifler(k: Kisi, simdi: Date): Gruplar {
 /** Bugün istenecek kalan ödemeler: vadesi gelmemiş satış ve satışa bağlanmadan yaptığı ödemeyle borcu kapanmış müşteri aranmaz */
 export async function alinacakOdemeler(k: Yetkili, simdi = new Date()) {
   const bugun = trKunye(simdi);
-  const acik = await acikSatislar(yalnizKendi(k));
+  // ödemesi muhasebede işlenecek servis işi Fatura kesilecekler'de (ya da incelenecek notlarda) bekler; müşteri parayı vermiş olabilir, aranmaz
+  const [hepsi, islenecek] = await Promise.all([
+    acikSatislar(yalnizKendi(k)),
+    db.satis.findMany({ where: { tur: "SERVIS", vade: null, durum: { in: ["KAYITLI", "FATURALANDI"] } }, select: { id: true, durum: true, vade: true, tahsilatlar: { where: { iptalZamani: null }, select: { id: true }, take: 1 }, servis: { select: { _count: { select: { odemeNotlari: { where: { gorulme: null, soru: false } } } } } } } }),
+  ]);
+  const { odemeMuhasebede } = await servisAyarlari(), bekleyen = new Set(islenecek.filter((s) => odemeIslenecek(s, odemeMuhasebede, !!s.servis?._count.odemeNotlari)).map((s) => s.id));
+  const acik = hepsi.filter((s) => !bekleyen.has(s.id));
   const borclu = new Set((await db.cariHareket.groupBy({ by: ["cariId"], where: { cariId: { in: [...new Set(acik.map((s) => s.cariId))] } }, _sum: { borc: true, alacak: true } })).filter((x) => Number(x._sum.borc ?? 0) - Number(x._sum.alacak ?? 0) >= 0.01).map((x) => x.cariId));
   return acik.filter((s) => borclu.has(s.cariId) && (!s.vade || s.vade <= bugun));
 }
@@ -138,7 +144,7 @@ async function odemeOnayi(k: Kisi, simdi: Date): Gruplar {
   const onaylar = yetkiVar(k, "tahsilat.onay"), sec = { id: true, belgeNo: true, tarih: true, kaydeden: true, cari: { select: { unvan: true } }, tanim: { select: { ad: true } }, satis: { select: { servis: { select: { id: true } } } } } as const;
   const [bekleyen, notlar, sorular] = await Promise.all([
     onaylar ? db.tahsilat.findMany({ where: { iptalZamani: null, onay: "BEKLIYOR" }, orderBy: { tarih: "asc" }, select: sec }) : [],
-    onaylar ? db.odemeNotu.findMany({ where: INCELENECEK_NOT, orderBy: { id: "asc" }, select: { id: true, yazan: true, zaman: true, servis: { select: { cari: { select: { unvan: true } } } }, tahsilat: { select: { cari: { select: { unvan: true } } } } } }) : [],
+    onaylar ? db.odemeNotu.findMany({ where: incelenecekNot(k), orderBy: { id: "asc" }, select: { id: true, yazan: true, zaman: true, servis: { select: { cari: { select: { unvan: true } } } }, tahsilat: { select: { cari: { select: { unvan: true } } } } } }) : [],
     yetkiVar(k, "tahsilat.al", "servis.islem") ? db.tahsilat.findMany({ where: { iptalZamani: null, onay: "SORU", kaydedenId: k.id }, orderBy: { tarih: "asc" }, select: sec }) : [],
   ]);
   return [

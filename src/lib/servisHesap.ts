@@ -206,3 +206,10 @@ export const gecmisMetni = (aciklama: string | null, ucret: boolean) =>
 /** wa.me bağlantısı: telefon 10 haneli (5xx...) tutulur */
 export const whatsappBaglanti = (telefon: string | null | undefined, mesaj: string) =>
   telefon && telefon.length === 10 ? `https://wa.me/90${telefon}?text=${encodeURIComponent(mesaj)}` : null;
+
+/**
+ * Teslim edilen işin ödemesi muhasebede işlenmeyi mi bekliyor? Bu sırada "kalan borç" denmez: personel parayı almış, notunu yazmış olabilir.
+ * Tahsilat ya da vade işlenince, notlar incelenip faturası kesilince bekleme biter.
+ */
+export const odemeIslenecek = (s: { durum: string; vade: Date | null; tahsilatlar: unknown[] }, muhasebede: boolean, bekleyenNot: boolean) =>
+  muhasebede && !s.vade && !s.tahsilatlar.length && (s.durum === "KAYITLI" || (s.durum === "FATURALANDI" && bekleyenNot));

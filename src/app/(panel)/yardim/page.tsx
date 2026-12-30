@@ -89,10 +89,10 @@ const KONULAR: Konu[] = [
     ad: "Servis: teslim ve ödeme", yetki: ["servis.teslim"],
     adimlar: [
       <>Yapılan işlemi yazın (teslim fişine basılır), durumu <b>Teslime hazır</b> yapın.</>,
-      <><b>Teslim et</b>&apos;e basın; alınacak tutar yazar, müşterinin kaporası varsa düşülmüş olur. Ödeme yöntemini siz seçersiniz, seçince tutar dolar; iki ayrı şekilde ödeniyorsa <b>Ödeme satırı ekle</b>. Ödeme alınmadıysa boş bırakın, tutar müşterinin borcuna yazılır.</>,
-      <>Muhasebenin bilmesi gereken bir şey varsa <b>Ödeme notu</b>&apos;na yazın. Teslimden sonra da servis kaydındaki <b>Ödeme notu yaz</b> ile not eklenir.</>,
-      <>Müşteri şimdi ödemiyorsa tutarı düşürün; kalan, onayınızla müşterinin borcuna yazılır.</>,
-      <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın; fişte alınan para, kapora ve kalan borç da yazar.</>,
+      <><b>Teslim et</b>&apos;e basın; alınacak tutar yazar, müşterinin kaporası varsa düşülmüş olur. Parayı aldıysanız <b>Ödeme notu</b>&apos;na tutarını ve nasıl alındığını, almadıysanız onu yazın.</>,
+      <>Kayıt muhasebenin <b>Fatura kesilecekler</b> listesine düşer; faturayı ve ödemeyi muhasebe işler. Teslimden sonra da servis kaydındaki <b>Ödeme notu yaz</b> ile not eklenir.</>,
+      <>Tahsilatı teslimde personel kaydetsin isterseniz Ayarlar → Teknik servis → Biten işin ödemesi. O zaman teslimde ödeme yöntemi seçilir, seçince tutar dolar; ödenmeyen kısım onayınızla müşterinin borcuna yazılır.</>,
+      <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın; fişte işlenmiş ödeme, kapora ve kalan borç da yazar. Ödeme muhasebede işlenmeyi beklerken fişe kalan borç yazılmaz.</>,
     ],
   },
   {
@@ -170,6 +170,14 @@ const KONULAR: Konu[] = [
       <><b>Kasa</b> ya da <b>Banka</b>&apos;da hareketin satırındaki <b>Düzelt</b>&apos;e basın. Verdiğiniz çek ve senet için <b>Çek ve senet</b> ekranında aynısını yapın.</>,
       <>Tutar, tarih, hesap, kategori, cari ya da açıklamayı düzeltip kaydedin. Hesabın bakiyesi ve cari hesap kendiliğinden düzelir; virmanda iki hesap birlikte değişir.</>,
       <>Düzeltilemeyen kayıtta program nedenini ve ne yapmanız gerektiğini yazar.</>,
+    ],
+  },
+  {
+    ad: "Biten servis işini faturalama ve ödemesini işleme (muhasebe)", yetki: ["satis.fatura"],
+    adimlar: [
+      <><b>Satış → Fatura kesilecekler</b>&apos;i açın. Teslim edilen ücretli servis işleri, personelin ödeme notuyla burada bekler.</>,
+      <><b>Ödemeyi işle</b>&apos;ye basın; notu okuyup yöntemi ve tutarı girin. Para o anda kasaya ya da bankaya işlenir, ayrıca onay beklemez.</>,
+      <><b>Fatura kes</b> ile faturasını kesin. Faturası kesilen iş listeden çıkar; ödemesi işlenmediyse notu <b>Tahsilat → Ödeme onayı</b>&apos;nda kalır.</>,
     ],
   },
   {

@@ -428,6 +428,7 @@ class TeslimHatasi extends Error {}
 /**
  * Teslim: ücretli kalemlerden SERVIS türünde satış oluşur (cariye borç), girilen ödemeler tahsil edilir
  * ve hesaba işlenir. Parçalar zaten kalem eklenirken stoktan düşmüştür; satış ayrıca stok hareketi yazmaz.
+ * Ayar "muhasebe" ise (varsayılan) tahsilat burada yazılmaz: satış Fatura kesilecekler listesine düşer, ödemeyi muhasebe işler.
  * Tamamı garantili ya da ücretsiz işlemde satış oluşmaz.
  */
 export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): Promise<ServisDurumu> {
@@ -435,6 +436,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   const teslimAlan = String(f.get("teslimAlan") ?? "").replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
   const h: Hatalar = {};
   if (!teslimAlan) h.teslimAlan = "Teslim alan kişinin adı yazılmalı.";
+  const [smsAyar, ayar] = await Promise.all([smsAyarlari(), servisAyarlari()]);
   const odemeler = odemeSatirlari(f, h, await odemeYontemleri());
   const vade = vadeOku(String(f.get("vade") ?? ""), new Date());
   if ("hata" in vade) h.vade = vade.hata;
@@ -455,24 +457,28 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
       })))
     : null;
   const tahsilEdilecek = hesap?.tahsilEdilecek ?? 0;
+  // ödemeyi muhasebe işliyorsa personel yalnız not yazar; belgeyi (fatura, fiş) de muhasebe seçer
+  if (ayar.odemeMuhasebede && odemeler.length) return { genel: "Servis ödemelerini muhasebe işliyor. Sayfayı yenileyin, aldığınız parayı ödeme notuna yazın." };
+  const odemeNotu = hesap ? notOku(f.get("odemeNotu")) : "";
   if (!hesap && odemeler.length) return { genel: "Ücretli kalem yok; ödeme alınamaz." };
   const { fark } = odemeFarki(tahsilEdilecek, odemeler);
   if (hesap && fark < -0.009) return { genel: `Ödemeler tutardan ${tl(Math.abs(fark))} fazla.` };
   // önceden verdiği kapora ya da genel ödeme varsa önce o sayılır
   const mahsup = hesap && fark > 0.009 ? Math.min(fark, await satistanDusulebilir(kayit.cariId)) : 0, borcaKalan = para(fark - mahsup);
   // kaporanın düşüleceği ekranda yazar; yalnız borca kalan için onay istenir
-  if (borcaKalan >= 0.01 && f.get("acikOnay") !== "1") {
+  if (ayar.odemeMuhasebede) {
+    if (borcaKalan >= 0.01 && !odemeNotu && f.get("acikOnay") !== "1") return { uyari: `Ödeme notu yazmadınız. Müşteri ${tl(borcaKalan)} ödediyse nasıl ödediğini yazın; ödemediyse "Onaylıyorum, teslim et" düğmesine basın, muhasebe ödemeyi alınmamış görür.`, onayIste: true };
+  } else if (borcaKalan >= 0.01 && f.get("acikOnay") !== "1") {
     return { uyari: `${mahsup >= 0.01 ? `${tl(mahsup)} müşterinin daha önce verdiği paradan (kapora) düşülecek. ` : ""}${tl(borcaKalan)} tahsil edilmeden müşterinin hesabına (açık) yazılacak${vade.vade ? `, vade ${tarihYaz(vade.vade)}` : ""}. Onaylıyorsanız "Onaylıyorum, teslim et" düğmesine basın.`, onayIste: true };
   }
 
-  const fisli = !!hesap && fisSecimi(f);
+  const fisli = !!hesap && !ayar.odemeMuhasebede && fisSecimi(f);
   const sinir = await fisSiniri();
   if (fisli) {
     const engel = fisEngeli({ aracli: false, vkn: (await db.cari.findUniqueOrThrow({ where: { id: kayit.cariId }, select: { vkn: true } })).vkn, tutar: hesap!.genelToplam, sinir });
     if (engel) return { genel: `Teslim kaydedilmedi: fatura şart. ${engel} Sayfayı yenileyip yeniden deneyin.` };
   }
 
-  const [smsAyar, ayar] = await Promise.all([smsAyarlari(), servisAyarlari()]);
   const teslimTarihi = new Date();
   const hata = await db.$transaction(async (tx) => {
     const r = await acikKayit(tx, id);
@@ -486,7 +492,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
     if (hesap) {
       const s = await tx.satis.create({
         data: { belgeNo: await belgeNoAl(tx, "SATIS"),
-          tur: "SERVIS", firmaId: kayit.firmaId, cariId: kayit.cariId, saticiId: k.id, tarih: new Date(), vade: borcaKalan >= 0.01 ? vade.vade : null, durum: "KAYITLI",
+          tur: "SERVIS", firmaId: kayit.firmaId, cariId: kayit.cariId, saticiId: k.id, tarih: new Date(), vade: borcaKalan >= 0.01 && !ayar.odemeMuhasebede ? vade.vade : null, durum: "KAYITLI",
           araToplam: dec(hesap.matrah), otvToplam: dec(hesap.otv), kdvToplam: dec(hesap.kdv), ekVergiToplam: dec(hesap.ekVergi), kesintiToplam: dec(hesap.kesinti), genelToplam: dec(hesap.genelToplam),
           teslimTarihi: new Date(), not: `Servis ${kayit.belgeNo ?? kayit.servisNo}`,
           kalemler: {
@@ -511,7 +517,6 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         if (engel) throw new TeslimHatasi(engel);
       }
     }
-    const odemeNotu = hesap ? notOku(f.get("odemeNotu")) : "";
     if (odemeNotu) await odemeNotuYaz(tx, k, { servisId: id, metin: odemeNotu });
     await tx.servisKaydi.update({ where: { id }, data: { durum: "TESLIM", teslimTarihi, teslimAlan, satisId, hazirTarihi: kayit.hazirTarihi ?? teslimTarihi } });
     if (ayar.ekranImza && imza.imza) await tx.servisImza.create({ data: { servisId: id, teslim: true, adSoyad: teslimAlan, imza: imza.imza, metin: ayar.sorumluluk, alan: k.adSoyad, zaman: teslimTarihi } });

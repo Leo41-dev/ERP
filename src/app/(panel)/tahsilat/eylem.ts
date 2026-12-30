@@ -9,7 +9,7 @@ import { satisOdemesi } from "@/lib/doviz/hesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
-import { onayAlani } from "@/lib/odemeOnay";
+import { satisOdemeOnayi } from "@/lib/odemeOnay";
 import { yetkiIste } from "@/lib/oturum";
 import { mahsupDengele, mahsupEt, mahsupGeriAl } from "@/lib/satis/mahsup";
 import { satisKilitle } from "@/lib/satis/fatura";
@@ -58,7 +58,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
     // satış bu sırada iptal edildiyse ödeme iptal edilmiş satışa yazılıp geri alınamaz hale gelmesin
     if (satis && (await satisKilitle(tx, satis.id)).durum === "IPTAL") return null;
     if (d) await cariKilitle(tx, cariId);
-    const onay = await onayAlani(tx, k);
+    const onay = await satisOdemeOnayi(tx, k, satis?.id ?? null);
     for (const o of odemeler) {
       // dövizli cari: ödeme günün kuruyla dövize çevrilir; satışın kuruna göre fazlası kur farkıdır, satışın kalanından düşmez
       const sd = d && satis ? await satisDovizi(tx, satis.id) : null;

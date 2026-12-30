@@ -26,6 +26,8 @@ import { FaturaFormu, IptalFormu, TeslimKontrolFormu, VadeDegistir } from "./Isl
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { gunTr } from "@/lib/dogrulama/teklif";
 import { vadeDurumu } from "@/lib/satis/vade";
+import { OdemeNotlari } from "@/components/OdemeNotlari";
+import { satisinServisNotlari } from "@/lib/odemeOnay";
 import { BelgeZinciri } from "@/components/BelgeZinciri";
 import { DigerIslemler } from "@/components/DigerIslemler";
 
@@ -46,6 +48,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
     db.kontrolMaddesi.findMany({ where: { aktif: true }, orderBy: { sira: "asc" } }),
     belgeAyarlari(),
   ]);
+  const servisNotlari = await satisinServisNotlari(k, s.servis ? s.id : null);
   const yapilan = (s.teslimKontrol?.maddeler ?? []) as { ad: string; tamam: boolean }[];
   const teslimKarti = s.durum !== "IPTAL" && s.tur === "ARAC" && yetkiVar(k, "satis.teslim") && (
     <Kart baslik="Araç teslim ve son kontrol listesi (PDI)" className="mt-6" sag={s.teslimKontrol && <span className="text-xs text-zinc-500">{tarihSaat(s.teslimKontrol.tarih)}</span>}>
@@ -219,6 +222,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           {(s.durum === "KAYITLI" || s.durum === "FATURALANDI") && yetkiVar(k, "tahsilat.al") && <Link href={`/tahsilat/yeni?satis=${s.id}`} className="text-sm text-zinc-600 hover:underline">Tahsilat ekle</Link>}
         </div>
       </div>
+      {servisNotlari.length > 0 && <div className="mb-2 rounded-md bg-amber-50 px-3 py-2"><p className="mb-1 text-xs font-semibold text-amber-900">Servisin ödeme notu</p><OdemeNotlari notlar={servisNotlari} /></div>}
       {alacak >= 0.01 && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
           <p>Müşterinin bizde bu satışa sayılabilecek <b>{tl(alacak)}</b> parası var (kapora, önceki ödeme).</p>

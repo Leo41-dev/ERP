@@ -14,7 +14,7 @@ import { yetkiVar } from "@/lib/yetki";
 import { bakimiGelenler, servisAyarlari } from "@/lib/servis";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { trKunye } from "@/lib/panoHesap";
-import { ACIK_DURUMLAR, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { ACIK_DURUMLAR, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, sureDurumu, whatsappBaglanti, odemeIslenecek } from "@/lib/servisHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 /** Kaydın kendi durumu olmayan, süreye ve teknisyene bakılarak bulunan süzgeçler */
@@ -60,7 +60,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
   const bakimAdet = bakimi.length;
   const d = dilimle(adet, p.sayfa), bakimSayfasi = dilimle(bakimAdet, p.bakim, 10);
   const [kayitlar, gruplar, teknisyenler] = await Promise.all([
-    db.servisKaydi.findMany({ where, orderBy: [{ kabulTarihi: durum === "ACIK" ? "asc" : "desc" }, { id: durum === "ACIK" ? "asc" : "desc" }], skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } }, satis: { include: { ...SATIS_ODEMESI, tahsilatlar: { ...SATIS_ODEMESI.tahsilatlar, select: { ...SATIS_ODEMESI.tahsilatlar.select, onay: true } } } } } }),
+    db.servisKaydi.findMany({ where, orderBy: [{ kabulTarihi: durum === "ACIK" ? "asc" : "desc" }, { id: durum === "ACIK" ? "asc" : "desc" }], skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } }, satis: { include: { ...SATIS_ODEMESI, tahsilatlar: { ...SATIS_ODEMESI.tahsilatlar, select: { ...SATIS_ODEMESI.tahsilatlar.select, onay: true } } } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 } } }),
     db.servisKaydi.groupBy({ by: ["durum"], where: { durum: { in: ACIK_DURUMLAR } }, _count: true }),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
   ]);
@@ -70,6 +70,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
     if (!s.satis) return <span className="text-zinc-500">Ücretsiz</span>;
     if (s.satis.durum === "IPTAL") return <span className="text-zinc-500">Satışı iptal</span>;
     const { kalan } = odemeDokumu(s.satis), onaylar = s.satis.tahsilatlar.map((t) => t.onay), onay = onaylar.includes("SORU") ? "SORU" : onaylar.includes("BEKLIYOR") ? "BEKLIYOR" : null;
+    if (kalan >= 0.01 && odemeIslenecek(s.satis, ayar.odemeMuhasebede, s.odemeNotlari.length > 0)) return <>{tl(kalan)}<span className="block text-xs text-zinc-500">Muhasebede işlenecek</span></>;
     return (
       <>
         {kalan >= 0.01 ? <span className="font-medium text-amber-700">Kalan {tl(kalan)}</span> : <>{tl(s.satis.genelToplam)} ödendi</>}
