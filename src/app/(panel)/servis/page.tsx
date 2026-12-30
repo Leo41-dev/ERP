@@ -4,7 +4,9 @@ import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } 
 import { CariBagi } from "@/components/CariBagi";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
-import { tarih, telefonGoster } from "@/lib/bicim";
+import { tarih, telefonGoster, tl } from "@/lib/bicim";
+import { ONAY_AD } from "@/lib/odemeOnayHesap";
+import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
 import { db } from "@/lib/db";
 import { belgeNoAra, dilimle, kes, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
@@ -23,7 +25,7 @@ export const metadata = { title: "Teknik servis" };
 export default async function ServisListesi({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("servis.islem");
   const p = await searchParams;
-  const durum = p.durum && (p.durum in SERVIS_DURUM_AD || p.durum in HESAPLANAN || p.durum === "HEPSI") ? p.durum : "ACIK";
+  const durum = p.durum && (p.durum in SERVIS_DURUM_AD || p.durum in HESAPLANAN || p.durum === "ACIK") ? p.durum : "HEPSI"; // teslim edilenler de listede; atölyedekiler üstteki kutudan ve süzgeçten
   const q = (p.q ?? "").trim();
   const teknisyenId = Number(p.teknisyen) || null;
   const rakam = q.replace(/\D/g, "");
@@ -54,23 +56,37 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         }
       : {}),
   };
-  const [adet, bakimi, firma] = await Promise.all([db.servisKaydi.count({ where }), bakimiGelenler(gun), uygulamaAdi()]);
+  const [adet, teslimAdet, bakimi, firma] = await Promise.all([db.servisKaydi.count({ where }), db.servisKaydi.count({ where: { durum: "TESLIM" } }), bakimiGelenler(gun), uygulamaAdi()]);
   const bakimAdet = bakimi.length;
   const d = dilimle(adet, p.sayfa), bakimSayfasi = dilimle(bakimAdet, p.bakim, 10);
   const [kayitlar, gruplar, teknisyenler] = await Promise.all([
-    db.servisKaydi.findMany({ where, orderBy: [{ kabulTarihi: durum === "ACIK" ? "asc" : "desc" }, { id: durum === "ACIK" ? "asc" : "desc" }], skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } } } }),
+    db.servisKaydi.findMany({ where, orderBy: [{ kabulTarihi: durum === "ACIK" ? "asc" : "desc" }, { id: durum === "ACIK" ? "asc" : "desc" }], skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } }, satis: { include: { ...SATIS_ODEMESI, tahsilatlar: { ...SATIS_ODEMESI.tahsilatlar, select: { ...SATIS_ODEMESI.tahsilatlar.select, onay: true } } } } } }),
     db.servisKaydi.groupBy({ by: ["durum"], where: { durum: { in: ACIK_DURUMLAR } }, _count: true }),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
   ]);
+  const ucret = yetkiVar(k, "servis.ucret");
+  const odemeYazisi = (s: (typeof kayitlar)[number]) => {
+    if (s.durum !== "TESLIM") return <span className="text-zinc-400">-</span>;
+    if (!s.satis) return <span className="text-zinc-500">Ücretsiz</span>;
+    if (s.satis.durum === "IPTAL") return <span className="text-zinc-500">Satışı iptal</span>;
+    const { kalan } = odemeDokumu(s.satis), onaylar = s.satis.tahsilatlar.map((t) => t.onay), onay = onaylar.includes("SORU") ? "SORU" : onaylar.includes("BEKLIYOR") ? "BEKLIYOR" : null;
+    return (
+      <>
+        {kalan >= 0.01 ? <span className="font-medium text-amber-700">Kalan {tl(kalan)}</span> : <>{tl(s.satis.genelToplam)} ödendi</>}
+        {onay && <span className={`block text-xs ${onay === "SORU" ? "text-red-700" : "text-zinc-500"}`}>{ONAY_AD[onay].ad}</span>}
+      </>
+    );
+  };
   const sayi = (x: ServisDurum) => gruplar.find((g) => g.durum === x)?._count ?? 0;
   const bakimlar = kes(bakimi, bakimSayfasi);
   const ozet: { ad: string; deger: number; href: string; renk?: string }[] = [
-    { ad: "Atölyede", deger: acikTum.length, href: "/servis" },
+    { ad: "Atölyede", deger: acikTum.length, href: "/servis?durum=ACIK" },
     { ad: "Onay bekliyor", deger: sayi("ONAY_BEKLIYOR"), href: "/servis?durum=ONAY_BEKLIYOR" },
     { ad: "Parça bekliyor", deger: sayi("PARCA_BEKLIYOR"), href: "/servis?durum=PARCA_BEKLIYOR" },
     { ad: "Teslime hazır", deger: sayi("HAZIR"), href: "/servis?durum=HAZIR" },
     { ad: "Süresi geçen", deger: geciken.length, href: "/servis?durum=GECIKEN", renk: geciken.length ? "text-red-700" : "" },
     { ad: "Süresi yaklaşan", deger: yakin.length, href: "/servis?durum=YAKIN", renk: yakin.length ? "text-amber-700" : "" },
+    { ad: "Teslim edilen", deger: teslimAdet, href: "/servis?durum=TESLIM" },
   ];
   return (
     <>
@@ -79,7 +95,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         aciklama={`Servis kabulünden teslime iş emirleri. Yasal azami tamir süresi ${ayar.azamiGun} iş günü; süresi yaklaşan ve aşan kayıtlar işaretlenir.`}
         sag={<BaglantiButon href="/servis/yeni">Servis kabul<Tus href="/servis/yeni" /></BaglantiButon>}
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-6">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-7">
         {ozet.map((o) => (
           <Link key={o.ad} href={o.href}><Kart className="h-full hover:border-zinc-400"><p className="text-xs text-zinc-500">{o.ad}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${o.renk ?? ""}`}>{o.deger}</p></Kart></Link>
         ))}
@@ -87,10 +103,10 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
       <SuzgecFormu yol="/servis" p={p} suz={["q", "durum", "teknisyen"]} tarih="Kabul tarihi">
         <Girdi name="q" defaultValue={q} placeholder="Servis no, müşteri, telefon, şase, plaka" className="!w-auto min-w-64 flex-1" />
         <Secim name="durum" defaultValue={durum} className="!w-48" aria-label="Durum">
+          <option value="HEPSI">Bütün kayıtlar</option>
           <option value="ACIK">Atölyedekiler (açık)</option>
           {Object.entries(HESAPLANAN).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}
           {(Object.keys(SERVIS_DURUM_AD) as ServisDurum[]).map((d) => <option key={d} value={d}>{SERVIS_DURUM_AD[d]}</option>)}
-          <option value="HEPSI">Hepsi</option>
         </Secim>
         {teknisyenler.length > 1 && (
           <Secim name="teknisyen" defaultValue={String(teknisyenId ?? "")} className="!w-44" aria-label="Teknisyen">
@@ -100,7 +116,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         )}
       </SuzgecFormu>
       <ListeOzeti d={d} birim="servis kaydı" />
-      <Tablo basliklar={["No", "Kabul", "Müşteri", "Araç / cihaz", "Durum", "Teknisyen", "Yasal süre (iş günü)"]} bos={!kayitlar.length}>
+      <Tablo basliklar={["No", "Kabul", "Müşteri", "Araç / cihaz", "Durum", ...(ucret ? ["Ödeme"] : []), "Teknisyen", "Yasal süre"]} bos={!kayitlar.length}>
         {kayitlar.map((s) => {
           const sure = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
           return (
@@ -109,12 +125,13 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
               <Hucre>{tarih(s.kabulTarihi)}</Hucre>
               <Hucre className="max-w-64 truncate" baslik={`${s.cari.unvan} ${telefonGoster(s.cari.telefon)}`}><CariBagi id={s.cari.id} unvan={s.cari.unvan} className="font-medium" /></Hucre>
               <Hucre>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}{s.garanti && <span className="ml-2"><Etiket renk="yesil">Garanti</Etiket></span>}{(s.plaka || s.seriNo) && <span className="block font-mono text-xs text-zinc-500">{s.plaka ?? s.seriNo}</span>}</Hucre>
-              <Hucre><Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket></Hucre>
+              <Hucre><Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket>{s.teslimTarihi && <span className="mt-0.5 block text-xs text-zinc-500">{tarih(s.teslimTarihi)}</span>}</Hucre>
+              {ucret && <Hucre>{odemeYazisi(s)}</Hucre>}
               <Hucre>{s.teknisyen?.adSoyad ?? <span className="text-zinc-400">-</span>}</Hucre>
               <Hucre>
                 {sure ? (
                   <span className={sure.seviye === "gecikti" ? "font-medium text-red-700" : sure.seviye === "yakin" ? "font-medium text-amber-700" : "text-zinc-600"}>
-                    {sure.kalan < 0 ? `${-sure.kalan} gün aşıldı` : `${sure.kalan} gün kaldı`}
+                    {sure.kalan < 0 ? `${-sure.kalan} iş günü aşıldı` : `${sure.kalan} iş günü kaldı`}
                   </span>
                 ) : <span className="text-zinc-400">-</span>}
                 {sure && s.durum !== "HAZIR" && s.sozTarihi && s.sozTarihi < gun && <span className="block text-xs font-medium text-red-700">söz {tarih(s.sozTarihi)}, geçti</span>}

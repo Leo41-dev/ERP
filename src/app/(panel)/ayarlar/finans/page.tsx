@@ -1,6 +1,6 @@
 import { SilButonu } from "@/components/SilButonu";
 import { AcilirPencere } from "@/components/Pencere";
-import { Alan, Etiket, Girdi, Hucre, Kart, Tablo } from "@/components/ui";
+import { Alan, Etiket, Girdi, Hucre, Kart, Secim, Tablo } from "@/components/ui";
 import { ODEME_AD } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { ODEME_HESABI, PORTFOY } from "@/lib/finans";
@@ -15,6 +15,9 @@ import { yetkiIste } from "@/lib/oturum";
 import Link from "next/link";
 import { dovizAcik } from "@/lib/doviz";
 import { dovizAyariKaydet } from "../../doviz/eylem";
+import { onayKapsami } from "@/lib/odemeOnay";
+import { ONAY_KAPSAMLARI } from "@/lib/odemeOnayHesap";
+import { onayAyariKaydet } from "../../tahsilat/onay/eylem";
 
 export const metadata = { title: "Ayarlar · Finans" };
 
@@ -25,7 +28,7 @@ export default async function FinansAyarlari() {
     db.odemeTanimi.findMany({ orderBy: [{ aktif: "desc" }, { sira: "asc" }, { id: "asc" }], include: { hesap: { select: { id: true, ad: true, aktif: true } }, _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true } } } }),
     db.finansKategori.findMany({ orderBy: { ad: "asc" } }),
   ]);
-  const doviz = await dovizAcik();
+  const [doviz, kapsam] = await Promise.all([dovizAcik(), onayKapsami()]);
   const aktifHesaplar = hesaplar.map((h) => ({ id: h.id, ad: `${h.ad} (${HESAP_TUR_AD[h.tur]})` }));
   return (
     <>
@@ -62,6 +65,12 @@ export default async function FinansAyarlari() {
             <AyarFormu eylem={finansKategoriEkle.bind(null, tur)}><Girdi name="ad" placeholder={tur === "GIDER" ? "Yeni gider (ör. Yakıt)" : "Yeni gelir (ör. Kira geliri)"} className="w-auto flex-1" required /></AyarFormu>
           </Kart>
         ))}
+        <Kart baslik="Ödeme onayı">
+          <AyarFormu eylem={onayAyariKaydet} buton="Kaydet" className="flex flex-wrap items-end gap-2">
+            <Secim key={kapsam} name="kapsam" defaultValue={kapsam} aria-label="Hangi ödemeler onaya düşsün" className="!w-auto flex-1">{Object.entries(ONAY_KAPSAMLARI).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
+          </AyarFormu>
+          <p className="mt-3 text-xs text-zinc-500">Servis, satış ve tahsilatta alınan ödeme <Link href="/tahsilat/onay" className="underline">Ödeme onayı</Link> listesine düşer; onaylayan ve zamanı kayıtta kalır. Para, ödeme alındığı anda kasaya işlenir, onayı beklemez. Değişiklik yeni ödemelerde geçerlidir. Onaylama yetkisi Kullanıcılar&apos;dan verilir.</p>
+        </Kart>
         <Kart baslik="Dövizli cari hesap" sag={doviz && <Link href="/doviz" className="text-sm text-zinc-600 hover:underline">Döviz kurları</Link>}>
           <AyarFormu eylem={dovizAyariKaydet} buton="Kaydet" className="grid justify-items-start gap-3">
             <label className="flex items-start gap-2 text-sm"><input key={String(doviz)} type="checkbox" name="acik" defaultChecked={doviz} className="mt-0.5" /> Seçilen müşteri ve tedarikçiler dolar ya da euro ile de izlensin</label>

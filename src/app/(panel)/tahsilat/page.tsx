@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
+import type { OdemeOnay, Prisma } from "@prisma/client";
 import { DuzeltBagi } from "@/components/DuzeltBagi";
-import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
+import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
 import { islemZamani, tarih, telefonGoster, tl } from "@/lib/bicim";
@@ -14,7 +14,11 @@ import { belgeNoAra, dilimle, kes, tarihKosulu, type Suzgecler } from "@/lib/lis
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { buyukHarfler } from "@/lib/stokTanim";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
+import { OdemeNotlari } from "@/components/OdemeNotlari";
+import { ONAY_BEKLEYEN, ONAY_ICIN, odemeninNotlari } from "@/lib/odemeOnay";
+import { ONAY_AD } from "@/lib/odemeOnayHesap";
 import { SenetTahsilButonu, TahsilatIptalButonu } from "./Islemler";
+import { OdemeNotuButonu } from "./onay/Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function Tahsilat({ searchParams }: { searchParams: Promise<Suzgecler> }) {
@@ -29,10 +33,12 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
   const formNo = belgeNoAra(q);
   const sonKosul: Prisma.TahsilatWhereInput = {
     tarih: tarihKosulu(p),
+    ...(p.onay && p.onay in ONAY_AD ? { onay: p.onay as OdemeOnay, iptalZamani: null } : {}),
     ...(q ? { OR: [...(formNo !== null ? [{ satis: { formNo } }] : []), ...buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { cari: { unvan: { contains: b } } }, { satis: { belgeNo: { contains: b } } }])] } : {}),
     ...(yetkiVar(k, "satis.tumu") ? {} : { kaydeden: k.adSoyad }), // en sonda: adresteki süzgeç yetki sınırını aşamaz
   };
   const [sonAdet, alinan] = await Promise.all([db.tahsilat.count({ where: sonKosul }), db.tahsilat.aggregate({ where: { ...sonKosul, iptalZamani: null }, _sum: { tutar: true } })]);
+  const onayAdet = yetkiVar(k, "tahsilat.onay") ? await db.tahsilat.count({ where: ONAY_BEKLEYEN }) : 0;
   const sonDilim = dilimle(sonAdet, p.sayfa);
   const [portfoy, acik, borclu, son] = await Promise.all([
     db.tahsilat.findMany({
@@ -48,7 +54,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       orderBy: [{ tarih: "desc" }, { id: "desc" }],
       skip: sonDilim.skip,
       take: sonDilim.take,
-      include: { tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true } }, satis: { select: { id: true, formNo: true, belgeNo: true } } },
+      include: { ...ONAY_ICIN, tanim: { select: { ad: true } }, cari: { select: { id: true, unvan: true } } },
     }),
   ]);
   const duzelt = yetkiVar(k, "tahsilat.duzelt"), duzeltilmis = await duzeltilenler("Tahsilat", son.map((t) => t.id));
@@ -57,7 +63,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <SayfaBaslik baslik="Tahsilat" aciklama="Açık satışlar, senet/çek portföyü ve alınan tahsilatlar" sag={<BaglantiButon href="/tahsilat/yeni">Tahsilat al<Tus href="/tahsilat/yeni" /></BaglantiButon>} />
+      <SayfaBaslik baslik="Tahsilat" aciklama="Açık satışlar, senet/çek portföyü ve alınan tahsilatlar" sag={<span className="flex gap-2">{yetkiVar(k, "tahsilat.onay") && <BaglantiButon tur="ikincil" href="/tahsilat/onay">Ödeme onayı{onayAdet > 0 && ` (${onayAdet})`}</BaglantiButon>}<BaglantiButon href="/tahsilat/yeni">Tahsilat al<Tus href="/tahsilat/yeni" /></BaglantiButon></span>} />
 
       {makbuz && (
         <Kart className="mb-4 border-green-300 bg-green-50">
@@ -138,12 +144,13 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       <div className={bakiye ? "" : "@min-[106rem]:col-span-2"}>
       <div id="alinan" className="mb-2 flex scroll-mt-24 flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Alınan tahsilatlar</h2>
-        <SuzgecFormu yol="/tahsilat" p={p} suz={["q"]} tarih="Tarih" capa="alinan" className="">
+        <SuzgecFormu yol="/tahsilat" p={p} suz={["q", "onay"]} tarih="Tarih" capa="alinan" className="">
           <Girdi name="q" defaultValue={q} placeholder="Müşteri, makbuz ya da satış no" className="!w-56" />
+          <Secim name="onay" defaultValue={p.onay ?? ""} className="!w-44" aria-label="Muhasebe onayı"><option value="">Bütün ödemeler</option>{Object.entries(ONAY_AD).map(([a, x]) => <option key={a} value={a}>{x.ad}</option>)}</Secim>
         </SuzgecFormu>
       </div>
       <ListeOzeti d={sonDilim} birim="tahsilat" toplamlar={[`Toplam ${tl(alinan._sum.tutar ?? 0)} (iptaller hariç)`]} />
-      <Tablo basliklar={["Zaman", "Müşteri", "Yöntem", "Tutar", "Satış", "Kaydeden", ""]} bos={!son.length}>
+      <Tablo basliklar={["Zaman", "Müşteri", "Yöntem", "Tutar", "Satış", "Kaydeden", "Muhasebe", ""]} bos={!son.length}>
         {son.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
             <Hucre>{islemZamani(t.tarih)}</Hucre>
@@ -152,9 +159,11 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
             <Hucre>{tl(t.tutar)}</Hucre>
             <Hucre>{t.satis ? <Link href={`/satislar/${t.satis.id}`} className="hover:underline">{belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}</Link> : "-"}</Hucre>
             <Hucre>{t.kaydeden ?? "-"}</Hucre>
+            <Hucre className="max-w-72 !whitespace-normal">{t.onay && !t.iptalZamani ? <Etiket renk={ONAY_AD[t.onay].renk}>{ONAY_AD[t.onay].ad}</Etiket> : "-"}{!t.iptalZamani && <OdemeNotlari notlar={odemeninNotlari(t)} />}</Hucre>
             <Hucre>
               {!t.iptalZamani && (
                 <span className="flex gap-3">
+                  <OdemeNotuButonu hedef={{ tahsilatId: t.id }} yazi={t.onay === "SORU" ? "Yanıtla" : "Not yaz"} />
                   <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>
                   <DuzeltBagi duzeltildi={duzeltilmis.has(t.id)} href={duzelt ? `/tahsilat/${t.id}/duzelt` : null} />
                   {t.ciroTarihi ? <span className="text-xs text-zinc-500">Ciro edildi</span> : yonet && <TahsilatIptalButonu id={t.id} />}

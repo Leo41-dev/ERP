@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { satisDogrula, type SatisKalemVeri, type SatisVeri } from "@/lib/dogrulama/satis";
 import { satisMusterisiDogrula, type SatisMusterisi } from "@/lib/dogrulama/satisMusterisi";
+import { onayAlani } from "@/lib/odemeOnay";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
 import { PERAKENDE, perakendeMi } from "@/lib/satis/perakende";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
@@ -259,11 +260,12 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
     await satisiSureceBagla(tx, k, { satisId: s.id, no, cariId, teklifId, surecId, otomatik: otomatik && v.aracli });
     // dövizli caride aynı andaki ödeme satışın kuruyla düşer, kur farkı doğmaz
     let acikDoviz = d ? dovizeCevir(h.tahsilEdilecek, d.kur) : 0;
+    const onay = await onayAlani(tx, k);
     for (const o of v.odemeler) {
       const dovizTutar = d && satisOdemesi({ tutar: o.tutar, kur: d.kur, satisKuru: d.kur, acikDoviz, acikTl: 0 }).dovizTutar;
       acikDoviz = para(acikDoviz - (dovizTutar ?? 0));
       const t = await tx.tahsilat.create({
-        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, tarih: s.tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad, ...(d && dovizTutar !== null ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(dovizTutar) } : {}) },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: s.id, tarih: s.tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad, ...onay, ...(d && dovizTutar !== null ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(dovizTutar) } : {}) },
       });
       await tx.cariHareket.create({ data: { cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (satış ${no})`, satisId: s.id, tahsilatId: t.id, ...dovizAlani(d, { alacak: o.tutar, dovizAlacak: dovizTutar ?? undefined }) } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Tahsilat, satış ${no}`);

@@ -63,6 +63,7 @@ export const MODULLER: Modul[] = [
     ana: { href: "/tahsilat", ad: "Tahsilat", yetki: ["tahsilat.al"] },
     islemler: [
       { href: "/tahsilat/yeni", ad: "Tahsilat al", yetki: ["tahsilat.al"] },
+      { href: "/tahsilat/onay", ad: "Ödeme onayı", yetki: ["tahsilat.onay"] },
       { href: "/tahsilat/cariler", ad: "Cari bakiyeler", yetki: ["cari.bakiye"] },
       { href: "/raporlar?modul=tahsilat", ad: "Raporlar", yetki: ["tahsilat.al"] },
     ],

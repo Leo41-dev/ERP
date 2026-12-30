@@ -14,6 +14,8 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { SERVIS_FOTO_SINIR, fotolariOku, kabulDuzeltDogrula, servisImzaOku, servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/lib/dogrulama/servis";
 import { odemeYontemleri, tahsilatHesabaYaz } from "@/lib/finans";
+import { odemeNotuYaz, onayAlani } from "@/lib/odemeOnay";
+import { notOku } from "@/lib/odemeOnayHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { depoMiktarlari, formDepo } from "@/lib/depo";
 import { yetkiVar } from "@/lib/yetki";
@@ -497,8 +499,9 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
       });
       satisId = s.id;
       await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: s.tarih, borc: dec(hesap.tahsilEdilecek), aciklama: `Servis ${kayit.belgeNo ?? kayit.servisNo} (satış ${s.belgeNo ?? s.formNo})`, satisId: s.id } });
+      const onay = await onayAlani(tx, k);
       for (const o of odemeler) {
-        const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad } });
+        const t = await tx.tahsilat.create({ data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId: kayit.cariId, satisId: s.id, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, kaydeden: k.adSoyad, ...onay } });
         await tx.cariHareket.create({ data: { cariId: kayit.cariId, tarih: t.tarih, alacak: dec(o.tutar), aciklama: `Tahsilat (servis ${kayit.belgeNo ?? kayit.servisNo})`, satisId: s.id, tahsilatId: t.id } });
         await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `Servis ${kayit.belgeNo ?? kayit.servisNo}`);
       }
@@ -508,6 +511,8 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
         if (engel) throw new TeslimHatasi(engel);
       }
     }
+    const odemeNotu = hesap ? notOku(f.get("odemeNotu")) : "";
+    if (odemeNotu) await odemeNotuYaz(tx, k, { servisId: id, metin: odemeNotu });
     await tx.servisKaydi.update({ where: { id }, data: { durum: "TESLIM", teslimTarihi, teslimAlan, satisId, hazirTarihi: kayit.hazirTarihi ?? teslimTarihi } });
     if (ayar.ekranImza && imza.imza) await tx.servisImza.create({ data: { servisId: id, teslim: true, adSoyad: teslimAlan, imza: imza.imza, metin: ayar.sorumluluk, alan: k.adSoyad, zaman: teslimTarihi } });
     const t = servisToplam(kayit.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));

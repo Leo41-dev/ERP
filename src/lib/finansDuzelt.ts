@@ -183,7 +183,7 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
     if (hesapta && !hesap && t.hesapId) dur("Paranın girdiği hesap seçilmeli.");
 
     const zamani = zaman(t.tarih, y.gun);
-    const yeni = await tx.tahsilat.update({ where: { id }, data: { cariId: cari.id, tarih: zamani, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, hesapId: hesap?.id ?? null, aciklama: y.aciklama } });
+    const yeni = await tx.tahsilat.update({ where: { id }, data: { cariId: cari.id, tarih: zamani, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, hesapId: hesap?.id ?? null, aciklama: y.aciklama, ...(t.onay ? { onay: "BEKLIYOR" as const, onayEden: null, onayZamani: null } : {}) } }); // düzeltilen ödeme yeniden onaylanır
     const metin = `Tahsilat (${o.ad})${t.satis ? `, satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}` : ""}`;
     if (ch) await tx.cariHareket.update({ where: { id: ch.id }, data: { cariId: cari.id, tarih: zamani, alacak: dec(o.tutar), aciklama: metin } });
 

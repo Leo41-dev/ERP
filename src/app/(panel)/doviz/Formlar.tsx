@@ -141,7 +141,8 @@ export function DovizTahsilatFormu({ cariId, birim, bakiye, satislar, secili, he
             </Secim>
           </Alan>
           <Alan etiket="Ödeme yöntemi" hata={h.tanimId}>
-            <Secim name="tanimId" defaultValue={yontemler.find((y) => y.tur === "NAKIT")?.id ?? ""} required>
+            <Secim name="tanimId" defaultValue="" required>
+              <option value="" disabled>Yöntem seçin</option>
               {yontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
             </Secim>
           </Alan>

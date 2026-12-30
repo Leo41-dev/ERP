@@ -61,6 +61,7 @@ export const YETKI_GRUPLARI = [
       "tahsilat.al": { ad: "Tahsilat alma", aciklama: "Kendi satışlarının kalan tutarını görür", finansal: true },
       "tahsilat.yonet": { ad: "Tahsilat iptali, senet ve çek portföyü", finansal: true, gerek: ["tahsilat.al", "satis.gor", "satis.tumu"] },
       "tahsilat.duzelt": { ad: "Girilmiş tahsilatı düzeltme", aciklama: "Tutar, tarih, ödeme yöntemi, hesap; müşteri hesabı ve kasa birlikte değişir, eski ve yeni değer geçmişe yazılır", finansal: true, gerek: ["tahsilat.al", "satis.gor", "satis.tumu"] },
+      "tahsilat.onay": { ad: "Alınan ödemeyi onaylama (muhasebe)", aciklama: "Personelin aldığı ödemeyi ve yazdığı ödeme notunu inceler, onaylar ya da soru sorar; onay kasayı değiştirmez", finansal: true, gerek: ["tahsilat.al", "satis.gor", "satis.tumu"] },
       "finans.gor": { ad: "Banka ve kasa hesaplarını görme", finansal: true },
       "finans.islem": { ad: "Masraf, ödeme ve virman girme", finansal: true, gerek: ["finans.gor"] },
       "finans.duzelt": { ad: "Kasa ve banka kaydını düzeltme", aciklama: "Hesap bilgileri, açılış bakiyesi, girilmiş masraf, ödeme, virman, verilen çek ve senet; eski ve yeni değer geçmişe yazılır", finansal: true, gerek: ["finans.gor", "finans.islem"] },

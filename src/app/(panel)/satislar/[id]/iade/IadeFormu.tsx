@@ -28,7 +28,7 @@ export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, tescilli, h
   const tutar = sayi(tutarElle) ?? hesap;
   const kesinti = iadeKesintisi(kalemler.map((k) => ({ kesinti: k.kesinti, miktar: k.miktar, iade: Math.min(sayi(secim[k.id]) ?? 0, k.kalan) })), hesap ? tutar / hesap : 0);
   const oneri = geriOdemeOnerisi({ cariIade: tutar - kesinti, acik, eldeki: alinan, bekleyen });
-  const liste = odemeler ?? [yeniOdeme(hesaplar, "HAVALE", oneri ? virgul(oneri) : "")];
+  const liste = odemeler ?? [yeniOdeme(oneri ? virgul(oneri) : "")];
   const geriToplam = liste.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
   const aracSecili = kalemler.some((k) => k.arac && (sayi(secim[k.id]) ?? 0) > 0);
 
@@ -83,13 +83,13 @@ export function IadeFormu({ eylem, kalemler, alinan, bekleyen, acik, tescilli, h
       <Kart baslik="Müşteriye geri ödeme" sag={<span className="text-sm text-zinc-600">{tl(geriToplam)} · alınan {tl(alinan)}</span>}>
         <OdemeSatirlari hesaplar={hesaplar}
           odemeler={liste}
-          guncelle={(a, alan, d) => setOdemeler(liste.map((o) => (o.anahtar === a ? { ...o, [alan]: d } : o)))}
+          guncelle={(a, d) => setOdemeler(liste.map((o) => (o.anahtar === a ? { ...o, ...d } : o)))}
           sil={(a) => setOdemeler(liste.filter((o) => o.anahtar !== a))}
         />
         {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
         {bekleyen > 0 && <p className="mt-2 text-xs text-zinc-600">{tl(bekleyen)} tutarında tahsil edilmemiş senet / çek var; öneriye katılmadı. Müşteriye geri verirseniz Tahsilat ekranından iptal edin.</p>}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <Buton type="button" tur="ikincil" onClick={() => setOdemeler([...liste, yeniOdeme(hesaplar, "NAKIT")])}>Ödeme satırı ekle</Buton>
+          <Buton type="button" tur="ikincil" onClick={() => setOdemeler([...liste, yeniOdeme()])}>Ödeme satırı ekle</Buton>
           <span className="text-xs text-zinc-500">Önerilen tutar, iadeden sonra müşterinin fazla ödediği kısımdır. Para iade edilmeyecekse (cariye mahsup) tutarı silin.</span>
         </div>
       </Kart>

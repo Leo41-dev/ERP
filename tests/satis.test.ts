@@ -87,6 +87,12 @@ describe("satisDogrula", () => {
     expect(satisDogrula(form(satir, odeme("3", ""))).hatalar.odemeler).toContain("Müşteri çeki");
     expect(satisDogrula(form(satir, odeme("3", "2027-01-31"))).veri.odemeler[0]).toMatchObject({ yontem: "CEK", vade: new Date("2027-01-31T00:00:00Z") });
     expect(satisDogrula(form(satir, odeme("9", ""))).hatalar.odemeler).toContain("artık kullanılmıyor");
+    // yöntemi seçilmeyen ödeme kendiliğinden nakit yazılmaz
+    expect(satisDogrula(form(satir, odeme("", ""))).hatalar.odemeler).toContain("yöntemini seçin");
+    const tutarsiz: [string, string][] = [["odeme_yontem", "1"], ["odeme_tutar", ""], ["odeme_taksit", ""], ["odeme_vade", ""], ["odeme_aciklama", ""]];
+    expect(satisDogrula(form(satir, tutarsiz)).hatalar.odemeler).toContain("tutarı yazın");
+    const bos: [string, string][] = [["odeme_yontem", ""], ["odeme_tutar", ""], ["odeme_taksit", ""], ["odeme_vade", ""], ["odeme_aciklama", ""]];
+    expect(satisDogrula(form(satir, bos)).veri.odemeler).toEqual([]);
   });
 });
 

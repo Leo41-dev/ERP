@@ -123,7 +123,7 @@ export function ServisOzeti({ v, tek }: { v: NonNullable<Awaited<ReturnType<type
   return (
     <Kart baslik="Teknik servis" sag={<Link href="/servis/yeni" className={bag}>Servis kabul</Link>}>
       <div className="ozet grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
-        <Bolum baslik="Atölyedeki işler" sag={<Link href="/servis" className={bag}>{v.acik} açık</Link>}>
+        <Bolum baslik="Atölyedeki işler" sag={<Link href="/servis?durum=ACIK" className={bag}>{v.acik} açık</Link>}>
           <Asamalar satirlar={v.durumlar.map((d) => ({ ad: SERVIS_DURUM_AD[d.durum], adet: d.adet, href: `/servis?durum=${d.durum}` }))} />
         </Bolum>
         <div className="space-y-5">
@@ -136,7 +136,7 @@ export function ServisOzeti({ v, tek }: { v: NonNullable<Awaited<ReturnType<type
           </Bolum>
           {v.teknisyenler.length > 0 && (
             <Bolum baslik="Teknisyenlerdeki iş">
-              <Asamalar satirlar={v.teknisyenler.map((t) => ({ ad: t.ad, adet: t.adet, href: t.id ? `/servis?teknisyen=${t.id}` : undefined }))} />
+              <Asamalar satirlar={v.teknisyenler.map((t) => ({ ad: t.ad, adet: t.adet, href: t.id ? `/servis?durum=ACIK&teknisyen=${t.id}` : undefined }))} />
             </Bolum>
           )}
         </div>

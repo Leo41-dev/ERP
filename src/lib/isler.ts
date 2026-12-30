@@ -23,6 +23,7 @@ import { ACIK_DURUMLAR, isGunuEkle, sureDurumu } from "./servisHesap";
 import { olayGecerli, smsAdi } from "./sms/metin";
 import { acikMusteriSiparisleri } from "./musteriSiparis";
 import { talepEksigi } from "./musteriSiparisHesap";
+import { INCELENECEK_NOT, soruYolu } from "./odemeOnay";
 import { maasBekleyenler } from "./personel";
 import { ayAdi } from "./personelHesap";
 import { bekleyenSiparisler, siparisOnerileri } from "./siparis";
@@ -129,6 +130,21 @@ async function tahsilat(k: Kisi, simdi: Date): Gruplar {
     isGrubu({ kod: "senet", modul: "Tahsilat ve cari", ad: "Senet / çek vadesi geldi", isler: senet.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/tahsilat", gec: !!t.vade && t.vade < bugun, not: `${t.yontem === "SENET" ? "senet" : "çek"} · vade ${tarih(t.vade)}` })) }),
     isGrubu({ kod: "kalan", modul: "Tahsilat ve cari", ad: "Kalan ödeme alınacak", ...(yetkiVar(k, "satis.gor") ? { href: "/satislar?durum=ODEME" } : {}),
       isler: kalanlar.map((s) => ({ id: s.id, ad: s.unvan, href: `/tahsilat/yeni?satis=${s.id}`, gec: !!s.vade && s.vade < bugun, not: yaz(belgeNoGoster(s.belgeNo, s.formNo), s.vade ? `vade ${tarih(s.vade)}` : sure(s.tarih, simdi)) })) }),
+  ];
+}
+
+/** Muhasebe: onaylanacak ödemeler ve notlar. Ödemeyi alan: muhasebenin yanıt bekleyen sorusu. */
+async function odemeOnayi(k: Kisi, simdi: Date): Gruplar {
+  const onaylar = yetkiVar(k, "tahsilat.onay"), sec = { id: true, belgeNo: true, tarih: true, kaydeden: true, cari: { select: { unvan: true } }, tanim: { select: { ad: true } }, satis: { select: { servis: { select: { id: true } } } } } as const;
+  const [bekleyen, notlar, sorular] = await Promise.all([
+    onaylar ? db.tahsilat.findMany({ where: { iptalZamani: null, onay: "BEKLIYOR" }, orderBy: { tarih: "asc" }, select: sec }) : [],
+    onaylar ? db.odemeNotu.findMany({ where: INCELENECEK_NOT, orderBy: { id: "asc" }, select: { id: true, yazan: true, zaman: true, servis: { select: { cari: { select: { unvan: true } } } }, tahsilat: { select: { cari: { select: { unvan: true } } } } } }) : [],
+    yetkiVar(k, "tahsilat.al", "servis.islem") ? db.tahsilat.findMany({ where: { iptalZamani: null, onay: "SORU", kaydedenId: k.id }, orderBy: { tarih: "asc" }, select: sec }) : [],
+  ]);
+  return [
+    isGrubu({ kod: "odemeSoru", modul: "Tahsilat ve cari", ad: "Muhasebenin ödeme sorusu", isler: sorular.map((t) => ({ id: t.id, ad: t.cari.unvan, href: soruYolu(t), gec: true, not: yaz(t.tanim.ad, `makbuz ${t.belgeNo ?? t.id}`) })) }),
+    isGrubu({ kod: "odemeOnay", modul: "Tahsilat ve cari", ad: "Ödeme onaylanacak", href: "/tahsilat/onay", isler: bekleyen.map((t) => ({ id: t.id, ad: t.cari.unvan, href: "/tahsilat/onay", not: yaz(t.tanim.ad, t.satis?.servis && "servis", t.kaydeden, sure(t.tarih, simdi)) })) }),
+    isGrubu({ kod: "odemeNotu", modul: "Tahsilat ve cari", ad: "Ödeme notu incelenecek", href: "/tahsilat/onay#notlar", isler: notlar.map((n) => ({ id: n.id, ad: (n.servis ?? n.tahsilat)!.cari.unvan, href: "/tahsilat/onay#notlar", not: yaz(n.yazan, sure(n.zaman, simdi)) })) }),
   ];
 }
 
@@ -276,13 +292,13 @@ const dolu = (l: (IsGrubu | null)[]) => l.filter((g): g is IsGrubu => g !== null
 /** Kullanıcının yapacağı işler, başkasından bekledikleri ve okumadığı haberler */
 export async function isleriBul(k: Kisi): Promise<IsVerisi> {
   const simdi = new Date();
-  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, tekrar, garanti, istek, haberler] = await Promise.all([
-    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi), tekrarlayanGider(k, simdi), garantiBedeli(k, simdi), musteriSiparisleri(k, simdi),
+  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, tekrar, garanti, istek, onay, haberler] = await Promise.all([
+    musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi), tekrarlayanGider(k, simdi), garantiBedeli(k, simdi), musteriSiparisleri(k, simdi), odemeOnayi(k, simdi),
     db.bildirim.findMany({ where: { kullaniciId: k.id, okundu: null }, orderBy: { id: "desc" }, take: 20, select: { id: true, mesaj: true, href: true, zaman: true } }),
   ]);
   return {
     // satışla ilgisi olmayan servis personelinde servis işleri başta durur
-    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...istek, ...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...istek, ...musteri, ...arac]), ...para, ...evrak, ...tekrar, ...garanti, ...calisan, ...teklif, ...sevk, ...mal, ...izin]),
+    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...istek, ...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...istek, ...musteri, ...arac]), ...onay, ...para, ...evrak, ...tekrar, ...garanti, ...calisan, ...teklif, ...sevk, ...mal, ...izin]),
     bekleyenler: dolu([...beklenen, srv.bekleyen]),
     haberler: haberler.map((h) => ({ ...h, zaman: h.zaman.toISOString() })),
   };
