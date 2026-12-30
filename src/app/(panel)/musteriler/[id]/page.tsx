@@ -157,7 +157,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
       <div className="min-w-0">
       <nav aria-label="Müşterinin kayıtları" className="mb-4 flex flex-wrap gap-2">
         {bolumler.map(([kod, ad, adet]) => (
-          <Link key={kod} href={listeAdresi(yol, { bolum: kod === "hepsi" ? "" : kod })} scroll={false} aria-current={bolum === kod ? "page" : undefined} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${bolum === kod ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && ` (${adet.toLocaleString("tr-TR")})`}</Link>
+          <Link key={kod} href={listeAdresi(yol, { bolum: kod === "hepsi" ? "" : kod })} scroll={false} aria-current={bolum === kod ? "page" : undefined} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${bolum === kod ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && ` (${adet.toLocaleString("tr-TR")})`}</Link>
         ))}
       </nav>
 

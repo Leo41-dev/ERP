@@ -94,7 +94,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Satış yapma", yetki: ["satis.arac", "satis.hizli"],
     adimlar: [
-      <>Üstteki mavi satış düğmesine basın.</>,
+      <>Sağ üstteki satış düğmesine basın (<b>F2</b>).</>,
       <>Barkodu okutun ya da ürünün adını, aracın şasesini yazıp seçin. Araç satışında müşteri bilgileri zorunludur.</>,
       <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
@@ -289,6 +289,13 @@ const KONULAR: Konu[] = [
       <>Ana bilgisayarı başkaları da kullanıyorsa yönetici <b>Ayarlar → Kullanıcılar</b>&apos;ın altındaki <b>Kurtarma kodu</b>&apos;nda şifresini yazıp <b>Kod oluştur</b>&apos;a basar.</>,
       <>Kodu kâğıda yazıp önemli evraklarla saklayın; bir daha gösterilmez. Bundan sonra <b>Şifremi unuttum</b> bu kodu sorar.</>,
       <>Kod da kaybolduysa <b>Şifremi unuttum</b> penceresinde <b>Kurtarma kodunu bulamıyorum</b>&apos;a basın, çıkan talebi programı aldığınız firmaya gönderin. Sizi doğrulayıp gönderdikleri yanıtla yeni şifre belirlersiniz.</>,
+    ],
+  },
+  {
+    ad: "Programın rengini değiştirme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Genel</b>&apos;de <b>Görünüm</b> kutusundan bir renk seçin ya da <b>Başka renk</b>&apos;e basın; altındaki örnekte nasıl duracağı görünür.</>,
+      <><b>Rengi kaydet</b>&apos;e basın. Renk bütün kullanıcılarda değişir; kâğıda basılan belgeler aynı kalır.</>,
     ],
   },
   {

@@ -17,11 +17,14 @@ function SifremiUnuttum() {
 export function GirisFormu({ ad, deneme }: { ad: string; deneme: boolean }) {
   const [durum, eylem, bekliyor] = useActionState(girisEylemi, undefined);
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-50 p-4">
-      <form action={eylem} className="w-full max-w-sm space-y-4 rounded-lg border border-zinc-200 bg-white p-6">
-        <div>
+    <main className="flex min-h-screen items-center justify-center bg-zinc-950 p-4">
+      <form action={eylem} className="w-full max-w-sm space-y-4 rounded-xl border-t-4 border-marka bg-white p-7 shadow-2xl">
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-marka text-xl font-bold text-white">{ad.trim().charAt(0).toLocaleUpperCase("tr-TR")}</span>
+          <div>
           <h1 className="text-lg font-semibold">{ad}</h1>
           <p className="text-sm text-zinc-500">Hesabınızla giriş yapın.</p>
+          </div>
         </div>
         {deneme && (
           <div className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-950">

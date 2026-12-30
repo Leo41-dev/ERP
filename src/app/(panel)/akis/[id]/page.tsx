@@ -90,7 +90,7 @@ export default async function SurecDetay({ params }: { params: Promise<{ id: str
 
       <ol className="mb-4 flex flex-wrap gap-1 text-sm" aria-label="Aşamalar">
         {akis.asamalar.map((a, i) => (
-          <li key={a.id} aria-current={i === akis.sira ? "step" : undefined} className={`flex-1 whitespace-nowrap rounded-md px-3 py-2 text-center ${i === akis.sira ? "bg-zinc-900 font-medium text-white" : i < akis.sira ? (a.tamam ? "bg-green-100 text-green-900" : "bg-amber-100 text-amber-900") : "bg-zinc-100 text-zinc-500"}`}>{i < akis.sira && a.tamam && "✓ "}{a.ad}{i < akis.sira && !a.tamam && " · eksik var"}</li>
+          <li key={a.id} aria-current={i === akis.sira ? "step" : undefined} className={`flex-1 whitespace-nowrap rounded-md px-3 py-2 text-center ${i === akis.sira ? "bg-marka font-medium text-white" : i < akis.sira ? (a.tamam ? "bg-green-100 text-green-900" : "bg-amber-100 text-amber-900") : "bg-zinc-100 text-zinc-500"}`}>{i < akis.sira && a.tamam && "✓ "}{a.ad}{i < akis.sira && !a.tamam && " · eksik var"}</li>
         ))}
       </ol>
 

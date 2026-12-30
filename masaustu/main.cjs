@@ -19,6 +19,8 @@ const paketpg = require("./paketpg.cjs");
 const destekDosyasi = require("./destek.cjs");
 const sifreYenile = require("./sifreYenile.cjs");
 const { AD, klasor } = require("./urun.cjs");
+// görev çubuğundaki ve pencere başlığındaki simge; kaynağı src/app/icon.svg
+const SIMGE = path.join(__dirname, "kaynak", "icon.ico");
 
 // ürün adı değişse de kurulu programın ayarları aynı klasörden okunsun
 if (!app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", klasor(app.getPath("appData")));
@@ -359,7 +361,7 @@ async function geriYukle() {
 
 function anaPencere(url) {
   adres = url;
-  pencere = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: AD, show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true, additionalArguments: ayarOku()?.mod === "sunucu" ? ["--ana-bilgisayar"] : [] } });
+  pencere = new BrowserWindow({ icon: SIMGE, width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: AD, show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true, additionalArguments: ayarOku()?.mod === "sunucu" ? ["--ana-bilgisayar"] : [] } });
   pencere.once("ready-to-show", () => {
     if (ACILISTA && !ilkGosterildi) pencere.minimize(); else { pencere.maximize(); pencere.show(); }
     ilkGosterildi = true;
@@ -429,7 +431,7 @@ async function denemeAc(bastan = false) {
   const a = ayarOku();
   if (a?.mod !== "sunucu" || !pencere) return;
   if (deneme) { if (deneme.pencere.isMinimized()) deneme.pencere.restore(); deneme.pencere.focus(); return; }
-  const w = new BrowserWindow({ width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: DENEME_BASLIK, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true, partition: DENEME_BOLUM } });
+  const w = new BrowserWindow({ icon: SIMGE, width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: DENEME_BASLIK, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true, partition: DENEME_BOLUM } });
   const d = deneme = { pencere: w, pencereler: new Set(), surecler: new Set(), adres: null, kapandi: false };
   denemePenceresi(d, w);
   denemeMenusu();
@@ -490,7 +492,7 @@ function denemeKapat(d = deneme) {
 
 function kurulumAc(ayarlardan = false) {
   if (kurulum) return kurulum.focus();
-  kurulum = new BrowserWindow({ width: 720, height: 860, resizable: true, title: AD, parent: ayarlardan ? pencere ?? undefined : undefined, modal: ayarlardan && !!pencere, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
+  kurulum = new BrowserWindow({ icon: SIMGE, width: 720, height: 860, resizable: true, title: AD, parent: ayarlardan ? pencere ?? undefined : undefined, modal: ayarlardan && !!pencere, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
   kurulum.on("closed", () => { kurulum = null; if (!pencere && !yenidenBasliyor) app.quit(); });
   kurulum.loadFile(path.join(__dirname, "kurulum.html"));
 }
@@ -500,7 +502,7 @@ function kurulumAc(ayarlardan = false) {
 function sifreAc() {
   if (ayarOku()?.mod !== "sunucu" || !pencere) return;
   if (sifrePenceresi) return sifrePenceresi.focus();
-  sifrePenceresi = new BrowserWindow({ width: 540, height: 700, title: "Şifremi unuttum", parent: pencere, modal: true, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
+  sifrePenceresi = new BrowserWindow({ icon: SIMGE, width: 540, height: 700, title: "Şifremi unuttum", parent: pencere, modal: true, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
   sifrePenceresi.on("closed", () => { sifrePenceresi = null; });
   sifrePenceresi.loadFile(path.join(__dirname, "sifre.html"));
 }
@@ -533,7 +535,7 @@ ipcMain.handle("sifre:yenile", sifreIste(async (db, k, { id, yeni, kanit }) => {
 /** Pencere kapanınca biter */
 function destekAc() {
   if (destek) { destek.focus(); return Promise.resolve(); }
-  destek = new BrowserWindow({ width: 860, height: 700, title: "Destek dosyası", parent: pencere ?? undefined, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
+  destek = new BrowserWindow({ icon: SIMGE, width: 860, height: 700, title: "Destek dosyası", parent: pencere ?? undefined, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true } });
   destek.loadFile(path.join(__dirname, "destek.html"));
   return new Promise((c) => destek.on("closed", () => { destek = null; destekMetni = ""; c(); }));
 }

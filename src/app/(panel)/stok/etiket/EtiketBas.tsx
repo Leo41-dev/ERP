@@ -118,7 +118,7 @@ export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, ayarY
           </div>
           {yazdirilamaz || bekliyor
             ? <Buton type="button" disabled className="w-full">{bekliyor ? "Bekleyin..." : "Yazdır"}</Buton>
-            : <a href={`/yazdir/urun-etiketi?s=${s.id}${bosluk ? `&bos=${bosluk}` : ""}&${istekYaz(satirlar.filter((x) => x.adet > 0).map((x) => ({ id: x.u.id, adet: x.adet })))}`} target="_blank" className="flex w-full justify-center rounded-md bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-zinc-700">{toplam.toLocaleString("tr-TR")} etiketi yazdır</a>}
+            : <a href={`/yazdir/urun-etiketi?s=${s.id}${bosluk ? `&bos=${bosluk}` : ""}&${istekYaz(satirlar.filter((x) => x.adet > 0).map((x) => ({ id: x.u.id, adet: x.adet })))}`} target="_blank" className="flex w-full justify-center rounded-md bg-marka px-3.5 py-2 text-sm font-medium text-white hover:bg-marka-koyu">{toplam.toLocaleString("tr-TR")} etiketi yazdır</a>}
           {toplam > EN_COK_ETIKET && <p className="text-xs text-red-700">{yazdirilamaz}</p>}
         </div>
       </Kart>

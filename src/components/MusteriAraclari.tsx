@@ -24,7 +24,7 @@ export function MusteriAraclari({ cariId, secili, onSec, onBaska }: { cariId: nu
       <p className="mb-1.5 text-xs font-medium text-zinc-600">Bu müşterinin araçları: gelen aracı seçin</p>
       <div className="flex flex-wrap gap-2">
         {liste.map((a) => (
-          <button key={a.anahtar} type="button" aria-pressed={secili === a.anahtar} onClick={() => onSec(a)} className={`rounded-md border px-3 py-2 text-left text-sm ${secili === a.anahtar ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>
+          <button key={a.anahtar} type="button" aria-pressed={secili === a.anahtar} onClick={() => onSec(a)} className={`rounded-md border px-3 py-2 text-left text-sm ${secili === a.anahtar ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>
             <span className="block font-medium">{cihazAdi(a)}</span>
             <span className="block text-xs opacity-70">{[a.plaka ?? a.seriNo, a.sonServis ? `son servis ${gun(a.sonServis)}` : "servise hiç gelmedi"].filter(Boolean).join(" · ")}</span>
           </button>

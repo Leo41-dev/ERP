@@ -64,7 +64,7 @@ export default async function Randevular({ searchParams }: { searchParams: Promi
         <Link href={adres(gunKaydir(gunler[0], 7))} className={dugme}>Sonraki hafta</Link>
         {teknisyenler.length > 1 && (
           <span className="ml-auto flex flex-wrap gap-2 text-sm">
-            {[{ id: null, adSoyad: "Herkes" }, ...teknisyenler].map((t) => <Link key={t.id ?? 0} href={`/servis/randevu?hafta=${gunler[0]}${t.id ? `&teknisyen=${t.id}` : ""}`} aria-current={t.id === teknisyenId ? "page" : undefined} className={t.id === teknisyenId ? "rounded-md bg-zinc-900 px-3 py-1.5 text-white" : dugme}>{t.adSoyad}</Link>)}
+            {[{ id: null, adSoyad: "Herkes" }, ...teknisyenler].map((t) => <Link key={t.id ?? 0} href={`/servis/randevu?hafta=${gunler[0]}${t.id ? `&teknisyen=${t.id}` : ""}`} aria-current={t.id === teknisyenId ? "page" : undefined} className={t.id === teknisyenId ? "rounded-md bg-marka px-3 py-1.5 text-white" : dugme}>{t.adSoyad}</Link>)}
           </span>
         )}
       </div>
