@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { BIRLESMEMIS } from "@/lib/cari";
 import { aracAlisYaz, type AlisSatiri } from "@/lib/aracAlis";
 import { AracIadeHatasi, iadeliAraciYenidenAl } from "@/lib/aracAlisIade";
 import { db } from "@/lib/db";
@@ -51,7 +52,7 @@ export async function faturaOnizle(f: FormData): Promise<Onizleme> {
   const stokGirisleri = await db.stokGiris.findMany({ where: { iptalZamani: null, faturaNo: { in: sonuclar.flatMap((s) => (s.ok && s.faturaNo ? [s.faturaNo] : [])) } }, select: { faturaNo: true, girisNo: true, tedarikci: { select: { vkn: true, tckn: true } } } });
 
   const vknler = sonuclar.flatMap((s) => (s.ok && s.saticiVkn ? [s.saticiVkn] : []));
-  const sureler = vknler.length ? await db.cari.findMany({ where: { vadeGun: { not: null }, OR: [{ vkn: { in: vknler } }, { tckn: { in: vknler } }] }, select: { vkn: true, tckn: true, vadeGun: true } }) : [];
+  const sureler = vknler.length ? await db.cari.findMany({ where: { ...BIRLESMEMIS, vadeGun: { not: null }, OR: [{ vkn: { in: vknler } }, { tckn: { in: vknler } }] }, select: { vkn: true, tckn: true, vadeGun: true } }) : [];
 
   const faturalar: OnizlemeFatura[] = [];
   const satirlar: OnizlemeSatiri[] = [];
@@ -131,7 +132,7 @@ export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
         let tedarikciId: number | null = null;
         if (s.saticiVkn) {
           const alan = s.saticiVkn.length === 11 ? { tckn: s.saticiVkn } : { vkn: s.saticiVkn };
-          const var_ = await tx.cari.findFirst({ where: alan });
+          const var_ = await tx.cari.findFirst({ where: { ...BIRLESMEMIS, ...alan } });
           if (var_) {
             tedarikciId = var_.id;
             if (var_.rol === "MUSTERI") await tx.cari.update({ where: { id: var_.id }, data: { rol: "MUSTERI_TEDARIKCI" } });

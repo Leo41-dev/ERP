@@ -31,6 +31,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
     <>
       <SayfaBaslik baslik="Müşteriler" aciklama={bakiyeGorur && "Alacaklar carinin bize, borçlar bizim cariye ödeyeceğimiz tutardır. Tablodaki alacak ve borç carinin kendi hesabına göre yazılır."} sag={yetkiVar(k, "cari.duzenle") && (
         <div className="flex gap-2">
+          {yetkiVar(k, "cari.birlestir") && <BaglantiButon href="/musteriler/benzer" tur="ikincil">Benzer kartlar</BaglantiButon>}
           <BaglantiButon href="/musteriler/yukle" tur="ikincil">Excel&apos;den yükle</BaglantiButon>
           <BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>
         </div>
