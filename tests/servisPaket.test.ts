@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { aralikYazi, aySonra, bakimiDoldu, modeleUygun, sonrakiBakim } from "../src/lib/servisPaketHesap";
 
-const m = (id: number, marka: string, model: string) => ({ id, marka: { ad: marka }, model });
-const l = [m(1, "CFMOTO", "CFORCE 450"), m(2, "POLARIS", "RZR 1000")];
+const m = (id: number, marka: string, model: string, altModel = "") => ({ id, marka: { ad: marka }, model, altModel });
+const l = [m(1, "CFMOTO", "CFORCE", "450 TOURING"), m(2, "POLARIS", "RZR 1000")];
 
 describe("hazır iş modele uyar mı", () => {
   it("araç kartı bağlıysa yalnız kartın modeline bakar", () => {
@@ -14,6 +14,8 @@ describe("hazır iş modele uyar mı", () => {
     expect(modeleUygun(l, { modelId: null, marka: null, model: "RZR-1000" })).toBe(true);
     expect(modeleUygun(l, { modelId: null, marka: "CFMOTO", model: "CFORCE 450L" })).toBe(false);
     expect(modeleUygun(l, { modelId: null, marka: "SEGWAY", model: "CFORCE 450" })).toBe(false);
+    expect(modeleUygun(l, { modelId: null, marka: "CFMOTO", model: "CFORCE 625 TOURING" })).toBe(false);
+    expect(modeleUygun(l, { modelId: null, marka: "CFMOTO", model: "CFORCE 450" })).toBe(true);
     expect(modeleUygun(l, { modelId: null, marka: "CFMOTO", model: null })).toBe(false);
   });
   it("modeli seçilmemiş iş kimseye özel değildir", () => expect(modeleUygun([], { modelId: 1, marka: "CFMOTO", model: "CFORCE 450" })).toBe(false));

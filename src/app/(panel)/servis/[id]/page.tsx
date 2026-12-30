@@ -85,7 +85,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   const alacak = acik && t.ucretli > 0 && yetkiVar(k, "servis.teslim") ? await satistanDusulebilir(s.cariId) : 0; // kapora, satışa sayılmamış ödeme
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
   const yapanVar = s.kalemler.some((x) => x.teknisyenId); // başka teknisyenin yaptığı satır yoksa sütun açılmaz
-  const paketler = (await db.servisPaketi.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true, modeller: { select: { model: { select: { id: true, model: true, marka: { select: { ad: true } } } } } } } }))
+  const paketler = (await db.servisPaketi.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true, modeller: { select: { model: { select: { id: true, model: true, altModel: true, marka: { select: { ad: true } } } } } } } }))
     .map((x) => ({ id: x.id, ad: x.ad, uygun: modeleUygun(x.modeller.map((m) => m.model), { modelId: s.arac?.modelId ?? null, marka: s.marka, model: s.model }) }));
   const oncekiBakim = acik && !s.sonrakiBakimTarihi ? oncekiler.find((o) => o.durum === "TESLIM" && (o.sonrakiBakimTarihi || o.sonrakiBakimSayac)) : undefined;
   // garanti işaretli kayıtta da ücretli satır ya da tahmini ücret varsa müşteri onayı alınır

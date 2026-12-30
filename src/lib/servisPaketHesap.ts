@@ -1,7 +1,7 @@
 /** Hazır servis işinin modele uyması ve bakım aralığı (saf hesap; tarayıcıda da kullanılabilir) */
 import { miktar } from "./bicim";
 
-type Model = { id: number; marka: { ad: string }; model: string };
+type Model = { id: number; marka: { ad: string }; model: string; altModel: string };
 type Cihaz = { modelId: number | null; marka: string | null; model: string | null };
 
 const kelimeler = (s: string) => s.toLocaleUpperCase("tr-TR").replace(/İ/g, "I").split(/[^A-Z0-9ÇĞÖŞÜ]+/).filter(Boolean);
@@ -11,7 +11,8 @@ export function modeleUygun(modeller: Model[], c: Cihaz): boolean {
   if (c.modelId) return modeller.some((m) => m.id === c.modelId);
   if (!c.model?.trim()) return false;
   const yazili = new Set(kelimeler(`${c.marka ?? ""} ${c.model}`));
-  return modeller.some((m) => kelimeler(c.marka?.trim() ? `${m.marka.ad} ${m.model}` : m.model).every((k) => yazili.has(k)));
+  // alt modelin yalnız sayılı kısmı aranır: CFORCE 450 ile 625 ayrılır, "TOURING" yazılmamışsa da bulunur
+  return modeller.some((m) => [...kelimeler(c.marka?.trim() ? `${m.marka.ad} ${m.model}` : m.model), ...kelimeler(m.altModel).filter((k) => /\d/.test(k))].every((k) => yazili.has(k)));
 }
 
 /** n ay sonrası (yyyy-aa-gg); ay kısaysa ayın son günü */
