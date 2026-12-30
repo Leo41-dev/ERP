@@ -38,6 +38,8 @@ export function BildirimSaglayici({ children }: { children: ReactNode }) {
     </BildirimBaglami.Provider>
   );
 }
+/** Pencere dışındaki işlemin bilgisini aynı yerde gösterir */
+export const useBildir = () => useContext(BildirimBaglami);
 /** pencere kayıtla kapandı, alttaki sayfa yenilenecek (tek panel, tek pencere olduğu için modül düzeyinde) */
 const kapanan = { current: false };
 

@@ -116,6 +116,7 @@ export const MODULLER: Modul[] = [
       { href: "/stok/alis-iade", ad: "Alış iadeleri", yetki: ["alis.iade"] },
       { href: "/irsaliye", ad: "Sevk irsaliyeleri", yetki: ["irsaliye"] },
       { href: "/stok/yeni", ad: "Yeni ürün / hizmet", yetki: ["stok.kart"] },
+      { href: "/stok/fiyat", ad: "Toplu fiyat değiştir", yetki: ["stok.fiyat"] },
       { href: "/stok/sayim", ad: "Sayım", yetki: ["stok.sayim"] },
       { href: "/stok/transfer", ad: "Depo transferi", yetki: ["stok.transfer"], cokluDepo: true },
       { href: "/stok/etiket", ad: "Etiket bas", yetki: ["stok.gor"] },

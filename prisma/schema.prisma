@@ -1256,6 +1256,20 @@ model Tahsilat {
   @@index([tarih])
 }
 
+// Toplu fiyat değişikliği: hangi ürünün fiyatı neyden neye gitti; geri alınabilsin diye saklanır
+model TopluFiyat {
+  id          Int       @id @default(autoincrement())
+  tarih       DateTime  @default(now())
+  aciklama    String
+  adet        Int
+  satirlar    Json // [{ id, eski: { f, t, k }, yeni: { f, t, k } }]: satış fiyatı, fiyat tipi, kâr oranı
+  kaydeden    String
+  iptalZamani DateTime?
+  iptalEden   String?
+
+  @@index([tarih])
+}
+
 /// Müşterinin alacağından (kapora, genel tahsilat) satışın ödemesine sayılan kısım. Para hareketi değildir: cari ve kasa değişmez (lib/satis/mahsup.ts).
 model SatisMahsubu {
   id          Int       @id @default(autoincrement())
