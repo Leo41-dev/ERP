@@ -45,7 +45,7 @@ function Karsilastirma({ p }: { p: BirlestirmePlani }) {
         <tbody>
           {satir("Ad / ünvan", kaynak.unvan, <b className="font-medium">{hedef.unvan}</b>, hedef.unvan, false)}
           {satir("Tür", ROL[kaynak.rol], ROL[hedef.rol], ROL[(degisen.get("rol") as keyof typeof ROL) ?? hedef.rol], degisen.has("rol"))}
-          {ALANLAR.filter((a) => kaynak[a] || hedef[a]).map((a) => satir(KISISEL_ALANLAR[a], yaz(a, kaynak[a]), yaz(a, hedef[a]), eklenir(a) ? `${hedef[a]}\n+ ${kaynak[a]}` : yaz(a, dolan.get(a) ?? hedef[a]), dolan.has(a) || eklenir(a)))}
+          {ALANLAR.filter((a) => kaynak[a] || hedef[a] || dolan.has(a)).map((a) => satir(KISISEL_ALANLAR[a], yaz(a, kaynak[a]), yaz(a, hedef[a]), eklenir(a) ? `${hedef[a]}\n+ ${kaynak[a]}` : yaz(a, dolan.get(a) ?? hedef[a]), dolan.has(a) || eklenir(a)))}
           {(kaynak.riskLimiti !== null || hedef.riskLimiti !== null) && satir("Risk limiti", limit(kaynak.riskLimiti), limit(hedef.riskLimiti), limit(degisen.get("riskLimiti") ?? hedef.riskLimiti), degisen.has("riskLimiti"))}
           {(kaynak.vadeGun !== null || hedef.vadeGun !== null) && satir("Alış faturası vadesi", sure(kaynak.vadeGun), sure(hedef.vadeGun), sure(degisen.get("vadeGun") ?? hedef.vadeGun), degisen.has("vadeGun"))}
           <tr className="border-t border-zinc-300 text-base">

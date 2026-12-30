@@ -31,14 +31,14 @@ export default async function Girisler({ searchParams }: { searchParams: Promise
           <tr key={g.id} className="hover:bg-zinc-50">
             <Hucre><Link href={`/stok/giris/${g.id}`} className="font-medium hover:underline">{g.girisNo}</Link></Hucre>
             <Hucre>{tarih(g.tarih)}</Hucre>
-            <Hucre className="max-w-64 truncate" baslik={g.tedarikci?.unvan}>{g.tedarikci ? <CariBagi id={g.tedarikci.id} unvan={g.tedarikci.unvan} /> : "-"}</Hucre>
+            <Hucre className="max-w-64 truncate panelli:max-w-48" baslik={g.tedarikci?.unvan}>{g.tedarikci ? <CariBagi id={g.tedarikci.id} unvan={g.tedarikci.unvan} /> : "-"}</Hucre>
             <Hucre>{g.faturaNo ?? "-"}</Hucre>
             <Hucre>{g.vade ? tarih(g.vade) : "-"}</Hucre>
-            <Hucre className="max-w-64 truncate text-zinc-500 genis:max-w-96" baslik={g.kalemler.map((x) => x.urun.ad).join(", ")}>{g.kalemler.map((x) => x.urun.ad).join(", ")}</Hucre>
+            <Hucre className="max-w-64 truncate text-zinc-500 panelli:max-w-48 genis:max-w-96" baslik={g.kalemler.map((x) => x.urun.ad).join(", ")}>{g.kalemler.map((x) => x.urun.ad).join(", ")}</Hucre>
             <Hucre className="text-right tabular-nums">{g.kalemler.length}</Hucre>
             <Hucre>{g.iptalZamani ? <Etiket renk="kirmizi">İptal</Etiket> : g.kaynak === "XML" ? "E-fatura" : "Elle"}</Hucre>
             {maliyet && <Hucre className="text-right tabular-nums">{tl(g.genelToplam)}</Hucre>}
-            <Hucre className="text-zinc-500">{g.kaydeden}</Hucre>
+            <Hucre className="max-w-36 truncate text-zinc-500 panelli:max-w-24" baslik={g.kaydeden}>{g.kaydeden}</Hucre>
             <Hucre><a href={`/yazdir/alis/${g.id}`} target="_blank" className="text-xs text-blue-700 hover:underline">Yazdır</a></Hucre>
           </tr>
         ))}

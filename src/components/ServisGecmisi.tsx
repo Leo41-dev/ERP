@@ -25,8 +25,8 @@ export async function ServisGecmisi({ yol, p, ...kim }: { aracId?: number; seriN
           <tr key={s.id}>
             <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.servisNo)}</Link></Hucre>
             <Hucre>{tarih(s.kabulTarihi)}</Hucre>
-            <Hucre>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}</Hucre>
-            <Hucre className="max-w-56 truncate genis:max-w-96" baslik={s.sikayet}>{s.sikayet}</Hucre>
+            <Hucre className="max-w-56 truncate dar:max-w-36 genis:max-w-80" baslik={[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}>{[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}</Hucre>
+            <Hucre className="max-w-56 truncate dar:max-w-32 genis:max-w-96" baslik={s.sikayet}>{s.sikayet}</Hucre>
             {ucret && <Hucre>{s.satis ? tl(s.satis.genelToplam) : s.garanti ? "Garanti" : "-"}</Hucre>}
             <Hucre><Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket></Hucre>
           </tr>

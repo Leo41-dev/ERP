@@ -13,7 +13,7 @@ const sigdir = (e: SyntheticEvent<HTMLElement>) => {
   const kutu = e.currentTarget.querySelector<HTMLElement>(".acilan");
   if (kutu) kutu.style.left = `${Math.min(0, document.documentElement.clientWidth - 8 - e.currentTarget.getBoundingClientRect().left - kutu.offsetWidth)}px`;
 };
-const dugmeSinif = (aktif: boolean) => `relative flex items-center whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm lg:pb-3 lg:pt-1 transition-colors ${aktif ? "bg-marka font-medium text-white ring-1 ring-inset ring-white/15" : "text-zinc-300 hover:bg-white/10 hover:text-white group-hover:bg-white/10 group-hover:text-white"}`;
+const dugmeSinif = (aktif: boolean) => `relative flex items-center whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm dar:px-2 lg:pb-3 lg:pt-1 transition-colors ${aktif ? "bg-marka font-medium text-white ring-1 ring-inset ring-white/15" : "text-zinc-300 hover:bg-white/10 hover:text-white group-hover:bg-white/10 group-hover:text-white"}`;
 
 /** Üst menü: modüller yan yana; üzerine gelince modülün sık işlemleri açılır (formlar pencerede gelir). Kişinin kaldırdıkları sonda "Diğer" altındadır. Dar ekranda yatay kayar. */
 export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {

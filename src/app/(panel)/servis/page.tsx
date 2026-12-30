@@ -142,9 +142,9 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
           return (
             <tr key={s.id} className="hover:bg-zinc-50">
               <Hucre><Link href={`/servis/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.servisNo)}</Link><span className="block text-xs text-zinc-500">{tarih(s.kabulTarihi)}</span></Hucre>
-              <Hucre className="max-w-44 truncate panelli:max-w-36 genis:max-w-64" baslik={`${s.cari.unvan} ${telefonGoster(s.cari.telefon)}`}><CariBagi id={s.cari.id} unvan={s.cari.unvan} className="font-medium" /></Hucre>
+              <Hucre className="max-w-44 truncate panelli:max-w-32 genis:max-w-64" baslik={`${s.cari.unvan} ${telefonGoster(s.cari.telefon)}`}><CariBagi id={s.cari.id} unvan={s.cari.unvan} className="font-medium" /></Hucre>
               <Hucre baslik={[s.cihaz, s.marka, s.model].filter(Boolean).join(" ")}><span className="block max-w-44 truncate panelli:max-w-36 genis:max-w-72">{[s.marka, s.model].filter(Boolean).join(" ") || s.cihaz}</span><span className="block text-xs text-zinc-500">{s.garanti && <span className="mr-1.5 font-medium text-green-700">Garanti</span>}<span className="font-mono">{s.plaka ?? s.seriNo}</span></span></Hucre>
-              <Hucre className="max-w-36 truncate panelli:max-w-24 genis:max-w-64" baslik={s.sikayet}>{s.sikayet}</Hucre>
+              <Hucre className="max-w-36 truncate dar:max-w-32 panelli:max-w-24 genis:max-w-64" baslik={s.sikayet}>{s.sikayet}</Hucre>
               <Hucre><Etiket renk={SERVIS_DURUM_RENK[s.durum]}>{SERVIS_DURUM_AD[s.durum]}</Etiket>{s.teslimTarihi && <span className="mt-0.5 block text-xs text-zinc-500">{tarih(s.teslimTarihi)}</span>}</Hucre>
               {ucret && <Hucre>{odemeYazisi(s)}</Hucre>}
               <Hucre className="max-w-28 truncate" baslik={s.teknisyen?.adSoyad}>{s.teknisyen?.adSoyad ?? <span className="text-zinc-400">-</span>}</Hucre>

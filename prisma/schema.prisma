@@ -1827,6 +1827,7 @@ model HesapHareketi {
   kapamalar OdemeKapama[]
 
   @@index([tekrarlayanId])
+  @@index([cariId])
   @@index([masrafVirmanNo])
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])
