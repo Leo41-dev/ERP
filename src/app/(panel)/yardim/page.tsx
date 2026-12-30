@@ -25,6 +25,22 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Her şeyi tek yerden arama", yetki: ["cari.gor", "arac.gor", "stok.gor", "satis.gor", "servis.islem", "teklif"],
+    adimlar: [
+      <>Hangi ekranda olursanız olun <b>F7</b>&apos;ye basın ya da üstteki <b>Ara</b> kutusuna tıklayın.</>,
+      <>Müşterinin adını, telefonunu, plakayı, şaseyi, ürün adını ya da belge numarasını yazın; barkod da okutabilirsiniz. Ekran adı da olur: <b>kasa</b>, <b>sayım</b>.</>,
+      <>Ok tuşlarıyla seçip <b>Enter</b>&apos;a basın ya da sonuca tıklayın. Yalnız görmeye yetkiniz olan kayıtlar çıkar.</>,
+    ],
+  },
+  {
+    ad: "Bakımı gelen müşteriyi çağırma", yetki: ["servis.islem"],
+    adimlar: [
+      <><b>Servis</b> ekranının altındaki <b>Bakımı gelen müşteriler</b> bölümünde günü yaklaşanlar ve günü geçtiği halde gelmeyenler durur.</>,
+      <><b>WhatsApp</b> hazır mesajı açar, siz gönderirsiniz. <b>Randevu ver</b> müşteri ve araç bilgisi dolu açılır.</>,
+      <>Araç yeniden servise alınınca listeden kendiliğinden düşer.</>,
+    ],
+  },
+  {
     ad: "Servis: randevu", yetki: ["servis.randevu"],
     adimlar: [
       <>Üst menüde <b>Servis → Randevular</b>&apos;ı açın, <b>Randevu ver</b>&apos;e ya da günün yanındaki <b>+</b> işaretine basın.</>,
@@ -90,6 +106,8 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Tahsilat al</b>&apos;a basın, müşteriyi arayın ya da listeden borcu olan satışın yanındaki <b>Seç</b>&apos;e basın.</>,
       <>Tutarı ve ödeme şeklini yazıp <b>Tahsilatı kaydet</b>&apos;e basın.</>,
+      <>Müşterinin birden çok borcu varsa satış seçmeden kaydedin: <b>Açık satışlardan düş</b> işaretliyken para en eski satıştan başlayarak dağıtılır, artan müşterinin hesabında kalır.</>,
+      <>Satıştan önce kapora alırsanız aynı ekrandan girin. Sonra satış yaparken <b>Müşterinin bizde parası var</b> kutusu çıkar; işaretli kalırsa kapora satıştan düşer, kasaya ikinci kez para yazılmaz. Yanlış olursa satışın sayfasında <b>Geri al</b>&apos;a basın.</>,
     ],
   },
   {

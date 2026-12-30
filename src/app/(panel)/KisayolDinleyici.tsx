@@ -38,8 +38,9 @@ export function KisayolDinleyici({ liste }: { liste: Kisayol[] }) {
         oncekiTusMs,
       });
       // tuş bizimse tarayıcının kendi işi (F1 yardım, F3 bul) pencere açıkken de olmasın
-      if (!k) { if (/^F[13]$/.test(e.key) && !e.altKey && !e.ctrlKey) e.preventDefault(); return; }
+      if (!k) { if (/^F[137]$/.test(e.key) && !e.altKey && !e.ctrlKey) e.preventDefault(); return; }
       e.preventDefault();
+      if (k.href.startsWith("#")) { const kutu = document.getElementById(k.href.slice(1)) as HTMLInputElement | null; kutu?.focus(); kutu?.select(); return; }
       if (location.pathname === k.href) { if (k.odakla) aramaKutusu()?.select(); return; }
       if (!k.pencere && yazilan.current?.isConnected && !confirm("Yazdıklarınız kaydedilmedi. Bu ekrandan çıkılsın mı?")) return;
       if (k.odakla) odakla.current = k.href;

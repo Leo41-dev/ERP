@@ -4,6 +4,7 @@ import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { yetkiIste } from "@/lib/oturum";
 import { kendiDisi } from "@/lib/yetki";
+import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
 import { alinanOdemeler, kalemKesintisi, satisKalani } from "@/lib/satis/iade";
 import { iadeKaydet } from "./eylem";
 import { IadeFormu } from "./IadeFormu";
@@ -17,12 +18,12 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, arac: true, vergiler: true, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true },
+        include: { cari: true, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, arac: true, vergiler: true, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true, mahsuplar: ETKIN_MAHSUP },
       })
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
   if (!(s.durum === "FATURALANDI" || (s.durum === "KAYITLI" && s.tur !== "ARAC"))) redirect(`/satislar/${id}`);
-  const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar);
+  const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar, mahsupToplami(s.mahsuplar));
   const geri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const iade = s.iadeler.reduce((a, i) => a + Number(i.tutar), 0);
   // iade edilen mal, satıldığı depo seçili gelir

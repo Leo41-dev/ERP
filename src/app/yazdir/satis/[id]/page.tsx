@@ -1,3 +1,4 @@
+import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BelgeSayfasi, DuzenleBagi } from "@/app/yazdir/BelgeSayfasi";
@@ -25,7 +26,7 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
           cari: true,
           satici: true,
           kalemler: { orderBy: { id: "asc" }, include: { arac: { include: { model: { include: { marka: true } } } } } },
-          tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } },
+          mahsuplar: ETKIN_MAHSUP, tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } },
           teslimKontrol: true,
           iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, geriOdemeler: { select: { tutar: true } } } },
         },
@@ -46,7 +47,8 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
   const kimlik = c.vkn ? `${c.vkn}${c.vergiDairesi ? " / " + c.vergiDairesi : ""}` : c.tckn;
   const adres = [c.acikAdres, [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" ");
   const kontrolEden = s.teslimKontrol?.kontrolEden || ayar["belge.kontrolEden"];
-  const odenen = s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0);
+  const mahsup = mahsupToplami(s.mahsuplar);
+  const odenen = s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0) + mahsup;
   const borc = satisKalani({
     genelToplam: Number(s.genelToplam), kesinti: Number(s.kesintiToplam), tahsil: odenen,
     iade: s.iadeler.reduce((t, i) => t + Number(i.tutar), 0), iadeKesinti: s.iadeler.reduce((t, i) => t + Number(i.kesintiToplam), 0),
@@ -95,7 +97,10 @@ export default async function SatisYazdir({ params, searchParams }: { params: Pr
               } },
               odeme: {
                 bos: "Ödeme girilmemiş.",
-                satirlar: s.tahsilatlar.map((t) => ({ h: { tarih: tarih(t.tarih), yontem: t.tanim.ad, taksit: t.taksit ?? "-", aciklama: t.aciklama, tutar: tl(t.tutar) } })),
+                satirlar: [
+                  ...s.tahsilatlar.map((t) => ({ h: { tarih: tarih(t.tarih), yontem: t.tanim.ad, taksit: t.taksit ?? "-", aciklama: t.aciklama, tutar: tl(t.tutar) } })),
+                  ...(mahsup ? [{ h: { tarih: "-", yontem: "Önceki ödemesinden", taksit: "-", aciklama: "Kapora / alacak", tutar: tl(mahsup) } }] : []),
+                ],
                 alt: borc >= 0.01 && s.vade ? [{ ad: <><b>KALAN BORCUN VADESİ:</b> {tarih(s.vade)}</>, h: {} }] : [],
               },
               teslim: { alanlar: { aksesuarlar: s.aksesuarlar, hizmetler: s.hizmetler, teslimTarihi, temsilci: s.satici?.adSoyad ?? null } },

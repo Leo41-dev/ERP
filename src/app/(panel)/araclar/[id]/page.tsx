@@ -1,12 +1,14 @@
 import { aracKari, otvMasrafiEksik } from "@/lib/aracKar";
 import { iadeEdildi, kalemIadeleri } from "@/lib/rapor/kaynak/ortak";
 import { ServisGecmisi } from "@/components/ServisGecmisi";
+import { CariBagi } from "@/components/CariBagi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Buton, Etiket, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
-import { ARAC_DURUM_AD, KONDISYON_AD, satisDurumAd, TESCIL_AD, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
+import { ARAC_DURUM_AD, KONDISYON_AD, satisDurumAd, TESCIL_AD, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
 import { db } from "@/lib/db";
 import type { Suzgecler } from "@/lib/liste";
@@ -42,16 +44,20 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
   const alis = maliyet || yetkiVar(k, "arac.yonet");
   // satış geçmişi yalnız görebildiği satışlarla; satış yetkisi yoksa hiç gösterilmez
   const satislar = yetkiVar(k, "satis.gor") ? a.kalemler.filter((x) => !kendiDisi(k, x.satis.saticiId)) : null;
+  // aracın şimdiki sahibi: iptal edilmemiş ve geri gelmemiş son satışın müşterisi. Servis de aracın kimin olduğunu bilmelidir.
+  const sonSatis = a.durum === "STOKTA" || a.durum === "IADE" ? undefined : a.kalemler.filter((x) => x.satis.durum !== "IPTAL" && !iadeEdildi(x, kalemIadeleri(x.satis.iadeler).get(x.id))).sort((x, y) => y.satis.tarih.getTime() - x.satis.tarih.getTime())[0]?.satis;
+  const sahibi = sonSatis && (yetkiVar(k, "servis.islem") || satislar?.some((x) => x.satisId === sonSatis.id)) ? sonSatis.cari : null;
   const toplamMaliyet = a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0);
   const borc = a.alisKalemi && !a.alisKalemi.fatura.iptalZamani ? a.alisKalemi : null;
-  const bilgi: [string, string][] = [
+  const bilgi: [string, ReactNode][] = [
+    ...(sahibi ? [["Sahibi", <CariBagi key="sahibi" id={sahibi.id} unvan={sahibi.unvan} className="font-medium" />], ["Sahibinin telefonu", telefonGoster(sahibi.telefon)]] as [string, ReactNode][] : []),
     ["Marka / model", a.model ? `${a.model.marka.ad} ${[a.model.model, a.model.altModel].filter(Boolean).join(" ")}` : "-"],
     ["Tip", a.model?.tip?.ad ?? "-"],
     ["Model yılı / renk", `${a.yil ?? "-"} / ${a.renk ?? "-"}`],
     ["Motor no", a.motorNo ?? "-"],
     ["Kondisyon", KONDISYON_AD[a.kondisyon]],
     ["Geliş tarihi", tarih(a.gelisTarihi)],
-    ...(alis ? [["Tedarikçi", a.tedarikci?.unvan ?? "-"], ["Alış fatura no", a.alisFaturaNo ?? "-"]] as [string, string][] : []),
+    ...(alis ? [["Tedarikçi", a.tedarikci ? <CariBagi key="tedarikci" id={a.tedarikci.id} unvan={a.tedarikci.unvan} /> : "-"], ["Alış fatura no", a.alisFaturaNo ?? "-"]] as [string, ReactNode][] : []),
     ["KDV / ÖTV", `${yuzde(a.kdvOrani)} / ${yuzde(a.otvOrani)}`],
     ["Tescil", `${TESCIL_AD[a.tescilDurum]}${a.plaka ? ` · ${a.plaka}` : ""}`],
     ["Garanti", a.garanti ? `${tarih(a.garanti.baslangic)} – ${tarih(a.garanti.bitis)}` : "-"],
@@ -62,12 +68,14 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
         baslik={a.sase}
         aciklama={`${ARAC_DURUM_AD[a.durum]} · ${a.konum?.ad ?? "konum yok"}`}
         sag={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <BaglantiButon href={`/yazdir/etiket?id=${a.id}`} target="_blank" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">QR etiket</BaglantiButon>
+            {a.durum !== "IADE" && yetkiVar(k, "servis.randevu") && <BaglantiButon href={`/servis/randevu/yeni?arac=${a.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Randevu ver</BaglantiButon>}
+            {a.durum !== "IADE" && yetkiVar(k, "servis.islem") && <BaglantiButon href={`/servis/yeni?arac=${a.id}`} className={a.durum === "STOKTA" ? "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50" : ""}>Servise al</BaglantiButon>}
             {a.durum === "STOKTA" && yetkiVar(k, "satis.arac") && <BaglantiButon href={`/satislar/yeni?arac=${a.id}`}>Satış yap</BaglantiButon>}
             {a.durum === "STOKTA" && a.tedarikciId && yetkiVar(k, "arac.iade") && <BaglantiButon href={`/araclar/alis-iade/yeni?arac=${a.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tedarikçiye iade</BaglantiButon>}
             {yetkiVar(k, "kayit.sil") && <SilButonu tur="arac" id={a.id} ad={a.sase} />}
-            {yetkiVar(k, "arac.yonet") && <BaglantiButon href={`/araclar/${a.id}/duzenle`} className="bg-zinc-600">Düzenle</BaglantiButon>}
+            {yetkiVar(k, "arac.yonet") && <BaglantiButon href={`/araclar/${a.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Düzenle</BaglantiButon>}
           </div>
         }
       />
@@ -126,7 +134,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
           <tr key={s.id}>
             <Hucre><Link href={`/satislar/${s.id}`} className="font-medium hover:underline">{belgeNoGoster(s.belgeNo, s.formNo)}</Link></Hucre>
             <Hucre>{tarih(s.tarih)}</Hucre>
-            <Hucre className="max-w-64 truncate" baslik={s.cari.unvan}>{s.cari.unvan}</Hucre>
+            <Hucre className="max-w-64 truncate" baslik={s.cari.unvan}><CariBagi id={s.cariId} unvan={s.cari.unvan} /></Hucre>
             <Hucre>{tl(tutar)}</Hucre>
             <Hucre><Etiket renk={s.durum === "IPTAL" ? "kirmizi" : "gri"}>{satisDurumAd(s)}</Etiket></Hucre>
             {maliyet && <Hucre>{tl(kar?.kar)}</Hucre>}

@@ -10,6 +10,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { yetkiIste } from "@/lib/oturum";
+import { mahsupDengele, mahsupEt, mahsupGeriAl } from "@/lib/satis/mahsup";
 import { satisKilitle } from "@/lib/satis/fatura";
 import { yalnizKendi } from "@/lib/yetki";
 import { PORTFOYDE, odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
@@ -49,6 +50,8 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
     if (e instanceof DovizHatasi) return { genel: e.message };
     throw e;
   }
+  const dagit = !satis && !d && f.get("dagit") === "1";
+  let dusulen = 0;
   const idler = await db.$transaction(async (tx) => {
     const idler: number[] = [];
     // satış bu sırada iptal edildiyse ödeme iptal edilmiş satışa yazılıp geri alınamaz hale gelmesin
@@ -66,6 +69,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `${metin} · ${cari.unvan}`);
       idler.push(t.id);
     }
+    if (dagit) dusulen = await mahsupEt(tx, k, cariId, { enCok: odemeler.reduce((t, o) => t + o.tutar, 0) });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "TAHSILAT", tablo: "Tahsilat", kayitId: idler.join(","), detay: { cariId, satisId, toplam: odemeler.reduce((t, o) => t + o.tutar, 0) } } });
     return idler;
   });
@@ -75,7 +79,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   if (satis) revalidatePath(`/satislar/${satis.id}`);
   const toplam = odemeler.reduce((t, o) => t + o.tutar, 0);
   return tamamla(f, `/tahsilat?makbuz=${idler.join(",")}`, {
-    mesaj: `${cari.unvan}: ${tl(toplam)} tahsilat kaydedildi.`,
+    mesaj: `${cari.unvan}: ${tl(toplam)} tahsilat kaydedildi.${dusulen ? ` ${tl(dusulen)} açık satışlardan düşüldü.` : ""}`,
     baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/makbuz?id=${idler.join(",")}`, yeniSekme: true }],
   });
 }
@@ -96,6 +100,7 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
     if (g.count !== 1) return false; // henüz bir şey yazılmadı
     await tahsilatHareketleriniIptalEt(tx, [id], k.adSoyad, neden);
     await tx.cariHareket.create({ data: { cariId: t.cariId, tarih: new Date(), borc: t.tutar, aciklama: `Tahsilat iptali (${t.tanim.ad}): ${neden}`, satisId: t.satisId, ...tersDoviz(t.cariHareket) } });
+    if (!t.satisId) await mahsupDengele(tx, k, t.cariId, Number(t.tutar));
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Tahsilat", kayitId: String(id), detay: { neden } } });
     return true;
   });
@@ -120,5 +125,25 @@ export async function senetTahsilEdildi(id: number, hesapId?: number | null): Pr
   });
   if (hata) return { hata };
   revalidatePath("/tahsilat");
+  return {};
+}
+
+/** Müşterinin bizdeki parasını satışlarının kalanından düşer: satisId verilirse o satıştan, yoksa en eskisinden başlayarak hepsinden */
+export async function alacaktanDus(cariId: number, satisId?: number): Promise<{ hata?: string }> {
+  const k = await yetkiIste("tahsilat.al");
+  const satis = satisId ? await db.satis.findFirst({ where: { id: satisId, cariId, ...yalnizKendi(k) }, select: { id: true } }) : null;
+  if (satisId && !satis) return { hata: "Bu satış üzerinde yetkiniz yok." };
+  const dusulen = await db.$transaction((tx) => mahsupEt(tx, k, cariId, { satisId }));
+  if (!dusulen) return { hata: "Müşterinin düşülebilecek alacağı kalmamış; sayfayı yenileyin." };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Yanlış satıştan düşüldüyse geri alınır; para müşterinin hesabında kalır */
+export async function alacakGeriAl(satisId: number): Promise<{ hata?: string }> {
+  const k = await yetkiIste("tahsilat.al");
+  if (!(await db.satis.findFirst({ where: { id: satisId, ...yalnizKendi(k) }, select: { id: true } }))) return { hata: "Bu satış üzerinde yetkiniz yok." };
+  await db.$transaction((tx) => mahsupGeriAl(tx, k, satisId));
+  revalidatePath("/", "layout");
   return {};
 }

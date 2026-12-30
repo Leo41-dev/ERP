@@ -32,9 +32,9 @@ export function iadeKesintisi(kalemler: { kesinti: number; miktar: number; iade:
 export const kalemKesintisi = (vergiler: { hesap: string; kesinti: boolean; tutar: unknown }[]) =>
   para(vergiler.filter((v) => v.kesinti || v.hesap === "KDV_TEVKIFAT").reduce((t, v) => t + Number(v.tutar), 0));
 
-/** Satıştan alınan para: eldeki (hesaba giren ya da ciro edilip borcumuza sayılan) ve henüz tahsil edilmemiş senet / çek ayrı. İptal edilenler sayılmaz. toplam satışın borcundan düşendir: dövizli satışta kur farkı katılmaz. */
-export function alinanOdemeler(tahsilatlar: { tutar: unknown; yontem: string; tahsilTarihi: Date | null; ciroTarihi: Date | null; iptalZamani: Date | null; kurFarki?: unknown }[]) {
-  let eldeki = 0, bekleyen = 0, kurFarki = 0;
+/** Satıştan alınan para: eldeki (hesaba giren ya da ciro edilip borcumuza sayılan) ve henüz tahsil edilmemiş senet / çek ayrı. İptal edilenler sayılmaz. toplam satışın borcundan düşendir: dövizli satışta kur farkı katılmaz. mahsup: müşterinin alacağından bu satışa sayılan, elimizdeki paradır. */
+export function alinanOdemeler(tahsilatlar: { tutar: unknown; yontem: string; tahsilTarihi: Date | null; ciroTarihi: Date | null; iptalZamani: Date | null; kurFarki?: unknown }[], mahsup = 0) {
+  let eldeki = mahsup, bekleyen = 0, kurFarki = 0;
   for (const t of tahsilatlar) {
     if (t.iptalZamani) continue;
     kurFarki += Number(t.kurFarki ?? 0);

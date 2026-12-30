@@ -1,4 +1,5 @@
 import "server-only";
+import { mahsupDengele } from "./satis/mahsup";
 import { Prisma } from "@prisma/client";
 import { dovizAlani, kaynakDoviz, type IslemDovizi } from "./doviz";
 import { acigaYuvarla, dovizeCevir } from "./doviz/hesap";
@@ -68,6 +69,7 @@ export async function aracAlisIptalYaz(tx: Tx, id: number, neden: string, k: { k
   const toplam = f.kalemler.reduce((t, x) => t.add(x.tutar), dec(0));
   await tx.aracAlisFaturasi.update({ where: { id }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
   if (toplam.gt(0)) await tx.cariHareket.create({ data: { cariId: f.tedarikciId, tarih: new Date(), borc: toplam, aciklama: `${faturaAdi(f)} iptali: ${neden}`, aracAlisId: id, ...(await tersPay(tx, id, Number(toplam))) } });
+  await mahsupDengele(tx, k, f.tedarikciId, Number(toplam));
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "ARAC_ALIS_IPTAL", tablo: "AracAlisFaturasi", kayitId: String(id), detay: { faturaNo: f.faturaNo, neden } } });
   return { araclar: f.kalemler.flatMap((x) => (x.aracId ? [{ id: x.aracId, sase: x.sase }] : [])) };
 }
