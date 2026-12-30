@@ -73,5 +73,5 @@ export const soruYolu = (t: { servis: { id: number } | null; satis: { servis: { 
 export async function odemeNotuYaz(tx: Prisma.TransactionClient, k: Yetkili & { adSoyad: string }, n: { servisId?: number; tahsilatId?: number; metin: string }) {
   const muhasebe = yetkiVar(k, "tahsilat.onay");
   await tx.odemeNotu.create({ data: { ...n, yazan: k.adSoyad, ...(muhasebe ? { goren: k.adSoyad, gorulme: new Date() } : {}) } });
-  await tx.tahsilat.updateMany({ where: { onay: "SORU", iptalZamani: null, ...(n.tahsilatId ? { id: n.tahsilatId } : { servisId: null, satis: { servis: { id: n.servisId } } }) }, data: { onay: "BEKLIYOR" } });
+  await tx.tahsilat.updateMany({ where: { onay: "SORU", iptalZamani: null, ...(n.tahsilatId ? { id: n.tahsilatId } : { OR: [{ servisId: null, satis: { servis: { id: n.servisId } } }, { servisId: n.servisId, kaydeden: k.adSoyad }] }) }, data: { onay: "BEKLIYOR" } });
 }

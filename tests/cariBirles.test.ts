@@ -10,7 +10,7 @@ vi.mock("server-only", () => ({}));
 type Kart = Parameters<typeof kartTamamla>[0];
 const kart = (x: Partial<Kart> = {}): Kart => ({
   tckn: null, vkn: null, vergiDairesi: null, tckkSeriNo: null, dogumTarihi: null, telefon: null, telefon2: null, eposta: null, il: null, ilce: null, acikAdres: null, not: null, uyari: null,
-  rol: "MUSTERI", tip: "BIREYSEL", riskLimiti: null, kvkkOnay: false, eTebligat: false, ...x,
+  rol: "MUSTERI", tip: "BIREYSEL", riskLimiti: null, vadeGun: null, kvkkOnay: false, eTebligat: false, ...x,
 });
 
 describe("kart birleştirme kuralları", () => {
@@ -33,9 +33,9 @@ describe("kart birleştirme kuralları", () => {
   });
 
   it("geri alınca kart eski haline döner, sonradan elle değişen alan kalır", () => {
-    const kaynak = { id: 7, ...kart({ vkn: "9", telefon: "5001", not: "eski", uyari: "Mal verme", rol: "TEDARIKCI", riskLimiti: new Prisma.Decimal(500), kvkkOnay: true }) }, hedef = kart({ not: "yeni", uyari: "Peşin" });
+    const kaynak = { id: 7, ...kart({ vkn: "9", telefon: "5001", not: "eski", uyari: "Mal verme", rol: "TEDARIKCI", riskLimiti: new Prisma.Decimal(500), vadeGun: 30, kvkkOnay: true }) }, hedef = kart({ not: "yeni", uyari: "Peşin" });
     const iz = kartTamamla(kaynak, hedef);
-    const son = { ...hedef, vkn: "9", telefon: "5001", not: hedef.not + notEki(7, "eski"), uyari: `Peşin${uyariEki("Mal verme")}`, rol: "MUSTERI_TEDARIKCI", tip: "KURUMSAL", riskLimiti: new Prisma.Decimal(500), kvkkOnay: true } as Kart;
+    const son = { ...hedef, vkn: "9", telefon: "5001", not: hedef.not + notEki(7, "eski"), uyari: `Peşin${uyariEki("Mal verme")}`, rol: "MUSTERI_TEDARIKCI", tip: "KURUMSAL", riskLimiti: new Prisma.Decimal(500), vadeGun: 30, kvkkOnay: true } as Kart;
     expect({ ...son, ...kartGeri(iz, kaynak, son) }).toEqual(hedef);
     expect(kartGeri(iz, kaynak, { ...son, telefon: "5009", riskLimiti: new Prisma.Decimal(900) })).not.toHaveProperty("telefon");
   });

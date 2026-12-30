@@ -65,6 +65,8 @@ export const SATIS_ICERIK = {
 
 /** Satışın ödeme şekilleri: "Nakit, Kart" */
 export const odemeSekli = (l: { yontem: OdemeYontem }[]) => [...new Set(l.map((t) => ODEME_AD[t.yontem]))].join(", ");
+/** Ödeme sütunu: tahsilatı olmadığı halde kalanı da olmayan satış müşterinin önceki alacağından düşülmüştür */
+export const odemeYazisi = (s: { durum: SatisDurum; genelToplam: Prisma.Decimal; tahsilatlar: { yontem: OdemeYontem }[] }, kalan: boolean) => odemeSekli(s.tahsilatlar) || (!kalan && Number(s.genelToplam) > 0 && (s.durum === "KAYITLI" || s.durum === "FATURALANDI") ? "Alacağından" : "");
 
 export async function satisExcel(k: OturumKullanici, p: Suzgecler): Promise<ListeVerisi | null> {
   if (!yetkiVar(k, "satis.gor", "satis.teslim")) return null;
@@ -82,7 +84,7 @@ export async function satisExcel(k: OturumKullanici, p: Suzgecler): Promise<List
     satirlar: l.map((s) => ({
       no: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, tur: SATIS_TUR_AD[s.tur], musteri: s.cari.unvan,
       kalem: s.kalemler.map((x) => (x.arac ? `${x.aciklama} ${x.arac.sase}` : x.aciklama)).join(", "),
-      ...(tutar ? { tutar: para(Number(s.genelToplam)), net: net(s), odeme: odemeSekli(s.tahsilatlar), kalan: kalanlar.get(s.id) ?? null } : {}),
+      ...(tutar ? { tutar: para(Number(s.genelToplam)), net: net(s), odeme: odemeYazisi(s, kalanlar.has(s.id)), kalan: kalanlar.get(s.id) ?? null } : {}),
       durum: satisDurumAd(s), fatura: s.faturaNo, satici: s.satici?.adSoyad ?? null,
     })),
   };

@@ -21,6 +21,7 @@ const yaz = (a: KartAlani, d: Deger) => (d === null ? "" : d instanceof Date ? t
 function Karsilastirma({ p }: { p: BirlestirmePlani }) {
   const { kaynak, hedef, kart, bakiye } = p;
   const dolan = new Map(kart.dolan.map((d) => [d.alan, kaynak[d.kaynak] as Deger]));
+  const sure = (g: unknown) => (g === null ? "-" : `${g} gün`);
   const degisen = new Map<string, unknown>(kart.degisen.map((d) => [d.alan, d.sonra]));
   const eklenir = (a: KartAlani) => (a === "not" && kart.notEklenir) || (a === "uyari" && kart.uyariEklenir);
   const limit = (x: unknown) => (x === null || x === undefined ? "yok" : tl(Number(x)));
@@ -46,6 +47,7 @@ function Karsilastirma({ p }: { p: BirlestirmePlani }) {
           {satir("Tür", ROL[kaynak.rol], ROL[hedef.rol], ROL[(degisen.get("rol") as keyof typeof ROL) ?? hedef.rol], degisen.has("rol"))}
           {ALANLAR.filter((a) => kaynak[a] || hedef[a]).map((a) => satir(KISISEL_ALANLAR[a], yaz(a, kaynak[a]), yaz(a, hedef[a]), eklenir(a) ? `${hedef[a]}\n+ ${kaynak[a]}` : yaz(a, dolan.get(a) ?? hedef[a]), dolan.has(a) || eklenir(a)))}
           {(kaynak.riskLimiti !== null || hedef.riskLimiti !== null) && satir("Risk limiti", limit(kaynak.riskLimiti), limit(hedef.riskLimiti), limit(degisen.get("riskLimiti") ?? hedef.riskLimiti), degisen.has("riskLimiti"))}
+          {(kaynak.vadeGun !== null || hedef.vadeGun !== null) && satir("Alış faturası vadesi", sure(kaynak.vadeGun), sure(hedef.vadeGun), sure(degisen.get("vadeGun") ?? hedef.vadeGun), degisen.has("vadeGun"))}
           <tr className="border-t border-zinc-300 text-base">
             <th scope="row" className="py-2 pr-3 text-left text-sm font-medium">Bakiye</th>
             <td className="py-2 pr-3"><BakiyeTutari tutar={bakiye.kaynak.bakiye} /></td>

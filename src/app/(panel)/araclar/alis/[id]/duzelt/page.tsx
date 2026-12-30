@@ -23,7 +23,7 @@ export default async function AracAlisDuzelt({ params }: { params: Promise<{ id:
       {engel ? <DuzeltmeEngeli e={engel} /> : (
         <Kart>
           <AlisDuzeltFormu bugun={bugunTr()} kdvOranlari={[]} kilit={o.dovizli ? DOVIZLI_ENGEL : null} x={{
-            tur: "arac", id, iz: o.iz, tedarikci: { ...f.tedarikci, telefon: null }, faturaNo: f.faturaNo, tarih: f.tarih.toISOString().slice(0, 10),
+            tur: "arac", id, iz: o.iz, tedarikci: { ...f.tedarikci, telefon: null }, faturaNo: f.faturaNo, tarih: f.tarih.toISOString().slice(0, 10), vade: f.vade?.toISOString().slice(0, 10) ?? "",
             satirlar: f.kalemler.map((x) => ({ id: x.id, sase: x.sase, tutar: virgul(x.tutar), maliyet: x.arac?.maliyetler[0] ? virgul(x.arac.maliyetler[0].tutar) : "" })),
           }} />
         </Kart>

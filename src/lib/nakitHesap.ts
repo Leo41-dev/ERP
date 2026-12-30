@@ -11,6 +11,10 @@ export const NAKIT_ZAMAN = {
   belirsiz: "7. Vadesi yazılmamış",
 } as const;
 
+/** Vadesi geçmiş ve 7 gün içinde ödenecekler: ana ekrandaki kutu ve iş takibi bu listeyi açar */
+export const ODENECEK_YETKI = ["finans.gor", "tahsilat.yonet", "cari.bakiye"] as const;
+export const ODENECEK_LISTESI = `/raporlar/nakit-akisi?${[NAKIT_ZAMAN.gecikmis, NAKIT_ZAMAN.hafta].map((x) => `s_zaman=${encodeURIComponent(x)}`).join("&")}&${["Verilen çek / senet", "Tekrarlayan gider", "Masraf faturası", "Alış faturası", "Araç alışı"].map((x) => `s_tur=${encodeURIComponent(x)}`).join("&")}`;
+
 /** bugun: Türkiye takvim gününün UTC gece yarısı (trKunye); vade saatsiz sütundur */
 export function nakitZamani(vade: Date | null, bugun: Date): string {
   if (!vade) return NAKIT_ZAMAN.belirsiz;

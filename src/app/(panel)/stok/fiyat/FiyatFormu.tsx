@@ -5,11 +5,15 @@ import { Alan, Buton, Girdi, HataKutusu, Hucre, Kart, Secim, Tablo } from "@/com
 import { tl, yuzde } from "@/lib/bicim";
 import { sayi } from "@/lib/normalize";
 import type { FiyatSatiri } from "@/lib/topluFiyat";
+import { fiyattanKarOrani } from "@/lib/stokHesap";
 import { YUVARLAMA, yeniFiyat, type FiyatIslemi } from "@/lib/topluFiyatHesap";
 import { fiyatDegistir, fiyatGeriAl } from "./eylem";
 
 type Tip = "ARTIR" | "AZALT" | "EKLE" | "KAR" | "ELLE";
 const GOSTER = 200;
+/** Verilen satış fiyatının vergiler hariç halinin son alışa göre kârı */
+const karOrani = (u: FiyatSatiri, fiyat: number | null | undefined) => (fiyat ? fiyattanKarOrani(fiyat, u.baz, u.kdv, u.otv, u.ekler) : null);
+const KarHucresi = ({ oran }: { oran: number | null }) => <Hucre className={`text-right tabular-nums ${oran !== null && oran < 0 ? "font-medium text-red-700" : ""}`}>{oran === null ? "-" : yuzde(Math.round(oran * 1000) / 1000)}</Hucre>;
 
 export function FiyatFormu({ urunler, maliyet }: { urunler: FiyatSatiri[]; maliyet: boolean }) {
   const [tip, setTip] = useState<Tip>("ARTIR");
@@ -33,6 +37,8 @@ export function FiyatFormu({ urunler, maliyet }: { urunler: FiyatSatiri[]; maliy
   const yeniler = useMemo(() => new Map(urunler.map((u) => [u.id, haric.has(u.id) ? null : yeniFiyat(u, islem ?? { tip: "ELLE" }, elle[u.id] ? sayi(elle[u.id]) : null)] as const)), [urunler, islem, elle, haric]);
   const degisen = urunler.filter((u) => yeniler.get(u.id) != null);
   const marjli = tip === "KAR" ? 0 : urunler.filter((u) => u.marjli).length, bazsiz = tip === "KAR" ? urunler.filter((u) => !u.baz).length : 0;
+  // yeni fiyatı olmayan ürün bugünkü fiyatıyla sayılır
+  const zararina = urunler.filter((u) => (karOrani(u, yeniler.get(u.id) ?? u.fiyat) ?? 0) < 0).length;
   const degis = (is: () => void) => { is(); setOnay(false); setSonuc(undefined); };
   const ozet = tip === "ELLE" || !islem ? "Elle yazılan fiyatlar" : tip === "EKLE" ? `${tl(n!)} eklendi` : `%${String(n).replace(".", ",")} ${tip === "ARTIR" ? "artış" : "indirim"}`;
   const kaydet = () => basla(async () => {
@@ -69,11 +75,12 @@ export function FiyatFormu({ urunler, maliyet }: { urunler: FiyatSatiri[]; maliy
         <div className="mt-3 space-y-1 text-sm text-zinc-600">
           {tip === "KAR" && <p>Satış fiyatı son alış fiyatına bu kâr ve vergiler eklenerek yazılır. Sonraki alışta kendiliğinden yenilenir.</p>}
           {marjli > 0 && <p>{marjli} ürünün fiyatı kâr oranından geliyor, bu değişiklik onlara uygulanmaz.{maliyet && " Onlar için “Kâr oranını ayarla”yı seçin."}</p>}
+          {zararina > 0 && <p className="text-red-700">{zararina} ürünün satış fiyatı{degisen.length > 0 && ", bu değişiklikten sonra da"} vergiler çıkınca alış fiyatının altında.</p>}
           {bazsiz > 0 && <p>{bazsiz} ürünün alış fiyatı yok, atlanır.</p>}
         </div>
         <HataKutusu mesaj={sonuc?.hata} />
       </Kart>
-      <Tablo basliklar={["", "Kod", "Ürün", ...(maliyet ? ["Alış (KDV hariç)", "Kâr oranı"] : []), "Şimdiki fiyat", "Yeni fiyat", "Fark"]} sagaYasli={["Alış (KDV hariç)", "Kâr oranı", "Şimdiki fiyat", "Fark"]} bos={!urunler.length}>
+      <Tablo basliklar={["", "Kod", "Ürün", ...(maliyet ? ["Alış (KDV hariç)", "Kâr oranı"] : []), "Şimdiki fiyat", "Yeni fiyat", "Fark", ...(maliyet ? ["Yeni kâr"] : [])]} sagaYasli={["Alış (KDV hariç)", "Kâr oranı", "Şimdiki fiyat", "Fark", "Yeni kâr"]} bos={!urunler.length}>
         {urunler.slice(0, goster).map((u) => {
           const y = yeniler.get(u.id);
           return (
@@ -82,7 +89,7 @@ export function FiyatFormu({ urunler, maliyet }: { urunler: FiyatSatiri[]; maliy
               <Hucre className="font-mono">{u.kod}</Hucre>
               <Hucre className="max-w-96 truncate" baslik={u.ad}>{u.ad}</Hucre>
               {maliyet && <Hucre className="text-right tabular-nums">{u.baz ? tl(u.baz) : "-"}</Hucre>}
-              {maliyet && <Hucre className="text-right tabular-nums">{u.marjli && u.karOrani !== null ? yuzde(u.karOrani) : "-"}</Hucre>}
+              {maliyet && <KarHucresi oran={karOrani(u, u.fiyat)} />}
               <Hucre className="text-right tabular-nums">{tl(u.fiyat)}</Hucre>
               <Hucre>
                 {tip === "KAR" || u.marjli
@@ -90,6 +97,7 @@ export function FiyatFormu({ urunler, maliyet }: { urunler: FiyatSatiri[]; maliy
                   : <Girdi className="!w-32 text-right tabular-nums" inputMode="decimal" aria-label={`${u.ad} yeni fiyatı`} value={elle[u.id] ?? (y ? String(y).replace(".", ",") : "")} placeholder={u.fiyat === null ? "" : String(u.fiyat).replace(".", ",")} disabled={haric.has(u.id)} onChange={(e) => degis(() => setElle((x) => ({ ...x, [u.id]: e.target.value })))} />}
               </Hucre>
               <Hucre className={`text-right tabular-nums ${y && u.fiyat && y < u.fiyat ? "text-red-700" : ""}`}>{y && u.fiyat ? `${y > u.fiyat ? "+" : ""}${yuzde((y - u.fiyat) / u.fiyat)}` : ""}</Hucre>
+              {maliyet && <KarHucresi oran={karOrani(u, y)} />}
             </tr>
           );
         })}

@@ -204,6 +204,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <>Faturası gelen ama parası sonra ödenecek masraf için <b>Kasa → Sonra ödenecek masraf faturası</b>&apos;nı açın; cariyi, tutarı, kategoriyi ve vadeyi yazın. Gider o gün yazılır, borcunuz carinin kartında görünür.</>,
       <>Parayı verince carinin kartındaki <b>Ödenecek faturalar</b>&apos;dan <b>Öde</b>&apos;ye basın. Birden çok faturayı işaretleyebilir, bir kısmını ödeyebilirsiniz; hiçbirini işaretlemezseniz vadesi en eski olandan kapanır.</>,
+      <>Mal ve araç alış faturasına da <b>Ödeme vadesi</b> yazabilirsiniz; vadesi yaklaşan fatura iş takibinde ve ana ekrandaki <b>7 günde ödenecek</b> kutusunda çıkar. Tedarikçinin kartına <b>Faturasını kaç günde ödüyoruz</b>&apos;u yazarsanız vade kendiliğinden dolar. Vade yazılmayan fatura, tarihiyle sıraya girer.</>,
       <>Ödenmemiş masraf faturası olan cariye ödemede kategori seçilemez, çünkü o gider fatura girilirken yazıldı. Ödediğiniz ayrı bir giderse önce onun masraf faturasını girin ya da cariyi boş bırakıp kategori seçin.</>,
       <>Kasa ve banka oynamadan bir hesabı artırmak ya da azaltmak için <b>Müşteriler → Cari fişleri</b>&apos;nde borç ya da alacak dekontu, bir carinin borcunu başka cariye geçirmek için virman girin.</>,
       <>Yanlış fişte satırdaki <b>Düzelt</b> ya da <b>İptal</b>&apos;e basın; ikisi de cari hesabı kendiliğinden düzeltir.</>,
@@ -229,7 +230,7 @@ const KONULAR: Konu[] = [
     ad: "Yanlış girilen alış faturasını düzeltme", yetki: ["alis.duzelt"],
     adimlar: [
       <><b>Stok → Stok girişi</b>&apos;nden faturayı açın (araç için aracın sayfasındaki alış faturası) ve <b>Düzelt</b>&apos;e basın.</>,
-      <>Tedarikçiyi, fatura numarasını, tarihi, miktarı ya da fiyatı düzeltip kaydedin. Stok, ortalama maliyet ve tedarikçiye borcunuz birlikte değişir.</>,
+      <>Tedarikçiyi, fatura numarasını, tarihi, ödeme vadesini, miktarı ya da fiyatı düzeltip kaydedin. Stok, ortalama maliyet ve tedarikçiye borcunuz birlikte değişir.</>,
       <>Mal kabulden gelen faturada miktar ve fiyat değişmez: faturayı iptal edin, mal stokta kalır, doğru faturayı kabulden yeniden işleyin.</>,
     ],
   },

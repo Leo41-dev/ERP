@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { aracAlisDuzelt, girisDuzelt } from "@/lib/alisDuzelt";
+import { vadeOku } from "@/lib/alisVade";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { DuzeltmeHatasi } from "@/lib/duzeltme";
 import { metin, oran, sayi } from "@/lib/normalize";
@@ -11,11 +12,13 @@ export type AlisDuzeltDurum = { bitti?: Bitti; genel?: string } | undefined;
 const EN_COK = 1e11;
 const kurus = (n: number) => Math.round(n * 100) / 100;
 
-function belgeOku(f: FormData): { hata: string } | { tedarikciId: number | null; faturaNo: string | null; tarih: Date } {
+function belgeOku(f: FormData): { hata: string } | { tedarikciId: number | null; faturaNo: string | null; tarih: Date; vade: Date | null } {
   const t = String(f.get("tarih") ?? ""), tarih = new Date(`${t}T00:00:00.000Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(tarih.getTime())) return { hata: "Tarih geçersiz." };
   if (t > bugunTr()) return { hata: "İleri tarih girilemez." };
-  return { tedarikciId: Number(f.get("cariId")) || null, faturaNo: metin(f.get("faturaNo")).replace(/\s+/g, "") || null, tarih };
+  const v = vadeOku(f.get("vade"), tarih);
+  if ("hata" in v) return v;
+  return { tedarikciId: Number(f.get("cariId")) || null, faturaNo: metin(f.get("faturaNo")).replace(/\s+/g, "") || null, tarih, vade: v.vade };
 }
 
 async function kaydet(is: () => Promise<{ cariler: number[] }>): Promise<{ genel: string } | null> {

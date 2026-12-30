@@ -3,6 +3,7 @@ import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { BenzerMusteriler } from "@/components/BenzerMusteriler";
 import { sifirlamadan } from "@/components/form";
 import type { Cari } from "@prisma/client";
+import { useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import type { CariDurum } from "./eylem";
 
@@ -10,6 +11,7 @@ type Eylem = (d: CariDurum, f: FormData) => Promise<CariDurum>;
 
 export function CariFormu({ eylem, cari, iz }: { eylem: Eylem; iz?: string; cari?: Omit<Cari, "riskLimiti"> }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
+  const [rol, setRol] = useState<string>(cari?.rol ?? "MUSTERI");
   const h = durum?.hatalar ?? {};
   const tarih = cari?.dogumTarihi ? cari.dogumTarihi.toISOString().slice(0, 10) : "";
   return (
@@ -23,7 +25,7 @@ export function CariFormu({ eylem, cari, iz }: { eylem: Eylem; iz?: string; cari
             <Girdi name="unvan" defaultValue={cari?.unvan} required />
           </Alan>
           <Alan etiket="Rol">
-            <Secim name="rol" defaultValue={cari?.rol ?? "MUSTERI"}>
+            <Secim name="rol" value={rol} onChange={(e) => setRol(e.target.value)}>
               <option value="MUSTERI">Müşteri</option>
               <option value="TEDARIKCI">Tedarikçi</option>
               <option value="MUSTERI_TEDARIKCI">Müşteri + tedarikçi</option>
@@ -41,6 +43,11 @@ export function CariFormu({ eylem, cari, iz }: { eylem: Eylem; iz?: string; cari
           <Alan etiket="Doğum tarihi" hata={h.dogumTarihi}>
             <Girdi name="dogumTarihi" type="date" defaultValue={tarih} />
           </Alan>
+          {rol !== "MUSTERI" && (
+            <Alan etiket="Faturasını kaç günde ödüyoruz" hata={h.vadeGun}>
+              <Girdi name="vadeGun" inputMode="numeric" placeholder="Ör. 30" defaultValue={cari?.vadeGun ?? ""} title="Bu tedarikçinin yeni alış faturasında ödeme vadesi bu süreyle dolu gelir" />
+            </Alan>
+          )}
         </div>
       </Kart>
       <Kart baslik="İletişim">

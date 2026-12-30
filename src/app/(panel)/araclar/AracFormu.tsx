@@ -4,6 +4,8 @@ import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { sifirlamadan } from "@/components/form";
 import { useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
+import { VadeAlani } from "@/components/VadeAlani";
+import { bugunTr } from "@/lib/dogrulama/teklif";
 import { MALIYET_TURLERI } from "@/lib/dogrulama/arac";
 import type { AracDurum } from "./eylem";
 import { GirisTuru } from "./GirisTuru";
@@ -21,6 +23,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni, iz }: 
   const [tescil, setTescil] = useState(v.tescilDurum ?? "TESCILSIZ");
   const [girisTuru, setGirisTuru] = useState("YENI");
   const [tedarikci, setTedarikci] = useState(v.tedarikciId ?? "");
+  const [gelis, setGelis] = useState(v.gelisTarihi ?? "");
   const [kondisyon, setKondisyon] = useState(v.kondisyon ?? "SIFIR");
   const h = durum?.hatalar ?? {};
   const markalar = [...new Set(listeler.modeller.map((m) => m.marka))];
@@ -68,7 +71,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni, iz }: 
               {listeler.konumlar.map((k) => <option key={k.id} value={k.id}>{k.ad}</option>)}
             </Secim>
           </Alan>
-          <Alan etiket="Geliş tarihi" hata={h.gelisTarihi}><Girdi name="gelisTarihi" type="date" defaultValue={v.gelisTarihi} /></Alan>
+          <Alan etiket="Geliş tarihi" hata={h.gelisTarihi}><Girdi name="gelisTarihi" type="date" value={gelis} onChange={(e) => setGelis(e.target.value)} /></Alan>
         </div>
       </Kart>
       <Kart baslik="Alış ve vergi">
@@ -100,9 +103,10 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni, iz }: 
         {yeni && (
           <div className="mt-4 grid items-start gap-4 md:grid-cols-3">
             <div className="md:col-span-2"><GirisTuru deger={girisTuru} degistir={setGirisTuru} hata={h.girisTuru} /></div>
-            {girisTuru === "YENI" && !!tedarikci && kondisyon !== "KONSINYE" && (
+            {girisTuru === "YENI" && !!tedarikci && kondisyon !== "KONSINYE" && <>
               <Alan etiket="Fatura tutarı (vergiler dahil ₺)" hata={h.alisTutari}><Girdi name="alisTutari" inputMode="decimal" required /></Alan>
-            )}
+              <VadeAlani name="alisVadesi" tarih={gelis || bugunTr()} gun={listeler.tedarikciler.find((t) => String(t.id) === tedarikci)?.vadeGun} hata={h.alisVadesi} />
+            </>}
             {girisTuru === "YENI" && kondisyon !== "KONSINYE" && <DovizSecimi cariId={tedarikci || null} tarihAlani="gelisTarihi" className="md:col-span-3" />}
           </div>
         )}

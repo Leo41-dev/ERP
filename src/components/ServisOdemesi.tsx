@@ -21,10 +21,13 @@ const BASLIKLAR = ["Zaman", "Yöntem", "Kasa / banka", "Tutar", "Alan", "Muhaseb
 export async function ServisOdemesi({ servis, k, className }: { servis: { id: number; satisId: number | null; durum: ServisDurum }; k: Yetkili & { adSoyad: string }; className?: string }) {
   const ucret = yetkiVar(k, "servis.ucret");
   const { odemeMuhasebede } = await servisAyarlari();
-  const [notlar, kaporalar, satis] = await Promise.all([
-    db.odemeNotu.findMany({ where: { servisId: servis.id, ...(ucret ? {} : { yazan: k.adSoyad }) }, orderBy: { id: "asc" } }),
+  // ücretleri görmeyen de kendi aldığı ödemeye sorulanı görür; tutar yazılmaz
+  const bununOdemesi = { iptalZamani: null, kaydedenId: k.id, OR: [{ servisId: servis.id }, { satis: { servis: { id: servis.id } } }] };
+  const [notlar, kaporalar, satis, bekleyenSoru] = await Promise.all([
+    db.odemeNotu.findMany({ where: ucret ? { servisId: servis.id } : { OR: [{ servisId: servis.id, yazan: k.adSoyad }, { tahsilat: bununOdemesi }] }, orderBy: { id: "asc" } }),
     ucret && !servis.satisId ? db.tahsilat.findMany({ where: { servisId: servis.id, iptalZamani: null }, orderBy: [{ tarih: "asc" }, { id: "asc" }], include: ODEME_SATIRI }) : [],
     ucret && servis.satisId ? db.satis.findUnique({ where: { id: servis.satisId }, include: { ...SATIS_ODEMESI, tahsilatlar: { where: { iptalZamani: null }, orderBy: [{ tarih: "asc" }, { id: "asc" }], include: ODEME_SATIRI } } }) : null,
+    db.tahsilat.count({ where: { ...bununOdemesi, onay: "SORU" } }),
   ]);
   const onaylar = yetkiVar(k, "tahsilat.onay");
   const satir = (t: (typeof kaporalar)[number], duzeltilir: boolean) => {
@@ -49,7 +52,7 @@ export async function ServisOdemesi({ servis, k, className }: { servis: { id: nu
       </tr>
     );
   };
-  const yaz = servis.durum !== "IPTAL" && <OdemeNotuButonu hedef={{ servisId: servis.id }} yazi="Ödeme notu yaz" />;
+  const yaz = servis.durum !== "IPTAL" && <OdemeNotuButonu hedef={{ servisId: servis.id }} yazi={bekleyenSoru ? "Soruyu yanıtla" : "Ödeme notu yaz"} />;
   if (!satis) {
     if (servis.durum === "IPTAL" && !kaporalar.length && !notlar.length) return null;
     const acik = ACIK_DURUMLAR.includes(servis.durum), kapora = para(kaporalar.reduce((t, x) => t + Number(x.tutar), 0));

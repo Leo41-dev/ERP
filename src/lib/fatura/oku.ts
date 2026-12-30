@@ -31,6 +31,7 @@ export type FaturaSonuc =
       dosya: string;
       faturaNo: string;
       faturaTarihi: string;
+      vade: string;
       saticiUnvan: string;
       saticiVkn: string;
       paraBirimi: string;
@@ -68,6 +69,9 @@ export function yol(d: unknown, p: string): unknown {
   return Array.isArray(cur) ? cur[0] : cur;
 }
 export const yy = (d: unknown, p: string) => yazi(yol(d, p));
+/** Faturada yazan son ödeme günü; yoksa ya da okunamıyorsa boş */
+export const faturaVadesi = (kok: unknown) => [yy(kok, "PaymentMeans/PaymentDueDate"), yy(kok, "PaymentTerms/PaymentDueDate")].find((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)) ?? "";
+
 export function sayi(s: string): number | null {
   if (!s) return null;
   const v = parseFloat(s.replace(",", "."));
@@ -273,5 +277,5 @@ export function faturaOku(xml: string, dosya = ""): FaturaSonuc {
   if (satirToplamFatura && Math.abs(satirToplamFatura - satirToplami) > 0.05) {
     uyarilar.push(`Satır toplamı (${yuvarla(satirToplami)}) fatura toplamıyla (${satirToplamFatura}) uyuşmuyor.`);
   }
-  return { ok: true, dosya, faturaNo, faturaTarihi, saticiUnvan, saticiVkn, paraBirimi, iskontoOrani, araclar, uyarilar };
+  return { ok: true, dosya, faturaNo, faturaTarihi, vade: faturaVadesi(kok), saticiUnvan, saticiVkn, paraBirimi, iskontoOrani, araclar, uyarilar };
 }

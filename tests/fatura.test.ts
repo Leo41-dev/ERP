@@ -118,7 +118,7 @@ describe("esle", () => {
 describe("alisBorcuOku", () => {
   const v = { tedarikciId: 5, kondisyon: "SIFIR" as const };
   it("yeni alışta tutarı ister, açılış stoğunda, konsinyede ve tedarikçisiz girişte borç yazmaz", () => {
-    expect(alisBorcuOku({ girisTuru: "YENI", alisTutari: "120.000,50" }, v)).toEqual({ tutar: 120000.5, hatalar: {} });
+    expect(alisBorcuOku({ girisTuru: "YENI", alisTutari: "120.000,50" }, v)).toEqual({ tutar: 120000.5, vade: null, hatalar: {} });
     expect(alisBorcuOku({ girisTuru: "YENI", alisTutari: "" }, v).hatalar.alisTutari).toBeTruthy();
     expect(alisBorcuOku({ girisTuru: "ACILIS", alisTutari: "120000" }, v)).toEqual({ tutar: null, hatalar: {} });
     expect(alisBorcuOku({ girisTuru: "YENI" }, { ...v, kondisyon: "KONSINYE" })).toEqual({ tutar: null, hatalar: {} });

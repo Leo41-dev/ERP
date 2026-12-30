@@ -24,9 +24,9 @@ export function girisListesi(k: OturumKullanici, p: Suzgecler) {
     ...(q ? { OR: [...(girisNo !== null ? [{ girisNo }] : []), ...buyukHarfler(q).flatMap((b): Prisma.StokGirisWhereInput[] => [{ faturaNo: { contains: b } }, { tedarikci: { unvan: { contains: b } } }, { kalemler: { some: { OR: [{ urun: urunAra(b) }, { faturaAdi: { contains: b } }] } } }])] } : {}),
   };
   // tutara göre sıralama da maliyeti ele verir
-  const sira = siraOku(p.sira, yetkiVar(k, "maliyet") ? ["no", "tarih", "tedarikci", "tutar"] : ["no", "tarih", "tedarikci"], "-no");
+  const sira = siraOku(p.sira, yetkiVar(k, "maliyet") ? ["no", "tarih", "vade", "tedarikci", "tutar"] : ["no", "tarih", "vade", "tedarikci"], "-no");
   const y = sira.yon;
-  const alan: Record<string, Prisma.StokGirisOrderByWithRelationInput> = { no: { girisNo: y }, tarih: { tarih: y }, tedarikci: { tedarikci: { unvan: y } }, tutar: { genelToplam: y } };
+  const alan: Record<string, Prisma.StokGirisOrderByWithRelationInput> = { no: { girisNo: y }, tarih: { tarih: y }, vade: { vade: { sort: y, nulls: "last" } }, tedarikci: { tedarikci: { unvan: y } }, tutar: { genelToplam: y } };
   return { where, sira, orderBy: [alan[sira.kod], { id: y }] };
 }
 export const GIRIS_ICERIK = { tedarikci: CARI, kalemler: { orderBy: { sira: "asc" }, select: { urun: { select: { ad: true } } } } } satisfies Prisma.StokGirisInclude;
@@ -38,11 +38,11 @@ export async function girisExcel(k: OturumKullanici, p: Suzgecler): Promise<List
   return {
     baslik: "Stok girişleri",
     kolonlar: [
-      { a: "no", ad: "No", tur: "metin" }, { a: "tarih", ad: "Tarih", tur: "tarih" }, { a: "tedarikci", ad: "Tedarikçi", tur: "metin" }, { a: "fatura", ad: "Fatura no", tur: "metin" }, { a: "urunler", ad: "Ürünler", tur: "metin" }, { a: "kalem", ad: "Kalem", tur: "adet" }, { a: "durum", ad: "Durum", tur: "metin" },
+      { a: "no", ad: "No", tur: "metin" }, { a: "tarih", ad: "Tarih", tur: "tarih" }, { a: "tedarikci", ad: "Tedarikçi", tur: "metin" }, { a: "fatura", ad: "Fatura no", tur: "metin" }, { a: "vade", ad: "Vade", tur: "tarih" }, { a: "urunler", ad: "Ürünler", tur: "metin" }, { a: "kalem", ad: "Kalem", tur: "adet" }, { a: "durum", ad: "Durum", tur: "metin" },
       { a: "ara", ad: "KDV hariç", tur: "tl", top: "toplam", yetki: "maliyet" }, { a: "kdv", ad: "KDV", tur: "tl", top: "toplam", yetki: "maliyet" }, { a: "tutar", ad: "Toplam (iptaller hariç)", tur: "tl", top: "toplam", yetki: "maliyet" }, { a: "kaydeden", ad: "Kaydeden", tur: "metin" },
     ],
     satirlar: l.map((g) => ({
-      no: String(g.girisNo), tarih: g.tarih, tedarikci: g.tedarikci?.unvan ?? null, fatura: g.faturaNo, urunler: g.kalemler.map((x) => x.urun.ad).join(", "), kalem: g.kalemler.length, durum: g.iptalZamani ? "İptal" : "Geçerli",
+      no: String(g.girisNo), tarih: g.tarih, tedarikci: g.tedarikci?.unvan ?? null, fatura: g.faturaNo, vade: g.vade, urunler: g.kalemler.map((x) => x.urun.ad).join(", "), kalem: g.kalemler.length, durum: g.iptalZamani ? "İptal" : "Geçerli",
       ...(maliyet ? { ara: g.iptalZamani ? 0 : Number(g.araToplam), kdv: g.iptalZamani ? 0 : Number(g.kdvToplam), tutar: g.iptalZamani ? 0 : Number(g.genelToplam) } : {}), kaydeden: g.kaydeden,
     })),
   };

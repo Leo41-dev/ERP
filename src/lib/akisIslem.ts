@@ -43,7 +43,7 @@ export function adimBaglantisi(k: Yetkili, s: SurecTam, a: AdimSonucu): { href: 
       const arac = satis?.kalemler.find((x) => x.arac && x.arac.tescilDurum !== "TESCILLI")?.arac;
       return arac ? { href: `/araclar/${arac.id}/duzenle`, ad: "Tescili işle" } : null;
     }
-    case "TESLIM": return satis && { href: `/satislar/${satis.id}`, ad: "Kontrol listesini doldur" };
+    case "TESLIM": return satis && { href: `/satislar/${satis.id}#kontrol`, ad: "Kontrol listesini doldur" };
   }
 }
 

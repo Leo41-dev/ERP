@@ -4,6 +4,7 @@ import { BIRLESMEMIS } from "@/lib/cari";
 import { aracAlisYaz, type AlisSatiri } from "@/lib/aracAlis";
 import { AracIadeHatasi, iadeliAraciYenidenAl } from "@/lib/aracAlisIade";
 import { db } from "@/lib/db";
+import { vadeOku, vadeOner } from "@/lib/alisVade";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { DovizHatasi, otomatikDoviz } from "@/lib/doviz";
 import { esle, eslemeAnahtari, type EslemeSonucu, type ModelSatiri } from "@/lib/fatura/esle";
@@ -13,7 +14,7 @@ import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 
 const DOSYA_LIMIT = 50;
 
-export type OnizlemeFatura = { dosya: string; faturaNo: string; faturaTarihi: string; saticiUnvan: string; saticiVkn: string; iskontoOrani: number; uyarilar: string[] };
+export type OnizlemeFatura = { dosya: string; faturaNo: string; faturaTarihi: string; vade: string; saticiUnvan: string; saticiVkn: string; iskontoOrani: number; uyarilar: string[] };
 export type OnizlemeSatiri = Omit<FaturaArac, "birimFiyat" | "toplam"> & {
   dosya: string;
   faturaNo: string;
@@ -50,6 +51,9 @@ export async function faturaOnizle(f: FormData): Promise<Onizleme> {
   // parçaları stok girişinden işlenmiş karma fatura: araçlar orada da sayıldıysa borç iki kez yazılır
   const stokGirisleri = await db.stokGiris.findMany({ where: { iptalZamani: null, faturaNo: { in: sonuclar.flatMap((s) => (s.ok && s.faturaNo ? [s.faturaNo] : [])) } }, select: { faturaNo: true, girisNo: true, tedarikci: { select: { vkn: true, tckn: true } } } });
 
+  const vknler = sonuclar.flatMap((s) => (s.ok && s.saticiVkn ? [s.saticiVkn] : []));
+  const sureler = vknler.length ? await db.cari.findMany({ where: { ...BIRLESMEMIS, vadeGun: { not: null }, OR: [{ vkn: { in: vknler } }, { tckn: { in: vknler } }] }, select: { vkn: true, tckn: true, vadeGun: true } }) : [];
+
   const faturalar: OnizlemeFatura[] = [];
   const satirlar: OnizlemeSatiri[] = [];
   const okunamayan: { dosya: string; hata: string }[] = [];
@@ -60,7 +64,7 @@ export async function faturaOnizle(f: FormData): Promise<Onizleme> {
     }
     const giris = stokGirisleri.find((g) => g.faturaNo === s.faturaNo && !!s.saticiVkn && [g.tedarikci?.vkn, g.tedarikci?.tckn].includes(s.saticiVkn));
     if (giris) s.uyarilar.push(`Bu fatura stok girişi ${giris.girisNo} ile de kaydedilmiş. Araçlar orada da varsa borç iki kez yazılır.`);
-    faturalar.push({ dosya: s.dosya, faturaNo: s.faturaNo, faturaTarihi: s.faturaTarihi, saticiUnvan: s.saticiUnvan, saticiVkn: s.saticiVkn, iskontoOrani: s.iskontoOrani, uyarilar: s.uyarilar });
+    faturalar.push({ dosya: s.dosya, faturaNo: s.faturaNo, faturaTarihi: s.faturaTarihi, vade: (s.vade >= s.faturaTarihi && s.vade) || vadeOner(s.faturaTarihi, sureler.find((c) => !!s.saticiVkn && [c.vkn, c.tckn].includes(s.saticiVkn))?.vadeGun), saticiUnvan: s.saticiUnvan, saticiVkn: s.saticiVkn, iskontoOrani: s.iskontoOrani, uyarilar: s.uyarilar });
     for (const a of s.araclar) {
       const { birimFiyat: _, toplam, ...gerisi } = a;
       const kayitliArac = mevcut.get(a.sase);
@@ -97,6 +101,7 @@ export type StogaAlSonucu = { hata?: string; eklenen?: { id: number; sase: strin
 export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
   const k = await yetkiIste("arac.yonet");
   const secim = JSON.parse(String(f.get("secim") ?? "{}")) as Record<string, number>;
+  const vadeler = JSON.parse(String(f.get("vade") ?? "{}")) as Record<string, string>;
   const konumId = Number(f.get("konumId")) || null;
   const girisTuru = String(f.get("girisTuru") ?? "");
   if (girisTuru !== "YENI" && girisTuru !== "ACILIS") return { hata: "Yeni alış mı, açılış stoğu mu, seçin." };
@@ -119,6 +124,8 @@ export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
           throw new Error(`HATA:${s.faturaNo}: ${s.saticiVkn ? "fatura TL değil" : "satıcının VKN'si okunamadı"}, tedarikçi borcu yazılamaz. Bu araçları "Araç girişi" ekranından TL tutarıyla girin.`);
         }
         const tarih = new Date(/^\d{4}-\d{2}-\d{2}$/.test(s.faturaTarihi) ? s.faturaTarihi : bugunTr());
+        const vade = vadeOku(girisTuru === "YENI" ? vadeler[s.dosya] : "", tarih);
+        if ("hata" in vade) throw new Error(`HATA:${s.faturaNo}: ${vade.hata}`);
         const alis: AlisSatiri[] = [];
 
         // tedarikçi: VKN ile bulunur, yoksa açılır; var olan kaydın bilgileri değiştirilmez
@@ -172,7 +179,7 @@ export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
             await tx.faturaEsleme.upsert({ where: { anahtar }, update: { modelId: model.id }, create: { anahtar, modelId: model.id } });
           }
         }
-        if (girisTuru === "YENI" && tedarikciId) await aracAlisYaz(tx, { tedarikciId, faturaNo: s.faturaNo || null, tarih, kaynak: "XML", satirlar: alis, doviz: alis.some((x) => x.tutar > 0) ? await otomatikDoviz(tx, tedarikciId, tarih) : null }, k.adSoyad);
+        if (girisTuru === "YENI" && tedarikciId) await aracAlisYaz(tx, { tedarikciId, faturaNo: s.faturaNo || null, tarih, vade: vade.vade, kaynak: "XML", satirlar: alis, doviz: alis.some((x) => x.tutar > 0) ? await otomatikDoviz(tx, tedarikciId, tarih) : null }, k.adSoyad);
       }
       await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FATURA_GIRIS", tablo: "Arac", kayitId: eklenen.map((x) => x.id).join(",").slice(0, 190) || "-", detay: { girisTuru } } });
     });

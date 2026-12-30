@@ -125,9 +125,16 @@ export function AcilirPencere({ acik: ilk = false, dugme, dugmeSinif, tur, basli
  */
 export function useFormEylemi<D extends { bitti?: Bitti }>(eylem: (d: D | undefined, f: FormData) => Promise<D | undefined>) {
   const p = usePencere();
-  const [durum, gonder, bekliyor] = useActionState<D | undefined, FormData>(eylem as (d: Awaited<D> | undefined, f: FormData) => Promise<D | undefined>, undefined);
+  const islenen = useRef<Bitti | null>(null);
+  const bitir = (b: Bitti) => { if (islenen.current !== b) { islenen.current = b; p?.bitir(b); } };
+  const [durum, gonder, bekliyor] = useActionState<D | undefined, FormData>(async (d, f) => {
+    const r = await eylem(d as D | undefined, f);
+    // kayıttan sonra yenilenen sayfa formu kaldırırsa ("bu kabulün faturası işlenmiş" gibi) aşağıdaki etki hiç çalışmaz; pencere yine kapanır
+    if (p && r?.bitti) setTimeout(bitir, 60, r.bitti);
+    return r;
+  }, undefined);
   const bitti = durum?.bitti;
-  useEffect(() => { if (bitti) p?.bitir(bitti); }, [bitti, p]);
+  useEffect(() => { if (bitti) bitir(bitti); });
   const yolla = (f: FormData) => { if (p) f.set("pencere", "1"); gonder(f); };
   // bittiğinde düğme kapalı kalır, pencere kapanana kadar ikinci kayıt atılamaz
   return [durum, yolla, bekliyor || !!bitti] as const;

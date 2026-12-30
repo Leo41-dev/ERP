@@ -409,6 +409,7 @@ model Cari {
   not              String?
   uyari            String? // müşteri seçilince her işlemde görünen kısa uyarı
   riskLimiti       Decimal?           @db.Decimal(14, 2) // açık hesap limiti; boş: sınır yok, 0: açık hesap verilmez
+  vadeGun          Int? // tedarikçi: alış faturasını kaç günde ödüyoruz; yeni faturanın vadesi bundan dolar
   dovizBirimi      ParaBirimi? // dövizli cari hesap; boş: yalnız TL (src/lib/doviz)
   olusturma        DateTime           @default(now())
   yuklemeId        Int? // Excel'den toplu yüklendiyse
@@ -789,6 +790,7 @@ model StokGiris {
   tedarikci      Cari?             @relation("StokGirisTedarikci", fields: [tedarikciId], references: [id])
   faturaNo       String?
   tarih          DateTime          @db.Date
+  vade           DateTime?         @db.Date // boş: vadesiz, fatura tarihiyle sıralanır
   araToplam      Decimal           @db.Decimal(14, 2) // KDV hariç
   kdvToplam      Decimal           @db.Decimal(14, 2)
   genelToplam    Decimal           @db.Decimal(14, 2)
@@ -807,6 +809,7 @@ model StokGiris {
   kapamalar OdemeKapama[]
 
   @@index([tedarikciId, faturaNo])
+  @@index([vade])
 }
 
 model StokGirisKalemi {
@@ -1142,6 +1145,7 @@ model AracAlisFaturasi {
   tedarikci      Cari             @relation(fields: [tedarikciId], references: [id])
   faturaNo       String?
   tarih          DateTime         @db.Date
+  vade           DateTime?        @db.Date // boş: vadesiz
   kaynak         String           @default("ELLE") // ELLE | XML | EXCEL
   kaydeden       String
   olusturma      DateTime         @default(now())
@@ -1154,6 +1158,7 @@ model AracAlisFaturasi {
   kapamalar OdemeKapama[]
 
   @@index([tedarikciId, faturaNo])
+  @@index([vade])
 }
 
 model AracAlisKalemi {

@@ -59,7 +59,7 @@ export default async function GelenFaturalar({ searchParams }: { searchParams: P
           </form>
           <HataKutusu mesaj={hata} />
           {!hata && (
-            <Tablo basliklar={["Tarih", "Gönderen", "Fatura no", "Tutar", "Durum", ""]} bos={!faturalar.length}>
+            <Tablo basliklar={["Tarih", "Gönderen", "Fatura no", "Tutar", "Durum", ""]} sagaYasli={["Tutar"]} bos={!faturalar.length}>
               {faturalar.map((f) => {
                 const giris = girisler.find((g) => ayni(f, g.faturaNo, g.tedarikci));
                 const kabul = kabuller.find((x) => ayni(f, x.faturaNo, x.tedarikci));

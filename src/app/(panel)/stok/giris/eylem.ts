@@ -23,7 +23,7 @@ export type GirisDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; uya
 export type XmlSatir = FaturaUrun & { anahtar: string; urun: UrunBulunan | null; eslesme: "kayitli" | "barkod" | "kod" | "ad" | "yok" };
 export type XmlSonuc =
   | { hata: string }
-  | { tur: "FATURA" | "IRSALIYE"; faturaNo: string; tarih: string; tedarikci: { id: number | null; unvan: string; vkn: string }; satirlar: XmlSatir[]; uyarilar: string[] };
+  | { tur: "FATURA" | "IRSALIYE"; faturaNo: string; tarih: string; vade: string; tedarikci: { id: number | null; unvan: string; vkn: string }; satirlar: XmlSatir[]; uyarilar: string[] };
 
 const bulunan = (u: { id: number; kod: string; ad: string; birim: string; tur: string; miktar: Prisma.Decimal; satisFiyati: Prisma.Decimal | null; kdvOrani: Prisma.Decimal; otvOrani: Prisma.Decimal; barkod: string | null; alisFiyati?: Prisma.Decimal | null }): UrunBulunan => ({
   id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), satisFiyati: u.satisFiyati === null ? null : Number(u.satisFiyati), kdvOrani: Number(u.kdvOrani), otvOrani: Number(u.otvOrani), barkod: u.barkod,
@@ -72,7 +72,7 @@ export async function xmlOku(form: FormData): Promise<XmlSonuc> {
     return { ...x, anahtar: anahtarlar[i], urun: null, eslesme: "yok" };
   });
   const tarih = /^\d{4}-\d{2}-\d{2}$/.test(s.faturaTarihi) ? s.faturaTarihi : bugunTr();
-  return { tur: s.tur, faturaNo: s.faturaNo, tarih, tedarikci: { id: tedarikci && tedarikci.rol !== "MUSTERI" ? tedarikci.id : null, unvan: tedarikci?.unvan ?? s.saticiUnvan.toLocaleUpperCase("tr-TR"), vkn: s.saticiVkn }, satirlar, uyarilar };
+  return { tur: s.tur, faturaNo: s.faturaNo, tarih, vade: s.vade >= tarih ? s.vade : "", tedarikci: { id: tedarikci && tedarikci.rol !== "MUSTERI" ? tedarikci.id : null, unvan: tedarikci?.unvan ?? s.saticiUnvan.toLocaleUpperCase("tr-TR"), vkn: s.saticiVkn }, satirlar, uyarilar };
 }
 
 export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisDurum> {

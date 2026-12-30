@@ -11,7 +11,7 @@ import { SORUNLU } from "@/lib/efatura/durum";
 import { db } from "@/lib/db";
 import { dilimle, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
-import { odemeSekli, SATIS_ICERIK, satisListesi } from "@/lib/listeler/satis";
+import { odemeYazisi, SATIS_ICERIK, satisListesi } from "@/lib/listeler/satis";
 import { yetkiVar } from "@/lib/yetki";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { fisEngeli } from "@/lib/satis/belge";
@@ -98,7 +98,7 @@ export default async function Satislar({ searchParams }: { searchParams: Promise
             <Hucre className="max-w-44 truncate genis:max-w-64" baslik={s.cari.unvan}><CariBagi id={s.cariId} unvan={s.cari.unvan} /></Hucre>
             <Hucre className={`${faturaListesi ? "max-w-60" : "max-w-44 genis:max-w-72"} truncate`}>{s.kalemler.map((x) => (x.arac ? `${x.aciklama} ${x.arac.sase}` : x.aciklama)).join(", ")}{faturaListesi && !!s.servis?.odemeNotlari.length && <div className="mt-1"><OdemeNotlari notlar={s.servis.odemeNotlari} /></div>}</Hucre>
             {tutar && <Hucre className="text-right tabular-nums">{tl(s.genelToplam)}</Hucre>}
-            {tutar && <Hucre className="max-w-28 truncate" baslik={odemeSekli(s.tahsilatlar)}>{odemeSekli(s.tahsilatlar) || <span className="text-zinc-400">-</span>}</Hucre>}
+            {tutar && <Hucre className="max-w-28 truncate" baslik={odemeYazisi(s, kalanlar.has(s.id))}>{odemeYazisi(s, kalanlar.has(s.id)) || <span className="text-zinc-400">-</span>}</Hucre>}
             {tutar && <Hucre className="text-right tabular-nums">{kalanlar.has(s.id) ? <span className="text-amber-700">{tl(kalanlar.get(s.id)!)}</span> : <span className="text-zinc-400">-</span>}</Hucre>}
             {!faturaListesi && <Hucre baslik={s.faturaNo ?? undefined}><Etiket renk={SATIS_DURUM_RENK[s.durum]}>{satisDurumAd(s)}</Etiket>{s.faturaNo && <span className="block text-xs text-zinc-500">{s.faturaNo}</span>}</Hucre>}
             <Hucre className="max-w-32 truncate" baslik={s.satici?.adSoyad}>{s.satici?.adSoyad ?? "-"}</Hucre>

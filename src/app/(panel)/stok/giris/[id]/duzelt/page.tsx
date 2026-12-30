@@ -25,8 +25,8 @@ export default async function GirisDuzelt({ params }: { params: Promise<{ id: st
         <Kart>
           <AlisDuzeltFormu
             bugun={bugunTr()} kdvOranlari={await kdvOranlari(db)}
-            kilit={o.kabulden ? `Mal, ${g.malKabuller.map((x) => x.belgeNo).join(", ")} kabulüyle girdi; burada fatura numarası, tarih ve not düzeltilir. Miktar, fiyat ya da tedarikçi yanlışsa faturayı iptal edin (mal stokta kalır) ve doğrusunu kabulden yeniden işleyin.` : o.dovizli ? DOVIZLI_ENGEL : null}
-            x={{ tur: "urun", id, iz: o.iz, tedarikci: g.tedarikci && { ...g.tedarikci, telefon: null }, faturaNo: g.faturaNo, tarih: g.tarih.toISOString().slice(0, 10), not: g.not, satirlar: g.kalemler.map((x) => ({ id: x.id, ad: x.urun.ad, miktar: virgul(x.miktar), fiyat: virgul(x.birimFiyat), kdv: String(Number(x.kdvOrani)) })) }}
+            kilit={o.kabulden ? `Mal, ${g.malKabuller.map((x) => x.belgeNo).join(", ")} kabulüyle girdi; burada fatura numarası, tarih, vade ve not düzeltilir. Miktar, fiyat ya da tedarikçi yanlışsa faturayı iptal edin (mal stokta kalır) ve doğrusunu kabulden yeniden işleyin.` : o.dovizli ? DOVIZLI_ENGEL : null}
+            x={{ tur: "urun", id, iz: o.iz, tedarikci: g.tedarikci && { ...g.tedarikci, telefon: null }, faturaNo: g.faturaNo, tarih: g.tarih.toISOString().slice(0, 10), vade: g.vade?.toISOString().slice(0, 10) ?? "", not: g.not, satirlar: g.kalemler.map((x) => ({ id: x.id, ad: x.urun.ad, miktar: virgul(x.miktar), fiyat: virgul(x.birimFiyat), kdv: String(Number(x.kdvOrani)) })) }}
           />
         </Kart>
       )}

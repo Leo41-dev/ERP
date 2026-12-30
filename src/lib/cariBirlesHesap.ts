@@ -14,9 +14,9 @@ export const kimlikCelisir = (a: Kimlik, b: Kimlik) =>
 export type KartAlani = "tckn" | "vkn" | "vergiDairesi" | "tckkSeriNo" | "dogumTarihi" | "telefon" | "telefon2" | "eposta" | "il" | "ilce" | "acikAdres" | "not" | "uyari";
 export type Dolan = { alan: KartAlani; kaynak: KartAlani };
 /** Kişisel olmayan alanlarda birleştirmenin yazdığı ve geri almada dönülecek değer */
-export type Degisen = { alan: "rol" | "tip" | "riskLimiti" | "kvkkOnay" | "eTebligat"; once: string | number | boolean | null; sonra: string | number | boolean | null };
+export type Degisen = { alan: "rol" | "tip" | "riskLimiti" | "vadeGun" | "kvkkOnay" | "eTebligat"; once: string | number | boolean | null; sonra: string | number | boolean | null };
 
-type Kart = Pick<Cari, KartAlani | "rol" | "tip" | "riskLimiti" | "kvkkOnay" | "eTebligat">;
+type Kart = Pick<Cari, KartAlani | "rol" | "tip" | "riskLimiti" | "vadeGun" | "kvkkOnay" | "eTebligat">;
 const TEK = ["tckn", "vkn", "vergiDairesi", "tckkSeriNo", "dogumTarihi", "eposta"] as const;
 const ADRES = ["il", "ilce", "acikAdres"] as const;
 
@@ -50,6 +50,7 @@ export function kartTamamla(kaynak: Kart, hedef: Kart): { dolan: Dolan[]; notEkl
   if (kaynak.rol !== hedef.rol && hedef.rol !== "MUSTERI_TEDARIKCI") degisen.push({ alan: "rol", once: hedef.rol, sonra: "MUSTERI_TEDARIKCI" });
   if (dolan.some((d) => d.alan === "vkn") && hedef.tip !== "KURUMSAL") degisen.push({ alan: "tip", once: hedef.tip, sonra: "KURUMSAL" });
   if (kaynak.riskLimiti !== null && hedef.riskLimiti === null) degisen.push({ alan: "riskLimiti", once: null, sonra: Number(kaynak.riskLimiti) });
+  if (kaynak.vadeGun !== null && hedef.vadeGun === null) degisen.push({ alan: "vadeGun", once: null, sonra: kaynak.vadeGun });
   for (const a of ["kvkkOnay", "eTebligat"] as const) if (kaynak[a] && !hedef[a]) degisen.push({ alan: a, once: false, sonra: true });
   return { dolan, notEklenir, uyariEklenir, degisen, artan };
 }

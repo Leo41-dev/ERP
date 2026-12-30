@@ -121,7 +121,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
     tur: "ARAC", urun: null, aciklama: "", miktar: "1", aracId: a ? String(a.id) : "",
     // tekliften gelen satırda fiyat ve vergi oranları tekliften kalır
     // fiyat aracın kartından; önceki aracın kart fiyatı yeni araçta kalmaz, elle yazılan kalır
-    ...(a && !k.tekliften ? { kdv: a.kdv, otv: a.otv, indirim: "", fiyat: a.fiyat || (k.aracId && k.fiyat === araclar.find((x) => String(x.id) === k.aracId)?.fiyat ? "" : k.fiyat) } : {}),
+    ...(a && !k.tekliften ? { kdv: a.kdv, otv: a.otv, indirim: "", fiyat: a.fiyat || (k.aracId && k.fiyat === araclar.find((x) => String(x.id) === k.aracId)?.fiyat ? "" : k.fiyat) } : a && !k.otv ? { otv: a.otv } : {}),
   });
   // Seçim yapılınca bilgiler karttan gelir; aynı ürün başka satırdaysa onun adedi artar. Boş satır kalmayınca yenisi açılır,
   // barkod okuyucuyla arka arkaya okutulabilir.
