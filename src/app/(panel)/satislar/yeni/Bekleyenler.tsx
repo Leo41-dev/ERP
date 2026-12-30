@@ -35,8 +35,9 @@ export function YarimSatis({ kullaniciId, temizle }: { kullaniciId: number; temi
   const router = useRouter();
   const yer = yarimAnahtari(kullaniciId);
   useEffect(() => {
-    if (temizle) localStorage.removeItem(yer);
-    setYarim(temizle ? null : yarimOku(localStorage.getItem(yer), Date.now()));
+    const son = temizle ? null : yarimOku(localStorage.getItem(yer), Date.now());
+    if (!son) localStorage.removeItem(yer); // süresi geçen de silinir, müşteri bilgisi bilgisayarda kalmasın
+    setYarim(son);
   }, [yer, temizle]);
   if (!yarim) return null;
   const birak = () => { localStorage.removeItem(yer); setYarim(null); };

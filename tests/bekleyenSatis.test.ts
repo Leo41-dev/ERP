@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { taslakAdi, taslakDolu, taslakOku, yarimOku, YARIM_OMRU } from "@/lib/satis/bekleyen";
+import { taslakAdi, taslakDolu, taslakOku, yarimOku, YARIM_OMRU } from "../src/lib/satis/bekleyen";
 
 const satir = { tur: "URUN", aracId: "", urunId: 5, modelId: null, modelAd: "", aciklama: "YAĞ FİLTRESİ", miktar: "2", fiyat: "150,50", indirim: "10", kdv: "0.2", otv: "0" };
 
