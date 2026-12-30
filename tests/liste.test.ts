@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belgeNoAra, dilimle, gunler, kes, listeAdresi, tarihKosulu } from "../src/lib/liste";
+import { belgeNoAra, dilimle, gunler, kes, listeAdresi, tarihKosulu, sirala, siraOku, siraSec } from "../src/lib/liste";
 
 describe("sayfalama", () => {
   it("kayıt aralığını verir, son sayfa eksik kalabilir", () => {
@@ -46,5 +46,21 @@ describe("liste adresi", () => {
     expect(belgeNoAra("1042")).toBe(1042);
     expect(belgeNoAra("5321234567")).toBeNull();
     expect(belgeNoAra("A12")).toBeNull();
+  });
+});
+
+describe("sıralama", () => {
+  it("adresteki kodu okur, tanımadığını varsayılana çevirir", () => {
+    expect(siraOku("-tutar", ["tutar", "ad"], "ad")).toEqual({ secili: "-tutar", kod: "tutar", yon: "desc" });
+    expect(siraOku("sifre", ["tutar", "ad"], "-ad")).toEqual({ secili: "-ad", kod: "ad", yon: "desc" });
+  });
+  it("ilk basış azalan, ikincisi artan", () => {
+    expect(siraSec("ad", "tutar")).toBe("-tutar");
+    expect(siraSec("-tutar", "tutar")).toBe("tutar");
+  });
+  it("Türkçe sıralar, boşları sonda bırakır", () => {
+    const l = [{ a: "Şule" }, { a: null }, { a: "Çetin" }, { a: "Can" }, { a: "Sami" }];
+    expect(sirala(l, (x) => x.a, "asc").map((x) => x.a)).toEqual(["Can", "Çetin", "Sami", "Şule", null]);
+    expect(sirala(l, (x) => x.a, "desc").at(-1)!.a).toBeNull();
   });
 });
