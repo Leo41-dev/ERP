@@ -243,6 +243,7 @@ model Kullanici {
   depoId         Int? // formlarda seçili gelen depo; boşsa varsayılan depo. Kısıtlama değildir.
   depo           Depo?           @relation(fields: [depoId], references: [id], onDelete: SetNull)
   gorevler       Gorev[]         @relation("GorevKisi")
+  bekleyenSatislar BekleyenSatis[]
   verdigiGorevler Gorev[]        @relation("GorevVeren")
 }
 
@@ -413,6 +414,7 @@ model Cari {
   yukleme          TopluYukleme?      @relation(fields: [yuklemeId], references: [id])
   kisiselSilme     DateTime? // kişisel verileri silindiyse son silme zamanı (src/lib/kisiselVeri.ts); ayrıntısı DenetimKaydi'nda
   kisiselKapsam    KisiselKapsam?
+  bekleyenSatislar BekleyenSatis[]
   satislar         Satis[]
   teklifler        Teklif[]
   tahsilatlar      Tahsilat[]
@@ -2735,4 +2737,21 @@ model PersonelBelge {
 
   @@index([personelId])
   @@index([bitis])
+}
+
+/// Beklemeye alınan, henüz kaydedilmemiş satış. Belge numarası almaz, stoğa ve cariye dokunmaz; satış kaydedilince silinir (src/lib/satis/bekleyen.ts)
+model BekleyenSatis {
+  id          Int       @id @default(autoincrement())
+  kullaniciId Int
+  kullanici   Kullanici @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  cariId      Int?
+  cari        Cari?     @relation(fields: [cariId], references: [id], onDelete: Cascade)
+  ad          String // listede görünen müşteri adı ya da ilk ürün
+  telefon     String? // kartsız müşterinin kişisel verisi silinirken bulunsun diye, 10 hane
+  tutar       Decimal   @db.Decimal(14, 2)
+  veri        Json // satış formunun hali (SatisTaslagi)
+  olusturma   DateTime  @default(now())
+
+  @@index([kullaniciId])
+  @@index([cariId])
 }

@@ -129,7 +129,10 @@ const KONULAR: Konu[] = [
     adimlar: [
       <>Sağ üstteki satış düğmesine basın<TusNotu href="/satislar/yeni" />.</>,
       <>Barkodu okutun ya da ürünün adını, aracın şasesini yazıp seçin. Araç satışında müşteri bilgileri zorunludur.</>,
-      <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
+      <>Ödemenin nasıl alındığına bir kez dokunun (ör. <b>Nakit</b>), tutar kendiliğinden dolar. Sonra alttaki <b>Satışı kaydet</b>&apos;e basın.</>,
+      <>Satış sürerken başka müşteri gelirse <b>Satışı beklet</b>&apos;e basın. Yazdıklarınız üstte <b>Bekleyen satışlar</b>&apos;da durur, dokununca kaldığı yerden açılır. Bekleyen satış stoktan düşmez ve müşterinin borcuna yazılmaz.</>,
+      <>Ekran kaydetmeden kapandıysa satış ekranını yeniden açın; üstte <b>Kaldığı yerden devam et</b> çıkar. Aynı bilgisayarda bir gün durur.</>,
+      <>Enter sonraki kutuya geçirir. Bütün formlarda <b>Ctrl + Enter</b> kaydeder.</>,
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
       <>Dünkü satışı giriyorsanız <b>Satış tarihi</b>&apos;ni seçin. Kutu yoksa bu yetki sizde değildir.</>,
       <>Pazarlık yaptıysanız <b>İndirim</b>&apos;e basıp anlaşılan toplamı ya da yüzdeyi yazın; satır fiyatları aynı oranda değişir.</>,

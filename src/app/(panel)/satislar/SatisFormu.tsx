@@ -1,7 +1,8 @@
 "use client";
 import { indirimli, indirimOku, toplamaEsitle } from "@/lib/satis/indirim";
 import { DovizSecimi } from "@/components/DovizSecimi";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
@@ -17,13 +18,15 @@ import { anahtar, para, sayi } from "@/lib/normalize";
 import { aracKari } from "@/lib/aracKar";
 import { fisEngeli } from "@/lib/satis/belge";
 import { kalemHesapla } from "@/lib/satis/hesap";
+import { TASLAK_KUTULARI, taslakDolu, yarimAnahtari, type SatisTaslagi } from "@/lib/satis/bekleyen";
 import { secenekli } from "@/lib/vergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
+import { satisBeklet } from "./bekletEylem";
 import { musteriBul, satirBilgisi, satisKaydet, type FormMusterisi, type SatirBilgisi } from "./eylem";
 
 export type SatisAraci = { id: number; modelId: number | null; sase: string; ad: string; kdv: string; otv: string; fiyat: string };
 /** Tek satır tipi: araç satırında arac ve modelId (tekliften gelen model), diğerlerinde urun ya da serbest ad */
-export type IlkKalem = { tur: "ARAC" | "URUN"; aracId?: string; modelId?: number | null; modelAd?: string; urun?: UrunBulunan | null; aciklama?: string; miktar?: string; fiyat?: string; kdv?: string; otv?: string; tekliften?: boolean };
+export type IlkKalem = { tur: "ARAC" | "URUN"; aracId?: string; modelId?: number | null; modelAd?: string; urun?: UrunBulunan | null; aciklama?: string; miktar?: string; fiyat?: string; indirim?: string; kdv?: string; otv?: string; tekliften?: boolean };
 type Kalem = { anahtar: number; tur: "ARAC" | "URUN"; aracId: string; modelId: number | null; modelAd: string; aciklama: string; miktar: string; fiyat: string; indirim: string; kdv: string; otv: string; tekliften: boolean; urun: UrunBulunan | null };
 
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
@@ -33,24 +36,37 @@ const yeniKalem = (x: Partial<IlkKalem> = {}): Kalem => ({
 });
 /** Satırın indirimi düşülmüş birim fiyatı */
 const netFiyat = (k: Kalem) => indirimli(sayi(k.fiyat) ?? 0, indirimOku(k.indirim) ?? 0);
+/** Enter satışı kaydetmez, sonraki kutuya geçer. Ürün kutusunda geçmez: orada Enter seçer ya da barkod okuyucudan gelir. */
+const sonrakineGec = (e: React.KeyboardEvent<HTMLFormElement>) => {
+  const kutu = e.target;
+  if (e.key !== "Enter" || e.ctrlKey || !(kutu instanceof HTMLInputElement)) return;
+  if (e.defaultPrevented || kutu.name === "kalem_aciklama") return e.preventDefault();
+  e.preventDefault();
+  const l = [...e.currentTarget.querySelectorAll<HTMLElement>("input:not([type=hidden]):not([readonly]):not(:disabled), select:not(:disabled), textarea")].filter((x) => x.offsetParent && x.tabIndex >= 0);
+  l[l.indexOf(kutu) + 1]?.focus();
+};
 const KAR_ANAHTARI = "satis.karGoster";
 const SUTUNLAR = "md:grid-cols-[minmax(0,1fr)_4.5rem_8.5rem_6rem_5.5rem_7.5rem_3.5rem]";
 
-export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun, depolar, irsaliyeler, maliyetGorur }: {
+export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOranlari, hesaplar, firmalar, fisSiniri, ilkKalemler, ilkMusteri, ilkAlanlar, teklif, surec, ilkNot, ilkAksesuar, gecmisGirer, bugun, depolar, irsaliyeler, maliyetGorur, bekleyen, kullaniciId }: {
+  /** Beklemeden dönülen satış; kaydedilince bekleyenlerden düşer */
+  bekleyen?: { id: number; taslak: SatisTaslagi } | null; kullaniciId: number;
   maliyetGorur: boolean;
   depolar?: DepoSecimi | null; // birden fazla depo açıksa malın çıkacağı depo
   araclar: SatisAraci[]; aracSatar: boolean; urunSatar: boolean; otvOranlari: string[]; kdvOranlari: string[]; hesaplar: OdemeHesaplari; firmalar: { id: number; unvan: string; varsayilan: boolean }[]; fisSiniri: number | null;
   ilkKalemler: IlkKalem[]; ilkMusteri: FormMusterisi | null; ilkAlanlar: Record<string, string>; teklif?: { id: number; no: string }; surec?: { id: number; ad: string }; ilkNot?: string; ilkAksesuar?: string; gecmisGirer: boolean; bugun: string; irsaliyeler?: { id: number; no: string }[];
 }) {
   const [durum, gonder, bekliyor] = useActionState(satisKaydet, undefined);
+  const router = useRouter();
   const h = durum?.hatalar ?? {};
   const [kalemler, setKalemler] = useState<Kalem[]>(() => (ilkKalemler.length ? ilkKalemler : [{ tur: urunSatar ? "URUN" : "ARAC" } as IlkKalem]).map(yeniKalem));
   const aracli = kalemler.some((k) => k.tur === "ARAC");
-  const [odemeler, setOdemeler] = useState<Odeme[]>(() => [yeniOdeme()]);
-  const [tutarElle, setTutarElle] = useState(false);
-  const [satisGunu, setSatisGunu] = useState("");
+  const [odemeler, setOdemeler] = useState<Odeme[]>(() => (bekleyen?.taslak.odemeler.length ? bekleyen.taslak.odemeler.map((o) => ({ ...yeniOdeme(), ...o })) : [yeniOdeme()]));
+  const [tutarElle, setTutarElle] = useState(bekleyen?.taslak.tutarElle ?? false);
+  const [satisGunu, setSatisGunu] = useState(gecmisGirer ? bekleyen?.taslak.satisGunu ?? "" : "");
   const [dovizli, setDovizli] = useState(false);
-  const [depoId, setDepoId] = useState(depolar?.secili);
+  const [depoId, setDepoId] = useState(depolar?.depolar.find((d) => d.id === bekleyen?.taslak.depoId)?.id ?? depolar?.secili);
+  const kutu = bekleyen?.taslak.kutular ?? {};
 
   /* ---- müşteri ---- */
   const [musteri, setMusteri] = useState<FormMusterisi | null>(ilkMusteri);
@@ -177,13 +193,58 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
     setOdemeler(bos ? odemeListesi.map((o) => (o === bos ? { ...o, tutar: virgul(kalan) } : o)) : [...odemeListesi, yeniOdeme(virgul(kalan))]);
   };
 
+  /* ---- satışı bekletme; yarım kalan satış tarayıcıda da durur (elektrik kesilir, ekran kapanırsa geri gelir) ---- */
+  const form = useRef<HTMLFormElement>(null);
+  const degisti = useRef(false);
+  const bekler = !teklif && !surec && !irsaliyeler; // bunlar zaten kendi kaydından yeniden açılır
+  const taslak = (): SatisTaslagi => {
+    const f = form.current ? new FormData(form.current) : null;
+    return {
+      kalemler: kalemler.map((k) => ({ tur: k.tur, aracId: k.aracId, urunId: k.urun?.id ?? null, modelId: k.modelId, modelAd: k.modelAd, aciklama: k.aciklama, miktar: k.miktar, fiyat: k.fiyat, indirim: k.indirim, kdv: k.kdv, otv: k.otv })),
+      odemeler: odemeler.map((o) => ({ yontem: o.yontem, tutar: o.tutar, taksit: o.taksit, vade: o.vade, aciklama: o.aciklama, hesap: o.hesap ?? "", evrakNo: o.evrakNo ?? "", banka: o.banka ?? "", kesideci: o.kesideci ?? "" })),
+      tutarElle, satisGunu, depoId: depoId ?? null, cariId,
+      // müşteri kartındaki bilgi karttan yeniden okunur, burada yalnız elle yazılan durur
+      alanlar: Object.fromEntries(Object.entries(alanlar).filter(([a, d]) => d && !musteri?.dolu.includes(a))),
+      kutular: Object.fromEntries(TASLAK_KUTULARI.map((a) => [a, String(f?.get(a) ?? "")])),
+    };
+  };
+  const sonTaslak = useRef(taslak);
+  useEffect(() => { sonTaslak.current = taslak; });
+  const tutar = hesap.genelToplam, sonTutar = useRef(tutar);
+  useEffect(() => { sonTutar.current = tutar; });
+  useEffect(() => {
+    if (!bekler) return;
+    const yer = yarimAnahtari(kullaniciId);
+    let son = "";
+    const yaz = () => {
+      const t = sonTaslak.current(), metin = JSON.stringify(t);
+      if (metin === son || !degisti.current) return;
+      son = metin;
+      if (taslakDolu(t)) localStorage.setItem(yer, JSON.stringify({ zaman: Date.now(), taslak: t, tutar: sonTutar.current, bekleyenId: bekleyen?.id }));
+      else localStorage.removeItem(yer);
+    };
+    const t = setInterval(yaz, 2000);
+    return () => clearInterval(t);
+  }, [bekler, kullaniciId, bekleyen?.id]);
+  const [bekletiliyor, bekletBasla] = useTransition();
+  const [bekletHata, setBekletHata] = useState("");
+  const beklet = () => bekletBasla(async () => {
+    const son = await satisBeklet({ id: bekleyen?.id, taslak: taslak(), tutar: hesap.genelToplam });
+    if ("hata" in son) return setBekletHata(son.hata);
+    degisti.current = false;
+    localStorage.removeItem(yarimAnahtari(kullaniciId));
+    router.push(`/satislar/yeni?bekletildi=${son.id}`);
+  });
+
   return (
     <form
+      ref={form}
+      onInput={() => { degisti.current = true; }}
       onSubmit={sifirlamadan(gonder)}
-      onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }} // barkod okuyucunun Enter'ı satışı kaydetmesin
+      onKeyDown={sonrakineGec}
       className="space-y-4"
     >
-      <HataKutusu mesaj={durum?.genel} />
+      {bekleyen && <input type="hidden" name="bekleyenId" value={bekleyen.id} />}
       {teklif && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900"><input type="hidden" name="teklifId" value={teklif.id} />{teklif.no} numaralı teklif satışa dönüştürülüyor; müşteri, kalemler ve fiyatlar aktarıldı.</p>}
       {irsaliyeler && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">{irsaliyeler.map((x) => <input key={x.id} type="hidden" name="irsaliyeId" value={x.id} />)}{irsaliyeler.map((x) => x.no).join(", ")} numaralı irsaliye satışa çevriliyor. Mal irsaliyede stoktan düştü, yeniden düşmez. Miktarı azaltır ya da satırı silerseniz o mal geri gelmiş sayılır ve stoğa girer.</p>}
       {surec && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900"><input type="hidden" name="surecId" value={surec.id} />{surec.ad} ile yürüyen iş akışından. Satış kaydedilince süreç kendiliğinden ilerler.</p>}
@@ -206,8 +267,8 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
               {musteriAlani("vergiDairesi", "Vergi dairesi (kurumsal)")}
               {musteriAlani("tckkSeriNo", "TCKK seri no")}
               {musteriAlani("dogumTarihi", "Doğum tarihi", { type: musteri?.dolu.includes("dogumTarihi") && !alanlar.dogumTarihi ? "text" : "date" })}
-              <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="eTebligat" /> E-tebligat adresi var</label>
-              <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="kvkkOnay" /> KVKK aydınlatma metni verildi</label>
+              <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="eTebligat" defaultChecked={!!kutu.eTebligat} /> E-tebligat adresi var</label>
+              <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="kvkkOnay" defaultChecked={!!kutu.kvkkOnay} /> KVKK aydınlatma metni verildi</label>
             </div>
           </Kart>
 
@@ -337,6 +398,13 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                 <span>Müşterinin {tl(musteri.alacak)} alacağı var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu satıştan düşülecek.</b> : "Bu satıştan düş."}</span>
               </label>
             )}
+            {odemeListesi.length === 1 && beklenen > 0 && (
+              <div className="mb-3 flex flex-wrap gap-2" aria-label="Tek dokunuşla ödeme">
+                {hesaplar.yontemler.filter((y) => y.tur !== "SENET" && y.tur !== "CEK").slice(0, 4).map((y) => (
+                  <Buton key={y.id} type="button" tur={odemeListesi[0].yontem === String(y.id) ? "ana" : "ikincil"} onClick={() => odemeGuncelle(odemeListesi[0].anahtar, { yontem: String(y.id), hesap: "", ...(!izler && kalan >= 0.01 && !odemeListesi[0].tutar.trim() ? { tutar: virgul(kalan) } : {}) })}>{y.ad}</Buton>
+                ))}
+              </div>
+            )}
             <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeListesi} kalan={izler || aracli ? 0 : kalan} guncelle={odemeGuncelle} sil={(a) => setOdemeler(odemeListesi.filter((x) => x.anahtar !== a))} />
             {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -344,39 +412,46 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
               {kalan >= 0.01 && <Buton type="button" tur="ikincil" onClick={kalaniYaz}>Kalan {tl(kalan)} alındı</Buton>}
             </div>
             {hesap.genelToplam > 0 && kalan >= 0.01 && (
-              <Alan etiket={`Borca kalan ${tl(kalan)} için vade`} hata={h.vade} className="mt-3 max-w-60"><Girdi name="vade" type="date" min={satisGunu || bugun} /></Alan>
+              <Alan etiket={`Borca kalan ${tl(kalan)} için vade`} hata={h.vade} className="mt-3 max-w-60"><Girdi name="vade" type="date" defaultValue={kutu.vade} min={satisGunu || bugun} /></Alan>
             )}
             <DovizSecimi cariId={musteri?.id} tutar={beklenen || null} className="mt-3" onDegis={(d) => setDovizli(!!d)} />
             {dovizli && aracli && <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">Taşıt satış bedelinin dövizle kararlaştırılması kambiyo mevzuatında sınırlıdır. Fatura TL kesilir; sözleşmeyi dövizle yapmadan önce mali müşavirinize sorun.</p>}
-            {hesap.genelToplam > 0 && <div className="mt-3"><SatisBelgesi engel={fisEngel} /></div>}
+            {hesap.genelToplam > 0 && <div className="mt-3"><SatisBelgesi engel={fisEngel} ilk={kutu.belge !== "FIS"} /></div>}
           </Kart>
 
           <Kart baslik={aracli ? "Teslim ve not" : gecmisGirer ? "Tarih ve not" : "Not"}>
             <div className="grid gap-3 md:grid-cols-2">
               {firmalar.length > 1 && (
                 <Alan etiket="Satışı yapan firma" className="md:col-span-2">
-                  <Secim name="firmaId" defaultValue={String(firmalar.find((f) => f.varsayilan)?.id ?? firmalar[0].id)}>{firmalar.map((f) => <option key={f.id} value={f.id}>{f.unvan}</option>)}</Secim>
+                  <Secim name="firmaId" defaultValue={kutu.firmaId || String(firmalar.find((f) => f.varsayilan)?.id ?? firmalar[0].id)}>{firmalar.map((f) => <option key={f.id} value={f.id}>{f.unvan}</option>)}</Secim>
                 </Alan>
               )}
               {gecmisGirer && <Alan etiket="Satış tarihi (boşsa bugün)" hata={h.tarih} className={aracli ? "" : "md:col-span-2"}><Girdi name="tarih" type="date" max={bugun} value={satisGunu} onChange={(e) => setSatisGunu(e.target.value)} /></Alan>}
               {aracli && (
                 <>
-                  <Alan etiket="Teslim tarihi" hata={h.teslimTarihi} className={gecmisGirer ? "" : "md:col-span-2"}><Girdi name="teslimTarihi" type="date" /></Alan>
-                  <Alan etiket="Ücretsiz verilen aksesuar"><Girdi name="aksesuarlar" defaultValue={ilkAksesuar} placeholder="Kask, çanta..." /></Alan>
-                  <Alan etiket="Ücretsiz verilen hizmet"><Girdi name="hizmetler" placeholder="Tescil takibi, nakliye..." /></Alan>
+                  <Alan etiket="Teslim tarihi" hata={h.teslimTarihi} className={gecmisGirer ? "" : "md:col-span-2"}><Girdi name="teslimTarihi" type="date" defaultValue={kutu.teslimTarihi} /></Alan>
+                  <Alan etiket="Ücretsiz verilen aksesuar"><Girdi name="aksesuarlar" defaultValue={kutu.aksesuarlar ?? ilkAksesuar} placeholder="Kask, çanta..." /></Alan>
+                  <Alan etiket="Ücretsiz verilen hizmet"><Girdi name="hizmetler" defaultValue={kutu.hizmetler} placeholder="Tescil takibi, nakliye..." /></Alan>
                 </>
               )}
-              <Alan etiket="Satış notu" className="md:col-span-2"><MetinAlani name="not" rows={2} defaultValue={ilkNot} /></Alan>
+              <Alan etiket="Satış notu" className="md:col-span-2"><MetinAlani name="not" rows={2} defaultValue={kutu.not ?? ilkNot} /></Alan>
             </div>
           </Kart>
+        </div>
+      </div>
 
-          {Object.keys(h).length > 0 && <HataKutusu mesaj="Satış kaydedilmedi; kırmızı uyarıları düzeltin." />}
-          {durum?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.uyari}</p>}
-          {durum?.onayIste && <input type="hidden" name="farkOnay" value="1" />}
-          {durum?.eksiUyari && <p className="whitespace-pre-line rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.eksiUyari}</p>}
-          {durum?.limitOnay && <input type="hidden" name="limitOnay" value={durum.limitOnay} />}
-          {durum?.eksiOnay && <input type="hidden" name="eksiOnay" value="1" />}
-          <Buton type="submit" disabled={bekliyor} className="w-full py-3 text-base">{bekliyor ? "Kaydediliyor..." : `Satışı kaydet · ${tl(hesap.genelToplam)}`}</Buton>
+      {/* toplam, uyarılar ve Kaydet uzun satışta da hep görünür */}
+      <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] backdrop-blur lg:-mx-6 lg:px-6">
+        <HataKutusu mesaj={durum?.genel ?? (Object.keys(h).length ? "Satış kaydedilmedi; kırmızı uyarıları düzeltin." : bekletHata || undefined)} />
+        {durum?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.uyari}</p>}
+        {durum?.onayIste && <input type="hidden" name="farkOnay" value="1" />}
+        {durum?.eksiUyari && <p className="whitespace-pre-line rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{durum.eksiUyari}</p>}
+        {durum?.limitOnay && <input type="hidden" name="limitOnay" value={durum.limitOnay} />}
+        {durum?.eksiOnay && <input type="hidden" name="eksiOnay" value="1" />}
+        <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
+          <p className="mr-auto text-sm text-zinc-600">Toplam <b className="text-xl tabular-nums text-zinc-900">{tl(hesap.genelToplam)}</b>{hesap.genelToplam > 0 && (kalan >= 0.01 ? <span className="ml-3 text-amber-700">Kalan {tl(kalan)}</span> : kalan <= -0.01 ? <span className="ml-3 text-amber-700">{tl(-kalan)} fazla alındı</span> : <span className="ml-3 text-green-700">Ödemesi tamam</span>)}</p>
+          {bekler && <Buton type="button" tur="ikincil" disabled={bekletiliyor || bekliyor} onClick={beklet} className="py-2.5">{bekletiliyor ? "Bekletiliyor..." : "Satışı beklet"}</Buton>}
+          <Buton type="submit" disabled={bekliyor || bekletiliyor} title="Ctrl + Enter" className="min-w-52 justify-center py-2.5 text-base">{bekliyor ? "Kaydediliyor..." : "Satışı kaydet"}</Buton>
         </div>
       </div>
     </form>
