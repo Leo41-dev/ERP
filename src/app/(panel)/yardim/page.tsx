@@ -311,9 +311,19 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Parçanın tedarikçileri ve kodu değişen parça", yetki: ["stok.kart"],
+    adimlar: [
+      <>Ürün kartında <b>Düzenle</b>&apos;ye basın. <b>Tedarik ve garanti</b> bölümünde <b>Tedarikçi ekle</b> ile firmaları ve firmadaki parça kodunu yazın. Soldaki yuvarlak ana tedarikçiyi seçer.</>,
+      <>Alış faturası kaydedilince firma ve son alış fiyatı kendiliğinden gelir. Firma yeni fiyat verdiyse <b>Teklif fiyatı</b>&apos;na yazın.</>,
+      <>Üretici parçanın kodunu değiştirdiyse eski kartta <b>Diğer işlemler → Yerine yeni parça aç</b>&apos;a basıp yeni kodu yazın. Yeni kartı önceden açtıysanız eski kartın <b>Yerine geçen yeni parça</b> kutusunda onu seçin.</>,
+      <>Eski kodla arayınca yeni parça çıkar. Eldeki eski parça kendi kartında kalır, bitene kadar satılır; sipariş yeni kartla verilir.</>,
+    ],
+  },
+  {
     ad: "Tedarikçiye sipariş verme", yetki: ["stok.siparis"],
     adimlar: [
       <><b>Stok → Satın alma siparişi → Yeni sipariş</b>; tedarikçiyi ve ürünleri yazıp <b>Siparişi kaydet</b>&apos;e basın. Azalan ürünler için <b>Sipariş önerisi</b>&apos;nden başlayabilirsiniz.</>,
+      <>Aynı ürünü birden çok firmadan alıyorsanız altta <b>Tedarikçi fiyatları</b> çıkar. En ucuzu işaretlidir; <b>Seç</b>&apos;e basınca sipariş o firmaya döner, fiyatlar yazılır.</>,
       <>Siparişi <b>Yazdır / PDF</b>, <b>Excel</b> ya da <b>WhatsApp ile gönder</b> ile tedarikçiye iletin.</>,
       <>Mal gelince siparişi açıp <b>Mal geldi, kabule başla</b>&apos;ya basın. Eksik gelen, siparişte bekler; hiç gelmeyecekse <b>Kalanı kapat</b>.</>,
     ],

@@ -16,7 +16,7 @@ import { yuzde } from "@/lib/bicim";
 import { secenekli } from "@/lib/vergi";
 
 type Satir = {
-  anahtar: number; urun: UrunBulunan | null; yazi: string; birim: string; barkod: string; faturaAdi: string; esleme: string; eslesme?: XmlSatir["eslesme"]; miktar: string; fiyat: string; kdv: string;
+  anahtar: number; urun: UrunBulunan | null; yazi: string; birim: string; barkod: string; faturaAdi: string; esleme: string; saticiKodu?: string; eslesme?: XmlSatir["eslesme"]; miktar: string; fiyat: string; kdv: string;
 };
 const bos = (): Satir => ({ anahtar: Date.now() + Math.random(), urun: null, yazi: "", birim: "Adet", barkod: "", faturaAdi: "", esleme: "", miktar: "1", fiyat: "", kdv: "0.2" });
 const virgul = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 4, useGrouping: false });
@@ -71,6 +71,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
         barkod: x.barkod,
         faturaAdi: x.ad,
         esleme: x.anahtar,
+        saticiKodu: x.saticiKodu,
         eslesme: x.eslesme,
         miktar: virgul(x.miktar),
         fiyat: virgul(x.birimFiyat),
@@ -145,8 +146,9 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
               <input type="hidden" name="s_barkod" value={x.barkod} />
               <input type="hidden" name="s_faturaAdi" value={x.faturaAdi} />
               <input type="hidden" name="s_anahtar" value={x.esleme} />
+              <input type="hidden" name="s_saticiKodu" value={x.saticiKodu ?? ""} />
               <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_6rem_8rem_5.5rem_7rem_auto]">
-                <UrunSecici
+                <UrunSecici mod="hepsi"
                   className="col-span-2 md:col-span-1"
                   deger={x.yazi}
                   secili={!!x.urun}

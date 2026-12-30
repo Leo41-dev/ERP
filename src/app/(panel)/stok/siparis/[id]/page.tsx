@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { bekleyenMusteriler } from "@/lib/musteriSiparis";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
-import { siparisOku, tedarikciyeKod } from "@/lib/siparis";
+import { siparisOku } from "@/lib/siparis";
 import { SIPARIS_DURUM, siparisDurumu, siparisGecikti, siparisToplami } from "@/lib/siparisHesap";
 import { yetkiVar } from "@/lib/yetki";
 import { KabulEtiketi } from "../../kabul/KabulEtiketi";
@@ -29,7 +29,7 @@ export default async function SiparisDetay({ params }: { params: Promise<{ id: s
   const [ayar, firma] = await Promise.all([belgeAyarlari(), db.firma.findFirst({ where: { varsayilan: true }, select: { unvan: true } })]);
   const bekleyen = s.durum === "IPTAL" ? [] : await bekleyenMusteriler(db, { siparisSatirlari: s.satirlar.map((x) => x.id) });
   // fiyat yazılmaz: mesaj yanlış numaraya giderse alış fiyatı görünmesin
-  const mesaj = [`Merhaba, ${firma?.unvan ?? ayar["belge.baslik"]} siparişi (No ${s.belgeNo}, ${tarih(s.tarih)}):`, ...s.satirlar.map((x) => `- ${[tedarikciyeKod(x), x.ad].filter(Boolean).join(" ")}: ${miktar(x.miktar)} ${x.birim}${x.not ? ` (${x.not})` : ""}`), s.beklenenTarih && `İstenen teslim: ${tarih(s.beklenenTarih)}`, s.not].filter(Boolean).join("\n");
+  const mesaj = [`Merhaba, ${firma?.unvan ?? ayar["belge.baslik"]} siparişi (No ${s.belgeNo}, ${tarih(s.tarih)}):`, ...s.satirlar.map((x) => `- ${[x.parcaNo, x.ad].filter(Boolean).join(" ")}: ${miktar(x.miktar)} ${x.birim}${x.not ? ` (${x.not})` : ""}`), s.beklenenTarih && `İstenen teslim: ${tarih(s.beklenenTarih)}`, s.not].filter(Boolean).join("\n");
   const sutunlar = ["Sipariş", "Gelen", "Kalan", ...(maliyet ? ["Birim fiyat", "KDV", "Tutar (KDV hariç)"] : [])];
 
   return (

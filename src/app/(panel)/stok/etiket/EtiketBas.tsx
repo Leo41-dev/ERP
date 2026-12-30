@@ -60,7 +60,7 @@ export function EtiketBas({ sablonlar, ilk, firma, tarih, barkodVerebilir, ayarY
     // buradaki seçimler kayıt değildir; pencere kapanırken "kaydedilmedi" sorusu çıkmasın
     <div onInput={(e) => e.stopPropagation()} className="esit grid gap-4 lg:grid-cols-[1fr_27rem]">
       <div className="min-w-0 space-y-3">
-        <UrunSecici deger={yazi} secili={false} autoFocus placeholder="Ürün ekle: ad, kod ya da barkod okut" onYazi={setYazi} onSec={(u) => { setYazi(""); ekle(u.id); }} />
+        <UrunSecici mod="hepsi" deger={yazi} secili={false} autoFocus placeholder="Ürün ekle: ad, kod ya da barkod okut" onYazi={setYazi} onSec={(u) => { setYazi(""); ekle(u.id); }} />
         <HataKutusu mesaj={hata} />
         {bilgi && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{bilgi}</p>}
         {barkodsuz.length > 0 && (

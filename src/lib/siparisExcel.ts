@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { tarih } from "./bicim";
-import { tedarikciyeKod, type OkunanSiparis } from "./siparis";
+import { type OkunanSiparis } from "./siparis";
 import { siparisToplami } from "./siparisHesap";
 
 /** Tedarikçiye gönderilecek sipariş listesi. fiyatli değilse fiyat sütunları hiç yazılmaz. Tutarlar formüldür. */
@@ -17,7 +17,7 @@ export async function siparisExcel(s: OkunanSiparis, firma: string, fiyatli: boo
   const ilk = b.number + 1;
   s.satirlar.forEach((x, i) => {
     const n = ilk + i;
-    ws.addRow([i + 1, tedarikciyeKod(x), x.ad, x.miktar, x.birim, x.not, ...(fiyatli ? [x.birimFiyat, x.kdvOrani, x.birimFiyat === null ? null : { formula: `ROUND(D${n}*G${n},2)`, result: Math.round(x.miktar * x.birimFiyat * 100) / 100 }] : [])]);
+    ws.addRow([i + 1, x.parcaNo, x.ad, x.miktar, x.birim, x.not, ...(fiyatli ? [x.birimFiyat, x.kdvOrani, x.birimFiyat === null ? null : { formula: `ROUND(D${n}*G${n},2)`, result: Math.round(x.miktar * x.birimFiyat * 100) / 100 }] : [])]);
   });
   if (fiyatli) {
     const son = ilk + s.satirlar.length - 1, t = siparisToplami(s.satirlar);

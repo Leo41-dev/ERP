@@ -1,6 +1,7 @@
 import { Prisma, type StokHareketTur } from "@prisma/client";
 import { cokluDepoAcik, depoStokEkle, varsayilanDepoId, yazilacakDepo } from "./depo";
 import { stokAyir } from "./musteriSiparis";
+import { ESKI_STOK, KRITIK } from "./parcaDegisimi";
 import { kodOner, miktarYuvarla, yeniOrtalama } from "./stokHesap";
 
 type Tx = Prisma.TransactionClient;
@@ -135,18 +136,19 @@ export async function yeniUrunKodu(tx: Tx, hizmet = false) {
   }
 }
 
-/** Pano ve stok listesi için: kritik seviyedeki ya da eksideki ürünler, en acil olan üstte */
+/** Pano ve stok listesi için: kritik seviyedeki ya da eksideki ürünler, en acil olan üstte. Yerine yenisi geçen kartın stoğu yenisinde sayılır. */
 export async function kritikStoklar(db: Tx, sinir = 10) {
   const [liste, ozet] = await Promise.all([
     db.$queryRaw<{ id: number; kod: string; ad: string; birim: string; miktar: number; kritik: number | null }[]>`
-      SELECT "id", "kod", "ad", "birim", "miktar"::float AS miktar, "kritikStok"::float AS kritik FROM "Urun"
-      WHERE "aktif" AND "tur" NOT IN ('ARAC', 'HIZMET') AND ("miktar" < 0 OR ("kritikStok" IS NOT NULL AND "miktar" <= "kritikStok"))
-      ORDER BY ("miktar" < 0) DESC, "miktar" / NULLIF("kritikStok", 0) ASC NULLS FIRST, "ad" LIMIT ${sinir}`,
+      SELECT "id", "kod", "ad", "birim", miktar::float AS miktar, kritik::float AS kritik FROM (
+        SELECT u."id", u."kod", u."ad", u."birim", u."miktar" + CASE WHEN u."miktar" < 0 THEN 0 ELSE ${ESKI_STOK} END AS miktar, u."kritikStok" AS kritik FROM "Urun" u
+        WHERE u."aktif" AND u."tur" NOT IN ('ARAC', 'HIZMET') AND (u."miktar" < 0 OR ${KRITIK})) x
+      ORDER BY (miktar < 0) DESC, miktar / NULLIF(kritik, 0) ASC NULLS FIRST, "ad" LIMIT ${sinir}`,
     db.$queryRaw<{ kritik: bigint; eksi: bigint; deger: number | null }[]>`
-      SELECT count(*) FILTER (WHERE "kritikStok" IS NOT NULL AND "miktar" <= "kritikStok" AND "miktar" >= 0) AS kritik,
+      SELECT count(*) FILTER (WHERE ${KRITIK}) AS kritik,
              count(*) FILTER (WHERE "miktar" < 0) AS eksi,
              sum(CASE WHEN "miktar" > 0 THEN "miktar" * coalesce("ortMaliyet", 0) END)::float AS deger
-      FROM "Urun" WHERE "aktif" AND "tur" NOT IN ('ARAC', 'HIZMET')`,
+      FROM "Urun" u WHERE "aktif" AND "tur" NOT IN ('ARAC', 'HIZMET')`,
   ]);
   return { liste, kritik: Number(ozet[0].kritik), eksi: Number(ozet[0].eksi), deger: ozet[0].deger ?? 0 };
 }

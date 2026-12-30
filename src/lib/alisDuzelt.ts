@@ -12,6 +12,7 @@ import { DuzeltmeHatasi, degismisUyarisi, kayitIzi } from "./duzeltme";
 import { DOVIZLI_ENGEL, alisEngeli } from "./duzeltmeKural";
 import { cariSec, duzeltmeDenetimi } from "./finansDuzelt";
 import { miktarYuvarla } from "./stokHesap";
+import { alisTedarikcisiYaz } from "./urunTedarikci";
 
 /**
  * Alış faturasını yerinde düzeltme: belge, satırlar, stok hareketi, ortalama maliyet, son alış fiyatı ve tedarikçi borcu
@@ -105,6 +106,7 @@ export function girisDuzelt(k: Kim, id: number, f: FormData, y: GirisDuzeltme) {
     }
     const toplam = satirDegisti ? { araToplam: dec(t.araToplam), kdvToplam: dec(t.kdvToplam), genelToplam: dec(t.genelToplam) } : {};
     const yeni = await tx.stokGiris.update({ where: { id }, data: { tedarikciId: ted?.id ?? null, faturaNo: y.faturaNo, tarih: y.tarih, not: y.not, ...toplam } });
+    if (ted && ted.id !== g.tedarikciId) for (const urunId of new Set(g.kalemler.map((x) => x.urunId))) await alisTedarikcisiYaz(tx, urunId, ted.id, null);
     const ch = g.cariHareketler[0];
     if (ted && (ch || Number(yeni.genelToplam) > 0)) {
       const veri = { cariId: ted.id, tarih: y.tarih, aciklama: `Alış faturası ${y.faturaNo ?? `giriş ${g.girisNo}`}`, ...(dovizli ? {} : { alacak: yeni.genelToplam }) };

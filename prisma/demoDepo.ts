@@ -40,6 +40,13 @@ async function main() {
       await tx.stokGirisKalemi.create({ data: { girisId: g.id, sira: i + 1, urunId: x.urun.id, miktar: dec(x.miktar), birimFiyat: dec(x.fiyat), kdvOrani: dec(0.2), tutar: dec(x.miktar * x.fiyat) } });
       await stokHareketYaz(tx, { urunId: x.urun.id, tur: "ALIS", miktar: x.miktar, birimMaliyet: x.fiyat, tarih: gunOnce(18), stokGirisId: g.id, kaydeden: "Demo", depoId: sube.id });
     }
+    // aynı lastiği TL ile veren ikinci firma: karşılaştırmada dolar fiyatı günün kuruyla çevrilir
+    const yerli = await tx.cari.findFirst({ where: { unvan: "ÖRNEK MOTOR PARÇA TİC. LTD. ŞTİ." }, select: { id: true } });
+    for (const [x, tlFiyat] of [[on, 4150], [arka, 4390]] as const) {
+      await tx.urunTedarikci.create({ data: { urunId: x.id, tedarikciId: ted.id, kod: x === on ? "MX-26912" : "MX-261112" } });
+      if (yerli) await tx.urunTedarikci.create({ data: { urunId: x.id, tedarikciId: yerli.id, fiyat: dec(tlFiyat), fiyatZamani: gunOnce(1) } });
+      await tx.urun.update({ where: { id: x.id }, data: { tedarikciId: ted.id, tedarikciKodu: x === on ? "MX-26912" : "MX-261112", kodArama: x === on ? "MX26912" : "MX261112" } });
+    }
     const hesap = await tx.finansHesabi.create({ data: { ad: "ZİRAAT BANKASI USD", tur: "BANKA", banka: "Ziraat Bankası", sube: "Kartepe", paraBirimi: "USD", acilisBakiye: dec(5_000), acilisTarihi: gun(60) } });
     const odenen = 500, kur = usdKur(3), belgeNo = "DEMO-TDY-USD-1";
     const h = await tx.hesapHareketi.create({ data: { hesapId: hesap.id, tarih: gunOnce(3), cikis: dec(odenen), aciklama: `Tedarikçi ödemesi · ${ted.unvan}`, belgeNo, cariId: ted.id, kaynak: "MANUEL", kaydeden: "Demo" } });

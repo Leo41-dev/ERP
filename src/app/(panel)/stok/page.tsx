@@ -10,13 +10,14 @@ import { SATILMAYAN_GUN, stokListesi } from "@/lib/listeler/stok";
 import { urunTalepleri } from "@/lib/musteriSiparis";
 import { yoldakiler } from "@/lib/siparis";
 import { yetkiVar } from "@/lib/yetki";
-import { kritikDurum } from "@/lib/stokHesap";
+import { KRITIK, eskiStoklar } from "@/lib/parcaDegisimi";
+import { parcaDurumu } from "@/lib/stokHesap";
 import { aracModelleri } from "@/lib/stokTanim";
 import { EtiketSecim } from "./EtiketSecim";
 
 export const metadata = { title: "Stok" };
 
-const DURUM = { eksi: ["kirmizi", "Eksi"], yok: ["gri", "Yok"], kritik: ["sari", "Kritik"], normal: null } as const;
+const DURUM = { eksi: ["kirmizi", "Eksi"], yok: ["gri", "Yok"], kritik: ["sari", "Kritik"], normal: null, degisti: ["gri", "Yenisi geçti"] } as const;
 
 export default async function Stok({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("stok.gor");
@@ -34,21 +35,21 @@ export default async function Stok({ searchParams }: { searchParams: Promise<Suz
   const d = dilimle(adet, p.sayfa);
   const suzulenDeger = degerler.reduce((t, u) => t + (depo ? Math.max(0, Number(u.depoStoklari[0]?.miktar ?? 0)) : Number(u.miktar)) * Number(u.ortMaliyet), 0);
   const [urunler, gruplar, markalar, modeller, tedarikciler, ozet] = await Promise.all([
-    db.urun.findMany({ where, include: { grup: true, marka: true }, orderBy, skip: d.skip, take: d.take }),
+    db.urun.findMany({ where, include: { grup: true, marka: true, yeniUrun: { select: { id: true, kod: true } } }, orderBy, skip: d.skip, take: d.take }),
     db.urunGrubu.findMany({ orderBy: { ad: "asc" } }),
     db.urunMarkasi.findMany({ orderBy: { ad: "asc" } }),
     aracModelleri(db),
-    yetkiVar(k, "stok.kart") ? db.cari.findMany({ where: { tedarikUrunleri: { some: {} } }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } }) : [],
+    yetkiVar(k, "stok.kart") ? db.cari.findMany({ where: { urunFiyatlari: { some: {} } }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } }) : [],
     db.$queryRaw<{ kart: bigint; deger: number | null; kritik: bigint; eksi: bigint; stokta: bigint }[]>`
       SELECT count(*) AS kart,
              sum(CASE WHEN "miktar" > 0 THEN "miktar" * coalesce("ortMaliyet", 0) END)::float AS deger,
-             count(*) FILTER (WHERE "kritikStok" IS NOT NULL AND "miktar" <= "kritikStok" AND "miktar" >= 0) AS kritik,
+             count(*) FILTER (WHERE ${KRITIK}) AS kritik,
              count(*) FILTER (WHERE "miktar" < 0) AS eksi,
              count(*) FILTER (WHERE "miktar" > 0) AS stokta
-      FROM "Urun" WHERE "aktif" AND "tur" NOT IN ('ARAC', 'HIZMET')`,
+      FROM "Urun" u WHERE "aktif" AND "tur" NOT IN ('ARAC', 'HIZMET')`,
   ]);
   const o = ozet[0];
-  const [dagilim, talep, yolda] = await Promise.all([k.cokluDepo ? depoDagilimi(urunler.map((u) => u.id)) : null, urunTalepleri(db, urunler.map((u) => u.id)), yoldakiler(db)]);
+  const [dagilim, talep, yolda, eskiler] = await Promise.all([k.cokluDepo ? depoDagilimi(urunler.map((u) => u.id)) : null, urunTalepleri(db, urunler.map((u) => u.id)), yoldakiler(db), eskiStoklar(db, urunler.map((u) => u.id))]);
   const satar = yetkiVar(k, "satis.hizli");
   const sorgu = (ek: Record<string, string>) => `?${new URLSearchParams({ ...(p.q ? { q: p.q } : {}), ...ek })}`;
 
@@ -121,14 +122,14 @@ export default async function Stok({ searchParams }: { searchParams: Promise<Suz
         {urunler.map((u) => {
           const m = Number(u.miktar);
           const yerler = dagilim?.get(u.id) ?? [], gosterilen = depo ? (yerler.find((x) => x.id === depo.id)?.miktar ?? 0) : m;
-          const durum = u.tur === "HIZMET" ? null : DURUM[kritikDurum(m, u.kritikStok === null ? null : Number(u.kritikStok))];
+          const durum = u.tur === "HIZMET" ? null : DURUM[parcaDurumu(m, u.kritikStok === null ? null : Number(u.kritikStok), { yeni: !!u.yeniUrunId, eskiStok: eskiler.get(u.id) ?? 0 })];
           const bekleyen = talep.get(u.id), gelecek = yolda.get(u.id);
-          const ek = [bekleyen?.rafta && `${miktar(bekleyen.rafta)} ayrıldı`, bekleyen?.eksik && `${miktar(bekleyen.eksik)} bekleniyor`, gelecek && `${miktar(gelecek)} yolda`].filter(Boolean).join(" · ");
+          const ek = [bekleyen?.rafta && `${miktar(bekleyen.rafta)} ayrıldı`, bekleyen?.eksik && `${miktar(bekleyen.eksik)} bekleniyor`, gelecek && `${miktar(gelecek)} yolda`, eskiler.get(u.id) && `${miktar(eskiler.get(u.id))} eski kodlu`].filter(Boolean).join(" · ");
           return (
             <tr key={u.id} className={`hover:bg-zinc-50 ${u.aktif ? "" : "text-zinc-400"}`}>
               <Hucre className="w-6"><input type="checkbox" name="u" value={u.id} form="etiket" aria-label={`${u.ad} seç`} /></Hucre>
               <Hucre><Link href={`/stok/${u.id}`} className="font-mono font-medium hover:underline">{u.kod}</Link></Hucre>
-              <Hucre className="max-w-64 truncate genis:max-w-96" baslik={u.ad}><Link href={`/stok/${u.id}`} className="hover:underline">{u.ad}</Link>{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-2 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}</Hucre>
+              <Hucre className="max-w-64 truncate genis:max-w-96" baslik={u.ad}><Link href={`/stok/${u.id}`} className="hover:underline">{u.ad}</Link>{u.ureticiKodu && !u.ad.includes(u.ureticiKodu) && <span className="ml-2 font-mono text-xs text-zinc-400">{u.ureticiKodu}</span>}{u.yeniUrun && <Link href={`/stok/${u.yeniUrun.id}`} className="ml-2 text-xs text-amber-700 hover:underline">yerine {u.yeniUrun.kod}</Link>}</Hucre>
               <Hucre>{u.grup?.ad ?? "-"}</Hucre>
               <Hucre>{u.marka?.ad ?? "-"}</Hucre>
               <Hucre>{u.raf ?? "-"}</Hucre>

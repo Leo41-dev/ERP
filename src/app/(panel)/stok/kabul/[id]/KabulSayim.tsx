@@ -67,7 +67,7 @@ export function KabulSayim({ satirlar, belgeli, kor, ozet, okut, tanit, yaz, bag
           <Alan etiket="Her okutmada"><Girdi inputMode="decimal" value={adet} onChange={(e) => setAdet(e.target.value)} aria-label="Eklenecek miktar" /></Alan>
           <div>
             <span className="mb-1 block text-xs font-medium text-zinc-600">Barkod okutun ya da ürün arayın</span>
-            <UrunSecici key={tDurum?.anahtar ?? 0} deger={yazi} secili={false} autoFocus placeholder="Barkod, kod ya da ad" onYazi={setYazi} onSec={(u) => yolla({ urunId: String(u.id) })} onKod={(kod) => yolla({ kod })} />
+            <UrunSecici mod="hepsi" key={tDurum?.anahtar ?? 0} deger={yazi} secili={false} autoFocus placeholder="Barkod, kod ya da ad" onYazi={setYazi} onSec={(u) => yolla({ urunId: String(u.id) })} onKod={(kod) => yolla({ kod })} />
           </div>
         </div>
         <p className="mt-2 text-xs text-zinc-500">Koli okuturken soldaki kutuya koli içi adedi yazın; okutmadan sonra 1&apos;e döner. Sayılan ve hasarlı miktarı tablodan da düzeltebilirsiniz.</p>
@@ -137,7 +137,7 @@ function BaglaFormu({ ad, bagla }: { ad: string; bagla: (urunId: number) => Sonu
     <div className="min-h-72 space-y-3">
       <p className="text-sm text-zinc-600">Belgede: <b>{ad}</b>. Seçtiğiniz ürün bu tedarikçinin sonraki belgelerinde kendiliğinden gelir. Nakliye gibi kalemleri bir hizmet kartına bağlarsanız sayılmaz.</p>
       <HataKutusu mesaj={hata} />
-      <UrunSecici deger={yazi} secili={false} autoFocus placeholder="Ürün ara" onYazi={setYazi} onSec={(u) => basla(async () => setHata((await bagla(u.id)).hata))} />
+      <UrunSecici mod="hepsi" deger={yazi} secili={false} autoFocus placeholder="Ürün ara" onYazi={setYazi} onSec={(u) => basla(async () => setHata((await bagla(u.id)).hata))} />
     </div>
   );
 }
@@ -166,7 +166,7 @@ function TanimsizBarkod({ kod, miktar: m, satirlar, gonder, bekliyor, hata, vazg
         {!satirId && (
           <div>
             <span className="mb-1 block text-xs font-medium text-zinc-600">Stoktan ürün bul ya da yeni ürünün adını yaz</span>
-            <UrunSecici deger={yazi} secili={!!urun} onYazi={(s) => { setYazi(s); setUrun(null); }} onSec={(u) => { setUrun(u); setYazi(`${u.kod} · ${u.ad}`); }} />
+            <UrunSecici mod="hepsi" deger={yazi} secili={!!urun} onYazi={(s) => { setYazi(s); setUrun(null); }} onSec={(u) => { setUrun(u); setYazi(`${u.kod} · ${u.ad}`); }} />
             {!urun && yazi.trim() && (
               <div className="mt-2 flex items-center gap-2 text-xs text-amber-800">Yeni kart:
                 <select name="birim" className="rounded border border-zinc-300 bg-white px-1 py-0.5 text-zinc-800">{BIRIMLER.map((b) => <option key={b}>{b}</option>)}</select>

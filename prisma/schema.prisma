@@ -427,6 +427,7 @@ model Cari {
   hesapHareketleri HesapHareketi[]
   stokGirisleri    StokGiris[]        @relation("StokGirisTedarikci")
   tedarikUrunleri  Urun[]             @relation("UrunTedarikci")
+  urunFiyatlari    UrunTedarikci[]
   malKabuller      MalKabul[]
   siparisler       SatinalmaSiparisi[]
   surecler         Surec[]
@@ -565,7 +566,11 @@ model Urun {
   esdegerKodlar   String? // muadil ve eski kodlar, virgülle ayrılmış
   tedarikciId     Int? // varsayılan tedarikçi
   tedarikci       Cari?             @relation("UrunTedarikci", fields: [tedarikciId], references: [id])
-  tedarikciKodu   String? // tedarikçinin bu ürüne verdiği kod
+  tedarikciKodu   String? // ana tedarikçinin bu ürüne verdiği kod; aynısı UrunTedarikci'de
+  tedarikciler    UrunTedarikci[]
+  yeniUrunId      Int? // eski parça kodunun yerine geçen kart; hep son karta gösterir, zincir kurulmaz (lib/parcaDegisimi.ts)
+  yeniUrun        Urun?             @relation("ParcaDegisimi", fields: [yeniUrunId], references: [id], onDelete: Restrict)
+  eskiler         Urun[]            @relation("ParcaDegisimi")
   kodArama        String? // üretici, eşdeğer ve tedarikçi kodlarının noktalamasız hali (lib/urunDetay.ts)
   garantiAy       Int?
   mensei          String?
@@ -594,6 +599,24 @@ model Urun {
   @@index([barkod])
   @@index([ad])
   @@index([yuklemeId])
+  @@index([yeniUrunId])
+}
+
+/// Ürünün alındığı firmalar. Alış faturası kaydedilince kendiliğinden eklenir. Son alış fiyatı burada tutulmaz,
+/// faturadan okunur (lib/urunTedarikci.ts): fatura düzeltilince ya da iptal edilince fiyat da düzelir.
+model UrunTedarikci {
+  id          Int        @id @default(autoincrement())
+  urunId      Int
+  urun        Urun       @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  tedarikciId Int
+  tedarikci   Cari       @relation(fields: [tedarikciId], references: [id])
+  kod         String? // tedarikçinin bu ürüne verdiği kod
+  fiyat       Decimal?   @db.Decimal(14, 4) // elle yazılan teklif ya da liste fiyatı, KDV hariç, paraBirimi cinsinden
+  paraBirimi  ParaBirimi @default(TRY)
+  fiyatZamani DateTime? // elle fiyatın yazıldığı an
+
+  @@unique([urunId, tedarikciId])
+  @@index([tedarikciId])
 }
 
 /// Karta serbestçe eklenen özellikler: "Beden: L", "Viskozite: 10W-40"
@@ -737,6 +760,7 @@ model StokGirisKalemi {
   iadeler          AlisIadeKalemi[]
 
   @@index([girisId])
+  @@index([urunId])
 }
 
 /// Tedarikçiye iade: alış faturasının satırlarından. Stoktan gönderilen miktar stoktan düşer; hiç teslim alınmamış

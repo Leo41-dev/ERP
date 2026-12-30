@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { urunTedarikcileri } from "./urunTedarikci";
 import { DuzeltmeHatasi, degismisUyarisi, kayitIzi } from "./duzeltme";
 
 /**
@@ -17,7 +18,8 @@ const OKU: Record<FormTablosu, (tx: Tx, id: number, maliyet: boolean) => Promise
       where: { id }, omit: { miktar: true, ortMaliyet: true, ...(maliyet ? {} : { alisFiyati: true, karOrani: true }) },
       include: { vergiler: { orderBy: { vergiId: "asc" } }, ozellikler: { orderBy: { sira: "asc" }, select: { ad: true, deger: true } }, uyumlar: { orderBy: { modelId: "asc" }, select: { modelId: true } }, resimler: { orderBy: { sira: "asc" }, select: { id: true } } },
     });
-    return u && { ...u, ekler: JSON.stringify([u.vergiler.map((x) => [x.vergiId, Number(x.deger)]), u.ozellikler, u.uyumlar, u.resimler]) };
+    const tedarikciler = u ? await urunTedarikcileri(tx as Prisma.TransactionClient, id, maliyet) : [];
+    return u && { ...u, ekler: JSON.stringify([u.vergiler.map((x) => [x.vergiId, Number(x.deger)]), u.ozellikler, u.uyumlar, u.resimler, tedarikciler]) };
   },
   Arac: async (tx, id, maliyet) => {
     const a = await tx.arac.findUnique({ where: { id }, include: { maliyetler: true } });

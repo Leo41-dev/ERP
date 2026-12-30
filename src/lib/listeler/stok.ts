@@ -7,8 +7,9 @@ import { siraOku, tarihKosulu, type Suzgecler } from "../liste";
 import { urunTalepleri } from "../musteriSiparis";
 import { para } from "../normalize";
 import type { OturumKullanici } from "../oturum";
+import { kritikUrunIdler } from "../parcaDegisimi";
 import { yoldakiler } from "../siparis";
-import { urunFiltresi } from "../stokTanim";
+import { urunSuzgeci } from "../stokTanim";
 import { kendiDisi, yetkiVar } from "../yetki";
 import type { ListeVerisi } from "./index";
 
@@ -25,7 +26,7 @@ export async function stokListesi(k: OturumKullanici, p: Suzgecler) {
       case "eksi": return { miktar: { lt: 0 } };
       case "stokta": return { miktar: { gt: 0 } };
       case "hizmet": return { tur: "HIZMET" };
-      case "kritik": return { ...mal, kritikStok: { not: null }, miktar: { gte: 0, lte: db.urun.fields.kritikStok } };
+      case "kritik": return { id: { in: await kritikUrunIdler(db) } };
       case "fiyatsiz": return { OR: [{ satisFiyati: null }, { satisFiyati: 0 }] };
       case "satilmayan": return { ...mal, miktar: { gt: 0 }, hareketler: { some: { tarih: { lt: sinir } }, none: { tur: { in: ["SATIS", "SERVIS", "IRSALIYE"] }, tarih: { gte: sinir } } } };
       case "ayrilan": return { id: { in: [...(await urunTalepleri(db)).keys()] } };
@@ -35,11 +36,11 @@ export async function stokListesi(k: OturumKullanici, p: Suzgecler) {
   };
   const where: Prisma.UrunWhereInput = {
     AND: [
-      urunFiltresi(p),
+      urunSuzgeci(p),
       p.pasif ? {} : { aktif: true },
       await durum(),
       depo ? { depoStoklari: { some: { depoId: depo.id, miktar: { not: 0 } } } } : {},
-      p.tedarikci && yetkiVar(k, "stok.kart") ? { tedarikciId: Number(p.tedarikci) || -1 } : {},
+      p.tedarikci && yetkiVar(k, "stok.kart") ? { tedarikciler: { some: { tedarikciId: Number(p.tedarikci) || -1 } } } : {},
     ],
   };
   const sira = siraOku(p.sira, ["grup", "kod", "ad", "raf", "miktar", "fiyat"], "grup");
@@ -53,7 +54,7 @@ export async function stokExcel(k: OturumKullanici, p: Suzgecler): Promise<Liste
   const { where, orderBy, depo } = await stokListesi(k, p);
   const kart = yetkiVar(k, "stok.kart"), maliyet = yetkiVar(k, "maliyet");
   const [l, talep, yolda] = await Promise.all([
-    db.urun.findMany({ where, orderBy, include: { grup: true, marka: true, tedarikci: { select: { unvan: true } }, depoStoklari: { where: { depoId: depo?.id ?? 0 } } } }),
+    db.urun.findMany({ where, orderBy, include: { grup: true, marka: true, tedarikci: { select: { unvan: true } }, yeniUrun: { select: { kod: true } }, depoStoklari: { where: { depoId: depo?.id ?? 0 } } } }),
     urunTalepleri(db),
     yoldakiler(db),
   ]);
@@ -63,7 +64,7 @@ export async function stokExcel(k: OturumKullanici, p: Suzgecler): Promise<Liste
       { a: "kod", ad: "Kod", tur: "metin" }, { a: "ad", ad: "Ürün", tur: "metin" }, { a: "grup", ad: "Grup", tur: "metin" }, { a: "marka", ad: "Marka", tur: "metin" }, { a: "barkod", ad: "Barkod", tur: "metin" }, { a: "raf", ad: "Raf", tur: "metin" },
       { a: "miktar", ad: "Miktar", tur: "miktar" }, { a: "birim", ad: "Birim", tur: "metin" }, { a: "kritik", ad: "Kritik seviye", tur: "miktar" }, { a: "ayrilan", ad: "Müşteriye ayrılan", tur: "miktar" }, { a: "yolda", ad: "Yolda", tur: "miktar" },
       { a: "fiyat", ad: "Satış fiyatı (vergiler dahil)", tur: "tl" }, { a: "maliyet", ad: "Ort. maliyet (KDV hariç)", tur: "tl", yetki: "maliyet" }, { a: "deger", ad: "Stok değeri", tur: "tl", top: "toplam", yetki: "maliyet" },
-      { a: "uretici", ad: "Üretici / OEM kodu", tur: "metin" }, { a: "esdeger", ad: "Eşdeğer kodlar", tur: "metin" }, { a: "tedarikci", ad: "Tedarikçi", tur: "metin", yetki: "stok.kart" }, { a: "tedarikciKodu", ad: "Tedarikçi kodu", tur: "metin", yetki: "stok.kart" }, { a: "aciklama", ad: "Açıklama", tur: "metin" },
+      { a: "uretici", ad: "Üretici / OEM kodu", tur: "metin" }, { a: "esdeger", ad: "Eşdeğer kodlar", tur: "metin" }, { a: "tedarikci", ad: "Tedarikçi", tur: "metin", yetki: "stok.kart" }, { a: "tedarikciKodu", ad: "Tedarikçi kodu", tur: "metin", yetki: "stok.kart" }, { a: "yeni", ad: "Yerine geçen", tur: "metin" }, { a: "aciklama", ad: "Açıklama", tur: "metin" },
     ],
     satirlar: l.map((u) => {
       const m = Number(depo ? (u.depoStoklari[0]?.miktar ?? 0) : u.miktar), o = u.ortMaliyet === null ? null : Number(u.ortMaliyet), hizmet = u.tur === "HIZMET";
@@ -71,7 +72,7 @@ export async function stokExcel(k: OturumKullanici, p: Suzgecler): Promise<Liste
         kod: u.kod, ad: u.ad, grup: u.grup?.ad ?? null, marka: u.marka?.ad ?? null, barkod: u.barkod, raf: u.raf, miktar: hizmet ? null : m, birim: u.birim, kritik: u.kritikStok === null ? null : Number(u.kritikStok),
         ayrilan: talep.get(u.id)?.rafta || null, yolda: yolda.get(u.id) ?? null, fiyat: u.satisFiyati === null ? null : Number(u.satisFiyati),
         ...(maliyet ? { maliyet: o, deger: m > 0 && o !== null ? para(m * o) : null } : {}),
-        uretici: u.ureticiKodu, esdeger: u.esdegerKodlar, ...(kart ? { tedarikci: u.tedarikci?.unvan ?? null, tedarikciKodu: u.tedarikciKodu } : {}), aciklama: u.aciklama?.replace(/\s*\n\s*/g, " · ") ?? null,
+        uretici: u.ureticiKodu, esdeger: u.esdegerKodlar, ...(kart ? { tedarikci: u.tedarikci?.unvan ?? null, tedarikciKodu: u.tedarikciKodu } : {}), yeni: u.yeniUrun?.kod ?? null, aciklama: u.aciklama?.replace(/\s*\n\s*/g, " · ") ?? null,
       };
     }),
   };

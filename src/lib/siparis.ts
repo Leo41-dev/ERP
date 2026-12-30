@@ -2,7 +2,8 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { urunTalepleri } from "./musteriSiparis";
-import { siparisKalani, onerilenMiktar } from "./siparisHesap";
+import { ESKI_STOK } from "./parcaDegisimi";
+import { siparisKalani, onerilenMiktar, tedarikciyeKod } from "./siparisHesap";
 import { miktarYuvarla } from "./stokHesap";
 
 type Tx = Prisma.TransactionClient;
@@ -81,44 +82,47 @@ export async function kabuluSipariseBagla(tx: Tx, kabulId: number) {
   }
 }
 
-export type SiparisOnerisi = { urunId: number; kod: string; ad: string; birim: string; miktar: number; yolda: number; kritik: number | null; tuketim30: number; musteri: number; oneri: number; tedarikciId: number | null; tedarikci: string | null };
+export type SiparisOnerisi = { urunId: number; kod: string; ad: string; birim: string; miktar: number; yolda: number; kritik: number | null; tuketim30: number; musteri: number; eski: number /* miktarın içinde, yerine geçtiği kartlarda kalan stok */; oneri: number; tedarikciId: number | null; tedarikci: string | null };
 
-/** Kritik seviyenin altındaki ve müşterilerin beklediği ürünlerden sipariş önerisi. musteri: müşterilere ayrılmış ya da hâlâ bulunması gereken miktar. Tedarikçi: ürün kartındaki, yoksa malın son alındığı firma. */
+/** Kritik seviyenin altındaki ve müşterilerin beklediği ürünlerden sipariş önerisi. musteri: müşterilere ayrılmış ya da hâlâ bulunması gereken miktar. Tedarikçi: ürün kartındaki, yoksa malın son alındığı firma. Yerine yenisi geçen kart önerilmez; stoğu, tüketimi ve bekleyeni yenisinde sayılır. */
 export async function siparisOnerileri(tx: Tx): Promise<SiparisOnerisi[]> {
   // tarih saat dilimsiz UTC saklanır
   const bas = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 23);
-  const talep = await urunTalepleri(tx);
-  const istenen = Prisma.sql`(SELECT * FROM unnest(${[...talep.keys()]}::int[], ${[...talep.values()].map((x) => miktarYuvarla(x.rafta + x.eksik))}::float[]) AS t("urunId", musteri))`;
-  const [urunler, yolda] = await Promise.all([
+  const [istek, bagli] = await Promise.all([urunTalepleri(tx), tx.urun.findMany({ where: { yeniUrunId: { not: null } }, select: { id: true, yeniUrunId: true } })]);
+  const yeniKart = new Map(bagli.map((x) => [x.id, x.yeniUrunId!]));
+  /** Eski kartın değerini yenisine ekler */
+  const topla = (l: Iterable<[number, number]>) => { const m = new Map<number, number>(); for (const [id, n] of l) { const y = yeniKart.get(id) ?? id; m.set(y, miktarYuvarla((m.get(y) ?? 0) + n)); } return m; };
+  const talep = topla([...istek].map(([id, x]) => [id, x.rafta + x.eksik]));
+  const istenen = Prisma.sql`(SELECT * FROM unnest(${[...talep.keys()]}::int[], ${[...talep.values()]}::float[]) AS t("urunId", musteri))`;
+  const [urunler, gelecek] = await Promise.all([
     tx.$queryRaw<(Omit<SiparisOnerisi, "yolda" | "oneri">)[]>`
-      SELECT u."id" AS "urunId", u."kod", u."ad", u."birim", u."miktar"::float AS miktar, u."kritikStok"::float AS kritik,
-        greatest(coalesce((SELECT -sum(h."miktar") FROM "StokHareketi" h WHERE h."urunId" = u."id" AND h."tarih" >= ${bas}::timestamp AND (h."satisId" IS NOT NULL OR h."servisId" IS NOT NULL)), 0), 0)::float AS "tuketim30",
+      SELECT u."id" AS "urunId", u."kod", u."ad", u."birim", u."stok"::float AS miktar, u.eski::float AS eski, u."kritikStok"::float AS kritik,
+        greatest(coalesce((SELECT -sum(h."miktar") FROM "StokHareketi" h WHERE h."urunId" IN (SELECT e."id" FROM "Urun" e WHERE e."id" = u."id" OR e."yeniUrunId" = u."id") AND h."tarih" >= ${bas}::timestamp AND (h."satisId" IS NOT NULL OR h."servisId" IS NOT NULL)), 0), 0)::float AS "tuketim30",
         coalesce(t.musteri, 0)::float AS musteri, c."id" AS "tedarikciId", c."unvan" AS tedarikci
-      FROM "Urun" u LEFT JOIN ${istenen} t ON t."urunId" = u."id"
+      FROM (SELECT u.*, ${ESKI_STOK} AS eski, u."miktar" + ${ESKI_STOK} AS stok FROM "Urun" u WHERE u."yeniUrunId" IS NULL) u LEFT JOIN ${istenen} t ON t."urunId" = u."id"
       LEFT JOIN "Cari" c ON c."id" = coalesce(u."tedarikciId", (SELECT g."tedarikciId" FROM "StokGirisKalemi" x JOIN "StokGiris" g ON g."id" = x."girisId" WHERE x."urunId" = u."id" AND g."iptalZamani" IS NULL AND g."tedarikciId" IS NOT NULL ORDER BY g."tarih" DESC, g."id" DESC LIMIT 1))
-      WHERE u."aktif" AND u."tur" NOT IN ('ARAC', 'HIZMET') AND (u."miktar" - coalesce(t.musteri, 0) < 0 OR (u."kritikStok" IS NOT NULL AND u."miktar" - coalesce(t.musteri, 0) <= u."kritikStok"))
+      WHERE u."aktif" AND u."tur" NOT IN ('ARAC', 'HIZMET') AND (u.stok - coalesce(t.musteri, 0) < 0 OR (u."kritikStok" IS NOT NULL AND u.stok - coalesce(t.musteri, 0) <= u."kritikStok"))
       ORDER BY c."unvan" NULLS LAST, u."ad"`,
     yoldakiler(tx),
   ]);
+  const yolda = topla(gelecek);
   return urunler.map((u) => {
     const y = yolda.get(u.urunId) ?? 0;
     return { ...u, yolda: y, oneri: onerilenMiktar({ miktar: u.miktar, yolda: y, kritik: u.kritik, tuketim30: u.tuketim30, musteri: u.musteri }) };
   });
 }
 
-/** Yazdırma, Excel ve sipariş ekranının ortak verisi */
+/** Yazdırma, Excel ve sipariş ekranının ortak verisi. parcaNo: tedarikçinin tanıyacağı kod. */
 export async function siparisOku(id: number) {
-  const s = Number.isInteger(id) ? await db.satinalmaSiparisi.findUnique({ where: { id }, include: { tedarikci: true, kabuller: { orderBy: { id: "asc" }, select: { id: true, belgeNo: true, tarih: true, durum: true, irsaliyeNo: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { id: true, kod: true, ad: true, miktar: true, tedarikciKodu: true, ureticiKodu: true } } } } } }) : null;
+  const s = Number.isInteger(id) ? await db.satinalmaSiparisi.findUnique({ where: { id }, include: { tedarikci: true, kabuller: { orderBy: { id: "asc" }, select: { id: true, belgeNo: true, tarih: true, durum: true, irsaliyeNo: true } }, satirlar: { orderBy: { sira: "asc" }, include: { urun: { select: { id: true, kod: true, ad: true, miktar: true, tedarikciId: true, tedarikciKodu: true, ureticiKodu: true, tedarikciler: { select: { tedarikciId: true, kod: true } } } } } } } }) : null;
   if (!s) return null;
   const gelen = await siparisGelenleri(db, [id]);
   return {
     ...s,
     satirlar: s.satirlar.map((x) => {
       const m = { miktar: Number(x.miktar), gelen: gelen.get(x.id) ?? 0 };
-      return { ...x, ...m, kalan: siparisKalani(m), birimFiyat: x.birimFiyat === null ? null : Number(x.birimFiyat), kdvOrani: Number(x.kdvOrani), ad: x.urun?.ad ?? x.ad };
+      return { ...x, ...m, parcaNo: tedarikciyeKod(x.urun, s.tedarikciId), kalan: siparisKalani(m), birimFiyat: x.birimFiyat === null ? null : Number(x.birimFiyat), kdvOrani: Number(x.kdvOrani), ad: x.urun?.ad ?? x.ad };
     }),
   };
 }
 export type OkunanSiparis = NonNullable<Awaited<ReturnType<typeof siparisOku>>>;
-/** Tedarikçinin tanıyacağı kod: kendi kodu, yoksa üretici numarası */
-export const tedarikciyeKod = (x: OkunanSiparis["satirlar"][number]) => x.urun?.tedarikciKodu || x.urun?.ureticiKodu || x.urun?.kod || "";

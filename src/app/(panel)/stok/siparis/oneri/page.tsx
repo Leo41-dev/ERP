@@ -63,7 +63,7 @@ function Oneriler({ l }: { l: SiparisOnerisi[] }) {
         <tr key={x.urunId}>
           <Hucre className="w-32"><Link href={`/stok/${x.urunId}`} className="font-mono hover:underline">{x.kod}</Link></Hucre>
           <Hucre className="max-w-96 truncate">{x.ad}</Hucre>
-          <Hucre className={`text-right tabular-nums ${x.miktar <= 0 ? "text-red-700" : ""}`}>{miktar(x.miktar)} {x.birim}</Hucre>
+          <Hucre className={`text-right tabular-nums ${x.miktar <= 0 ? "text-red-700" : ""}`}>{miktar(x.miktar)} {x.birim}{x.eski ? <span className="block text-xs text-zinc-500">{miktar(x.eski)} eski kodlu</span> : null}</Hucre>
           <Hucre className="text-right tabular-nums">{x.yolda ? miktar(x.yolda) : "-"}</Hucre>
           <Hucre className={`text-right tabular-nums ${x.musteri ? "font-medium text-amber-700" : ""}`}>{x.musteri ? miktar(x.musteri) : "-"}</Hucre>
           <Hucre className="text-right tabular-nums">{x.kritik === null ? "-" : miktar(x.kritik)}</Hucre>

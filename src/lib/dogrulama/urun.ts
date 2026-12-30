@@ -1,4 +1,5 @@
 import { metin, oran, sayi } from "../normalize";
+import { tedarikciSatirlari, type TedarikciSatiri } from "../tedarikciHesap";
 import { kodAramaMetni, kodDuzelt, kodListesi } from "../urunDetay";
 import type { Hatalar } from "./cari";
 
@@ -26,6 +27,7 @@ export type UrunVeri = {
   tedarikciId: number | null;
   tedarikciKodu: string | null;
   kodArama: string | null;
+  tedarikciler: TedarikciSatiri[]; // ana tedarikçi tedarikciId'de
   garantiAy: number | null;
   mensei: string | null;
 };
@@ -71,7 +73,8 @@ export function urunDogrula(f: FormData): { veri: UrunVeri; hatalar: Hatalar } {
   }
   const aciklama = s("aciklama").replace(/\r\n?/g, "\n");
   if (aciklama.length > ACIKLAMA_SINIR) h.aciklama = `Açıklama en fazla ${ACIKLAMA_SINIR.toLocaleString("tr-TR")} karakter olabilir.`;
-  const ureticiKodu = kodDuzelt(s("ureticiKodu")), tedarikciKodu = kodDuzelt(s("tedarikciKodu")), esdeger = kodListesi(s("esdegerKodlar"));
+  const ureticiKodu = kodDuzelt(s("ureticiKodu")), esdeger = kodListesi(s("esdegerKodlar")), t = tedarikciSatirlari(f);
+  if (t.hata) h.tedarikciId = t.hata;
   return {
     veri: {
       kod,
@@ -94,9 +97,10 @@ export function urunDogrula(f: FormData): { veri: UrunVeri; hatalar: Hatalar } {
       aciklama: aciklama || null,
       ureticiKodu,
       esdegerKodlar: esdeger.join(", ") || null,
-      tedarikciId: Number(s("tedarikciId")) || null,
-      tedarikciKodu,
-      kodArama: kodAramaMetni([ureticiKodu, ...esdeger, tedarikciKodu]),
+      tedarikciId: t.ana,
+      tedarikciKodu: t.satirlar.find((x) => x.tedarikciId === t.ana)?.kod ?? null,
+      kodArama: kodAramaMetni([ureticiKodu, ...esdeger, ...t.satirlar.map((x) => x.kod)]),
+      tedarikciler: t.satirlar,
       garantiAy,
       mensei: metin(s("mensei")) || null,
     },

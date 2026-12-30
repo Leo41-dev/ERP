@@ -54,7 +54,7 @@ export function TransferFormu({ depolar, kaynak, hedef, ilk, teslimEden }: { dep
               <div key={x.anahtar}>
                 <input type="hidden" name="s_urun" value={x.urun?.id ?? ""} />
                 <div className="grid grid-cols-[1fr_7rem_4rem_auto] items-center gap-2">
-                  <UrunSecici deger={x.yazi} secili={!!x.urun} depoId={kaynakId} autoFocus={!x.yazi && i === satirlar.length - 1} placeholder="Ürün ara ya da barkod okut" onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null })} onSec={(u) => sec(x.anahtar, u)} />
+                  <UrunSecici mod="hepsi" deger={x.yazi} secili={!!x.urun} depoId={kaynakId} autoFocus={!x.yazi && i === satirlar.length - 1} placeholder="Ürün ara ya da barkod okut" onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null })} onSec={(u) => sec(x.anahtar, u)} />
                   <Girdi name="s_miktar" inputMode="decimal" value={x.miktar} onChange={(e) => guncelle(x.anahtar, { miktar: e.target.value })} aria-label="Miktar" placeholder="Miktar" />
                   <span className="text-sm text-zinc-500">{x.urun?.birim}</span>
                   <Buton type="button" tur="ikincil" disabled={satirlar.length === 1} onClick={() => setSatirlar((l) => l.filter((y) => y.anahtar !== x.anahtar))}>Sil</Buton>

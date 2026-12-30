@@ -6,7 +6,7 @@ import { BelgeKimligi } from "@/components/BelgeKimligi";
 import { belgeDuzeni } from "@/lib/belgeDuzeni";
 import { miktar, tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
-import { siparisOku, tedarikciyeKod } from "@/lib/siparis";
+import { siparisOku } from "@/lib/siparis";
 import { siparisToplami } from "@/lib/siparisHesap";
 
 export const metadata = { title: "Satın alma siparişi" };
@@ -31,7 +31,7 @@ export default async function SiparisYazdir({ params, searchParams }: { params: 
           tedarikci: { alanlar: { unvan: c.unvan, vergiNo: [c.vergiDairesi, c.vkn ?? c.tckn].filter(Boolean).join(" / ") || "-", adres: [c.acikAdres, c.ilce, c.il].filter(Boolean).join(", ") || "-", telefon: telefonGoster(c.telefon) } },
           satirlar: {
             yok: [...(notlu ? [] : ["not"]), ...(fiyatli ? [] : ["birimFiyat", "kdv", "tutar"])],
-            satirlar: s.satirlar.map((x) => ({ h: { sira: x.sira, kod: tedarikciyeKod(x) || "-", urun: x.ad, miktar: `${miktar(x.miktar)} ${x.birim}`, not: x.not, ...(fiyatli ? { birimFiyat: tl(x.birimFiyat), kdv: yuzde(x.kdvOrani), tutar: x.birimFiyat === null ? "-" : tl(x.miktar * x.birimFiyat) } : {}) } })),
+            satirlar: s.satirlar.map((x) => ({ h: { sira: x.sira, kod: x.parcaNo || "-", urun: x.ad, miktar: `${miktar(x.miktar)} ${x.birim}`, not: x.not, ...(fiyatli ? { birimFiyat: tl(x.birimFiyat), kdv: yuzde(x.kdvOrani), tutar: x.birimFiyat === null ? "-" : tl(x.miktar * x.birimFiyat) } : {}) } })),
           },
           toplamlar: fiyatli ? { alanlar: { ara: tl(t.ara), kdv: tl(t.kdv), genel: tl(t.genel) } } : undefined,
           not: { metin: <>{fiyatli && t.fiyatsiz > 0 && <span className="block">{t.fiyatsiz} kalemin fiyatı yazılmamıştır, toplama dahil değildir.</span>}{s.not && <><b>Not:</b> {s.not}</>}</> },
