@@ -49,15 +49,16 @@ const doldurulacak = (kapanan: Kart, kalan: Kart) => (Object.keys(DOLDUR) as Ala
 
 /** Kalan karta geçecek açık işler */
 async function acikIsler(tx: Tx, id: number) {
-  const [talepler, siparis, teklif, paket, esleme, tedarikci] = await Promise.all([
+  const [talepler, siparis, teklif, paket, istenmeyen, esleme, tedarikci] = await Promise.all([
     talepSatirlari(tx, Prisma.sql`x."urunId" = ${id} AND ${ACIK_TALEP}`),
     tx.siparisSatiri.findMany({ where: { urunId: id, siparis: { durum: "ACIK" } }, select: { id: true } }),
     tx.teklifKalemi.findMany({ where: { urunId: id, teklif: { durum: "ACIK" } }, select: { id: true } }),
     tx.servisPaketKalemi.findMany({ where: { urunId: id }, select: { id: true } }),
+    tx.servisIstenmeyen.findMany({ where: { urunId: id, kapanma: null }, select: { id: true } }),
     tx.urunEsleme.count({ where: { urunId: id } }),
     tx.urunTedarikci.count({ where: { urunId: id } }),
   ]);
-  return { talepler: talepler.map((x) => x.id), siparis: siparis.map((x) => x.id), teklif: teklif.map((x) => x.id), paket: paket.map((x) => x.id), esleme, tedarikci };
+  return { talepler: talepler.map((x) => x.id), siparis: siparis.map((x) => x.id), teklif: teklif.map((x) => x.id), paket: paket.map((x) => x.id), istenmeyen: istenmeyen.map((x) => x.id), esleme, tedarikci };
 }
 
 /** Onaydan önce gösterilen her şey. Hiçbir şey yazmaz. */
@@ -88,6 +89,7 @@ export async function kartlariBirlestir(tx: Tx, v: { kapananId: number; kalanId:
   await tx.siparisSatiri.updateMany({ where: { id: { in: isler.siparis } }, data: urun });
   await tx.teklifKalemi.updateMany({ where: { id: { in: isler.teklif } }, data: urun });
   await tx.servisPaketKalemi.updateMany({ where: { id: { in: isler.paket } }, data: urun });
+  await tx.servisIstenmeyen.updateMany({ where: { id: { in: isler.istenmeyen } }, data: urun });
   await tx.urunEsleme.updateMany({ where: { urunId: a.id }, data: urun });
   for (const d of kapanan.depolar) await kartlarArasiTasi(tx, { cikan: a.id, giren: b.id, depoId: d.id, miktar: d.miktar, maliyet: kapanan.ortMaliyet, kaydeden: k.adSoyad });
 

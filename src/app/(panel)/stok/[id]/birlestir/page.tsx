@@ -56,7 +56,7 @@ export default async function KartBirlestir({ params, searchParams }: { params: 
   ];
   const tasinan = isler && [
     isler.talepler.length && `${isler.talepler.length} müşteri siparişi satırı`, isler.siparis.length && `${isler.siparis.length} açık satın alma siparişi satırı`, isler.teklif.length && `${isler.teklif.length} açık teklif satırı`,
-    isler.paket.length && `${isler.paket.length} hazır servis işi satırı`, isler.tedarikci && `${isler.tedarikci} tedarikçi`, isler.esleme && `${isler.esleme} fatura eşleşmesi`,
+    isler.paket.length && `${isler.paket.length} hazır servis işi satırı`, isler.istenmeyen.length && `serviste ertelenen ${isler.istenmeyen.length} iş`, isler.tedarikci && `${isler.tedarikci} tedarikçi`, isler.esleme && `${isler.esleme} fatura eşleşmesi`,
   ].filter(Boolean).join(", ");
   return (
     <>
