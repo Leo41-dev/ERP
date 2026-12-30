@@ -57,6 +57,9 @@ export const BELGE_AYARLARI = {
   "belge.servisCihazlar": { ad: "Cihaz / araç türleri (virgülle)", varsayilan: "ATV, UTV, Motosiklet, Jet ski, Deniz motoru, Jeneratör, Diğer", cokSatir: false },
   "belge.servisKabulBaslik": { ad: "Servis kabul fişi başlığı", varsayilan: "SERVİS KABUL FİŞİ", cokSatir: false },
   "belge.servisTeslimBaslik": { ad: "Servis teslim fişi başlığı", varsayilan: "SERVİS TESLİM FİŞİ", cokSatir: false },
+  // müşteri imzası (Ayarlar → Teknik servis): kapalıyken fiş kâğıtta imzalanır, önceden atılan ekran imzaları görünmeye devam eder
+  "belge.servisEkranImza": { ad: "Ekranda müşteri imzası (evet / hayır)", varsayilan: "hayır", cokSatir: false },
+  "belge.servisNusha": { ad: "Servis fişi nüshası (1 / 2)", varsayilan: "2", cokSatir: false },
   "belge.servisSorumluluk": {
     ad: "Servis fişi yükümlülük metni (Satış Sonrası Hizmetler Yönetmeliği m.10-11)",
     varsayilan:

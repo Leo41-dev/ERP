@@ -22,6 +22,8 @@ export async function servisAyarlari() {
     kabulBaslik: b["belge.servisKabulBaslik"],
     teslimBaslik: b["belge.servisTeslimBaslik"],
     sorumluluk: b["belge.servisSorumluluk"],
+    ekranImza: b["belge.servisEkranImza"] === "evet",
+    nusha: b["belge.servisNusha"] === "1" ? 1 : 2,
   };
 }
 

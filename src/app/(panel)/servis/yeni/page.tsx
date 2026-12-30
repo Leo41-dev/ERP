@@ -32,7 +32,7 @@ export default async function ServisKabul({ searchParams }: { searchParams: Prom
     <>
       {r && !randevu && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Randevu {RANDEVU_DURUM_AD[r.durum].toLocaleLowerCase("tr-TR")}; bilgileri forma alınmadı.</p>}
       <SayfaBaslik baslik="Servis kabul" aciklama={`Araç ya da cihaz servise alınır, kabul fişi basılır. Yasal azami tamir süresi: ${ayar.azamiGun} iş günü.`} />
-      <KabulFormu ilkCari={randevu?.cari ?? cari} ilkCihaz={cihaz} kartGorur={yetkiVar(k, "cari.gor")} fotoSinir={SERVIS_FOTO_SINIR} sorumluluk={ayar.sorumluluk} ucret={yetkiVar(k, "servis.ucret")} randevu={randevu} cihazlar={randevu && !ayar.cihazlar.includes(randevu.cihaz) ? [randevu.cihaz, ...ayar.cihazlar] : ayar.cihazlar} teknisyenler={teknisyenler} firmalar={firmalar} sozOnerisi={soz} />
+      <KabulFormu ilkCari={randevu?.cari ?? cari} ilkCihaz={cihaz} kartGorur={yetkiVar(k, "cari.gor")} fotoSinir={SERVIS_FOTO_SINIR} sorumluluk={ayar.ekranImza ? ayar.sorumluluk : null} ucret={yetkiVar(k, "servis.ucret")} randevu={randevu} cihazlar={randevu && !ayar.cihazlar.includes(randevu.cihaz) ? [randevu.cihaz, ...ayar.cihazlar] : ayar.cihazlar} teknisyenler={teknisyenler} firmalar={firmalar} sozOnerisi={soz} />
     </>
   );
 }

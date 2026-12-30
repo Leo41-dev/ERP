@@ -19,8 +19,9 @@ export type KabulRandevusu = { id: number; cari: CariBulunan | null; musteriAd: 
 const gun = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
 const alanlari = (c: Cihaz) => ({ marka: c.marka ?? "", model: c.model ?? "", seriNo: c.seriNo ?? "", plaka: c.plaka ?? "" });
 
-/** Önce kim geldiği bulunur (ad, telefon, kimlik no, şase ya da plaka); kayıtlı müşterinin bilinen araçları tek dokunuşla forma gelir. */
-export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, sorumluluk, ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { randevu: KabulRandevusu | null; ilkCari: CariBulunan | null; ilkCihaz: Cihaz | null; kartGorur: boolean; fotoSinir: number; sorumluluk: string; ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
+/** sorumluluk: ekranda imzalatılacak metin; ekranda imza kapalıysa null.
+ * Önce kim geldiği bulunur (ad, telefon, kimlik no, şase ya da plaka); kayıtlı müşterinin bilinen araçları tek dokunuşla forma gelir. */
+export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, sorumluluk, ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { randevu: KabulRandevusu | null; ilkCari: CariBulunan | null; ilkCihaz: Cihaz | null; kartGorur: boolean; fotoSinir: number; sorumluluk: string | null; ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(servisKabulKaydet);
   const h = d?.hatalar ?? {};
   const [arama, setArama] = useState("");
@@ -123,6 +124,7 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
         {benzer && <div className="mt-3"><BenzerMusteriler b={benzer} onSec={(c) => { setGizle(benzer); cariSec(c); }} /></div>}
       </Kart>
       <div className="esit grid gap-4 xl:grid-cols-2">
+      <div className="space-y-4">
       <Kart baslik="Araç / cihaz">
         <div className="grid gap-3 md:grid-cols-3">
           {arac && (
@@ -145,6 +147,12 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
           </div>
         </div>
       </Kart>
+      <Kart baslik="Fotoğraflar (isteğe bağlı)">
+        <p className="mb-3 text-xs text-zinc-500">Aracın geldiği hali: çizik, hasar, kilometre göstergesi. Telefondan açıldığında doğrudan çekilebilir. Sonradan da eklenir.</p>
+        <FotoSecici sinir={fotoSinir} hata={h.foto} />
+      </Kart>
+      </div>
+      <div className="space-y-4">
       <Kart baslik="Arıza ve kabul">
         <div className="grid gap-3 md:grid-cols-2">
           <Alan etiket="Müşterinin bildirdiği arıza / istek" hata={h.sikayet} className="md:col-span-2"><MetinAlani name="sikayet" rows={3} defaultValue={randevu?.konu} placeholder="Ör. Soğukta geç çalışıyor, 4x4 devreye girmiyor. Periyodik bakım." /></Alan>
@@ -166,13 +174,8 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
           )}
         </div>
       </Kart>
+      {sorumluluk !== null && <Kart baslik="Müşteri imzası (isteğe bağlı)"><ServisImzasi metin={sorumluluk} ad="" etiket="Müşterinin imzası" hatalar={h} /></Kart>}
       </div>
-      <div className="esit grid gap-4 xl:grid-cols-2">
-        <Kart baslik="Fotoğraflar (isteğe bağlı)">
-          <p className="mb-3 text-xs text-zinc-500">Aracın geldiği hali: çizik, hasar, kilometre göstergesi. Telefondan açıldığında doğrudan çekilebilir. Sonradan da eklenir.</p>
-          <FotoSecici sinir={fotoSinir} hata={h.foto} />
-        </Kart>
-        <Kart baslik="Müşteri imzası (isteğe bağlı)"><ServisImzasi metin={sorumluluk} ad="" etiket="Müşterinin imzası" hatalar={h} /></Kart>
       </div>
       <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : benzer ? "Farklı kişi, yeni kart aç ve kaydet" : "Servis kaydını aç"}</Buton></FormAlt>
     </form>

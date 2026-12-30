@@ -27,6 +27,7 @@ import { AcilisBakiyesi } from "./AcilisBakiyesi";
 import { DovizEkstresi, DovizKarti } from "./DovizHesabi";
 import { cariDovizi } from "@/lib/doviz";
 import { RiskLimiti } from "./RiskLimiti";
+import { personelBakiyeleri } from "@/lib/personel";
 
 export default async function MusteriDetay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("cari.gor");
@@ -80,6 +81,9 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
     yetkiVar(k, "kvkk.dokum") && { ad: "Kişisel veriler", href: `/musteriler/${c.id}/kisisel-veri` },
   ].filter((x) => !!x);
   const silinir = yetkiVar(k, "kayit.sil"), islemVar = islemler.length > 0 || silinir;
+  // çalışanımızsa: iş bilgisi personeli, maaş hesabı yalnız maaşı görebilene; yetkisi olmayana hiç okunmaz
+  const personel = yetkiVar(k, "personel.gor") ? await db.personel.findUnique({ where: { cariId: c.id }, select: { id: true, gorev: true, bolum: true, istenCikis: true } }) : null;
+  const maasHesabi = personel && yetkiVar(k, "personel.maas") ? ((await personelBakiyeleri([personel.id])).get(personel.id) ?? 0) : null;
   const bilgi: [string, string][] = [
     ["TCKN / VKN", c.tckn ?? c.vkn ?? "-"],
     ["Vergi dairesi", c.vergiDairesi ?? "-"],
@@ -91,7 +95,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   ];
   return (
     <>
-      <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>} />
+      <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={(personel || kapali) && <div className="flex gap-2">{personel && <Etiket renk="mavi">Personel</Etiket>}{kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>}</div>} />
       <div className={`esit grid gap-4 ${islemVar ? "xl:grid-cols-[20rem_minmax(0,1fr)_11rem] 2xl:grid-cols-[24rem_minmax(0,1fr)_13rem]" : "xl:grid-cols-[24rem_minmax(0,1fr)]"}`}>
       {islemVar && (
         <Kart baslik="İşlemler" className="xl:sticky xl:top-20 xl:order-last xl:self-start">
@@ -122,6 +126,12 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
         </Kart>
       </div>}
       {ekstre && <DovizKarti k={k} cari={c} kapali={kapali} />}
+      {personel && (
+        <Kart baslik="Personel" sag={<Link href={`/personel/${personel.id}`} className="text-sm text-zinc-600 hover:underline">Personel kartı</Link>}>
+          <p className="text-sm">{[personel.gorev, personel.bolum].filter(Boolean).join(" · ") || "Çalışanımız"}{personel.istenCikis && <span className="text-zinc-500"> · ayrılış {tarih(personel.istenCikis)}</span>}</p>
+          {maasHesabi !== null && <p className="mt-2 text-sm"><span className="text-zinc-500">{maasHesabi < 0 ? "Personelde avans" : "Ödenecek maaş"}</span> <span className="font-medium tabular-nums">{tl(Math.abs(maasHesabi))}</span> <span className="text-xs text-zinc-500">cari bakiyeye dahil değil</span></p>}
+        </Kart>
+      )}
       <Kart baslik="Bilgiler">
         <dl className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
           {bilgi.map(([k, v]) => (

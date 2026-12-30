@@ -108,7 +108,7 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
       },
       include: { cari: { select: { unvan: true } } },
     });
-    if (imza.imza) await tx.servisImza.create({ data: { servisId: s.id, teslim: false, adSoyad: imzalayan(f) || s.cari.unvan, imza: imza.imza, metin: ayar.sorumluluk, alan: k.adSoyad } });
+    if (ayar.ekranImza && imza.imza) await tx.servisImza.create({ data: { servisId: s.id, teslim: false, adSoyad: imzalayan(f) || s.cari.unvan, imza: imza.imza, metin: ayar.sorumluluk, alan: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_KABUL", tablo: "ServisKaydi", kayitId: String(s.id), detay: { servisNo: s.servisNo } } });
     if (randevuId) await tx.servisRandevu.update({ where: { id: randevuId }, data: { durum: "GELDI", servisId: s.id, cariId: cariId! } });
     return { id: s.id, sms: await smsSirala(tx, s.id, "KABUL", k.adSoyad, smsAyar) };
@@ -118,8 +118,8 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
   if (randevuId) revalidatePath("/servis/randevu");
   revalidatePath("/servis");
   return tamamla(f, `/servis/${id}?kabul=1`, {
-    mesaj: `Servis kaydı açıldı. ${imza.imza ? "Müşterinin imzası kabul fişinde." : "Kabul fişini müşteriye imzalatın."}${sms ? ` ${sms}` : ""}`,
-    baglantilar: [{ ad: "Kabul fişini yazdır", href: `/yazdir/servis/${id}`, yeniSekme: true }, { ad: "Kaydı aç", href: `/servis/${id}` }],
+    mesaj: `Servis kaydı açıldı. ${ayar.ekranImza && imza.imza ? "Müşterinin imzası kabul fişinde." : "Kabul fişini yazdırıp müşteriye imzalatın."}${sms ? ` ${sms}` : ""}`,
+    baglantilar: [{ ad: "Kabul fişini yazdır", href: `/yazdir/servis/${id}?yazdir=1`, yeniSekme: true }, { ad: "Kaydı aç", href: `/servis/${id}` }],
   });
 }
 
@@ -160,7 +160,7 @@ export async function servisKabulDuzelt(id: number, _: ServisDurumu, f: FormData
   yenile(id);
   return tamamla(f, `/servis/${id}`, {
     mesaj: `Düzeltme kaydedildi.${r.teslimli ? "" : " Kabul fişi verildiyse yenisini yazdırıp imzalatın."}${r.sms ? ` ${r.sms}` : ""}`,
-    baglantilar: r.teslimli ? [] : [{ ad: "Kabul fişini yazdır", href: `/yazdir/servis/${id}`, yeniSekme: true }],
+    baglantilar: r.teslimli ? [] : [{ ad: "Kabul fişini yazdır", href: `/yazdir/servis/${id}?yazdir=1`, yeniSekme: true }],
   });
 }
 
@@ -509,7 +509,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
       }
     }
     await tx.servisKaydi.update({ where: { id }, data: { durum: "TESLIM", teslimTarihi, teslimAlan, satisId, hazirTarihi: kayit.hazirTarihi ?? teslimTarihi } });
-    if (imza.imza) await tx.servisImza.create({ data: { servisId: id, teslim: true, adSoyad: teslimAlan, imza: imza.imza, metin: ayar.sorumluluk, alan: k.adSoyad, zaman: teslimTarihi } });
+    if (ayar.ekranImza && imza.imza) await tx.servisImza.create({ data: { servisId: id, teslim: true, adSoyad: teslimAlan, imza: imza.imza, metin: ayar.sorumluluk, alan: k.adSoyad, zaman: teslimTarihi } });
     const t = servisToplam(kayit.kalemler.map((x) => ({ miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })));
     await tx.servisGecmisi.create({ data: { servisId: id, durum: "TESLIM", aciklama: `Teslim alan: ${teslimAlan}${t.garanti ? " · garanti kapsamında işlem var" : ""}`, kullanici: k.adSoyad } });
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "SERVIS_TESLIM", tablo: "ServisKaydi", kayitId: String(id), detay: { servisNo: kayit.servisNo, satisId, tutar: hesap?.genelToplam ?? 0, ...(asim ? { limitAsimi: asim } : {}) } } });
@@ -571,6 +571,7 @@ export async function servisImzaAl(id: number, teslim: boolean, _: ServisDurumu,
   if (!imza.imza || !adSoyad) return { hatalar: { ...(imza.imza ? {} : { imza: "Müşterinin imzası gerekli." }), ...(adSoyad ? {} : { imzalayan: "İmzalayanın adı soyadı yazılmalı." }) } };
   const veri = imza.imza;
   const ayar = await servisAyarlari();
+  if (!ayar.ekranImza) return { genel: "Ekranda imza Ayarlar'dan kapatılmış; fişi yazdırıp kâğıtta imzalatın." };
   const hata = await db.$transaction(async (tx) => {
     const s = await servisKilitle(tx, id);
     if (!s) return "Servis kaydı bulunamadı.";

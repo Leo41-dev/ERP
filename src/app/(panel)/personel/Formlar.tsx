@@ -1,14 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { CariSecici, cariYeri } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Hucre, Kart, MetinAlani, Secim, Tablo } from "@/components/ui";
 import { tl } from "@/lib/bicim";
 import { para, sayi } from "@/lib/normalize";
+import type { CariAday } from "@/lib/personelCari";
 import { HAREKET_AD, IZIN_AD, PARALI } from "@/lib/personelHesap";
 import type { PersonelHareketTur } from "@prisma/client";
-import { izinGunuOner, izinIptal, izinKaydet, personelHareketDuzelt, personelHareketIptal, personelHareketKaydet, tahakkukKaydet, topluOde, ucretKaydet, type PersonelDurum } from "./eylem";
+import { izinGunuOner, izinIptal, izinKaydet, personelCariSec, personelHareketDuzelt, personelHareketIptal, personelHareketKaydet, tahakkukKaydet, topluOde, ucretKaydet, type PersonelDurum } from "./eylem";
 
 type Eylem = (d: PersonelDurum, f: FormData) => Promise<PersonelDurum>;
 type Hesap = { id: number; ad: string };
@@ -69,7 +71,38 @@ export function PersonelFormu({ eylem, p, ozel, maasSor, kullanicilar, bolumler,
           </Kart>
         )}
       </div>
+      {d?.cariSor && (
+        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <input type="hidden" name="cariOnay" value={d.cariSor.onay} />
+          <p className="mb-2 font-medium">Bu personel kayıtlı bir müşteriniz olabilir. Hangisi olduğunu seçip kaydedin.</p>
+          <div className="space-y-1.5"><CariAdaylari liste={d.cariSor.liste} /><Secenek deger="yeni">Hiçbiri, yeni cari kartı aç</Secenek></div>
+        </div>
+      )}
       <FormAlt><Buton disabled={bekliyor}>{p ? "Kaydet" : "Personeli kaydet"}</Buton></FormAlt>
+    </form>
+  );
+}
+
+function Secenek({ deger, children, ...x }: { deger: string; children: ReactNode; defaultChecked?: boolean; onChange?: () => void }) {
+  return <label className="flex items-center gap-2"><input type="radio" name="cariSecim" value={deger} required {...x} /><span>{children}</span></label>;
+}
+const CariAdaylari = ({ liste, onSec }: { liste: CariAday[]; onSec?: () => void }) => liste.map((c) => <Secenek key={c.id} deger={String(c.id)} onChange={onSec}><span className="font-medium">{c.unvan}</span> <span className="text-xs">{cariYeri(c) || `müşteri no ${c.id}`}</span></Secenek>);
+
+/** Personelin müşteri kartını seçme ve değiştirme. ara: müşterilerde arama yapabiliyor mu. */
+export function CariKartiFormu({ personelId, adaylar, ara }: { personelId: number; adaylar: CariAday[]; ara: boolean }) {
+  const [d, gonder, bekliyor] = useFormEylemi(personelCariSec.bind(null, personelId));
+  const [arar, setArar] = useState(false);
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-3 text-sm">
+      <HataKutusu mesaj={d?.genel} />
+      <p className="text-zinc-600">Personelin müşteri olarak kartı hangisi? Müşteri kartlarındaki kayıtlar değişmez.</p>
+      <div className="space-y-2">
+        <CariAdaylari liste={adaylar} onSec={() => setArar(false)} />
+        {ara && <Secenek deger="ara" onChange={() => setArar(true)}>Başka bir müşteri kartı</Secenek>}
+        {arar && <CariSecici etiket="Müşteri" odakla />}
+        <Secenek deger="yeni" onChange={() => setArar(false)}>Yeni cari kartı aç</Secenek>
+      </div>
+      <FormAlt><Buton disabled={bekliyor}>Kaydet</Buton></FormAlt>
     </form>
   );
 }
