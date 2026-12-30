@@ -12,6 +12,9 @@ export const kodAnahtari = (v: unknown): string => (kodDuzelt(v) ?? "").replace(
 /** Urun.kodArama değeri; kodlar arasında boşluk kalır ki iki kodun birleşimi eşleşmesin */
 export const kodAramaMetni = (kodlar: (string | null)[]): string | null => [...new Set(kodlar.map(kodAnahtari).filter(Boolean))].join(" ") || null;
 
+/** Arama metninin büyük harf biçimleri: "maxxis" hem MAXXİS hem MAXXIS olarak aranır (yabancı marka adları) */
+export const buyukHarfler = (w: string) => [...new Set([w.toLocaleUpperCase("tr-TR"), w.toUpperCase()])];
+
 export const RESIM_SINIR = 6;
 export const RESIM_BOYUT = 3_000_000;
 export const LOGO_BOYUT = 1_500_000;
