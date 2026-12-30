@@ -192,7 +192,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
         <div className="min-w-0 space-y-4">
           <Kart baslik="Müşteri" sag={<span className="text-xs text-zinc-500">{aracli ? "Araç satışında * işaretli bilgiler zorunlu" : "Boş bırakılırsa perakende müşteri"}</span>}>
             <div className="grid gap-3 md:grid-cols-4">
-              <CariSecici key={seciciAnahtar} etiket="Kayıtlı müşteri ara" ilk={musteri ? { id: musteri.id, unvan: musteri.degerler.unvan, telefon: null } : null} onSec={musteriSec} />
+              <CariSecici key={seciciAnahtar} etiket="Kayıtlı müşteri ara" ilk={musteri ? { id: musteri.id, unvan: musteri.degerler.unvan, telefon: null, uyari: musteri.uyari } : null} onSec={musteriSec} />
               {musteriAlani("unvan", "Ad soyad / ünvan", { className: "uppercase" }, "", aracli)}
               {musteriAlani("telefon", "Telefon", { inputMode: "tel", placeholder: "5xx xxx xx xx" }, "", aracli)}
               {musteriAlani("kimlikNo", "TCKN / VKN", { inputMode: "numeric", onBlur: kimliktenBul }, "", aracli)}

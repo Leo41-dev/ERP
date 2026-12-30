@@ -43,7 +43,7 @@ const gun = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const dec = (n: number) => new Prisma.Decimal(n);
 
 /** Satış formunda seçilen ya da kimlik numarasıyla bulunan kayıtlı müşteri. dolu: müşteri kartında kayıtlı, satıştan değiştirilemeyen alanlar. */
-export type FormMusterisi = { id: number; degerler: Record<string, string>; dolu: string[]; alacak?: number /* bizde duran, satışa sayılmamış parası */ };
+export type FormMusterisi = { id: number; degerler: Record<string, string>; dolu: string[]; alacak?: number /* bizde duran, satışa sayılmamış parası */; uyari?: string | null };
 
 const formMusterisi = (k: OturumKullanici, c: Cari): FormMusterisi => {
   const d: Record<string, string> = {
@@ -53,7 +53,7 @@ const formMusterisi = (k: OturumKullanici, c: Cari): FormMusterisi => {
   const dolu = Object.keys(d).filter((a) => d[a]);
   // müşteri kartını göremeyen kişiye kimlik ve adres gönderilmez; satış yine kayıttaki bilgiyle yapılır
   if (!yetkiVar(k, "cari.gor")) for (const a of dolu) if (a !== "unvan" && a !== "telefon") d[a] = "";
-  return { id: c.id, degerler: d, dolu };
+  return { id: c.id, degerler: d, dolu, uyari: c.uyari };
 };
 
 const alacakli = async (k: OturumKullanici, m: FormMusterisi): Promise<FormMusterisi> => ({ ...m, alacak: yetkiVar(k, "tahsilat.al") && m.degerler.unvan !== PERAKENDE ? await satistanDusulebilir(m.id) : 0 });

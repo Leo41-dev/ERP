@@ -11,5 +11,5 @@ export async function GET(istek: Request) {
   const q = (new URL(istek.url).searchParams.get("q") ?? "").trim();
   if (q.length < 2) return Response.json([]);
   const sonuc = await cariAra(q, { iletisim });
-  return Response.json(iletisim ? sonuc : sonuc.map((c) => ({ ...c, telefon: null, il: null, ilce: null })));
+  return Response.json(iletisim ? sonuc : sonuc.map((c) => ({ ...c, telefon: null, il: null, ilce: null, uyari: null })));
 }

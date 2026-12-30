@@ -139,6 +139,13 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Müşteriye uyarı yazma", yetki: ["cari.duzenle"],
+    adimlar: [
+      <>Müşteri kartında <b>Düzenle</b>&apos;ye basıp <b>Uyarı</b> kutusuna kısa bir not yazın, örneğin &quot;Eski borcu kapanmadan mal verilmeyecek&quot;.</>,
+      <>Bu müşteri satışta, serviste, teklifte ya da tahsilatta seçilince uyarı kırmızı görünür. Kaydı durdurmaz, yalnız hatırlatır.</>,
+    ],
+  },
+  {
     ad: "Müşteriye risk limiti koyma", yetki: ["cari.limit"],
     adimlar: [
       <>Müşteri kartında bakiyenin altındaki <b>Limit koy</b>&apos;a basıp en çok ne kadar açık hesap verileceğini yazın. Boş bırakılırsa sınır olmaz.</>,

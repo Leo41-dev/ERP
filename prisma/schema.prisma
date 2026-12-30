@@ -405,6 +405,7 @@ model Cari {
   eTebligat        Boolean            @default(false)
   kvkkOnay         Boolean            @default(false)
   not              String?
+  uyari            String? // müşteri seçilince her işlemde görünen kısa uyarı
   riskLimiti       Decimal?           @db.Decimal(14, 2) // açık hesap limiti; boş: sınır yok, 0: açık hesap verilmez
   dovizBirimi      ParaBirimi? // dövizli cari hesap; boş: yalnız TL (src/lib/doviz)
   olusturma        DateTime           @default(now())
