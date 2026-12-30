@@ -35,7 +35,7 @@ export function AracFormu({ eylem, listeler, v = {}, maliyetGoster, yeni, iz }: 
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={durum?.genel} />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="esit grid gap-4 xl:grid-cols-2">
       <Kart baslik="Araç">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Şase no" hata={h.sase}><Girdi name="sase" defaultValue={v.sase} required className="font-mono uppercase" /></Alan>

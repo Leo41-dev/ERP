@@ -15,7 +15,7 @@ export const metadata = { title: "Cari bakiyeler" };
 
 type Satir = { id: number; unvan: string; telefon: string | null; bakiye: Prisma.Decimal; son: Date };
 
-/** Bakiyesi kapanmamış cariler: bize borçlu olanlar (alacaklarımız) ve bizim borçlu olduklarımız (tedarikçi borçları) */
+/** Bakiyesi kapanmamış cariler: alacaklar (cari bize ödeyecek) ve borçlar (biz ödeyeceğiz) */
 export default async function CariBakiyeler({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("cari.bakiye");
   const p = await searchParams;
@@ -35,22 +35,22 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
   const gosterilen = kes(suzulen, d);
   const firma = await uygulamaAdi();
   const sekme = (y: string, ad: string, n: number) => (
-    <Link href={listeAdresi("/tahsilat/cariler", { yon: y, q })} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
+    <Link href={listeAdresi("/tahsilat/cariler", { yon: y, q })} className={`rounded-md border px-3 py-2 text-sm ${yon === y ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
   );
   return (
     <>
-      <SayfaBaslik baslik="Cari bakiyeler" aciklama="Hesabı kapanmamış cariler. Alacaklarımız müşterilerden tahsil edilecek; borçlarımız tedarikçilere ödenecek (alış faturaları buraya alacak olarak düşer)." sag={
+      <SayfaBaslik baslik="Cari bakiyeler" aciklama="Hesabı kapanmamış cariler. Alacaklar tahsil edilecek, borçlar ödenecek tutarlardır; alış faturaları borçlara yazılır." sag={
         <div className="flex flex-wrap gap-3 text-sm text-zinc-600">
-          <Link href="/raporlar/cari-mutabakat?s_durum=Bize borçlu&s_durum=Biz borçluyuz" className="hover:underline">Mutabakat listesi</Link>
+          <Link href="/raporlar/cari-mutabakat?s_durum=Alacağımız&s_durum=Borcumuz" className="hover:underline">Mutabakat listesi</Link>
           {yetkiVar(k, "rapor.aktar") && gosterilen.length > 0 && <Link href={`/yazdir/mutabakat?yon=${yon}`} target="_blank" className="hover:underline">Mutabakat mektupları ({gosterilen.length})</Link>}
         </div>
       } />
       <div className="mb-4 grid grid-cols-3 gap-3">
-        <Kart><p className="text-xs text-zinc-500">Alacağımız (bize borçlu)</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{tl(alacak.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
-        <Kart><p className="text-xs text-zinc-500">Borcumuz (tedarikçilere)</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{tl(borc.reduce((t, s) => t - s.bakiye, 0))}</p></Kart>
+        <Kart><p className="text-xs text-zinc-500">Alacaklar</p><p className="mt-1 text-lg font-semibold tabular-nums text-green-700">{tl(alacak.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
+        <Kart><p className="text-xs text-zinc-500">Borçlar</p><p className="mt-1 text-lg font-semibold tabular-nums text-red-700">{tl(borc.reduce((t, s) => t - s.bakiye, 0))}</p></Kart>
         <Kart><p className="text-xs text-zinc-500">Net</p><p className="mt-1 text-lg font-semibold tabular-nums">{tl(liste.reduce((t, s) => t + s.bakiye, 0))}</p></Kart>
       </div>
-      <div className="mb-3 flex gap-2">{sekme("alacagimiz", "Bize borçlular", alacak.length)}{sekme("borcumuz", "Borçlu olduklarımız", borc.length)}</div>
+      <div className="mb-3 flex gap-2">{sekme("alacagimiz", "Alacaklar", alacak.length)}{sekme("borcumuz", "Borçlar", borc.length)}</div>
       <SuzgecFormu yol="/tahsilat/cariler" p={p} suz={["q"]} koru={["yon"]} className="mb-3 max-w-xl"><Girdi name="q" defaultValue={q} placeholder="Cari adı" className="!w-auto min-w-64 flex-1" /></SuzgecFormu>
       <ListeOzeti d={d} birim="cari" toplamlar={[`Toplam ${tl(suzulen.reduce((t, s) => t + Math.abs(s.bakiye), 0))}`]} />
       <Tablo sagaYasli={["Bakiye"]} basliklar={["Cari", "Telefon", "Son hareket", "Bakiye", ""]} bos={!gosterilen.length}>

@@ -158,7 +158,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
       {irsaliyeler && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">{irsaliyeler.map((x) => <input key={x.id} type="hidden" name="irsaliyeId" value={x.id} />)}{irsaliyeler.map((x) => x.no).join(", ")} numaralı irsaliye satışa çevriliyor. Mal irsaliyede stoktan düştü, yeniden düşmez. Miktarı azaltır ya da satırı silerseniz o mal geri gelmiş sayılır ve stoğa girer.</p>}
       {surec && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900"><input type="hidden" name="surecId" value={surec.id} />{surec.ad} ile yürüyen iş akışından. Satış kaydedilince süreç kendiliğinden ilerler.</p>}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_27rem]">
+      <div className="esit grid gap-4 xl:grid-cols-[minmax(0,1fr)_27rem]">
         <div className="min-w-0 space-y-4">
           <Kart baslik="Müşteri" sag={<span className="text-xs text-zinc-500">{aracli ? "Araç satışında * işaretli bilgiler zorunlu" : "Boş bırakılırsa perakende müşteri"}</span>}>
             <div className="grid gap-3 md:grid-cols-4">

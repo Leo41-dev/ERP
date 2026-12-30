@@ -132,7 +132,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Tedarikçiye ödeme, çek ve senet", yetki: ["finans.islem"],
     adimlar: [
-      <>Tedarikçinin kartında <b>Diğer işlemler → Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
+      <>Tedarikçinin kartında sağdaki <b>Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
       <>Çek verilince borcunuz düşer, banka değişmez. Vadesi gelince <b>Banka → Çek ve senet</b> ekranında <b>Ödendi</b>&apos;ye basın; para o zaman hesaptan çıkar.</>,
       <>Ciro ettiğiniz çek karşılıksız çıkarsa aynı ekranda <b>İptal</b>&apos;e basın: borcunuz geri gelir, çek yeniden portföyünüze girer.</>,
     ],
@@ -286,7 +286,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Müşteri kişisel verisini isterse ya da sildirmek isterse", yetki: ["kvkk.dokum"],
     adimlar: [
-      <>Müşterinin kartında <b>Diğer işlemler → Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
+      <>Müşterinin kartında sağdaki <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
       <>Silmek için aynı ekranda nelerin silinip nelerin kalacağını okuyun, müşterinin adını yazıp <b>Kalıcı olarak sil</b>&apos;e basın. Geri alınamaz.</>,
       <>Sonra <b>Müşteriye yanıt yazısı</b>&apos;nı yazdırıp verin. Yanıt en geç 30 gün içinde yazılı ya da elektronik verilmelidir.</>,
     ],
@@ -395,7 +395,7 @@ export default async function Yardim() {
     <>
       <SayfaBaslik baslik="Yardım" aciklama="Klavye kısayolları ve sık yapılan işler. Yalnız sizin yapabildiğiniz işler görünür." />
       <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-        <Kart baslik="Klavye kısayolları">
+        <Kart baslik="Klavye kısayolları" className="lg:sticky lg:top-20">
           <Tuslar liste={KISAYOLLAR.filter((x) => !x.yetki || yetkiVar(k, ...x.yetki))} />
           <div className="mt-4 border-t border-zinc-100 pt-4"><Tuslar liste={DIGER_TUSLAR} /></div>
         </Kart>

@@ -45,7 +45,7 @@ export default async function Izinler({ searchParams }: { searchParams: Promise<
   }).sort((a, b) => a.sira - b.sira);
   return (
     <>
-      <SayfaBaslik baslik="İzinler ve İYS" aciklama="Müşterilerden alınan KVKK bilgilendirmeleri, açık rızalar, ticari ileti izinleri ve beyanlar." sag={yetkiVar(k, "rapor.aktar") && <BaglantiButon href="/raporlar/izinler" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Rapor ve Excel</BaglantiButon>} />
+      <SayfaBaslik baslik="İzinler ve İYS" aciklama="Müşterilerden alınan KVKK bilgilendirmeleri, açık rızalar, ticari ileti izinleri ve beyanlar." sag={yetkiVar(k, "rapor.aktar") && <BaglantiButon href="/raporlar/izinler" tur="ikincil">Rapor ve Excel</BaglantiButon>} />
       <div className="mb-4 grid gap-3 md:grid-cols-3">
         <Kart><p className="text-xs text-zinc-500">İYS&apos;ye işlenmeyi bekleyen</p><p className={`text-xl font-semibold ${iys.some((x) => x.gecti) ? "text-red-600" : ""}`}>{iys.length}</p></Kart>
         <Kart><p className="text-xs text-zinc-500">Geçerli ticari ileti izni</p><p className="text-xl font-semibold">{izinliSayisi}</p></Kart>

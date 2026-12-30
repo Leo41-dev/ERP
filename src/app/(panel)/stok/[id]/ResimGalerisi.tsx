@@ -6,7 +6,7 @@ export function ResimGalerisi({ idler, ad }: { idler: number[]; ad: string }) {
   const [secili, setSecili] = useState(0);
   const id = idler[secili] ?? idler[0];
   return (
-    <div className="mb-4 rounded-lg border border-zinc-200 bg-white p-3">
+    <div className="rounded-xl border border-zinc-200 bg-white p-3">
       <a href={`/stok/resim/${id}`} target="_blank" title="Büyük aç">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`/stok/resim/${id}`} alt={ad} className="h-56 w-full object-contain" />

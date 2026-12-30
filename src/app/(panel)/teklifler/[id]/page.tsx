@@ -14,7 +14,6 @@ import { teklifReddet, teklifYenidenAc } from "../eylem";
 import { RetFormu, YenidenAcButonu } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
 
 export default async function TeklifDetay({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("teklif");
@@ -49,19 +48,19 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
           <div className="flex flex-wrap items-center gap-2">
             <Etiket renk={d.renk}>{d.ad}</Etiket>
             {yetkiVar(k, "akis") && (t.surec ? surecAcilir : acik) && <IsAkisiDugmesi tur="teklif" id={t.id} surecId={t.surecId} />}
-            <BaglantiButon href={`/yazdir/teklif/${t.id}`} target="_blank" className={ikincil}>Yazdır / PDF</BaglantiButon>
-            {whatsapp && <BaglantiButon href={whatsapp} target="_blank" className={ikincil}>WhatsApp ile gönder</BaglantiButon>}
-            <BaglantiButon href={`/teklifler/yeni?kopya=${t.id}`} className={ikincil}>Kopyala</BaglantiButon>
+            <BaglantiButon href={`/yazdir/teklif/${t.id}`} target="_blank" tur="ikincil">Yazdır / PDF</BaglantiButon>
+            {whatsapp && <BaglantiButon href={whatsapp} target="_blank" tur="ikincil">WhatsApp ile gönder</BaglantiButon>}
+            <BaglantiButon href={`/teklifler/yeni?kopya=${t.id}`} tur="ikincil">Kopyala</BaglantiButon>
             {!t.satisId && <SilButonu tur="teklif" id={t.id} ad={`Teklif ${belgeNoGoster(t.belgeNo, t.teklifNo)}`} />}
-            {acik && <BaglantiButon href={`/teklifler/${t.id}/duzenle`} className={ikincil}>Düzenle</BaglantiButon>}
+            {acik && <BaglantiButon href={`/teklifler/${t.id}/duzenle`} tur="ikincil">Düzenle</BaglantiButon>}
             {acik && yetkiVar(k, aracli ? "satis.arac" : "satis.hizli") && (
               <BaglantiButon href={`/satislar/yeni?teklif=${t.id}`}>Satışa dönüştür</BaglantiButon>
             )}
           </div>
         }
       />
-      <div className="grid items-start gap-4 xl:grid-cols-[24rem_1fr]">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+      <div className="esit grid gap-4 xl:grid-cols-[24rem_1fr]">
+      <div className="grid gap-4 md:grid-cols-2 xl:flex xl:flex-col">
         <Kart baslik="Müşteri">
           <p className="text-sm font-medium">{t.cari ? <Link href={`/musteriler/${t.cari.id}`} className="hover:underline">{t.musteriAd}</Link> : t.musteriAd}</p>
           <p className="mt-1 text-sm text-zinc-600">{[t.telefon && telefonGoster(t.telefon), t.eposta, t.kimlikNo].filter(Boolean).join(" · ") || "-"}</p>
@@ -110,7 +109,7 @@ export default async function TeklifDetay({ params }: { params: Promise<{ id: st
           </p>
         </Kart>
       )}
-      {acik && <Kart baslik="Müşteri almadı mı?" className="mt-6 md:w-1/2"><RetFormu eylem={teklifReddet.bind(null, t.id)} /></Kart>}
+      {acik && <Kart baslik="Müşteri almadı mı?" className="mt-6"><RetFormu eylem={teklifReddet.bind(null, t.id)} /></Kart>}
       {t.durum === "RET" && (
         <Kart baslik="Reddedildi" className="mt-6">
           <p className="mb-3 text-sm">{t.retNedeni}</p>

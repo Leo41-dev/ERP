@@ -61,7 +61,7 @@ export async function acilisBakiyesiKaydet(cariId: number, _: CariDurum, form: F
   const tutar = okunan === null ? null : para(okunan);
   const gun = String(form.get("tarih") ?? "");
   const h: Hatalar = {};
-  if (yon !== "BORC" && yon !== "ALACAK") h.yon = "Kimin borçlu olduğunu seçin.";
+  if (yon !== "BORC" && yon !== "ALACAK") h.yon = "Alacak mı borç mu olduğunu seçin.";
   if (tutar === null || tutar < 0) h.tutar = "Tutarı yazın (kaldırmak için 0).";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(gun) || Number.isNaN(Date.parse(gun))) h.tarih = "Tarih geçersiz.";
   else if (gun > bugunTr()) h.tarih = "İleri tarih girilemez.";

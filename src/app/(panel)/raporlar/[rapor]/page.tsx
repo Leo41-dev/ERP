@@ -15,7 +15,7 @@ import { RaporFormu } from "./RaporFormu";
 
 const SAYFA = 200;
 const GRAFIK = 15; // çubuk sayısı
-const dugme = "rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50";
+const dugme = "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50";
 
 export async function generateMetadata({ params }: { params: Promise<{ rapor: string }> }) {
   const a = (await params).rapor;

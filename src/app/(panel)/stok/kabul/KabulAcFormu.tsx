@@ -84,7 +84,7 @@ export function KabulAcFormu({ tedarikciler, bugun, efatura, siparisler, siparis
       <input type="hidden" name="kaynak" value={belge.kaynak} />
       <input type="hidden" name="faturaNo" value={belge.no} />
       <input type="hidden" name="faturaTarihi" value={belge.tarih} />
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_2fr]">
+      <div className="esit grid gap-4 xl:grid-cols-[1fr_2fr]">
         <Kart baslik="E-fatura ya da e-irsaliye ile doldur (isteğe bağlı)">
           <DosyaSec yazi="XML dosyası seç" accept=".xml,text/xml" onChange={(e) => e.target.files?.[0] && xmlYukle(e.target.files[0])} disabled={okunuyor} />
           {okunuyor && <span className="text-sm text-zinc-500">Okunuyor...</span>}

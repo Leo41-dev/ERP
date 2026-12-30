@@ -33,7 +33,7 @@ export function RandevuFormu({ id, v, cihazlar, teknisyenler }: { id: number | n
           <Alan etiket="Yapılacak iş" hata={h.konu} className="md:col-span-4"><MetinAlani name="konu" rows={2} defaultValue={v.konu} placeholder="Ör. 2.000 km bakımı, frenden ses geliyor" /></Alan>
         </div>
       </Kart>
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      <div className="esit grid gap-4 md:grid-cols-2">
         <Kart baslik="Müşteri">
           <div className="space-y-3">
             <CariSecici etiket="Kayıtlı müşteri" ilk={cari} hata={h.musteri} onSec={setCari} onYazi={setYazi} />

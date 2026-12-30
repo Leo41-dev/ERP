@@ -46,8 +46,8 @@ export function IzinFormu({ surecId, cariId, kisi, metinler }: { surecId: number
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={d?.hata ?? h.genel} />
-      <div className="grid items-start gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className="space-y-4 xl:sticky xl:top-20">
+      <div className="esit grid gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="space-y-4 self-start max-xl:self-auto xl:sticky xl:top-20">
           <Kart baslik="İzni veren kişi">
             <div className="space-y-3">
               <Alan etiket={kisi.kurumsal ? "Kurum adına imzalayanın adı soyadı" : "Ad soyad"} hata={h.adSoyad}><Girdi name="adSoyad" defaultValue={kisi.kurumsal ? "" : kisi.ad} required className="uppercase" /></Alan>
@@ -96,7 +96,7 @@ export function IzinFormu({ surecId, cariId, kisi, metinler }: { surecId: number
               {cevap[m.id] === "onay" && yontem === "EKRAN" && m.imzaGerekli && <div className="mt-3"><ImzaAlani ad={`imza_${m.id}`} etiket="Müşterinin imzası" /></div>}
               {yontem === "KAGIT" && (
                 <div className="mt-3 flex flex-wrap items-end gap-4">
-                  <Link href={`/yazdir/izin/bos?metin=${m.id}&${adres}`} target="_blank" className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">Boş formu yazdır</Link>
+                  <Link href={`/yazdir/izin/bos?metin=${m.id}&${adres}`} target="_blank" className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm hover:bg-zinc-50">Boş formu yazdır</Link>
                   <BelgeSecici ad={`belge_${m.id}`} />
                 </div>
               )}

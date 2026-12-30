@@ -123,7 +123,7 @@ const acikAlacaklar: Rapor = {
 
 const cariler: Rapor = {
   a: "cariler", modul: "cari", ad: "Müşteri ve cari listesi", yetki: ["cari.gor"], sirala: "unvan", olcu: "net",
-  aciklama: "Kayıtlı bütün müşteri ve tedarikçiler: iletişim bilgisi, satış sayısı, toplam alışverişi, son satış tarihi ve bakiyesi. Artı bakiye müşterinin bize borcu, eksi bakiye bizim borcumuzdur.",
+  aciklama: "Kayıtlı bütün müşteri ve tedarikçiler: iletişim bilgisi, satış sayısı, toplam alışverişi, son satış tarihi ve bakiyesi. Artı bakiye alacağımız, eksi bakiye borcumuzdur.",
   kolonlar: [
     { a: "unvan", ad: "Ad soyad / ünvan", tur: "metin" },
     { a: "rol", ad: "Cari türü", tur: "metin", suz: true, grup: true },
@@ -150,8 +150,8 @@ const cariler: Rapor = {
   ],
   hazir: [
     { ad: "Bütün cariler", sorgu: "" },
-    { ad: "Borçlular", sorgu: "s_bakiyeDurumu=Bize borçlu&sirala=-bakiye" },
-    { ad: "Borçlu olduklarımız", sorgu: "s_bakiyeDurumu=Biz borçluyuz&sirala=bakiye" },
+    { ad: "Alacaklar", sorgu: "s_bakiyeDurumu=Alacağımız&sirala=-bakiye" },
+    { ad: "Borçlar", sorgu: "s_bakiyeDurumu=Borcumuz&sirala=bakiye" },
     { ad: "Risk limitini aşanlar", sorgu: "s_limitDurumu=Aşıldı&kol=unvan,telefon,limit,bakiye,risk,limitDurumu&sirala=-risk" },
     { ad: "En çok alışveriş yapanlar", sorgu: "sirala=-net" },
     { ad: "İl ve ilçeye göre", sorgu: "g1=il&g2=ilce&gor=ozet" },
@@ -175,7 +175,7 @@ const cariler: Rapor = {
       return {
         _yol: `/musteriler/${c.id}`, unvan: c.unvan, rol: { MUSTERI: "Müşteri", TEDARIKCI: "Tedarikçi", MUSTERI_TEDARIKCI: "Müşteri ve tedarikçi" }[c.rol], tip: c.tip === "KURUMSAL" ? "Kurum" : "Kişi", kimlik: c.tckn ?? c.vkn, vergiDairesi: c.vergiDairesi, telefon: tel(c.telefon), eposta: c.eposta,
         il: c.il, ilce: c.ilce, adres: c.acikAdres, kvkk: evet(c.kvkkOnay), kayit: c.olusturma, adet: s?.adet ?? 0, net: s?.net ?? 0, sonSatis: s?.son ?? null, borc: x?.borc ?? 0, alacak: x?.alacak ?? 0, bakiye: t,
-        bakiyeDurumu: t > 0.004 ? "Bize borçlu" : t < -0.004 ? "Biz borçluyuz" : "Kapalı", limit, risk, limitDurumu: limitDurumu(limit, risk) ?? "Limit yok",
+        bakiyeDurumu: t > 0.004 ? "Alacağımız" : t < -0.004 ? "Borcumuz" : "Kapalı", limit, risk, limitDurumu: limitDurumu(limit, risk) ?? "Limit yok",
       };
     });
   },

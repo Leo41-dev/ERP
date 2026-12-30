@@ -107,11 +107,11 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         {maliyet && <Bilgi ad="Ortalama maliyet (KDV hariç)" deger={tl(u.ortMaliyet)} ek={marj !== null && <span className="text-xs text-zinc-500">Maliyet üzerine kâr {yuzde(marj)}</span>} />}
         <Bilgi ad="Aylık ortalama satış" deger={`${miktar(Math.round(aylikSatis * 10) / 10)} ${u.birim}`} ek={<span className="text-xs text-zinc-500">son 90 gün</span>} />
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-[26rem_1fr]">
-      <div>
+      <div className="esit grid gap-4 xl:grid-cols-[26rem_1fr]">
+      <div className="space-y-4">
       {u.resimler.length > 0 && <ResimGalerisi idler={u.resimler.map((x) => x.id)} ad={u.ad} />}
       {(u.aciklama || u.ozellikler.length > 0) && (
-        <Kart baslik="Açıklama ve özellikler" className="mb-4">
+        <Kart baslik="Açıklama ve özellikler">
           {u.aciklama && <p className="whitespace-pre-line break-words text-sm">{u.aciklama}</p>}
           {u.ozellikler.length > 0 && (
             <dl className={`divide-y divide-zinc-100 text-sm ${u.aciklama ? "mt-3 border-t border-zinc-100 pt-1" : ""}`}>
@@ -121,7 +121,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         </Kart>
       )}
       {dagilim && (
-        <Kart baslik="Depolardaki miktar" className="mb-4" sag={dagilim.some((x) => x.miktar > 0) && yetkiVar(k, "stok.transfer") && <Link href={`/stok/transfer/yeni?urun=${u.id}`} className="text-xs text-zinc-600 underline">Transfer et</Link>}>
+        <Kart baslik="Depolardaki miktar" sag={dagilim.some((x) => x.miktar > 0) && yetkiVar(k, "stok.transfer") && <Link href={`/stok/transfer/yeni?urun=${u.id}`} className="text-xs text-zinc-600 underline">Transfer et</Link>}>
           {dagilim.length ? (
             <dl className="divide-y divide-zinc-100 text-sm">
               {dagilim.map((x) => <div key={x.id} className="flex justify-between gap-3 py-1.5"><dt className="min-w-0 truncate">{x.ad}</dt><dd className={`tabular-nums ${x.miktar < 0 ? "text-red-700" : ""}`}>{miktar(x.miktar)} {u.birim}</dd></div>)}
@@ -129,7 +129,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
           ) : <p className="text-sm text-zinc-500">Hiçbir depoda yok.</p>}
         </Kart>
       )}
-      <Kart baslik="Kart bilgileri" className="mb-4">
+      <Kart baslik="Kart bilgileri">
         <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3 xl:grid-cols-2">
           <Satir ad="Barkod" deger={u.barkod ? <span className="font-mono">{u.barkod}</span> : yonetebilir ? <BarkodDugmesi id={u.id} /> : "-"} />
           <Satir ad="Raf / yer" deger={u.raf ?? "-"} />
@@ -151,7 +151,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
         )}
       </Kart>
       {sonAlislar.length > 0 && (
-        <Kart baslik="Son alışlar" className="mb-4">
+        <Kart baslik="Son alışlar">
           <ul className="divide-y divide-zinc-100 text-sm">
             {sonAlislar.map((x) => (
               <li key={x.id} className="flex justify-between gap-3 py-1.5">

@@ -36,7 +36,7 @@ export default async function YeniHareket({ searchParams }: { searchParams: Prom
   return (
     <>
       <SayfaBaslik baslik={cari && p.tur === "CIKIS" ? "Ödeme yap" : bolum ? `${HESAP_BOLUMLERI[bolum].ad} hareketi` : "Hesap hareketi"} aciklama={tekrar ? [tekrar.ad, cari?.unvan].filter(Boolean).join(" · ") : cari ? cari.unvan : "Masraf, diğer gelir, tedarikçi ödemesi ya da hesaplar arası virman."} />
-      <div className={cari ? "grid items-start gap-4 lg:grid-cols-[22rem_1fr]" : ""}>
+      <div className={cari ? "esit grid gap-4 lg:grid-cols-[22rem_1fr]" : ""}>
       {cari && <CariOzet cariId={cari.id} />}
       <div className="min-w-0">
       {cari && !tekrar && p.tur === "CIKIS" && <OdemeSekmeleri secili="para" cariId={cari.id} tutar={tutar} />}

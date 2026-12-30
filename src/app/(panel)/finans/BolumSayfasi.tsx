@@ -49,14 +49,14 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
         aciklama={m.aciklama}
         sag={islem &&
           <div className="flex gap-2">
-            {kurlar && <BaglantiButon href="/doviz" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Döviz kurları</BaglantiButon>}
+            {kurlar && <BaglantiButon href="/doviz" tur="ikincil">Döviz kurları</BaglantiButon>}
             <AcilirPencere dugme={m.yeni} tur="ikincil" baslik={m.yeni}>
               <HesapFormu eylem={hesapKaydet.bind(null, null)} turler={bolumTurleri(bolum)} firmalar={firmalar} bugun={bugunTr()} />
             </AcilirPencere>
             {aktif.length > 0 && (
               <>
-                {!banka && <BaglantiButon href="/finans/sayim" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Kasayı say</BaglantiButon>}
-                <BaglantiButon href={`/finans/hareket?bolum=${bolum}&tur=VIRMAN`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">{m.virman}</BaglantiButon>
+                {!banka && <BaglantiButon href="/finans/sayim" tur="ikincil">Kasayı say</BaglantiButon>}
+                <BaglantiButon href={`/finans/hareket?bolum=${bolum}&tur=VIRMAN`} tur="ikincil">{m.virman}</BaglantiButon>
                 <BaglantiButon href={`/finans/hareket?bolum=${bolum}`}>Hareket gir</BaglantiButon>
               </>
             )}

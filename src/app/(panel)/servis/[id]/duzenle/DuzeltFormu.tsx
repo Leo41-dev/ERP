@@ -30,7 +30,7 @@ export function DuzeltFormu({ id, teslimli, cihazlar, firmalar, ozet, v }: { id:
         </div>
       </Kart>
       {!teslimli && (
-        <div className="grid items-start gap-4 md:grid-cols-[20rem_1fr]">
+        <div className="esit grid gap-4 md:grid-cols-[20rem_1fr]">
           <Kart baslik="Müşteri">
             <div className="space-y-3">
               <CariSecici etiket="Kayıtlı müşteri" ilk={v.cari} hata={h.cariId} />

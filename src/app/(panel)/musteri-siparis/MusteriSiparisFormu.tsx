@@ -47,7 +47,7 @@ export function MusteriSiparisFormu({ eylem, veri, bugun, servis, musteriSabit }
       <HataKutusu mesaj={d?.genel} />
       {veri.iz && <input type="hidden" name="iz" value={veri.iz} />}
       {servis && <input type="hidden" name="servisId" value={servis.id} />}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="esit grid gap-4 lg:grid-cols-2">
         <Kart baslik="Müşteri">
           {musteriSabit && cari ? (
             <div className="text-sm"><input type="hidden" name="cariId" value={cari.id} /><p className="font-medium">{cari.unvan}</p><p className="text-zinc-500">{cariYeri(cari) || "Telefonu yazılmamış"}</p>{servis && <p className="mt-1 text-zinc-600">Servis {servis.no} · {servis.arac}</p>}</div>

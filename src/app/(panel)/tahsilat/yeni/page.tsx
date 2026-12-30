@@ -31,7 +31,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
     return (
       <>
         <SayfaBaslik baslik="Tahsilat al" aciklama="Müşteriyi arayın ya da ödemesi kalan bir satış seçin." />
-        <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+        <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
           <Kart><CariDegistir odakla /></Kart>
           <Tablo basliklar={["Müşteri", "Satış", "Tarih", "Vade", "Tutar", "Kalan", ""]} bos={!acik.length}>
             {acik.slice(0, 50).map((s) => (
@@ -59,7 +59,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
   return (
     <>
       <SayfaBaslik baslik="Tahsilat al" aciklama={cari.unvan} sag={birim && <BaglantiButon replace scroll={false} href={`/doviz/tahsilat?cari=${cari.id}${satisId ? `&satis=${satisId}` : ""}`}>Döviz al ({birim === "EUR" ? "€" : "$"})</BaglantiButon>} />
-      <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+      <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
         <CariOzet cariId={cari.id} satisId={satisId} sag={<Link replace scroll={false} href="/tahsilat/yeni" className="shrink-0 text-xs text-blue-700 hover:underline">Değiştir</Link>} />
         <div className="space-y-4">
           {!acik.length && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">Bu müşterinin görebildiğiniz ödemesi kalan satışı yok. Kapora ya da genel tahsilat girebilirsiniz.</p>}

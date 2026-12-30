@@ -37,9 +37,9 @@ export default async function PersonelListesi({ searchParams }: { searchParams: 
         aciklama="Kartlar, izinler, avans ve ödemeler. Bordro ve SGK işlemleri bu programda yapılmaz."
         sag={
           <div className="flex flex-wrap gap-2">
-            <BaglantiButon href="/personel/izinler" className="!bg-white !text-zinc-800 ring-1 ring-zinc-300">İzinler</BaglantiButon>
-            {islem && <BaglantiButon href="/personel/tahakkuk" className="!bg-white !text-zinc-800 ring-1 ring-zinc-300">Aylık maaş yaz</BaglantiButon>}
-            {islem && <BaglantiButon href="/personel/odeme" className="!bg-white !text-zinc-800 ring-1 ring-zinc-300">Maaş öde</BaglantiButon>}
+            <BaglantiButon href="/personel/izinler" tur="ikincil">İzinler</BaglantiButon>
+            {islem && <BaglantiButon href="/personel/tahakkuk" tur="ikincil">Aylık maaş yaz</BaglantiButon>}
+            {islem && <BaglantiButon href="/personel/odeme" tur="ikincil">Maaş öde</BaglantiButon>}
             {yetkiVar(k, "personel.duzenle") && <BaglantiButon href="/personel/yeni">Yeni personel</BaglantiButon>}
           </div>
         }

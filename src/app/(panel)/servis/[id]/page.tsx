@@ -106,7 +106,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               <AcilirPencere dugme="Teslim et" baslik={`Servis ${belgeNoGoster(s.belgeNo, s.servisNo)} · teslim`} genislik="islem">
                 {s.durum !== "HAZIR" && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Kayıt henüz &quot;Teslime hazır&quot; değil.</p>}
                 {fiyatsiz > 0 && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fiyatsiz} satırın fiyatı yazılmamış; bu haliyle müşteriye yansımaz.</p>}
-                <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+                <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
                   <CariOzet cariId={s.cariId} />
                   <Kart baslik="Teslim ve ödeme"><TeslimFormu key={`${t.ucretli}-${alacak}`} alacak={alacak} sorumluluk={ayar.sorumluluk} id={s.id} tutar={t.ucretli} vkn={s.cari.vkn} fisSiniri={await fisSiniri()} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
                 </div>

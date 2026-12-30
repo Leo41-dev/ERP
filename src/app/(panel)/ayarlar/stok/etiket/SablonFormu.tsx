@@ -32,7 +32,7 @@ export function SablonFormu({ eylem, s = YENI, firma }: { eylem: (d: AyarDurum, 
   const sayfa = sayfaOlcusu(o);
   const uyari = hata ?? yerlestir(o, ORNEK).uyari;
   return (
-    <form ref={ref} onSubmit={sifirlamadan(gonder)} onChange={yenile} className="grid items-start gap-4 lg:grid-cols-[1fr_26rem]">
+    <form ref={ref} onSubmit={sifirlamadan(gonder)} onChange={yenile} className="esit grid gap-4 lg:grid-cols-[1fr_26rem]">
       <div className="space-y-4">
         <HataKutusu mesaj={d?.hata} />
         <Kart baslik="Kağıt ve ölçü">
@@ -82,7 +82,7 @@ export function SablonFormu({ eylem, s = YENI, firma }: { eylem: (d: AyarDurum, 
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="aracVarsayilan" defaultChecked={s.aracVarsayilan} /> Araç QR etiketinde varsayılan</label>
         <FormAlt><Buton disabled={bekliyor}>Kaydet</Buton></FormAlt>
       </div>
-      <Kart baslik="Önizleme" className="lg:sticky lg:top-20">
+      <Kart baslik="Önizleme" className="lg:sticky lg:top-20 lg:self-start">
         <div className="flex justify-center overflow-hidden rounded-md bg-zinc-100 p-3">
           <div className="shadow" style={{ zoom: Math.min(2.6, 370 / (o.en * 3.78), 260 / (o.boy * 3.78)) }}><UrunEtiketi s={o} u={ORNEK} firma={firma} tarih="24.12.2026" /></div>
         </div>

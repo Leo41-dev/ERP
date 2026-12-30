@@ -26,7 +26,7 @@ export default async function AlisIadeSayfasi({ params, searchParams }: { params
     <>
       <SayfaBaslik baslik="Tedarikçiye iade" aciklama={`${g.tedarikci?.unvan ?? "Tedarikçi yok"} · fatura ${g.faturaNo ?? `(giriş ${g.girisNo})`}`} />
       {g.iptalZamani ? <HataKutusu mesaj="Bu alış faturası iptal edilmiş, iade yapılamaz." /> : (
-        <div className={g.tedarikci ? "grid items-start gap-4 xl:grid-cols-[20rem_1fr]" : ""}>
+        <div className={g.tedarikci ? "esit grid gap-4 xl:grid-cols-[20rem_1fr]" : ""}>
           {g.tedarikci && <CariOzet cariId={g.tedarikci.id} />}
           <AlisIadeFormu
             eylem={alisIadeKaydet.bind(null, g.id)}

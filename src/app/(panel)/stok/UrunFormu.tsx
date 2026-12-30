@@ -56,7 +56,7 @@ export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yen
           Bu ürün için kart açılmış olabilir: <a href={`/stok/${durum.benzer.id}`} target="_blank" className="font-medium underline">{durum.benzer.kod} · {durum.benzer.ad}</a>. Yine de ayrı kart açmak için yeniden Kaydet&apos;e basın.
         </div>
       )}
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="esit grid gap-4 xl:grid-cols-2">
       <div className="space-y-4">
       <Kart baslik="Ürün">
         <div className="grid gap-4 md:grid-cols-3">

@@ -37,7 +37,7 @@ export async function KayitGecmisi({ tablo, id, className, degerler = false, isl
     );
   };
   return (
-    <Kart baslik="Kim, ne zaman değiştirdi" className={className}>
+    <Kart baslik="Kim, ne zaman değiştirdi" className={`gecmis ${className ?? ""}`}>
       <ul className="divide-y divide-zinc-100 text-sm">{l.slice(0, 5).map(satir)}</ul>
       {l.length > 5 && <details className="text-sm"><summary className="cursor-pointer py-1.5 text-zinc-600">Öncekiler ({l.length - 5}{l.length === EN_COK && "+"})</summary><ul className="divide-y divide-zinc-100">{l.slice(5).map(satir)}</ul></details>}
     </Kart>

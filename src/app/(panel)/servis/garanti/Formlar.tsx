@@ -36,7 +36,7 @@ export function SonucFormu({ acik, id, tutar, kdvOranlari, bugun }: { acik: bool
       <div className="empty:hidden md:col-span-3"><HataKutusu mesaj={d?.genel} /></div>
       <div className="flex gap-2 md:col-span-3" role="radiogroup" aria-label="Yanıt">
         {[["KABUL", "Kabul edildi"], ["RET", "Reddedildi"]].map(([a, ad]) => (
-          <label key={a} className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm ${sonuc === a ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>
+          <label key={a} className={`cursor-pointer rounded-md border px-3 py-2 text-sm ${sonuc === a ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>
             <input type="radio" name="sonuc" value={a} checked={sonuc === a} onChange={() => setSonuc(a)} className="sr-only" /> {ad}
           </label>
         ))}

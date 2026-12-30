@@ -14,7 +14,7 @@ export async function OdemeSekmeleri({ secili, cariId, tutar }: { secili: "para"
   ];
   return (
     <nav className="mb-4 flex flex-wrap gap-2" aria-label="Ödeme biçimi">
-      {l.map((x) => <Link key={x.a} replace scroll={false} href={x.href} aria-current={x.a === secili ? "page" : undefined} className={`rounded-md border px-3 py-1.5 text-sm ${x.a === secili ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{x.ad}</Link>)}
+      {l.map((x) => <Link key={x.a} replace scroll={false} href={x.href} aria-current={x.a === secili ? "page" : undefined} className={`rounded-md border px-3 py-2 text-sm ${x.a === secili ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{x.ad}</Link>)}
     </nav>
   );
 }

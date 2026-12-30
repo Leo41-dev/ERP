@@ -26,7 +26,7 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
         aciklama={`${tarih(g.tarih)} · ${g.kaynak === "XML" ? "e-fatura" : "elle"} · ${g.kaydeden}, ${tarihSaat(g.olusturma)}`}
         sag={
           <div className="flex items-center gap-3">
-            {!g.iptalZamani && yetkiVar(k, "alis.duzelt") && <BaglantiButon href={`/stok/giris/${g.id}/duzelt`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Düzelt</BaglantiButon>}
+            {!g.iptalZamani && yetkiVar(k, "alis.duzelt") && <BaglantiButon href={`/stok/giris/${g.id}/duzelt`} tur="ikincil">Düzelt</BaglantiButon>}
             {!g.iptalZamani && yetkiVar(k, "alis.iptal") && (
               <NedenPenceresi
                 baslik="Alış faturasını iptal et"
@@ -34,8 +34,8 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
                 eylem={alisFaturasiIptal.bind(null, g.id)} bitti="Alış faturası iptal edildi." dugme="İptal et"
               />
             )}
-            {!g.iptalZamani && yetkiVar(k, "alis.iade") && <BaglantiButon href={`/stok/giris/${g.id}/iade`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Tedarikçiye iade</BaglantiButon>}
-            <BaglantiButon href={`/stok/etiket?${istekYaz(g.kalemler.filter((x) => x.urun.tur !== "HIZMET").map((x) => ({ id: x.urunId, adet: Number(x.miktar) })))}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>
+            {!g.iptalZamani && yetkiVar(k, "alis.iade") && <BaglantiButon href={`/stok/giris/${g.id}/iade`} tur="ikincil">Tedarikçiye iade</BaglantiButon>}
+            <BaglantiButon href={`/stok/etiket?${istekYaz(g.kalemler.filter((x) => x.urun.tur !== "HIZMET").map((x) => ({ id: x.urunId, adet: Number(x.miktar) })))}`} tur="ikincil">Etiket bas</BaglantiButon>
             <BaglantiButon href="/stok/giris/yeni">Yeni giriş</BaglantiButon>
           </div>
         }

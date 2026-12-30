@@ -16,7 +16,7 @@ export function CariFormu({ eylem, cari, iz }: { eylem: Eylem; iz?: string; cari
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={durum?.genel} />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="esit grid gap-4 xl:grid-cols-2">
       <Kart baslik="Kimlik">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Ad soyad / ünvan" hata={h.unvan} className="md:col-span-2">

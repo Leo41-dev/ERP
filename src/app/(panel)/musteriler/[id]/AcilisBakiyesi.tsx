@@ -25,10 +25,10 @@ function Form({ cariId, kayit, bugun, doviz }: { cariId: number; kayit: Kayit; b
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={d?.genel} />
-      <Alan etiket="Kim borçlu" hata={h.yon}>
+      <Alan etiket="Bakiye" hata={h.yon}>
         <Secim name="yon" defaultValue={kayit.yon}>
-          <option value="BORC">O bize borçlu</option>
-          <option value="ALACAK">Biz ona borçluyuz</option>
+          <option value="BORC">Alacağımız (cari borçlu)</option>
+          <option value="ALACAK">Borcumuz (cari alacaklı)</option>
         </Secim>
       </Alan>
       {doviz && (

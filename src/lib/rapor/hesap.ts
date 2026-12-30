@@ -101,13 +101,16 @@ export function raporKolonlari(p: URLSearchParams, izinli: readonly Kolon[]): Ko
 export const grupSecenekleri = (kolonlar: readonly Kolon[]) =>
   kolonlar.flatMap((k) => (tarihMi(k) ? Object.entries(TARIH_GRUPLARI).map(([g, ad]) => ({ a: `${k.a}@${g}`, ad: `${k.ad} (${ad})` })) : k.grup ? [{ a: k.a, ad: k.ad }] : []));
 
+// adı değişen durumlar: eskiden kaydedilmiş görünüm ve sık kullanılan adresler çalışmaya devam eder
+const ESKI_DEGER: Record<string, string> = { "Bize borçlu": "Alacağımız", "Biz borçluyuz": "Borcumuz" };
+
 /** Adresteki değerler yalnız izinli sütunlara göre okunur; tanınmayan ad ve değer sessizce düşer */
 export function istekOku(p: URLSearchParams, r: Pick<Rapor, "donem" | "sirala">, kolonlar: readonly Kolon[]): Istek {
   const adlar = new Set(kolonlar.map((k) => k.a));
   const grupAdlari = new Set(grupSecenekleri(kolonlar).map((g) => g.a));
   const suz: Istek["suz"] = {};
   for (const k of kolonlar) {
-    const d = k.suz ? [...new Set(p.getAll(`s_${k.a}`).filter(Boolean))] : [];
+    const d = k.suz ? [...new Set(p.getAll(`s_${k.a}`).filter(Boolean).map((x) => ESKI_DEGER[x] ?? x))] : [];
     if (d.length) suz[k.a] = d;
   }
   const gruplar = [...new Set([p.get("g1"), p.get("g2")].filter((g): g is string => !!g && grupAdlari.has(g)))];

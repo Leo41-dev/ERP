@@ -122,7 +122,7 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
         )}
         {benzer && <div className="mt-3"><BenzerMusteriler b={benzer} onSec={(c) => { setGizle(benzer); cariSec(c); }} /></div>}
       </Kart>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="esit grid gap-4 xl:grid-cols-2">
       <Kart baslik="Araç / cihaz">
         <div className="grid gap-3 md:grid-cols-3">
           {arac && (
@@ -167,7 +167,7 @@ export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, s
         </div>
       </Kart>
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="esit grid gap-4 xl:grid-cols-2">
         <Kart baslik="Fotoğraflar (isteğe bağlı)">
           <p className="mb-3 text-xs text-zinc-500">Aracın geldiği hali: çizik, hasar, kilometre göstergesi. Telefondan açıldığında doğrudan çekilebilir. Sonradan da eklenir.</p>
           <FotoSecici sinir={fotoSinir} hata={h.foto} />

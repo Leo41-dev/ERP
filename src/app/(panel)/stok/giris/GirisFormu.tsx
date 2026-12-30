@@ -93,7 +93,7 @@ export function GirisFormu({ tedarikciler, bugun, kdvOranlari, efatura, kabul, d
           {kabul.belgeler} için fatura işleniyor. Mal zaten stokta, stok miktarı değişmez; fiyatları faturadan kontrol edin. Maliyet ve tedarikçi carisi bu faturaya göre güncellenir.
         </p>
       )}
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_2fr]">
+      <div className="esit grid gap-4 xl:grid-cols-[1fr_2fr]">
       <Kart baslik="E-fatura ile doldur (isteğe bağlı)">
         <div className="flex flex-wrap items-center gap-3">
           <DosyaSec yazi="XML dosyası seç" accept=".xml,text/xml" onChange={(e) => e.target.files?.[0] && xmlYukle(e.target.files[0])} disabled={okunuyor} />

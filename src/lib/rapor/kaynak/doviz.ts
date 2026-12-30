@@ -36,7 +36,7 @@ const bakiyeler: Rapor = {
     return l.map((x): Satir => {
       const k = kurlar.get(x.birim), acik = Math.abs(x.doviz) >= 0.01;
       return {
-        _yol: `/musteriler/${x.cariId}`, cari: unvanlar.get(x.cariId) ?? null, birim: x.birim, yon: x.doviz >= 0.01 ? "Bize borçlu" : acik ? "Biz borçluyuz" : "Kapalı",
+        _yol: `/musteriler/${x.cariId}`, cari: unvanlar.get(x.cariId) ?? null, birim: x.birim, yon: x.doviz >= 0.01 ? "Alacağımız" : acik ? "Borcumuz" : "Kapalı",
         bakiye: x.doviz, islemTl: x.acikTl, kur: k ? k.kur.toLocaleString("tr-TR", { minimumFractionDigits: 4 }) : null, kurTarihi: k?.tarih ?? null,
         bugunku: k ? para(x.doviz * k.kur) : null, deger: k ? (acik ? degerlemeFarki(x, k.kur) : 0) : null, kurFarki: x.kurFarki,
       };

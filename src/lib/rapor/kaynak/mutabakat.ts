@@ -24,9 +24,9 @@ const mutabakat: Rapor = {
     { a: "evrak", ad: "Bekleyen çek / senet", tur: "tl", top: "toplam", gizli: true },
   ],
   hazir: [
-    { ad: "Bakiyesi olanlar", sorgu: "s_durum=Bize borçlu&s_durum=Biz borçluyuz" },
-    { ad: "Geçen ay sonu", sorgu: "donem=gecenay&s_durum=Bize borçlu&s_durum=Biz borçluyuz" },
-    { ad: "Geçen yıl sonu", sorgu: "donem=gecenyil&s_durum=Bize borçlu&s_durum=Biz borçluyuz" },
+    { ad: "Bakiyesi olanlar", sorgu: "s_durum=Alacağımız&s_durum=Borcumuz" },
+    { ad: "Geçen ay sonu", sorgu: "donem=gecenay&s_durum=Alacağımız&s_durum=Borcumuz" },
+    { ad: "Geçen yıl sonu", sorgu: "donem=gecenyil&s_durum=Alacağımız&s_durum=Borcumuz" },
     { ad: "Bütün hareketliler", sorgu: "" },
   ],
   veri: async (b) => {
@@ -42,7 +42,7 @@ const mutabakat: Rapor = {
       if (!x && !bas) return [];
       return [{
         _yol: `/musteriler/${c.id}`, unvan: c.unvan, rol: { MUSTERI: "Müşteri", TEDARIKCI: "Tedarikçi", MUSTERI_TEDARIKCI: "Müşteri ve tedarikçi" }[c.rol], kimlik: c.vkn ?? c.tckn, vergiDairesi: c.vergiDairesi, telefon: c.telefon ? telefonGoster(c.telefon) : null, eposta: c.eposta,
-        devir: bas, borc, alacak, bakiye, durum: bakiye > 0.004 ? "Bize borçlu" : bakiye < -0.004 ? "Biz borçluyuz" : "Kapalı", evrak: para((evrak.alinan.get(c.id) ?? 0) + (evrak.verilen.get(c.id) ?? 0)),
+        devir: bas, borc, alacak, bakiye, durum: bakiye > 0.004 ? "Alacağımız" : bakiye < -0.004 ? "Borcumuz" : "Kapalı", evrak: para((evrak.alinan.get(c.id) ?? 0) + (evrak.verilen.get(c.id) ?? 0)),
       }];
     });
   },

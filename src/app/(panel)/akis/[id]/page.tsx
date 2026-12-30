@@ -18,7 +18,6 @@ import { SurecFormu } from "../SurecFormu";
 import { modelAdlari } from "../veri";
 import { AdimDugmesi, AdimKutusu, AsamaFormu, DevirFormu, HatirlatmaBitti, HatirlatmaFormu, KapatFormu, NotFormu, YenidenAc } from "./Islemler";
 
-const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
 
 export default async function SurecDetay({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("akis");
@@ -70,7 +69,7 @@ export default async function SurecDetay({ params }: { params: Promise<{ id: str
         sag={
           <div className="flex flex-wrap items-center gap-2">
             {!acik && <Etiket renk={SUREC_DURUM_RENK[s.durum]}>{SUREC_DURUM_AD[s.durum]}</Etiket>}
-            {whatsapp && <BaglantiButon href={whatsapp} target="_blank" className={ikincil}>WhatsApp</BaglantiButon>}
+            {whatsapp && <BaglantiButon href={whatsapp} target="_blank" tur="ikincil">WhatsApp</BaglantiButon>}
             {acik && !satis && <AcilirPencere tur="ikincil" dugme="Satış olmadı" baslik="Satış olmadı" genislik="dar"><KapatFormu id={id} durum="KAYBEDILDI" nedenler={ayar.kayipNedenleri} eksikler={[]} /></AcilirPencere>}
             {acik && (
               <AcilirPencere tur="ikincil" dugme="Diğer" baslik="Diğer işlemler" genislik="dar">
@@ -94,7 +93,7 @@ export default async function SurecDetay({ params }: { params: Promise<{ id: str
         ))}
       </ol>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="esit grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
           {acik && (
             <section aria-label="Sıradaki iş" className="rounded-lg border-2 border-zinc-900 bg-white p-5">
@@ -102,7 +101,7 @@ export default async function SurecDetay({ params }: { params: Promise<{ id: str
               <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-lg font-semibold">{simdi ? isAdi(simdi) : bitti ? "Bütün işler bitti" : beklemeAdi(bekleyen)}</p>
                 <div className="flex flex-wrap gap-2">
-                  {dogrudanSatis && <BaglantiButon href={satisAdresi(k, s)} className={ikincil}>Teklifsiz satış</BaglantiButon>}
+                  {dogrudanSatis && <BaglantiButon href={satisAdresi(k, s)} tur="ikincil">Teklifsiz satış</BaglantiButon>}
                   {simdiDugme && <BaglantiButon href={simdiDugme.href}>{simdiDugme.ad}</BaglantiButon>}
                   {simdi?.tur === "ELLE" && <AdimDugmesi surecId={id} adimId={simdi.id} />}
                   {bitti && <AcilirPencere dugme="Tamamla ve kapat" baslik="Süreci tamamla" genislik="dar"><KapatFormu id={id} durum="TAMAMLANDI" nedenler={[]} eksikler={[]} /></AcilirPencere>}

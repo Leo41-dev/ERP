@@ -39,7 +39,7 @@ export default async function EvrakVer({ searchParams }: { searchParams: Promise
   return (
     <>
       <SayfaBaslik baslik="Ödeme yap" aciklama={cari.unvan} />
-      <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+      <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
         <CariOzet cariId={cari.id} />
         <div className="min-w-0">
           <OdemeSekmeleri secili={ciro ? "ciro" : "kendi"} cariId={cari.id} tutar={tutar} />

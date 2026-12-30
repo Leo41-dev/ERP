@@ -80,7 +80,7 @@ export default async function Akis({ searchParams }: { searchParams: Promise<Suz
               </div>
               <div className="w-full text-sm md:w-auto"><p className={renk}>{is}</p>{bekler && <p className="text-xs text-zinc-500">{bekler}</p>}</div>
               <span><Etiket renk="gri">{g.akis.asamalar[g.akis.sira]?.ad ?? "-"}</Etiket></span>
-              <span className="ml-auto">{dugme && <BaglantiButon href={dugme.href} className="relative z-10 border border-zinc-300 !bg-white !py-1.5 !text-zinc-800 hover:!bg-zinc-100">{dugme.ad}</BaglantiButon>}</span>
+              <span className="ml-auto">{dugme && <BaglantiButon href={dugme.href} tur="ikincil" className="relative z-10 !py-1.5">{dugme.ad}</BaglantiButon>}</span>
             </li>
           );
         })}
@@ -88,7 +88,7 @@ export default async function Akis({ searchParams }: { searchParams: Promise<Suz
     </section>
   );
   const sekme = (ad: string, href: string, secili: boolean, adet?: number) => (
-    <Link key={ad} href={href} aria-current={secili ? "page" : undefined} className={`rounded-full px-3 py-1.5 text-sm ${secili ? "bg-marka text-white" : "border border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && <span className={`ml-1.5 text-xs ${secili ? "text-zinc-300" : "text-zinc-500"}`}>{adet}</span>}</Link>
+    <Link key={ad} href={href} aria-current={secili ? "page" : undefined} className={`rounded-full border px-3 py-2 text-sm ${secili ? "border-marka bg-marka text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && <span className={`ml-1.5 text-xs ${secili ? "text-zinc-300" : "text-zinc-500"}`}>{adet}</span>}</Link>
   );
 
   return (

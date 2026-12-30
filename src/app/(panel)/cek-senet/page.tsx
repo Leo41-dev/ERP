@@ -53,7 +53,7 @@ export default async function CekSenet({ searchParams }: { searchParams: Promise
     <>
       <SayfaBaslik baslik="Çek ve senet" aciklama="Tedarikçilere verdiğiniz çek ve senetler. Müşteriden aldıklarınız Tahsilat sayfasında." sag={islem &&
         <div className="flex gap-2">
-          {yetkiVar(k, "tahsilat.yonet") && <BaglantiButon href="/cek-senet/ver?kaynak=ciro" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Müşteri çekini ciro et</BaglantiButon>}
+          {yetkiVar(k, "tahsilat.yonet") && <BaglantiButon href="/cek-senet/ver?kaynak=ciro" tur="ikincil">Müşteri çekini ciro et</BaglantiButon>}
           <BaglantiButon href="/cek-senet/ver">Çek / senet ver</BaglantiButon>
         </div>
       } />

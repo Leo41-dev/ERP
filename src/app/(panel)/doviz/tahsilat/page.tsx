@@ -33,7 +33,7 @@ export default async function DovizTahsilat({ searchParams }: { searchParams: Pr
   return (
     <>
       <SayfaBaslik baslik={`Döviz al · ${DOVIZ_AD[birim]}`} aciklama={cari.unvan} />
-      <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+      <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
         <CariOzet cariId={cari.id} sag={<Link replace scroll={false} href={`/tahsilat/yeni?cari=${cari.id}`} className="shrink-0 text-xs text-blue-700 hover:underline">TL al</Link>} />
         {hesaplar.length ? (
           <DovizTahsilatFormu cariId={cari.id} birim={birim} bakiye={bakiye} satislar={satislar} secili={Number(p.satis) || null} hesaplar={hesaplar} yontemler={yontemler.filter((y) => !PORTFOY.includes(y.tur)).map((y) => ({ id: y.id, ad: y.ad, tur: y.tur }))} bugun={bugunTr()} />

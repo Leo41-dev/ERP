@@ -26,7 +26,7 @@ export default async function TahsilatDuzelt({ params }: { params: Promise<{ id:
   return (
     <>
       <SayfaBaslik baslik="Tahsilatı düzelt" aciklama={[t.belgeNo && `Makbuz ${t.belgeNo}`, t.cari.unvan].filter(Boolean).join(" · ")} />
-      <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
+      <div className="esit grid gap-4 lg:grid-cols-[20rem_1fr]">
         <CariOzet cariId={t.cariId} satisId={t.satisId} />
         <div className="min-w-0">
           {engel ? <DuzeltmeEngeli e={engel} /> : (

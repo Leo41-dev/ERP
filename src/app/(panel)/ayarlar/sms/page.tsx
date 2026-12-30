@@ -19,7 +19,7 @@ export default async function SmsAyarSayfasi() {
     <>
       <p className="mb-4 text-sm text-zinc-500">Teknik servis müşterisine kendiliğinden giden bilgilendirme SMS&apos;leri. Mesaj, durum değiştikten bir dakika sonra ve 08.00-21.00 arasında gider; aynı an için iki kez gitmez. Gönderilenler servis kaydında görünür.</p>
       {a.deneme && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Deneme programındasınız: mesajlar gitmiş gibi gösterilir, hiçbir numaraya gerçek SMS gitmez.</p>}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="esit grid gap-4 lg:grid-cols-2">
         <Kart baslik="SMS firması">
           <AyarFormu key={JSON.stringify({ ...b, sifre: !!b.sifre })} eylem={smsBaglantiKaydet} buton="Kaydet" className="grid gap-3 md:grid-cols-2">
             <Alan etiket="Bağlantı"><Secim name="firma" defaultValue={b.firma}>{Object.entries(SMS_FIRMALARI).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}</Secim></Alan>

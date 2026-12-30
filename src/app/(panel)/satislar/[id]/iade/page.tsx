@@ -32,7 +32,7 @@ export default async function IadeAl({ params }: { params: Promise<{ id: string 
   return (
     <>
       <SayfaBaslik baslik={`Satış ${belgeNoGoster(s.belgeNo, s.formNo)} · iade`} aciklama={`${s.cari.unvan} · kayıt silinmez; iade cariye alacak, geri ödeme borç olarak yazılır.`} />
-      <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
+      <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
       <CariOzet cariId={s.cariId} satisId={s.id} />
       <IadeFormu depolar={depolar} hesaplar={await odemeHesapSecenekleri()}
         eylem={iadeKaydet.bind(null, s.id)}

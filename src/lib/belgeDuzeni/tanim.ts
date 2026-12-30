@@ -177,7 +177,7 @@ export const BELGE_TANIMLARI: readonly BelgeTanimi[] = [
       { a: "evraklar", ad: "Çek ve senetler", tur: "tablo", alanlar: [al("ad", "EVRAK", "Çek", Z), al("ayrinti", "NO VE VADE", "No 0012345 · vade 15.02.2027"), al("tutar", "TUTAR", "₺25.000,00", { ...S, ...Z })] },
       { a: "toplamlar", ad: "Tutar", tur: "toplam", ...Z, alanlar: [al("tutar", "TUTAR", "₺25.000,00", { ...Z, kalin: true })] },
       { ...yaziyla, metin: "Yirmi beş bin Türk lirası" },
-      { a: "bakiye", ad: "Kur ve bakiye", tur: "alanlar", alanlar: [al("kur", "KUR", "", G), al("cariBakiye", "GÜNCEL CARİ BAKİYE", "₺12.500,00 (bizim borcumuz)", G)] },
+      { a: "bakiye", ad: "Kur ve bakiye", tur: "alanlar", alanlar: [al("kur", "KUR", "", G), al("cariBakiye", "GÜNCEL CARİ BAKİYE", "₺12.500,00 (borcumuz)", G)] },
       { a: "imza", ad: "İmzalar", tur: "imza", ...Z, alanlar: [al("odeyen", "ÖDEYEN", "ZEYNEP KAYA"), al("alan", "TESLİM ALAN", "ÖRNEK YEDEK PARÇA LTD. ŞTİ.", Z)] },
     ],
   },
