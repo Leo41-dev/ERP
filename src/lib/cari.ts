@@ -4,8 +4,7 @@ import { db } from "./db";
 import { para } from "./normalize";
 import { satisKalani } from "./satis/iade";
 
-/** Kişisel verileri tümüyle silinen kart kapalıdır: aramada çıkmaz, yeni işlem bağlanmaz (lib/kisiselVeri.ts) */
-export const KULLANILABILIR = { OR: [{ kisiselKapsam: null }, { kisiselKapsam: "KISMI" }] } satisfies Prisma.CariWhereInput;
+export { BIRLESMEMIS, KULLANILABILIR } from "./cariSql";
 
 /** Cari bakiye: borç − alacak. Artı ise müşteri bize borçlu. */
 export async function cariBakiye(cariId: number, tx: Prisma.TransactionClient = db) {
@@ -48,21 +47,26 @@ export async function cariEkstre(cariId: number, basla?: Date, bitis?: Date) {
 
 /** İptal edilmemiş satışların tahsil edilmemiş kısmı (iadeler düşülür, müşteriye geri ödenen eklenir) */
 export async function acikSatislar(filtre: { cariId?: number; saticiId?: number; idler?: number[] } = {}, tx: Prisma.TransactionClient = db) {
+  // Süzgeçsiz çağrıda (üst menü sayıları, her ekran) toplamlar tablo başına bir kez hesaplanır; satış satırı başına alt sorgu binlerce
+  // satışta her ekranı yavaşlatır. Tek müşteri ya da birkaç satış istenince yalnız o satışların kayıtları okunur.
+  const dar = filtre.cariId || filtre.idler ? Prisma.sql`"satisId" IN (SELECT id FROM secili) AND` : Prisma.empty;
   const rows = await tx.$queryRaw<{ id: number; formNo: number; belgeNo: string | null; cariId: number; unvan: string; tarih: Date; vade: Date | null; genelToplam: Prisma.Decimal; tahsil: Prisma.Decimal; iade: Prisma.Decimal; geri: Prisma.Decimal; kesinti: Prisma.Decimal; iadeKesinti: Prisma.Decimal }[]>`
-    SELECT * FROM (
-      SELECT s.id, s."formNo", s."belgeNo", s."cariId", c.unvan, s.tarih, s.vade, s."genelToplam", s."kesintiToplam" AS kesinti,
-             (SELECT COALESCE(SUM(t.tutar - t."kurFarki"), 0) FROM "Tahsilat" t WHERE t."satisId" = s.id AND t."iptalZamani" IS NULL)
-               + (SELECT COALESCE(SUM(m.tutar), 0) FROM "SatisMahsubu" m WHERE m."satisId" = s.id AND m."iptalZamani" IS NULL) AS tahsil,
-             (SELECT COALESCE(SUM(i.tutar), 0) FROM "Iade" i WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL) AS iade,
-             (SELECT COALESCE(SUM(i."kesintiToplam"), 0) FROM "Iade" i WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL) AS "iadeKesinti",
-             (SELECT COALESCE(SUM(g.tutar), 0) FROM "GeriOdeme" g JOIN "Iade" i ON i.id = g."iadeId" WHERE i."satisId" = s.id AND i."iptalZamani" IS NULL) AS geri
+    WITH secili AS (
+      SELECT s.id, s."formNo", s."belgeNo", s."cariId", s.tarih, s.vade, s."genelToplam", s."kesintiToplam" AS kesinti
       FROM "Satis" s
-      JOIN "Cari" c ON c.id = s."cariId"
       WHERE s.durum IN ('KAYITLI', 'FATURALANDI')
         ${filtre.cariId ? Prisma.sql`AND s."cariId" = ${filtre.cariId}` : Prisma.empty}
         ${filtre.idler ? Prisma.sql`AND s.id = ANY(${filtre.idler})` : Prisma.empty}
         ${filtre.saticiId ? Prisma.sql`AND s."saticiId" = ${filtre.saticiId}` : Prisma.empty}
-    ) x
+    ), x AS (
+      SELECT s.*, COALESCE(t.tutar, 0) + COALESCE(m.tutar, 0) AS tahsil, COALESCE(i.tutar, 0) AS iade, COALESCE(i.kesinti, 0) AS "iadeKesinti", COALESCE(g.tutar, 0) AS geri
+      FROM secili s
+      LEFT JOIN (SELECT "satisId", SUM(tutar - "kurFarki") AS tutar FROM "Tahsilat" WHERE ${dar} "satisId" IS NOT NULL AND "iptalZamani" IS NULL GROUP BY 1) t ON t."satisId" = s.id
+      LEFT JOIN (SELECT "satisId", SUM(tutar) AS tutar FROM "SatisMahsubu" WHERE ${dar} "iptalZamani" IS NULL GROUP BY 1) m ON m."satisId" = s.id
+      LEFT JOIN (SELECT "satisId", SUM(tutar) AS tutar, SUM("kesintiToplam") AS kesinti FROM "Iade" WHERE ${dar} "iptalZamani" IS NULL GROUP BY 1) i ON i."satisId" = s.id
+      LEFT JOIN (SELECT i."satisId", SUM(g.tutar) AS tutar FROM "GeriOdeme" g JOIN "Iade" i ON i.id = g."iadeId" WHERE ${dar} i."iptalZamani" IS NULL GROUP BY 1) g ON g."satisId" = s.id
+    )
+    SELECT x.*, c.unvan FROM x JOIN "Cari" c ON c.id = x."cariId"
     WHERE x."genelToplam" - x.kesinti - (x.iade - x."iadeKesinti") - x.tahsil + x.geri >= 0.01
     ORDER BY x.tarih ASC`;
   return rows.map((r) => {

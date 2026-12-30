@@ -3,7 +3,7 @@ import { ONAY_AD } from "../../odemeOnayHesap";
 import { YAS_KOVALARI } from "../../analizHesap";
 import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
-import { KULLANILABILIR, acikSatislar, cariBakiyeleri } from "../../cari";
+import { BIRLESMEMIS, KULLANILABILIR, acikSatislar, cariBakiyeleri } from "../../cari";
 import { ALINAN_DURUM, alinanDurumu, type AlinanDurum } from "../../cekSenetHesap";
 import { FIS_AD } from "../../cariFisHesap";
 import { db } from "../../db";
@@ -169,7 +169,7 @@ const cariler: Rapor = {
   ],
   veri: async (b) => {
     const [l, bakiye, bekleyen, satis] = await Promise.all([
-      db.cari.findMany(),
+      db.cari.findMany({ where: BIRLESMEMIS }),
       yetkiVar(b.k, "cari.bakiye") ? cariBakiyeleri() : null,
       yetkiVar(b.k, "cari.bakiye") ? db.tahsilat.groupBy({ by: ["cariId"], where: PORTFOYDE, _sum: { tutar: true } }) : [],
       yetkiVar(b.k, "satis.tumu")

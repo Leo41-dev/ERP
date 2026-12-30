@@ -147,13 +147,23 @@ const KONULAR: Konu[] = [
     adimlar: [
       <>Sağ üstteki satış düğmesine basın<TusNotu href="/satislar/yeni" />.</>,
       <>Barkodu okutun ya da ürünün adını, aracın şasesini yazıp seçin. Araç satışında müşteri bilgileri zorunludur.</>,
-      <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
+      <>Ödemenin nasıl alındığına bir kez dokunun (ör. <b>Nakit</b>), tutar kendiliğinden dolar. Sonra alttaki <b>Satışı kaydet</b>&apos;e basın.</>,
+      <>Satış sürerken başka müşteri gelirse <b>Satışı beklet</b>&apos;e basın. Yazdıklarınız üstte <b>Bekleyen satışlar</b>&apos;da durur, dokununca kaldığı yerden açılır. Bekleyen satış stoktan düşmez ve müşterinin borcuna yazılmaz.</>,
+      <>Ekran kaydetmeden kapandıysa satış ekranını yeniden açın; üstte <b>Kaldığı yerden devam et</b> çıkar. Aynı bilgisayarda bir gün durur.</>,
+      <>Enter sonraki kutuya geçirir. Bütün formlarda <b>Ctrl + Enter</b> kaydeder.</>,
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
       <>Dünkü satışı giriyorsanız <b>Satış tarihi</b>&apos;ni seçin. Kutu yoksa bu yetki sizde değildir.</>,
       <>Pazarlık yaptıysanız <b>İndirim</b>&apos;e basıp anlaşılan toplamı ya da yüzdeyi yazın; satır fiyatları aynı oranda değişir.</>,
       <>Yalnız bir satıra indirim için satırın altındaki <b>İndirim %</b> kutusunu kullanın. Aynı yerde ürünün rafı ve bu müşteriye verdiğiniz son fiyat yazar; fiyata basınca satıra gelir.</>,
       <>Araç kartına <b>Satış fiyatı</b> yazdıysanız satışa ve teklife kendiliğinden gelir. Aynı modelin hepsine birden yazmak için araç formundaki kutuyu işaretleyin.</>,
       <>Aynı parçaları yeniden alan müşteri için eski satışın sayfasında <b>Tekrarla</b>&apos;ya basın (görünmüyorsa <b>Diğer işlemler</b>&apos;de); ürünler bugünkü fiyatla gelir.</>,
+    ],
+  },
+  {
+    ad: "Müşteriye uyarı yazma", yetki: ["cari.duzenle"],
+    adimlar: [
+      <>Müşteri kartında <b>Düzenle</b>&apos;ye basıp <b>Uyarı</b> kutusuna kısa bir not yazın, örneğin &quot;Eski borcu kapanmadan mal verilmeyecek&quot;.</>,
+      <>Bu müşteri satışta, serviste, teklifte ya da tahsilatta seçilince uyarı kırmızı görünür. Kaydı durdurmaz, yalnız hatırlatır.</>,
     ],
   },
   {
@@ -385,6 +395,22 @@ const KONULAR: Konu[] = [
       <><b>Döviz kurları</b> sayfasında günün kurunu yazın ya da Merkez Bankası&apos;ndan alın. O gün kur yoksa en çok yedi gün önceki kur kullanılır.</>,
       <>Fiyatları her zamanki gibi TL girin; program günün kuruyla dövize çevirir. Müşteri döviz verirse karttan <b>Döviz al</b>&apos;a basın.</>,
       <>Kur değiştiği için doğan fark kartta görünür. <b>Kur farkını yaz</b> ile cariye işlenir; faturası ayrıca kesilir, KDV oranını mali müşavirinize sorun.</>,
+    ],
+  },
+  {
+    ad: "Aynı müşteriye açılmış iki kartı birleştirme", yetki: ["cari.birlestir"],
+    adimlar: [
+      <><b>Müşteriler</b> ekranında <b>Benzer kartlar</b>&apos;a basın. Kimlik numarası, telefonu ya da adı tutan kartlar yan yana gelir. Ayrı kişilerse <b>Farklı kişiler</b>&apos;e basın, bir daha önerilmez.</>,
+      <><b>Karşılaştır</b>&apos;a basıp iki kartı, taşınacak kayıtları ve birleşince oluşacak bakiyeyi okuyun. Öbür kart kalsın isterseniz <b>Yerlerini değiştir</b>&apos;e basın.</>,
+      <>Kutuyu işaretleyip <b>Kartları birleştir</b>&apos;e basın. Kayıtlar kalan karta geçer, eski kart kapanır; hiçbir şey silinmez.</>,
+      <>Yanlış birleştirdiyseniz kalan kartın <b>Birleştirilen eski kartlar</b> bölümünde <b>Geri al</b>&apos;a basın. Karta sonradan para hareketi yazıldıysa geri alınamaz.</>,
+    ],
+  },
+  {
+    ad: "Firmada kiminle konuşulacağını yazma", yetki: ["cari.duzenle"],
+    adimlar: [
+      <>Firma müşterisinin kartında <b>Yetkili kişiler</b> bölümünden <b>Kişi ekle</b>&apos;ye basın; adını, görevini ve telefonunu yazın.</>,
+      <>O kişi arayınca adını ya da telefonunu müşteri aramasına yazın, firmanın kartı gelir.</>,
     ],
   },
   {

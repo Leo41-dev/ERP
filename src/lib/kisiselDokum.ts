@@ -6,7 +6,7 @@ import { belgeNoGoster } from "./belgeSeriHesap";
 import { FIS_AD } from "./cariFisHesap";
 import { db } from "./db";
 import { kurYaz } from "./doviz/hesap";
-import { bagsizKayitlar, izinSuzgeci, ortakKart, saklamaYillari } from "./kisiselVeri";
+import { bekleyenKisisel, birlesenKartlar, butunBagsizKayitlar, izinSuzgeci, ortakKart, saklamaYillari } from "./kisiselVeri";
 import { GECERLI_E_IRSALIYE, resmiNo } from "./irsaliye";
 import { IRSALIYE_DURUM } from "./irsaliyeHesap";
 import { KISISEL_ALANLAR } from "./kisiselVeriHesap";
@@ -36,7 +36,8 @@ const evet = (b: boolean) => (b ? "Evet" : "Hayır");
 export async function kisiselDokum(id: number): Promise<Dokum | null> {
   const c = await db.cari.findUnique({ where: { id } });
   if (!c) return null;
-  const [bagsiz, yil] = await Promise.all([bagsizKayitlar(db, c), saklamaYillari()]);
+  const eskiler = await birlesenKartlar(db, id), yetkililer = await db.cariYetkili.findMany({ where: { cariId: id }, orderBy: { id: "asc" } });
+  const [bagsiz, yil] = await Promise.all([butunBagsizKayitlar(db, [c, ...eskiler]), saklamaYillari()]);
   const [satislar, iadeler, tahsilatlar, evraklar, hareketler, teklifler, surecler, servisler, izinler, garantiler, araclar, girisler, aracAlislar, eBelge, randevular, siparisler] = await Promise.all([
     db.satis.findMany({ where: { cariId: id }, orderBy: { tarih: "asc" }, include: { kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true, plaka: true } } } } } }),
     db.iade.findMany({ where: { satis: { cariId: id } }, orderBy: { tarih: "asc" }, include: { satis: { select: { belgeNo: true, formNo: true } } } }),
@@ -55,6 +56,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     db.servisRandevu.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.randevular } }] }, orderBy: { tarih: "asc" } }),
     db.satinalmaSiparisi.findMany({ where: { tedarikciId: id }, orderBy: { id: "asc" }, include: { satirlar: { orderBy: { sira: "asc" }, select: { id: true, ad: true, miktar: true } } } }),
   ]);
+  const bekleyenler = await db.bekleyenSatis.findMany({ where: { OR: [c, ...eskiler].map(bekleyenKisisel) }, orderBy: { id: "asc" }, select: { ad: true, telefon: true, tutar: true, olusturma: true } });
   const gorevler = await db.gorev.findMany({ where: { cariId: id }, orderBy: { id: "asc" } });
   const aracIadeleri = await db.aracAlisIade.findMany({ where: { tedarikciId: id }, orderBy: { tarih: "asc" } });
   const [irsaliyeler, eIrsaliye] = await Promise.all([
@@ -81,6 +83,14 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
         { alan: "KVKK aydınlatması yapıldı", deger: evet(c.kvkkOnay) },
         ...(c.riskLimiti === null ? [] : [{ alan: "Açık hesap (risk) limiti", deger: tl(c.riskLimiti) }]),
       ],
+    },
+    {
+      ad: "Birleştirilen eski kartlar", aciklama: "Aynı kişiye daha önce açılmış kartlardaki bilgiler. Kayıtları bu dökümün içindedir.", kolonlar: kolon(["kart", "Kart no", "adet"], ["alan", "Bilgi"], ["deger", "Kayıtlı değer"]),
+      satirlar: eskiler.flatMap((e) => (Object.keys(KISISEL_ALANLAR) as (keyof typeof KISISEL_ALANLAR)[]).flatMap((a) => (e[a] === null ? [] : [{ kart: e.id, alan: KISISEL_ALANLAR[a] as string, deger: a === "telefon" || a === "telefon2" ? telefonGoster(e[a]) : gunYaz(e[a]) }]))),
+    },
+    {
+      ad: "Yetkili kişiler", kolonlar: kolon(["ad", "Ad"], ["gorev", "Görev"], ["telefon", "Telefon"], ["eposta", "E-posta"]),
+      satirlar: yetkililer.map((y) => ({ ad: y.ad, gorev: y.gorev, telefon: y.telefon && telefonGoster(y.telefon), eposta: y.eposta })),
     },
     {
       ad: "Neden ve ne kadar saklanıyor", kolonlar: kolon(["veri", "Veri"], ["amac", "Amaç ve dayanak"], ["sure", "Saklama süresi"]),
@@ -170,6 +180,10 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     {
       ad: "Servis randevuları", kolonlar: kolon(["tarih", "Zaman", "zaman"], ["ad", "Kimin adına"], ["telefon", "Telefon"], ["cihaz", "Araç / cihaz"], ["konu", "Yapılacak iş"], ["neden", "İptal nedeni"], ["durum", "Durum"]),
       satirlar: randevular.map((r) => ({ tarih: r.tarih, ad: r.musteriAd, telefon: r.telefon && telefonGoster(r.telefon), cihaz: [r.cihaz, r.marka, r.model, r.seriNo, r.plaka].filter(Boolean).join(" "), konu: r.konu, neden: r.iptalNedeni, durum: RANDEVU_DURUM_AD[r.durum] })),
+    },
+    {
+      ad: "Kaydedilmemiş, bekleyen satışlar", kolonlar: kolon(["zaman", "Zaman", "zaman"], ["ad", "Kimin adına"], ["telefon", "Telefon"], ["tutar", "Tutar", "tl"]),
+      satirlar: bekleyenler.map((b) => ({ zaman: b.olusturma, ad: b.ad, telefon: b.telefon && telefonGoster(b.telefon), tutar: n(b.tutar) })),
     },
     {
       ad: "Sizinle ilgili görevler", kolonlar: kolon(["zaman", "Zaman", "zaman"], ["konu", "Yapılacak iş"], ["aciklama", "Açıklama"], ["sonuc", "Sonuç"]),

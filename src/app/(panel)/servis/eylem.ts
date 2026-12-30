@@ -6,7 +6,7 @@ import { Prisma, type ServisDurum } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { miktar as miktarYaz, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
-import { KULLANILABILIR } from "@/lib/cari";
+import { BIRLESMEMIS, KULLANILABILIR } from "@/lib/cari";
 import { benzerCari, type BenzerCari } from "@/lib/cariAra";
 import { db } from "@/lib/db";
 import { degisenler, yaziliFark } from "@/lib/denetim";
@@ -77,7 +77,7 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
 
   // devamlı gelen müşteriye ikinci kart açılmasın: kimlik no kesin eşleşir, aynı telefon ya da adda kullanıcıya sorulur
   const y = v.yeniMusteri;
-  if (y && !(y.kimlikNo && (await db.cari.findFirst({ where: y.kimlikNo.length === 11 ? { tckn: y.kimlikNo } : { vkn: y.kimlikNo }, select: { id: true } })))) {
+  if (y && !(y.kimlikNo && (await db.cari.findFirst({ where: { ...BIRLESMEMIS, ...(y.kimlikNo.length === 11 ? { tckn: y.kimlikNo } : { vkn: y.kimlikNo }) }, select: { id: true } })))) {
     const benzer = await benzerCari(y, f.get("yeniKart"));
     if (benzer) return { benzer };
   }
@@ -94,7 +94,7 @@ export async function servisKabulKaydet(_: ServisDurumu, f: FormData): Promise<S
     let cariId = v.cariId;
     if (!cariId && v.yeniMusteri) {
       const m = v.yeniMusteri;
-      const var_ = m.kimlikNo ? await tx.cari.findFirst({ where: m.kimlikNo.length === 11 ? { tckn: m.kimlikNo } : { vkn: m.kimlikNo } }) : null;
+      const var_ = m.kimlikNo ? await tx.cari.findFirst({ where: { ...BIRLESMEMIS, ...(m.kimlikNo.length === 11 ? { tckn: m.kimlikNo } : { vkn: m.kimlikNo }) } }) : null;
       cariId = var_?.id ?? (await tx.cari.create({
         data: { unvan: m.unvan, telefon: m.telefon, tip: m.kimlikNo.length === 10 ? "KURUMSAL" : "BIREYSEL", ...(m.kimlikNo.length === 11 ? { tckn: m.kimlikNo } : m.kimlikNo ? { vkn: m.kimlikNo } : {}) },
       })).id;
