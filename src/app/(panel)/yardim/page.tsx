@@ -75,6 +75,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Servis: hazır iş (bakım paketi) tanımlama", yetki: ["servis.paket"],
+    adimlar: [
+      <><b>Servis → Hazır işler</b>&apos;de <b>Yeni hazır iş</b>&apos;e basın; işin adını, parçalarını ve işçiliğini yazın. Daha önce yapılmış bir kaydın sayfasındaki <b>Bunu hazır iş olarak kaydet</b> aynı listeyi dolu açar.</>,
+      <>Fiyatı boş bıraktığınız satır, stok kartının o günkü satış fiyatıyla eklenir.</>,
+      <>Servis kaydında <b>Parça ve işçilik</b> bölümünden işi seçip <b>Hazır iş ekle</b>&apos;ye basın. Hepsi birlikte eklenir, parçalar stoktan düşer. Sonra istediğiniz satırı düzeltebilir ya da silebilirsiniz.</>,
+    ],
+  },
+  {
     ad: "Servis: teslim ve ödeme", yetki: ["servis.teslim"],
     adimlar: [
       <>Yapılan işlemi yazın (teslim fişine basılır), durumu <b>Teslime hazır</b> yapın.</>,
@@ -91,6 +99,8 @@ const KONULAR: Konu[] = [
       <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
       <>Dünkü satışı giriyorsanız <b>Satış tarihi</b>&apos;ni seçin. Kutu yoksa bu yetki sizde değildir.</>,
+      <>Pazarlık yaptıysanız <b>İndirim</b>&apos;e basıp anlaşılan toplamı ya da yüzdeyi yazın; satır fiyatları aynı oranda değişir.</>,
+      <>Aynı parçaları yeniden alan müşteri için eski satışın sayfasında <b>Tekrarla</b>&apos;ya basın; ürünler bugünkü fiyatla gelir.</>,
     ],
   },
   {
@@ -167,6 +177,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Gün sonunda kasayı sayma", yetki: ["finans.islem"],
+    adimlar: [
+      <><b>Kasa → Kasayı say</b>&apos;a basın. Üstte gün başındaki para, bugün giren, çıkan ve kasada olması gereken tutar yazar.</>,
+      <>Banknotların adedini ya da saydığınız toplamı yazın; fazla ya da eksik hemen görünür.</>,
+      <><b>Farkı kasaya işle</b> işaretliyse fark gelir ya da gider olarak yazılır ve programdaki kasa saydığınıza eşitlenir. Nedenini arayacaksanız işareti kaldırın, sayım yine kaydolur.</>,
+      <>Yanlış saydıysanız <b>Son sayımlar</b>&apos;da <b>İptal</b>&apos;e basın; işlenen fark da geri alınır.</>,
+    ],
+  },
+  {
     ad: "İade alma", yetki: ["satis.iade"],
     adimlar: [
       <><b>Satışlar</b>&apos;dan satışı açın, <b>İade al</b>&apos;a basın.</>,
@@ -183,6 +202,15 @@ const KONULAR: Konu[] = [
       <>Teslim adresini, aracın plakasını ve şoförü ya da kargo firmasını yazıp <b>İrsaliyeyi kaydet</b>, sonra <b>Yazdır / PDF</b>&apos;e basın. Matbu irsaliye kullanıyorsanız üzerindeki numarayı da yazın.</>,
       <>Faturası için irsaliyeyi açıp <b>Satışa çevir</b>&apos;e basın; stok ikinci kez düşmez. Fatura, mal teslim edildikten sonra en geç 7 gün içinde kesilir.</>,
       <>Mal hiç gitmediyse <b>İptal et</b>, gidip döndüyse <b>Mal geri geldi</b>. Gönderilmiş e-irsaliye iptal edilemez.</>,
+    ],
+  },
+  {
+    ad: "Fiyatları topluca değiştirme (zam, indirim)", yetki: ["stok.fiyat"],
+    adimlar: [
+      <><b>Stok → Fiyat değiştir</b>&apos;e basın. Grup, marka ya da adla ürünleri süzün.</>,
+      <>Yüzdeyi ya da tutarı ve istiyorsanız yuvarlamayı seçin. Yeni fiyatlar listede görünür; istemediğiniz ürünün işaretini kaldırın ya da fiyatını elle yazın.</>,
+      <>Düğmeye basıp onaylayın. Değişen ürünler için yeni etiket basabilirsiniz.</>,
+      <>Yanlış olduysa alttaki listede <b>Geri al</b>&apos;a basın. Sonradan yeniden değiştirdiğiniz ürünler olduğu gibi kalır.</>,
     ],
   },
   {
