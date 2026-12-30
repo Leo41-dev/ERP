@@ -42,7 +42,7 @@ export default async function DovizEkstre({ params, searchParams }: { params: Pr
         <tr><td className={`${kenar} w-[18%] bg-zinc-50 font-semibold`}>ÜNVAN</td><td className={kenar}>{c.unvan}</td><td className={`${kenar} w-[34%]`}>{kimlikTelefon(c)}</td></tr>
       </tbody></table>
       <table className="mt-2 w-full border-collapse">
-        <thead><tr className="bg-zinc-200 text-left"><th className={kenar}>TARİH</th><th className={kenar}>AÇIKLAMA</th><th className={sag}>KUR</th><th className={sag}>BORÇ</th><th className={sag}>ALACAK</th><th className={sag}>BAKİYE</th><th className={sag}>TL KARŞILIĞI</th></tr></thead>
+        <thead><tr className="bg-zinc-200 text-left"><th className={kenar}>TARİH</th><th className={kenar}>AÇIKLAMA</th><th className={sag}>KUR</th><th className={sag}>ALACAK</th><th className={sag}>BORÇ</th><th className={sag}>BAKİYE</th><th className={sag}>TL KARŞILIĞI</th></tr></thead>
         <tbody>
           {basla && <tr className="italic"><td className={kenar}>{tarih(basla)}</td><td className={kenar} colSpan={4}>Devir</td><td className={sag}>{yaz(devir)}</td><td className={kenar} /></tr>}
           {l.map((h) => {
@@ -50,12 +50,12 @@ export default async function DovizEkstre({ params, searchParams }: { params: Pr
             return (
               <tr key={h.id}>
                 <td className={kenar}>{tarih(h.tarih)}</td><td className={kenar}>{h.aciklama}</td><td className={sag}>{h.kur ? kurYaz(Number(h.kur)) : ""}</td>
-                <td className={sag}>{Number(h.dovizBorc) ? paraYaz(h.dovizBorc, birim) : ""}</td><td className={sag}>{Number(h.dovizAlacak) ? paraYaz(h.dovizAlacak, birim) : ""}</td><td className={sag}>{yaz(b)}</td>
+                <td className={sag}>{Number(h.dovizAlacak) ? paraYaz(h.dovizAlacak, birim) : ""}</td><td className={sag}>{Number(h.dovizBorc) ? paraYaz(h.dovizBorc, birim) : ""}</td><td className={sag}>{yaz(b)}</td>
                 <td className={sag}>{tl(Number(h.borc) - Number(h.alacak))}</td>
               </tr>
             );
           })}
-          <tr className="font-bold"><td className={kenar} colSpan={3}>TOPLAM</td><td className={sag}>{paraYaz(l.reduce((t, h) => t + Number(h.dovizBorc), 0), birim)}</td><td className={sag}>{paraYaz(l.reduce((t, h) => t + Number(h.dovizAlacak), 0), birim)}</td><td className={sag}>{yaz(b)}</td><td className={kenar} /></tr>
+          <tr className="font-bold"><td className={kenar} colSpan={3}>TOPLAM</td><td className={sag}>{paraYaz(l.reduce((t, h) => t + Number(h.dovizAlacak), 0), birim)}</td><td className={sag}>{paraYaz(l.reduce((t, h) => t + Number(h.dovizBorc), 0), birim)}</td><td className={sag}>{yaz(b)}</td><td className={kenar} /></tr>
         </tbody>
       </table>
       <p className="mt-2 text-[10px] text-zinc-600">B: cari borçlu, A: cari alacaklı. TL karşılığı işlem günündeki kurla yazılmıştır; eksi tutar alacaktır.</p>

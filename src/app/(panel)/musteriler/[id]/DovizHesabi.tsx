@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BakiyeTutari } from "@/components/BakiyeTutari";
 import { Etiket, Hucre, Kart, Tablo } from "@/components/ui";
 import { paraYaz, tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
@@ -61,15 +62,15 @@ export async function DovizEkstresi({ k, cariId }: { k: OturumKullanici; cariId:
               <h2 className="text-sm font-semibold">Döviz ekstresi · {DOVIZ_AD[birim]}{satirlar.length > EKSTRE_BOYU && <span className="ml-2 font-normal text-zinc-500">son {EKSTRE_BOYU} hareket</span>}</h2>
               <Link href={`/yazdir/doviz-ekstre/${cariId}?birim=${birim}`} target="_blank" className="text-sm text-zinc-600 hover:underline">Tamamını yazdır</Link>
             </div>
-            <Tablo basliklar={["Tarih", "Açıklama", "Kur", "Borç", "Alacak", "Bakiye", "TL karşılığı"]} sagaYasli={["Kur", "Borç", "Alacak", "Bakiye", "TL karşılığı"]}>
+            <Tablo basliklar={["Tarih", "Açıklama", "Kur", "Alacak", "Borç", "Bakiye", "TL karşılığı"]} sagaYasli={["Kur", "Alacak", "Borç", "Bakiye", "TL karşılığı"]}>
               {satirlar.slice(0, EKSTRE_BOYU).map((h) => (
                 <tr key={h.id}>
                   <Hucre>{tarih(h.tarih)}</Hucre>
-                  <Hucre className="max-w-96 truncate" baslik={h.aciklama ?? undefined}>{h.aciklama}</Hucre>
+                  <Hucre className="w-full min-w-40 max-w-0 truncate" baslik={h.aciklama ?? undefined}>{h.aciklama}</Hucre>
                   <Hucre className="text-right tabular-nums">{h.kur ? kurYaz(Number(h.kur)) : ""}</Hucre>
-                  <Hucre className="text-right tabular-nums">{Number(h.dovizBorc) ? paraYaz(h.dovizBorc, birim) : ""}</Hucre>
                   <Hucre className="text-right tabular-nums">{Number(h.dovizAlacak) ? paraYaz(h.dovizAlacak, birim) : ""}</Hucre>
-                  <Hucre className="text-right tabular-nums">{paraYaz(h.bakiye, birim)}</Hucre>
+                  <Hucre className="text-right tabular-nums">{Number(h.dovizBorc) ? paraYaz(h.dovizBorc, birim) : ""}</Hucre>
+                  <Hucre className="text-right"><BakiyeTutari tutar={h.bakiye} birim={birim} /></Hucre>
                   <Hucre className="text-right tabular-nums">{tl(Number(h.borc) - Number(h.alacak))}</Hucre>
                 </tr>
               ))}
