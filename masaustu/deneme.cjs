@@ -8,7 +8,7 @@ const { adSart, denemeAdi } = require("./denemeAdi.cjs");
 
 const ISARET = "kartepe-erp-deneme";
 const HAZIR = `${ISARET}:hazir`;
-const BETIKLER = ["demo", "demoStok", "demoFinans", "demoServis", "demoAkis", "demoPersonel", "demoDepo", "demoMusteriSiparis"];
+const BETIKLER = ["demo", "demoStok", "demoFinans", "demoServis", "demoAkis", "demoPersonel", "demoDepo", "demoMusteriSiparis", "demoGorev"];
 const kac = (ad) => `"${ad.replace(/"/g, '""')}"`;
 
 /** Gerçek bağlantıdan deneme bağlantısı; verilen nesneyi değiştirmez */

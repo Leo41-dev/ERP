@@ -18,7 +18,7 @@ function bicim(v: string | number | null, tur: KolonTur) {
   return v.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
 }
 
-const GENIS = ["yaslandirma-marka", "konum-marka", "abc", "mevsimsellik"];
+const GENIS = ["yaslandirma-marka", "konum-marka", "abc", "mevsimsellik", "ciro-tur", "servis-aylik"];
 
 // renkler: kategorik sıra mavi, turuncu, su yeşili, sarı, pembe, yeşil, mor, kırmızı; yaş kovaları için açık→koyu mavi
 const KATEGORIK = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
@@ -42,9 +42,19 @@ function grafikVerisi(t: Tablo): GrafikVeri | null {
     case "yaslandirma":
       return tek(1, "dikey", "adet", { kategoriRenk: SIRALI });
     case "satis-suresi":
+    case "servis-sure":
       return tek(1, "dikey", "adet");
     case "marj":
       return tek(1, "dikey", "adet", { kategoriRenk: r.map((x) => (x[0] === "Zarar" ? KRITIK : null)) });
+    case "ciro-tur":
+      return { yon: "dikey", birim: "tl", yigin: true, kategoriler: r.map((x) => String(x[0]).replace(/ 20(\d\d)$/, " $1")), ipucu: ipucu(t), seriler: [1, 2, 3].map((j) => ({ ad: t.kolonlar[j].ad, degerler: kolon(r, j), renk: KATEGORIK[j - 1] })) };
+    case "servis-aylik":
+      return { yon: "dikey", birim: "adet", kategoriler: r.map((x) => String(x[0]).replace(/ 20(\d\d)$/, " $1")), ipucu: ipucu(t), seriler: [{ ad: "Kabul", degerler: kolon(r, 1), renk: KATEGORIK[0] }, { ad: "Teslim", degerler: kolon(r, 2), renk: KATEGORIK[1] }] };
+    case "servis-teknisyen":
+      return { yon: "yatay", birim: "adet", kategoriler: ad(r), ipucu: ipucu(t), seriler: [{ ad: "Teslim", degerler: kolon(r, 1), renk: KATEGORIK[0] }, { ad: "Tekrar gelen", degerler: kolon(r, 5), renk: KATEGORIK[1] }] };
+    case "servis-model":
+    case "servis-parca":
+      return tek(1, "yatay", "adet", {}, r.slice(0, ENCOK_SATIR));
     case "teklif":
     case "ret-nedenleri":
       return tek(1, "yatay", "adet");
@@ -149,10 +159,12 @@ export default async function Analiz({ searchParams }: { searchParams: Promise<{
   const tablolar = await analizVerisi(bas, bit);
   const sorgu = new URLSearchParams({ donem, ...(donem === "ozel" ? { bas: p.bas ?? "", bit: p.bit ?? "" } : {}) }).toString();
   const gruplar: [string, string[]][] = [
+    ["Ciro", ["ciro-tur"]],
     ["Stok", ["yaslandirma", "fiyat-bandi", "yaslandirma-marka", "konum-marka"]],
     ["Satış", ["satis-suresi", "satis-suresi-model", "abc", "mevsimsellik", "otv"]],
     ["Kârlılık ve tedarik", ["marj", "tedarikci"]],
     ["Teklif", ["teklif", "ret-nedenleri"]],
+    ...(tablolar.some((t) => t.anahtar === "servis-aylik") ? [["Teknik servis", ["servis-aylik", "servis-sure", "servis-teknisyen", "servis-model", "servis-parca"]] as [string, string[]]] : []),
   ];
   const bul = (a: string) => tablolar.find((x) => x.anahtar === a)!;
   const topla = (a: string, j: number) => bul(a).satirlar.reduce((t, r) => t + (sayi(r[j]) ?? 0), 0);
@@ -162,7 +174,7 @@ export default async function Analiz({ searchParams }: { searchParams: Promise<{
   const teklifSayi = sayi(teklif[0]?.[1]) ?? 0, donen = sayi(teklif[teklif.length - 1]?.[1]) ?? 0;
   return (
     <>
-      <SayfaBaslik baslik="Analiz merkezi" aciklama="Stok verileri bugünkü durumu, satış ve teklif verileri seçilen dönemi gösterir. Grafiklerin üzerine gelince ayrıntı görünür; lejanttaki bir seriye tıklayınca gizlenir." />
+      <SayfaBaslik baslik="Analiz merkezi" aciklama="Stok verileri bugünkü durumu, satış, teklif ve servis verileri seçilen dönemi gösterir. Grafiklerin üzerine gelince ayrıntı görünür; lejanttaki bir seriye tıklayınca gizlenir." />
       <form role="search" className="mb-4 flex flex-wrap items-end gap-2">
         <label className="text-xs text-zinc-500">Dönem
           <Secim name="donem" defaultValue={donem} className="mt-1 w-40">{Object.entries(DONEM_AD).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>

@@ -122,6 +122,13 @@ export const YETKI_GRUPLARI = [
     },
   },
   {
+    ad: "Görevler",
+    yetkiler: {
+      "gorev.ver": { ad: "Başkasına görev verme", aciklama: "Kendine görev yazmak ve verilen görevi bitirmek için yetki gerekmez" },
+      "gorev.tumu": { ad: "Bütün görevleri görme ve düzeltme", aciklama: "Yoksa kişi yalnız kendine verilenleri ve kendi verdiklerini görür", gerek: ["gorev.ver"] },
+    },
+  },
+  {
     ad: "Yönetim",
     yetkiler: {
       "kayit.gecmis": { ad: "Kayıt ekranında kim, ne zaman değiştirdi bölümünü görme", aciklama: "Müşteri, satış, teklif, araç, ürün, alış ve hesap kartlarında; tutar yazılmaz" },
@@ -165,7 +172,7 @@ export function gerekliler(y: Yetki): Yetki[] {
 export const ROL_YETKILERI: Record<Rol, Yetki[]> = {
   YONETICI: TUM_YETKILER,
   SATIS: yetkiTemizle(["akis", "izin.al", "satis.gor", "satis.arac", "satis.hizli", "satis.iptal", "satis.iade", "satis.teslim", "teklif", "musteriSiparisi", "servis.islem", "servis.ucret", "servis.teslim", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "tahsilat.al", "arac.gor", "arac.konum", "stok.gor", "irsaliye"]),
-  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil"].includes(y) && !y.startsWith("personel.")), // maaş ve personel bilgisi yalnız yöneticide
+  MUHASEBE: TUM_YETKILER.filter((y) => !["satis.arac", "satis.iptal", "satis.teslim", "stok.eksi", "ayarlar", "kullanici.yonet", "kvkk.sil", "gorev.tumu"].includes(y) && !y.startsWith("personel.")), // maaş ve personel bilgisi yalnız yöneticide
   DEPO: yetkiTemizle(["arac.gor", "arac.yonet", "arac.konum", "stok.gor", "stok.kart", "stok.kabul", "stok.kabulTamamla", "stok.giris", "stok.sayim", "stok.transfer", "irsaliye", "irsaliye.iptal"]),
   SERVIS: yetkiTemizle(["izin.al", "satis.teslim", "musteriSiparisi", "servis.islem", "servis.randevu", "servis.duzelt", "servis.iptal", "cari.gor", "cari.duzenle", "arac.gor", "arac.konum", "stok.gor"]),
 };

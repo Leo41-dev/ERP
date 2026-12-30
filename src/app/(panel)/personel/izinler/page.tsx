@@ -4,12 +4,14 @@ import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { tarih } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { kayitIzi } from "@/lib/duzeltme";
 import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { trKunye } from "@/lib/panoHesap";
+import { izinDurumlari } from "@/lib/personel";
 import { IZIN_AD } from "@/lib/personelHesap";
 import { yetkiVar } from "@/lib/yetki";
-import { IzinIptali } from "../Formlar";
+import { IzinDuzelt, IzinIptali } from "../Formlar";
 
 export const metadata = { title: "Personel izinleri" };
 
@@ -27,7 +29,9 @@ export default async function PersonelIzinleri({ searchParams }: { searchParams:
   };
   const ozet = await db.personelIzin.aggregate({ where, _count: true, _sum: { gun: true } });
   const d = dilimle(ozet._count, p.sayfa);
-  const l = await db.personelIzin.findMany({ where, orderBy: [{ baslangic: "desc" }, { id: "desc" }], skip: d.skip, take: d.take, include: { personel: { select: { adSoyad: true } } } });
+  const l = await db.personelIzin.findMany({ where, orderBy: [{ baslangic: "desc" }, { id: "desc" }], skip: d.skip, take: d.take, include: { personel: true } });
+  // düzeltme penceresi kalan izni gösterir
+  const kalan = izinGir ? await izinDurumlari([...new Map(l.map((i) => [i.personelId, i.personel])).values()]) : null, gunYazi = (x: Date) => x.toISOString().slice(0, 10);
   return (
     <>
       <SayfaBaslik baslik="Personel izinleri" sag={izinGir && <BaglantiButon href="/personel/izin/yeni">İzin gir</BaglantiButon>} />
@@ -46,7 +50,7 @@ export default async function PersonelIzinleri({ searchParams }: { searchParams:
             <Hucre>{tarih(i.bitis)}</Hucre>
             <Hucre className="text-right tabular-nums">{Number(i.gun).toLocaleString("tr-TR")}</Hucre>
             {turGor && <Hucre className="max-w-64 truncate" baslik={i.aciklama ?? undefined}>{i.aciklama}</Hucre>}
-            <Hucre><div className="flex justify-end gap-3">{turGor && <Link href={`/yazdir/personel/izin/${i.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Form</Link>}{izinGir && <IzinIptali id={i.id} />}</div></Hucre>
+            <Hucre><div className="flex justify-end gap-3">{turGor && <Link href={`/yazdir/personel/izin/${i.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Form</Link>}{izinGir && <IzinDuzelt kisi={{ id: i.personelId, ad: i.personel.adSoyad, kalan: kalan!.get(i.personelId)!.kalan + (i.tur === "YILLIK" ? Number(i.gun) : 0) }} x={{ id: i.id, iz: kayitIzi((({ personel: _p, ...y }) => y)(i)), tur: i.tur, baslangic: gunYazi(i.baslangic), bitis: gunYazi(i.bitis), gun: String(Number(i.gun)).replace(".", ","), aciklama: i.aciklama }} />}{izinGir && <IzinIptali id={i.id} />}</div></Hucre>
           </tr>
         ))}
       </Tablo>

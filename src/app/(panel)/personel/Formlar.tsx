@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { CariSecici, cariYeri } from "@/components/CariSecici";
+import { DosyaSec } from "@/components/DosyaSec";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Hucre, Kart, MetinAlani, Secim, Tablo } from "@/components/ui";
 import { tl } from "@/lib/bicim";
@@ -10,7 +11,7 @@ import { para, sayi } from "@/lib/normalize";
 import type { CariAday } from "@/lib/personelCari";
 import { HAREKET_AD, IZIN_AD, PARALI } from "@/lib/personelHesap";
 import type { PersonelHareketTur } from "@prisma/client";
-import { izinGunuOner, izinIptal, izinKaydet, personelCariSec, personelHareketDuzelt, personelHareketIptal, personelHareketKaydet, tahakkukKaydet, topluOde, ucretKaydet, type PersonelDurum } from "./eylem";
+import { izinGunuOner, izinIptal, izinKaydet, personelBelgeDuzelt, personelBelgeEkle, personelCariSec, personelHareketDuzelt, personelHareketIptal, personelHareketKaydet, tahakkukKaydet, topluOde, ucretKaydet, type PersonelDurum } from "./eylem";
 
 type Eylem = (d: PersonelDurum, f: FormData) => Promise<PersonelDurum>;
 type Hesap = { id: number; ad: string };
@@ -321,3 +322,21 @@ export function HareketIptali({ id, tur, birlikte }: { id: number; tur: Personel
 export function IzinIptali({ id }: { id: number }) {
   return <NedenPenceresi baslik="İzin iptali" aciklama="Yıllık izinse gün, kalan izne geri eklenir." eylem={(n) => izinIptal(id, n)} bitti="İzin iptal edildi." />;
 }
+
+const BELGELER = ["İş sözleşmesi", "Kimlik fotokopisi", "Sürücü belgesi", "Sağlık raporu", "Diploma", "Mesleki yeterlilik belgesi", "Zimmet tutanağı", "İbraname"];
+/** b: düzeltilen belge; yoksa yeni belge eklenir */
+export function BelgeFormu({ personelId, b }: { personelId: number; b?: { id: number; ad: string; bitis: string } }) {
+  const [d, gonder, bekliyor] = useFormEylemi(b ? personelBelgeDuzelt.bind(null, b.id) : personelBelgeEkle.bind(null, personelId));
+  const h = d?.hatalar ?? {};
+  return (
+    <form onSubmit={sifirlamadan(gonder)} className="space-y-3">
+      <HataKutusu mesaj={d?.genel} />
+      <Alan etiket="Belge" hata={h.ad}><Girdi name="ad" list="personel-belgeleri" maxLength={100} defaultValue={b?.ad} required placeholder="Ör. İş sözleşmesi" /></Alan>
+      <datalist id="personel-belgeleri">{BELGELER.map((x) => <option key={x} value={x} />)}</datalist>
+      <Alan etiket="Geçerlilik sonu (varsa)" hata={h.bitis}><Girdi type="date" name="bitis" defaultValue={b?.bitis} /></Alan>
+      {!b && <div><DosyaSec name="dosya" yazi="Dosya seç (PDF, JPEG, PNG)" accept="application/pdf,image/jpeg,image/png,image/webp" />{h.dosya && <p className="mt-1 text-xs text-red-600">{h.dosya}</p>}</div>}
+      <FormAlt><Buton disabled={bekliyor}>Kaydet</Buton></FormAlt>
+    </form>
+  );
+}
+export const BelgeDuzelt = ({ b, personelId }: { b: { id: number; ad: string; bitis: string }; personelId: number }) => <AcilirPencere dugme="Düzelt" tur="yazi" dugmeSinif={DUZELT_SINIF} genislik="dar" baslik="Belgeyi düzelt"><BelgeFormu b={b} personelId={personelId} /></AcilirPencere>;

@@ -20,6 +20,7 @@ import { cariAc, personelCarisi, type CariSorusu } from "@/lib/personelCari";
 import { HAREKET_AD, IZIN_AD, ayAdi, ayBasi, ayMi, aySonu, aydaCalisti, ayYaz, izinGunu } from "@/lib/personelHesap";
 import { gunMu } from "@/lib/rapor/donem";
 import { PERAKENDE } from "@/lib/satis/perakende";
+import { resimTuru } from "@/lib/urunDetay";
 import { yetkiVar } from "@/lib/yetki";
 
 export type PersonelDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; onayGerek?: string; cariSor?: CariSorusu } | undefined;
@@ -143,6 +144,50 @@ export async function personelCariSec(personelId: number, _: PersonelDurum, f: F
   yenile();
   cariYenile();
   return tamamla(f, `/personel/${personelId}`, { mesaj: `${p.adSoyad}: ${yeni ? "cari kartı açıldı" : "müşteri kartına bağlandı"}.` });
+}
+
+const BELGE_BOYUT = 10_000_000;
+/** Sözleşme, kimlik, ehliyet gibi belge; tür dosyanın içeriğinden anlaşılır */
+export async function personelBelgeEkle(personelId: number, _: PersonelDurum, f: FormData): Promise<PersonelDurum> {
+  const k = await yetkiIste("personel.duzenle");
+  if (!yetkiVar(k, "personel.ozel")) return { genel: "Belge eklemek için personelin kişisel bilgilerini görme yetkisi gerekir." };
+  const h: Hatalar = {}, ad = metin(f, "ad").slice(0, 100), bitis = metin(f, "bitis"), dosya = f.get("dosya");
+  if (!ad) h.ad = "Belgenin adı yazılmalı.";
+  if (bitis && !gun(bitis)) h.bitis = "Tarih geçersiz.";
+  if (!(dosya instanceof File) || !dosya.size) h.dosya = "Dosya seçin.";
+  else if (dosya.size > BELGE_BOYUT) h.dosya = "Dosya en fazla 10 MB olabilir.";
+  if (Object.keys(h).length) return { hatalar: h };
+  const veri = new Uint8Array(await (dosya as File).arrayBuffer());
+  const tur = resimTuru(veri) ?? (String.fromCharCode(...veri.subarray(0, 5)) === "%PDF-" ? "application/pdf" : null);
+  if (!tur) return { hatalar: { dosya: "PDF, JPEG ya da PNG dosyası seçin." } };
+  if (!(await db.personel.count({ where: { id: personelId } }))) return { genel: "Personel bulunamadı." };
+  await db.$transaction(async (tx) => {
+    const b = await tx.personelBelge.create({ data: { personelId, ad, bitis: gun(bitis), tur, veri, ekleyen: k.adSoyad }, select: { id: true } });
+    await denetim(tx, k.kullaniciAdi, "EKLE", "PersonelBelge", b.id);
+  });
+  yenile();
+  return tamamla(f, `/personel/${personelId}`, { mesaj: "Belge eklendi." });
+}
+
+/** Belgenin adını ve geçerlilik gününü düzeltir; dosyası yanlışsa silinip yeniden eklenir */
+export async function personelBelgeDuzelt(id: number, _: PersonelDurum, f: FormData): Promise<PersonelDurum> {
+  const k = await yetkiIste("personel.duzenle");
+  if (!yetkiVar(k, "personel.ozel")) return { genel: "Bu belgeyi düzeltemezsiniz." };
+  const h: Hatalar = {}, ad = metin(f, "ad").slice(0, 100), bitis = metin(f, "bitis");
+  if (!ad) h.ad = "Belgenin adı yazılmalı.";
+  if (bitis && !gun(bitis)) h.bitis = "Tarih geçersiz.";
+  if (Object.keys(h).length) return { hatalar: h };
+  const personelId = await db.$transaction(async (tx) => {
+    const eski = await tx.personelBelge.findUnique({ where: { id }, select: { personelId: true, ad: true, bitis: true } });
+    if (!eski) return null;
+    const yeni = { ad, bitis: gun(bitis) };
+    await tx.personelBelge.update({ where: { id }, data: yeni });
+    await denetim(tx, k.kullaniciAdi, "GUNCELLE", "PersonelBelge", id, degisenler(eski, yeni, { ad: "Belge adı", bitis: "Geçerlilik" }));
+    return eski.personelId;
+  });
+  if (!personelId) return { genel: "Belge bulunamadı, sayfayı yenileyin." };
+  yenile();
+  return tamamla(f, `/personel/${personelId}`, { mesaj: "Belge düzeltildi." });
 }
 
 /** Maaş belirleme ya da zam: yazılan aydan itibaren geçerli yeni satır; aynı aya yeniden yazılırsa o satır değişir */

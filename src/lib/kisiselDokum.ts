@@ -55,6 +55,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     db.servisRandevu.findMany({ where: { OR: [{ cariId: id }, { id: { in: bagsiz.randevular } }] }, orderBy: { tarih: "asc" } }),
     db.satinalmaSiparisi.findMany({ where: { tedarikciId: id }, orderBy: { id: "asc" }, include: { satirlar: { orderBy: { sira: "asc" }, select: { id: true, ad: true, miktar: true } } } }),
   ]);
+  const gorevler = await db.gorev.findMany({ where: { cariId: id }, orderBy: { id: "asc" } });
   const aracIadeleri = await db.aracAlisIade.findMany({ where: { tedarikciId: id }, orderBy: { tarih: "asc" } });
   const [irsaliyeler, eIrsaliye] = await Promise.all([
     db.irsaliye.findMany({ where: { cariId: id }, orderBy: { id: "asc" }, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } }, eIrsaliyeler: GECERLI_E_IRSALIYE } }),
@@ -169,6 +170,10 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
     {
       ad: "Servis randevuları", kolonlar: kolon(["tarih", "Zaman", "zaman"], ["ad", "Kimin adına"], ["telefon", "Telefon"], ["cihaz", "Araç / cihaz"], ["konu", "Yapılacak iş"], ["neden", "İptal nedeni"], ["durum", "Durum"]),
       satirlar: randevular.map((r) => ({ tarih: r.tarih, ad: r.musteriAd, telefon: r.telefon && telefonGoster(r.telefon), cihaz: [r.cihaz, r.marka, r.model, r.seriNo, r.plaka].filter(Boolean).join(" "), konu: r.konu, neden: r.iptalNedeni, durum: RANDEVU_DURUM_AD[r.durum] })),
+    },
+    {
+      ad: "Sizinle ilgili görevler", kolonlar: kolon(["zaman", "Zaman", "zaman"], ["konu", "Yapılacak iş"], ["aciklama", "Açıklama"], ["sonuc", "Sonuç"]),
+      satirlar: gorevler.map((g) => ({ zaman: g.olusturma, konu: g.konu, aciklama: g.aciklama, sonuc: g.iptalNedeni ?? g.sonuc })),
     },
     {
       ad: "Size gönderilen SMS'ler", kolonlar: kolon(["zaman", "Zaman", "zaman"], ["servis", "Servis no"], ["konu", "Konu"], ["telefon", "Telefon"], ["metin", "Metin"], ["durum", "Durum"]),

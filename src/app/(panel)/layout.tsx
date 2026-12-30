@@ -44,7 +44,7 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
           )}
           <div className="mx-auto flex max-w-[120rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 lg:px-6">
             <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-semibold text-white"><span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-lg bg-marka text-sm font-bold ring-1 ring-inset ring-white/15">{ad.trim().charAt(0).toLocaleUpperCase("tr-TR")}</span>{ad}</Link>
-            <div className="order-last w-full min-w-0"><Menu ogeler={menuOgeleri(k, k.menu)} /></div>
+            <div className="order-last w-full min-w-0"><Menu ogeler={menuOgeleri(k, k.menu).filter((o) => !o.ustteYok)} /></div>
             <div className="ml-auto flex min-w-0 items-center gap-3 max-sm:w-full max-sm:flex-wrap max-sm:justify-between max-sm:gap-y-2 sm:shrink-0">
               <GenelArama />
               <IsTakibiDugmesi />

@@ -50,7 +50,7 @@ export default async function RaporSayfasi({ params, searchParams }: { params: P
   const tarihli = istek.gruplar[0]?.includes("@");
   const g = tarihli ? s.gruplar.slice(-36) : s.gruplar.slice(0, GRAFIK);
   const degerler = g.map((x) => (s.olcu ? x.toplam[s.olcu.a] : x.adet));
-  const grafik: GrafikVeri | null = g.length > 1 && !s.karisikPara && degerler.some((d) => (d ?? 0) > 0)
+  const grafik: GrafikVeri | null = g.length > 1 && !r.grafiksiz && !s.karisikPara && degerler.some((d) => (d ?? 0) > 0)
     ? { yon: tarihli ? "dikey" : "yatay", birim: s.olcu && ["tl", "tutar"].includes(s.olcu.tur) ? "tl" : "adet", kategoriler: g.map((x) => x.ad), seriler: [{ ad: s.olcu?.ad ?? "Kayıt", degerler, renk: "#2a78d6" }],
         ipucu: g.map((x) => [`Kayıt: ${x.adet.toLocaleString("tr-TR")}`, ...s.gorunen.filter(toplamli).map((c) => `${c.ad}: ${degerYaz(x.toplam[c.a], c.tur) || "-"}`)]) }
     : null;
@@ -66,7 +66,7 @@ export default async function RaporSayfasi({ params, searchParams }: { params: P
             {yetkiVar(k, "rapor.aktar") && (
               <>
                 <a href={`/yazdir/rapor/${r.a}?${sorgu}`} target="_blank" className={dugme}>Yazdır / PDF</a>
-                <a href={`${yol}/excel?${sorgu}`} download className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-600">{"Excel'e aktar"}</a>
+                <a href={`${yol}/excel?${sorgu}`} download className="inline-flex h-[38px] items-center rounded-md bg-green-700 px-3 text-sm font-medium text-white hover:bg-green-600">{"Excel'e aktar"}</a>
               </>
             )}
           </div>

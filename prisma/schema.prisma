@@ -242,6 +242,8 @@ model Kullanici {
   personel       Personel?
   depoId         Int? // formlarda seçili gelen depo; boşsa varsayılan depo. Kısıtlama değildir.
   depo           Depo?           @relation(fields: [depoId], references: [id], onDelete: SetNull)
+  gorevler       Gorev[]         @relation("GorevKisi")
+  verdigiGorevler Gorev[]        @relation("GorevVeren")
 }
 
 model Oturum {
@@ -436,6 +438,7 @@ model Cari {
   tekrarlayanlar   TekrarlayanGider[]
   musteriSiparisleri MusteriSiparisi[]
   personel         Personel? // çalışanımızsa personel kartı (src/lib/personelCari.ts)
+  gorevler Gorev[]
 
   @@index([tckn])
   @@index([vkn])
@@ -1810,6 +1813,7 @@ model ServisKaydi {
   randevu            ServisRandevu?
   musteriSiparisleri MusteriSiparisi[]
   odemeNotlari       OdemeNotu[]
+  gorevler Gorev[]
 
   @@index([durum])
   @@index([cariId])
@@ -2462,6 +2466,7 @@ model Personel {
   ucretler        PersonelUcret[]
   hareketler      PersonelHareket[]
   izinler         PersonelIzin[]
+  belgeler        PersonelBelge[]
 
   @@index([istenCikis])
 }
@@ -2656,4 +2661,48 @@ model BelgeDuzeni {
   duzen       Json
   guncelleyen String
   guncelleme  DateTime @updatedAt
+}
+
+/// Kişiye verilen ya da kendine yazdığı iş; bitince ya da iptal edilince iş takibinden düşer
+model Gorev {
+  id          Int          @id @default(autoincrement())
+  konu        String
+  aciklama    String?
+  sonGun      DateTime?    @db.Date
+  kisiId      Int
+  kisi        Kullanici    @relation("GorevKisi", fields: [kisiId], references: [id])
+  verenId     Int
+  veren       Kullanici    @relation("GorevVeren", fields: [verenId], references: [id])
+  cariId      Int?
+  cari        Cari?        @relation(fields: [cariId], references: [id], onDelete: Restrict)
+  servisId    Int?
+  servis      ServisKaydi? @relation(fields: [servisId], references: [id], onDelete: SetNull)
+  bitis       DateTime?
+  bitiren     String?
+  sonuc       String? // yapan ne yaptığını yazar
+  iptalZamani DateTime?
+  iptalEden   String?
+  iptalNedeni String?
+  olusturma   DateTime     @default(now())
+
+  @@index([kisiId, bitis])
+  @@index([verenId, bitis])
+  @@index([cariId])
+  @@index([servisId])
+}
+
+/// Personelin sözleşme, kimlik, ehliyet, sağlık raporu gibi belgeleri; yalnız kişisel bilgileri görebilen açar
+model PersonelBelge {
+  id         Int       @id @default(autoincrement())
+  personelId Int
+  personel   Personel  @relation(fields: [personelId], references: [id], onDelete: Cascade)
+  ad         String
+  bitis      DateTime? @db.Date // geçerliliği dolan belge (ehliyet, sağlık raporu)
+  tur        String // application/pdf, image/jpeg, image/png, image/webp
+  veri       Bytes
+  ekleyen    String
+  zaman      DateTime  @default(now())
+
+  @@index([personelId])
+  @@index([bitis])
 }

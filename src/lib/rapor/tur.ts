@@ -44,6 +44,7 @@ export type Rapor = {
   kolonlar: readonly Kolon[];
   sirala: string; // varsayılan sıra; başında - varsa azalan
   olcu?: string; // grafik ve grup sırasında kullanılan toplam; yoksa kayıt sayısı
+  grafiksiz?: true; // satırları birbiriyle karşılaştırılmayan özet tablo
   paraBirimi?: string; // bu sütunda birden çok para birimi varsa tutarlar toplanmaz
   hazir: readonly { ad: string; sorgu: string }[]; // tek tıkla açılan hazır görünümler
   veri: (b: Baglam) => Promise<Satir[]>;
@@ -60,6 +61,7 @@ export const RAPOR_MODULLERI = {
   arac: "Araçlar",
   stok: "Stok ve alış",
   personel: "Personel",
+  gorev: "Görevler",
   yonetim: "Yönetim",
 } as const;
 export type ModulAnahtari = keyof typeof RAPOR_MODULLERI;

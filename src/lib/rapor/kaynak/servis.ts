@@ -10,6 +10,8 @@ import { gunFarki, trKunye } from "../../panoHesap";
 import { RANDEVU_DURUM_AD } from "../../randevuHesap";
 import { servisAyarlari } from "../../servis";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, servisToplam, sureDurumu } from "../../servisHesap";
+import { oncekiGelisler, TEKRAR_GUN, teknisyenOzeti } from "../../servisAnaliz";
+import { servisVerisi } from "../../servisVeri";
 import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
 import { evet, kalemMaliyetleri, n, s0, topla } from "./ortak";
@@ -205,4 +207,55 @@ const garantiler: Rapor = {
   },
 };
 
-export const SERVIS_RAPORLARI = [kayitlar, kalemler, randevular, bakimlar, garantiler];
+const teknisyenler: Rapor = {
+  a: "teknisyen-performansi", modul: "servis", ad: "Teknisyen performansı", yetki: ["servis.islem"], donem: { ad: "Teslim tarihi", varsayilan: "ay" }, sirala: "-teslim", olcu: "teslim",
+  aciklama: `Her teknisyenin teslim ettiği iş, ortalama süresi, söz verilen güne uyması ve teslimden sonra ${TEKRAR_GUN} gün içinde yeniden gelen araçlar. Satırı başkası yaptıysa tutar ona yazılır.`,
+  kolonlar: [
+    { a: "teknisyen", ad: "Teknisyen", tur: "metin" },
+    { a: "teslim", ad: "Teslim edilen", tur: "adet", top: "toplam" },
+    { a: "acik", ad: "Şu an açık", tur: "adet", top: "toplam" },
+    { a: "sure", ad: "Ortalama süre", tur: "gun" },
+    { a: "sozlu", ad: "Söz verilen", tur: "adet", top: "toplam", gizli: true },
+    { a: "sozunde", ad: "Sözünde biten", tur: "adet", top: "toplam", gizli: true },
+    { a: "sozOran", ad: "Söze uyma", tur: "yuzde", oran: ["sozunde", "sozlu"] },
+    { a: "tekrar", ad: "Tekrar gelen", tur: "adet", top: "toplam" },
+    { a: "iscilik", ad: "İşçilik", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+    { a: "parca", ad: "Parça", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+    { a: "garanti", ad: "Garantiden yapılan", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+  ],
+  hazir: [{ ad: "Bu ay", sorgu: "" }, { ad: "Geçen ay", sorgu: "donem=gecenay" }, { ad: "Son 12 ay", sorgu: "donem=365" }],
+  veri: async (b) => teknisyenOzeti(await servisVerisi(), b).map(({ ad, ...t }): Satir => ({ ...t, teknisyen: ad, sozOran: t.sozlu ? (t.sozunde / t.sozlu) * 100 : null, _yol: "/raporlar/servis-kayitlari" })),
+};
+
+const tekrarGelenler: Rapor = {
+  a: "tekrar-gelenler", modul: "servis", ad: "Aynı araçla tekrar gelenler", yetki: ["servis.islem"], donem: { ad: "Yeniden geldiği gün", varsayilan: "90" }, sirala: "gun",
+  aciklama: "Daha önce teslim edilip yeniden servise gelen araçlar: aradan kaç gün geçti, önceki işte ne yapıldı, kim yaptı. Araç, şase ya da plakadan tanınır.",
+  kolonlar: [
+    { a: "belge", ad: "Servis no", tur: "metin" },
+    { a: "kabul", ad: "Yeniden geldi", tur: "tarih" },
+    { a: "gun", ad: "Aradan geçen", tur: "gun", top: "ort" },
+    { a: "kisa", ad: `${TEKRAR_GUN} gün içinde`, tur: "metin", suz: true, grup: true, gizli: true },
+    { a: "musteri", ad: "Müşteri", tur: "metin", grup: true },
+    { a: "cihaz", ad: "Marka / model", tur: "metin", grup: true },
+    { a: "seri", ad: "Şase / seri no", tur: "metin", gizli: true },
+    { a: "sikayet", ad: "Bu gelişteki arıza", tur: "metin" },
+    { a: "onceki", ad: "Önceki servis", tur: "metin" },
+    { a: "oncekiTeslim", ad: "Önceki teslim", tur: "tarih" },
+    { a: "oncekiIslem", ad: "Önceki işlem", tur: "metin" },
+    { a: "oncekiTeknisyen", ad: "Önceki teknisyen", tur: "metin", suz: true, grup: true },
+  ],
+  hazir: [{ ad: `${TEKRAR_GUN} gün içinde gelenler`, sorgu: "s_kisa=Evet" }, { ad: "Hepsi", sorgu: "donem=365" }, { ad: "Teknisyene göre", sorgu: "donem=365&s_kisa=Evet&g1=oncekiTeknisyen&gor=ozet" }, { ad: "Modele göre", sorgu: "donem=365&s_kisa=Evet&g1=cihaz&gor=ozet" }],
+  veri: async (b) => {
+    const m = oncekiGelisler((await db.servisKaydi.findMany({ where: { durum: { not: "IPTAL" }, kabulTarihi: { lt: b.bit } }, include: ORTAK })).map((s) => ({ ...s, s, kabul: s.kabulTarihi, teslim: s.teslimTarihi })));
+    const l = await db.servisKaydi.findMany({ where: { id: { in: [...m.keys()] }, kabulTarihi: { gte: b.bas, lt: b.bit } }, include: ORTAK });
+    return l.map((s): Satir => {
+      const { onceki: { s: o }, gun } = m.get(s.id)!;
+      return {
+        _yol: `/servis/${s.id}`, belge: belgeNoGoster(s.belgeNo, s.servisNo), kabul: s.kabulTarihi, gun, kisa: evet(gun <= TEKRAR_GUN), musteri: s.cari.unvan, cihaz: cihaz(s), seri: s.seriNo, sikayet: s.sikayet,
+        onceki: belgeNoGoster(o.belgeNo, o.servisNo), oncekiTeslim: o.teslimTarihi, oncekiIslem: o.yapilanIslem ?? o.sikayet, oncekiTeknisyen: o.teknisyen?.adSoyad ?? null,
+      };
+    });
+  },
+};
+
+export const SERVIS_RAPORLARI = [kayitlar, kalemler, teknisyenler, tekrarGelenler, randevular, bakimlar, garantiler];

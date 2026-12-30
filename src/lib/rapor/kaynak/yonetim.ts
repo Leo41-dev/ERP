@@ -16,6 +16,7 @@ export const ISLEM_AD: Record<string, string> = {
   CARI_LIMIT: "Risk limiti değişikliği",
   DOVIZ_CARI: "Cari dövizi değişikliği", DOVIZ_KUR: "Döviz kuru girişi", DOVIZ_AYAR: "Dövizli cari ayarı", KUR_FARKI: "Kur farkı kaydı", KUR_FARKI_IPTAL: "Kur farkı iptali", CARI_FIS: "Cari fişi",
   SAYIM_IPTAL: "Sayım iptali",
+  GOREV_BITTI: "Görev yapıldı", GOREV_AC: "Görevi yeniden açma",
   ODEME_ONAY: "Ödeme onayı", ODEME_ONAY_GERI: "Ödeme onayını geri alma", ODEME_SORU: "Ödeme sorusu", ODEME_NOT: "Ödeme notu", ODEME_NOT_GORULDU: "Ödeme notu incelendi", ODEME_ONAY_AYAR: "Ödeme onayı ayarı",
   RAPOR_GORUNUM: "Rapor görünümü kaydetme", RAPOR_GORUNUM_SIL: "Rapor görünümü silme", BELGE_DUZENI: "Yazdırılan belgeyi düzenleme", BELGE_DUZENI_SIL: "Belgeyi program düzenine döndürme",
   PERSONEL_MAAS: "Aylık maaş yazma", PERSONEL_UCRET: "Maaş belirleme", PERSONEL_UCRET_SIL: "Maaş satırı silme", PERSONEL_HAREKET: "Personel avans / ödeme", PERSONEL_ODE: "Maaş ödeme", PERSONEL_IZIN: "Personel izni", PERSONEL_AC: "Personel bölümünü açma", PERSONEL_KAPAT: "Personel bölümünü kapatma",
@@ -26,6 +27,7 @@ export const ISLEM_AD: Record<string, string> = {
   SERVIS_SMS: "Servis SMS'i", SERVIS_SMS_VAZGEC: "Servis SMS'inden vazgeçme", SMS_DENEME: "Deneme SMS'i", KVKK_DOKUM: "Kişisel veri dökümü", KVKK_SIL: "Kişisel verileri silme",
 };
 const TABLO_AD: Record<string, string> = {
+  Gorev: "Görev", PersonelBelge: "Personel belgesi",
   AracAlisIade: "Tedarikçiye araç iadesi",
   Irsaliye: "Sevk irsaliyesi",
   Satis: "Satış", Cari: "Müşteri / cari", Arac: "Araç", Urun: "Ürün", TopluFiyat: "Toplu fiyat", Teklif: "Teklif", Tahsilat: "Tahsilat", Kullanici: "Kullanıcı", FinansHesabi: "Finans hesabı", OdemeTanimi: "Ödeme yöntemi", HesapHareketi: "Hesap hareketi", VerilenEvrak: "Verilen çek / senet", StokGiris: "Alış faturası", AracAlisFaturasi: "Araç alış faturası", AlisIade: "Alış iadesi", MalKabul: "Mal kabul", SatinalmaSiparisi: "Satın alma siparişi", MusteriSiparisi: "Müşteri siparişi", Sayim: "Sayım", ServisKaydi: "Servis kaydı", Ayar: "Ayar", Rapor: "Rapor", TopluYukleme: "Toplu yükleme", EtiketSablonu: "Etiket şablonu", SatisHedefi: "Satış hedefi", ServisKalemi: "Servis kalemi", ServisPaketi: "Hazır servis işi", KasaSayimi: "Kasa sayımı", GarantiTalebi: "Garanti talebi", TekrarlayanGider: "Tekrarlayan gider", UrunGrubu: "Ürün grubu", UrunMarkasi: "Ürün markası", finansKategori: "Gelir / gider türü", Surec: "Satış süreci", IzinKaydi: "İzin kaydı", IzinMetni: "İzin metni", AkisAsama: "Akış aşaması", AkisAdimi: "Akış adımı", Firma: "Firma", FirmaLogo: "Firma logosu", GiderPusulasi: "Gider pusulası", ServisRandevu: "Servis randevusu", ServisFoto: "Servis fotoğrafı", BelgeSerisi: "Belge serisi", VergiTanimi: "Vergi tanımı", KontrolMaddesi: "Kontrol maddesi", SmsTaslagi: "SMS taslağı", AracModeli: "Araç modeli", AracTipi: "Araç tipi", Marka: "Araç markası", Konum: "Konum", OtvOrani: "ÖTV oranı", KdvOrani: "KDV oranı", FinansKategori: "Gelir / gider türü",

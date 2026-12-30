@@ -133,6 +133,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               wa && !waOnde && { ad: "WhatsApp ile bildir", href: wa, yeniSekme: true },
               !acik && { ad: "Yeniden servise al", href: `/servis/yeni?servis=${s.id}` },
               s.durum === "TESLIM" && yetkiVar(k, "servis.randevu") && { ad: "Randevu ver", href: `/servis/randevu/yeni?servis=${s.id}` },
+              { ad: "Görev ekle", href: `/gorevler/yeni?servis=${s.id}` },
               (!acik || teklifOnde) && { ad: "Kabul fişi", href: `/yazdir/servis/${s.id}`, yeniSekme: true },
             ]} />
           </div>

@@ -82,7 +82,7 @@ export function RaporTablosu({ v, dilim, yazdir }: { v: CalisanRapor; dilim: [ba
       </thead>
       <tbody className={yazdir ? "" : "divide-y divide-zinc-100"}>
         {satirlar.map(satir)}
-        {s.satirlar.length > 0 && (
+        {s.satirlar.length > 0 && (ozet || kolonlar.some(toplamli)) && (
           <tr className={cx("font-semibold", yazdir ? "bg-zinc-200" : "border-t-2 border-zinc-300 bg-zinc-50")}>
             {ozet ? <><td className={hucre}>Genel toplam</td><td className={cx(hucre, sayi)}>{s.satirlar.length.toLocaleString("tr-TR")}</td></> : <td colSpan={uzunluk} className={cx(hucre, "whitespace-nowrap")}>Genel toplam ({s.satirlar.length.toLocaleString("tr-TR")} kayıt)</td>}
             {toplamHucreleri(s.toplam, ozet || etiketKolonu ? kolonlar : kolonlar.slice(uzunluk))}
