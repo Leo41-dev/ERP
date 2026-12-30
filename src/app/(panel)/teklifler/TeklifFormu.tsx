@@ -160,6 +160,7 @@ export function TeklifFormu({ iz, eylem, modeller, otvOranlari, kdvOranlari, one
           })}
         </div>
         {h.kalemler && <p className="mt-2 text-xs text-red-600">{h.kalemler}</p>}
+        {kalemler.some((k) => k.modelId && !Number(k.otv)) && <p className="mt-2 text-xs text-amber-700">Araç satırında ÖTV “Yok” duruyor. Toplam değişmez ama vergi kırılımı ÖTV’siz yazılır; satışta oran yeniden sorulur.</p>}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <Buton type="button" tur="ikincil" onClick={() => setKalemler((l) => [...l, bosKalem()])}>Satır ekle</Buton>
           <span className="text-xs text-zinc-500">Matrah {tl(hesap.matrah)} · ÖTV {tl(hesap.otv)} · KDV {tl(hesap.kdv)}{ekVergi > 0 && ` · Diğer vergiler ${tl(ekVergi)}`}</span>

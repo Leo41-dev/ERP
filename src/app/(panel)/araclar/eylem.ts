@@ -69,7 +69,7 @@ export async function aracKaydet(id: number | null, _: AracDurum, form: FormData
       } else {
         a = yeniden ? await iadeliAraciYenidenAl(tx, veri.sase, data, k) : await tx.arac.create({ data });
         if (alis?.tutar && veri.tedarikciId) {
-          await aracAlisYaz(tx, { tedarikciId: veri.tedarikciId, faturaNo: veri.alisFaturaNo, tarih: veri.gelisTarihi ?? new Date(bugunTr()), kaynak: "ELLE", doviz, satirlar: [{ aracId: a.id, sase: a.sase, tutar: alis.tutar, kdvOrani: veri.kdvOrani ?? 0, otvOrani: veri.otvOrani ?? 0 }] }, k.adSoyad);
+          await aracAlisYaz(tx, { tedarikciId: veri.tedarikciId, faturaNo: veri.alisFaturaNo, tarih: veri.gelisTarihi ?? new Date(bugunTr()), vade: alis.vade, kaynak: "ELLE", doviz, satirlar: [{ aracId: a.id, sase: a.sase, tutar: alis.tutar, kdvOrani: veri.kdvOrani ?? 0, otvOrani: veri.otvOrani ?? 0 }] }, k.adSoyad);
         }
       }
       if (maliyetYaz && maliyetler.length) {

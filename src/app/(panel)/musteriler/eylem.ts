@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
+import { vadeGunOku } from "@/lib/alisVade";
 import { BIRLESMEMIS, KULLANILABILIR } from "@/lib/cari";
 import { benzerCari, type BenzerCari } from "@/lib/cariAra";
 import { db } from "@/lib/db";
@@ -21,7 +22,10 @@ export type CariDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; benz
 export async function cariKaydet(id: number | null, _: CariDurum, form: FormData): Promise<CariDurum> {
   const k = await yetkiIste("cari.duzenle");
   const { veri: temel, hatalar } = cariDogrula(formNesne(form));
-  const veri = { ...temel, uyari: String(form.get("uyari") ?? "").trim().slice(0, 200) || null };
+  // alan yalnız tedarikçide görünür; görünmediyse karttaki süre değişmez
+  const sure = form.has("vadeGun") ? vadeGunOku(form.get("vadeGun")) : null;
+  const veri = { ...temel, uyari: String(form.get("uyari") ?? "").trim().slice(0, 200) || null, ...(sure && "gun" in sure ? { vadeGun: sure.gun } : {}) };
+  if (sure && "hata" in sure) hatalar.vadeGun = sure.hata;
   if (Object.keys(hatalar).length) return { hatalar };
   // aynı kimlik numarasıyla ikinci kayıt açılmasın
   const kimlik = veri.tckn ? { tckn: veri.tckn } : veri.vkn ? { vkn: veri.vkn } : null;
@@ -44,7 +48,7 @@ export async function cariKaydet(id: number | null, _: CariDurum, form: FormData
     if (e instanceof DuzeltmeHatasi) return { genel: e.message };
     throw e;
   }
-  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Cari", kayitId: String(kayit.id), detay: degisenler(eski, veri, { ...KISISEL_ALANLAR, tip: "Bireysel / kurumsal", rol: "Rol", eTebligat: "E-tebligat", kvkkOnay: "KVKK aydınlatması" }) } });
+  await db.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Cari", kayitId: String(kayit.id), detay: degisenler(eski, veri, { ...KISISEL_ALANLAR, tip: "Bireysel / kurumsal", rol: "Rol", vadeGun: "Ödeme süresi (gün)", eTebligat: "E-tebligat", kvkkOnay: "KVKK aydınlatması" }) } });
   revalidatePath("/musteriler");
   return tamamla(form, `/musteriler/${kayit.id}`, {
     mesaj: `${kayit.unvan} kaydedildi.`,

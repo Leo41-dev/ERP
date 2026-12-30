@@ -1,3 +1,4 @@
+import { vadeOku } from "../alisVade";
 import { metin, oran, sayi } from "../normalize";
 import type { Hatalar } from "./cari";
 
@@ -19,6 +20,7 @@ export type GirisVeri = {
   tedarikciVkn: string;
   faturaNo: string | null;
   tarih: Date;
+  vade: Date | null;
   not: string | null;
   kaynak: "ELLE" | "XML";
   satirlar: GirisSatiri[];
@@ -68,9 +70,11 @@ export function girisDogrula(f: FormData, bugun: string): { veri: GirisVeri; hat
   const tarih = new Date(`${t}T00:00:00.000Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(tarih.getTime())) h.tarih = "Tarih geçersiz.";
   else if (t > bugun) h.tarih = "İleri tarihli giriş yapılamaz.";
+  const v = vadeOku(s("vade"), tarih);
+  if ("hata" in v && !h.tarih) h.vade = v.hata;
 
   return {
-    veri: { tedarikciId, tedarikciUnvan, tedarikciVkn, faturaNo: metin(s("faturaNo")).replace(/\s+/g, "") || null, tarih, not: s("not") || null, kaynak: s("kaynak") === "XML" ? "XML" : "ELLE", satirlar },
+    veri: { tedarikciId, tedarikciUnvan, tedarikciVkn, faturaNo: metin(s("faturaNo")).replace(/\s+/g, "") || null, tarih, vade: "vade" in v ? v.vade : null, not: s("not") || null, kaynak: s("kaynak") === "XML" ? "XML" : "ELLE", satirlar },
     hatalar: h,
   };
 }

@@ -30,7 +30,7 @@ export function AlisIadeFormu({ eylem, satirlar, bugun, depolar }: { depolar: De
     <form onSubmit={sifirlamadan(gonder)} className="min-w-0 space-y-4">
       <HataKutusu mesaj={durum?.genel} />
       <DepoAlani secim={depolar} etiket="Malın çıkacağı depo" className="max-w-60" deger={depoId} onDegis={setDepoId} />
-      <Tablo basliklar={["Ürün", "Faturada", "Stoktan geri gönderilen", "Hiç alınmayan (eksik, hasarlı)", "Birim fiyat", "Tutar"]}>
+      <Tablo basliklar={["Ürün", "Faturada", "Stoktan geri gönderilen", "Hiç alınmayan (eksik, hasarlı)", "Birim fiyat", "Tutar"]} sagaYasli={["Faturada", "Birim fiyat", "Tutar"]}>
         {satirlar.map((x, i) => (
           <tr key={x.id}>
             <Hucre className="max-w-72"><input type="hidden" name="kalemId" value={x.id} /><span className="block truncate">{x.ad}</span><span className="text-xs text-zinc-500">{x.hizmet ? "Hizmet" : `${x.kod} · ${depolar ? "depoda" : "stokta"} ${miktar(depodaki({ miktar: x.stok, depolar: x.depolar }, depoId))} ${x.birim}`}</span></Hucre>

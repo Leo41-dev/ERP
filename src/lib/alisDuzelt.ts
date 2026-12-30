@@ -19,7 +19,7 @@ import { miktarYuvarla } from "./stokHesap";
  */
 type Tx = Prisma.TransactionClient;
 type Kim = { adSoyad: string; kullaniciAdi: string };
-type Belge = { tedarikciId: number | null; faturaNo: string | null; tarih: Date };
+type Belge = { tedarikciId: number | null; faturaNo: string | null; tarih: Date; vade: Date | null };
 const dec = (n: number) => new Prisma.Decimal(n);
 const dur = (m: string): never => { throw new DuzeltmeHatasi(m); };
 const ayni = (a: Date, b: Date) => a.getTime() === b.getTime();
@@ -104,7 +104,7 @@ export function girisDuzelt(k: Kim, id: number, f: FormData, y: GirisDuzeltme) {
       }
     }
     const toplam = satirDegisti ? { araToplam: dec(t.araToplam), kdvToplam: dec(t.kdvToplam), genelToplam: dec(t.genelToplam) } : {};
-    const yeni = await tx.stokGiris.update({ where: { id }, data: { tedarikciId: ted?.id ?? null, faturaNo: y.faturaNo, tarih: y.tarih, not: y.not, ...toplam } });
+    const yeni = await tx.stokGiris.update({ where: { id }, data: { tedarikciId: ted?.id ?? null, faturaNo: y.faturaNo, tarih: y.tarih, vade: y.vade, not: y.not, ...toplam } });
     const ch = g.cariHareketler[0];
     if (ted && (ch || Number(yeni.genelToplam) > 0)) {
       const veri = { cariId: ted.id, tarih: y.tarih, aciklama: `Alış faturası ${y.faturaNo ?? `giriş ${g.girisNo}`}`, ...(dovizli ? {} : { alacak: yeni.genelToplam }) };
@@ -112,7 +112,7 @@ export function girisDuzelt(k: Kim, id: number, f: FormData, y: GirisDuzeltme) {
       else await tx.cariHareket.create({ data: { ...veri, stokGirisId: id } });
     }
     const yazi = (z: typeof yeni, hangi: "e" | "n") => ({
-      "Tedarikçi no": z.tedarikciId ? String(z.tedarikciId) : "", "Fatura no": z.faturaNo ?? "", Tarih: tarihYaz(z.tarih), Not: z.not ?? "", Toplam: tl(z.genelToplam),
+      "Tedarikçi no": z.tedarikciId ? String(z.tedarikciId) : "", "Fatura no": z.faturaNo ?? "", Tarih: tarihYaz(z.tarih), Vade: z.vade ? tarihYaz(z.vade) : "", Not: z.not ?? "", Toplam: tl(z.genelToplam),
       ...Object.fromEntries(satirlar.filter((s) => s.degisti).map((s) => [`${s.x.sira}. ${s.x.urun.ad}`, `${miktarYaz(s[hangi].miktar)} × ${tl(s[hangi].birimFiyat)}, KDV ${yuzde(s[hangi].kdvOrani)}`])),
     });
     await duzeltmeDenetimi(tx, k, "StokGiris", id, yaziliFark(yazi(g, "e"), yazi(yeni, "n"), ["Not"]));
@@ -154,7 +154,7 @@ export function aracAlisDuzelt(k: Kim, id: number, form: FormData, y: Belge & { 
     const ted = (await tedarikciSec(tx, y.tedarikciId, f.tedarikci))!;
     if (y.faturaNo && (y.faturaNo !== f.faturaNo || ted.id !== f.tedarikciId) && (await tx.aracAlisFaturasi.count({ where: { tedarikciId: ted.id, faturaNo: y.faturaNo, iptalZamani: null, NOT: { id } } }))) dur(`Bu tedarikçinin ${y.faturaNo} numaralı araç alış faturası zaten kayıtlı.`);
 
-    const yeni = await tx.aracAlisFaturasi.update({ where: { id }, data: { tedarikciId: ted.id, faturaNo: y.faturaNo, tarih: y.tarih } });
+    const yeni = await tx.aracAlisFaturasi.update({ where: { id }, data: { tedarikciId: ted.id, faturaNo: y.faturaNo, tarih: y.tarih, vade: y.vade } });
     for (const s of satirlar) {
       if (s.n.tutar !== s.e.tutar) await tx.aracAlisKalemi.update({ where: { id: s.x.id }, data: { tutar: dec(s.n.tutar) } });
       if (s.x.aracId && s.n.maliyet !== null && s.n.maliyet !== s.e.maliyet) {
@@ -171,7 +171,7 @@ export function aracAlisDuzelt(k: Kim, id: number, form: FormData, y: Belge & { 
       await tx.cariHareket.update({ where: { id: c.id }, data: { cariId: ted.id, alacak, aciklama: c.aciklama?.replace(once, () => sonra), ...(ayni(c.tarih, f.tarih) ? { tarih: y.tarih } : {}) } });
     }
     const yazi = (z: typeof yeni, h: "e" | "n") => ({
-      "Tedarikçi no": String(z.tedarikciId), "Fatura no": z.faturaNo ?? "", Tarih: tarihYaz(z.tarih), Toplam: tl(satirlar.reduce((t, s) => t + s[h].tutar, 0)),
+      "Tedarikçi no": String(z.tedarikciId), "Fatura no": z.faturaNo ?? "", Tarih: tarihYaz(z.tarih), Vade: z.vade ? tarihYaz(z.vade) : "", Toplam: tl(satirlar.reduce((t, s) => t + s[h].tutar, 0)),
       ...Object.fromEntries(satirlar.flatMap((s) => { const m = s[h].maliyet; return [[`${s.x.sase} tutarı`, tl(s[h].tutar)], [`${s.x.sase} maliyeti`, m === null ? "" : tl(m)]]; })),
     });
     await duzeltmeDenetimi(tx, k, "AracAlisFaturasi", id, yaziliFark(yazi(f, "e"), yazi(yeni, "n")));

@@ -16,7 +16,7 @@ const dec = (n: number) => new Prisma.Decimal(n);
 export const faturaAdi = (f: { id: number; faturaNo: string | null }) => `Araç alış faturası ${f.faturaNo ?? `kayıt ${f.id}`}`;
 
 /** Aynı tedarikçinin aynı numaralı faturası varsa araçlar ona eklenir (fatura birkaç seferde girilebilir). */
-export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: string | null; tarih: Date; kaynak: "ELLE" | "XML" | "EXCEL"; satirlar: AlisSatiri[]; doviz?: IslemDovizi | null }, kaydeden: string) {
+export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: string | null; tarih: Date; vade?: Date | null; kaynak: "ELLE" | "XML" | "EXCEL"; satirlar: AlisSatiri[]; doviz?: IslemDovizi | null }, kaydeden: string) {
   const satirlar = v.satirlar.filter((x) => x.tutar > 0);
   if (!satirlar.length) return null;
   await tx.$queryRaw`SELECT 1 FROM "Cari" WHERE "id" = ${v.tedarikciId} FOR NO KEY UPDATE`; // aynı fatura iki kez açılmasın
@@ -25,7 +25,8 @@ export async function aracAlisYaz(tx: Tx, v: { tedarikciId: number; faturaNo: st
     v.faturaNo ? await tx.aracAlisFaturasi.findFirst({ where: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, iptalZamani: null } }) : null;
   // aynı faturaya sonradan eklenen araç da ilk kurla yazılır
   const d = varOlan ? await kaynakDoviz(tx, { aracAlisId: varOlan.id }) : v.doviz;
-  const f = varOlan ?? (await tx.aracAlisFaturasi.create({ data: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, tarih: v.tarih, kaynak: v.kaynak, kaydeden } }));
+  const f = varOlan ?? (await tx.aracAlisFaturasi.create({ data: { tedarikciId: v.tedarikciId, faturaNo: v.faturaNo, tarih: v.tarih, vade: v.vade ?? null, kaynak: v.kaynak, kaydeden } }));
+  if (varOlan && !varOlan.vade && v.vade && v.vade >= varOlan.tarih) await tx.aracAlisFaturasi.update({ where: { id: f.id }, data: { vade: v.vade } });
   await tx.aracAlisKalemi.createMany({ data: satirlar.map((x) => ({ faturaId: f.id, aracId: x.aracId, sase: x.sase, tutar: dec(x.tutar), kdvOrani: dec(x.kdvOrani), otvOrani: dec(x.otvOrani) })) });
   const toplam = satirlar.reduce((t, x) => t.add(dec(x.tutar)), dec(0));
   await tx.cariHareket.create({ data: { cariId: v.tedarikciId, tarih: f.tarih, alacak: toplam, aciklama: `${faturaAdi(f)} · ${satirlar.length === 1 ? satirlar[0].sase : `${satirlar.length} araç`}`, aracAlisId: f.id, ...dovizAlani(d, { alacak: Number(toplam) }) } });

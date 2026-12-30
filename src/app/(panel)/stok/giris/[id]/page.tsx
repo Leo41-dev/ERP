@@ -47,9 +47,10 @@ export default async function GirisDetay({ params, searchParams }: { params: Pro
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Giriş kaydedildi, stoklar güncellendi.</p>}
       {g.iptalZamani && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">İptal edildi. {g.iptalEden}, {tarihSaat(g.iptalZamani)}: {g.iptalNedeni}</p>}
       <Kart className="mb-4">
-        <dl className="grid gap-4 text-sm md:grid-cols-4">
+        <dl className="grid gap-4 text-sm md:grid-cols-5">
           <div><dt className="text-xs text-zinc-500">Tedarikçi</dt><dd>{g.tedarikci ? (yetkiVar(k, "cari.gor") ? <Link href={`/musteriler/${g.tedarikci.id}`} className="hover:underline">{g.tedarikci.unvan}</Link> : g.tedarikci.unvan) : "-"}</dd></div>
           <div><dt className="text-xs text-zinc-500">Fatura / irsaliye no</dt><dd>{g.faturaNo ?? "-"}</dd></div>
+          <div><dt className="text-xs text-zinc-500">Ödeme vadesi</dt><dd>{g.vade ? tarih(g.vade) : "Yazılmadı"}</dd></div>
           {maliyet && <><div><dt className="text-xs text-zinc-500">KDV hariç / KDV</dt><dd className="tabular-nums">{tl(g.araToplam)} · {tl(g.kdvToplam)}</dd></div>
           <div><dt className="text-xs text-zinc-500">Toplam</dt><dd className="text-base font-semibold tabular-nums">{tl(g.genelToplam)}</dd></div></>}
         </dl>

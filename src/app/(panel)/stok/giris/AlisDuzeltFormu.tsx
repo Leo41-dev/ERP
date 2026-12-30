@@ -2,12 +2,13 @@
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { VadeAlani } from "@/components/VadeAlani";
 import { Alan, Buton, Girdi, HataKutusu, Hucre, Secim, Tablo } from "@/components/ui";
 import { yuzde } from "@/lib/bicim";
 import { secenekli } from "@/lib/vergi";
 import { aracAlisDuzeltKaydet, girisDuzeltKaydet } from "./duzeltEylem";
 
-type Belge = { id: number; iz: string; tedarikci: CariBulunan | null; faturaNo: string | null; tarih: string };
+type Belge = { id: number; iz: string; tedarikci: CariBulunan | null; faturaNo: string | null; tarih: string; vade: string };
 export type AlisKaydi = Belge &
   ({ tur: "urun"; not: string | null; satirlar: { id: number; ad: string; miktar: string; fiyat: string; kdv: string }[] } | { tur: "arac"; satirlar: { id: number; sase: string; tutar: string; maliyet: string }[] });
 
@@ -25,7 +26,8 @@ export function AlisDuzeltFormu({ x, kdvOranlari, bugun, kilit }: { x: AlisKaydi
           : <CariSecici etiket="Tedarikçi" ilk={x.tedarikci} />}
         <Alan etiket="Fatura / irsaliye no"><Girdi name="faturaNo" defaultValue={x.faturaNo ?? ""} className="uppercase" /></Alan>
         <Alan etiket="Tarih"><Girdi type="date" name="tarih" defaultValue={x.tarih} max={bugun} required /></Alan>
-        {x.tur === "urun" && <Alan etiket="Not" className="md:col-span-3"><Girdi name="not" defaultValue={x.not ?? ""} /></Alan>}
+        <VadeAlani tarih="" ilk={x.vade} />
+        {x.tur === "urun" && <Alan etiket="Not" className="md:col-span-2"><Girdi name="not" defaultValue={x.not ?? ""} /></Alan>}
       </div>
       {!kilit && x.tur === "urun" && (
         <Tablo basliklar={["Ürün", "Miktar", "Birim fiyat (KDV hariç)", "KDV"]}>

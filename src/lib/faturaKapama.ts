@@ -36,7 +36,7 @@ export async function acikFaturalar(cariIdler: number[], tx: Oku = db, haric?: O
       orderBy: { id: "asc" },
       select: {
         id: true, cariId: true, tarih: true, borc: true, alacak: true, stokGirisId: true, aracAlisId: true, cariFisId: true, acilisCariId: true,
-        stokGiris: { select: { girisNo: true, faturaNo: true, tarih: true } }, aracAlis: { select: { faturaNo: true, tarih: true } },
+        stokGiris: { select: { girisNo: true, faturaNo: true, tarih: true, vade: true } }, aracAlis: { select: { faturaNo: true, tarih: true, vade: true } },
         alisIade: { select: { stokGirisId: true } }, aracAlisIade: { select: { faturaId: true } }, cariFis: { select: { tur: true, belgeNo: true, faturaNo: true, vade: true, tarih: true } },
       },
     }),
@@ -49,9 +49,9 @@ export async function acikFaturalar(cariIdler: number[], tx: Oku = db, haric?: O
     const anahtar = s ? `s${s}` : a ? `a${a}` : masraf ? `m${h.cariFisId}` : null;
     // aynı fatura başka cariye düzeltilmiş olabilir; cari de anahtara girer
     const yer = `${h.cariId}:${anahtar ?? (h.cariFisId ? `f${h.cariFisId}` : "acilis")}`;
-    const asil = h.stokGiris ? { tur: "URUN" as const, no: h.stokGiris.faturaNo ?? `Giriş ${h.stokGiris.girisNo}`, tarih: h.stokGiris.tarih, vade: null } : h.aracAlis ? { tur: "ARAC" as const, no: h.aracAlis.faturaNo ?? `Araç alışı ${a}`, tarih: h.aracAlis.tarih, vade: null } : null;
+    const asil = h.stokGiris ? { tur: "URUN" as const, no: h.stokGiris.faturaNo ?? `Giriş ${h.stokGiris.girisNo}`, tarih: h.stokGiris.tarih, vade: h.stokGiris.vade } : h.aracAlis ? { tur: "ARAC" as const, no: h.aracAlis.faturaNo ?? `Araç alışı ${a}`, tarih: h.aracAlis.tarih, vade: h.aracAlis.vade } : null;
     const x: Kalem = kalemler.get(yer) ?? { anahtar, cariId: h.cariId, bagli: 0, net: 0, tur: "MASRAF", no: h.cariFis?.faturaNo ?? h.cariFis?.belgeNo ?? "", tarih: h.cariFis?.tarih ?? h.tarih, vade: h.cariFis?.vade ?? null, gun: h.cariFis?.vade ?? h.cariFis?.tarih ?? h.tarih };
-    if (asil) Object.assign(x, asil, { gun: asil.tarih });
+    if (asil) Object.assign(x, asil, { gun: asil.vade ?? asil.tarih });
     x.net = para(x.net + Number(h.alacak) - Number(h.borc));
     kalemler.set(yer, x);
   }
@@ -69,11 +69,17 @@ export async function acikFaturalar(cariIdler: number[], tx: Oku = db, haric?: O
   return sonuc;
 }
 
-/** Vadesi `son` gününe kadar gelen, hâlâ ödenmemiş görünen masraf faturaları */
-export async function odenecekMasraflar(son: Date) {
-  const adaylar = await db.cariFisi.findMany({ where: { tur: "MASRAF", iptalZamani: null, vade: { lte: son } }, distinct: ["cariId"], select: { cariId: true, cari: { select: { unvan: true } } } });
-  const acik = await acikFaturalar(adaylar.map((x) => x.cariId));
-  return adaylar.flatMap((c) => (acik.get(c.cariId)?.faturalar ?? []).flatMap((f) => (f.tur === "MASRAF" && f.vade && f.vade <= son ? [{ ...f, vade: f.vade, cari: c.cari }] : []))).sort((a, b) => a.vade.getTime() - b.vade.getTime());
+/** Vadesi `son` gününe kadar gelen, hâlâ ödenmemiş görünen faturalar (masraf, ürün ve araç alışı); vadesi yazılmamış olan girmez */
+export async function odenecekFaturalar(son: Date) {
+  const kosul = { iptalZamani: null, vade: { lte: son } }, cari = { select: { id: true, unvan: true } } as const;
+  const [masraf, urun, arac] = await Promise.all([
+    db.cariFisi.findMany({ where: { ...kosul, tur: "MASRAF" }, distinct: ["cariId"], select: { cari } }),
+    db.stokGiris.findMany({ where: { ...kosul, tedarikciId: { not: null } }, distinct: ["tedarikciId"], select: { tedarikci: cari } }),
+    db.aracAlisFaturasi.findMany({ where: kosul, distinct: ["tedarikciId"], select: { tedarikci: cari } }),
+  ]);
+  const cariler = new Map([...masraf.map((x) => x.cari), ...urun.map((x) => x.tedarikci!), ...arac.map((x) => x.tedarikci)].map((c) => [c.id, c]));
+  const acik = await acikFaturalar([...cariler.keys()]);
+  return [...cariler.values()].flatMap((c) => (acik.get(c.id)?.faturalar ?? []).flatMap((f) => (f.vade && f.vade <= son ? [{ ...f, vade: f.vade, cari: c }] : []))).sort((a, b) => a.vade.getTime() - b.vade.getTime());
 }
 
 /** Formdan gelen seçim; bilinmeyen anahtar atılır */
