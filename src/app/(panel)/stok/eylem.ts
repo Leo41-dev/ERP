@@ -11,6 +11,9 @@ import { urunDetayDogrula, urunDogrula } from "@/lib/dogrulama/urun";
 import { metin, sayi } from "@/lib/normalize";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
+import { urunleriKilitle } from "@/lib/musteriSiparis";
+import { yerineGecir } from "@/lib/parcaDegisimi";
+import { urunTedarikcileri, urunTedarikcileriYaz, type FormTedarikcisi } from "@/lib/urunTedarikci";
 import { depoMiktarlari, formDepo } from "@/lib/depo";
 import { barkodVer, formBarkodu } from "@/lib/etiket";
 import { stokHareketYaz, StokYetmedi, yeniUrunKodu } from "@/lib/stok";
@@ -24,9 +27,10 @@ export type UrunDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tama
 /** İşlem geçmişinde adı geçen alanlar */
 const URUN_ALANLARI = {
   kod: "Kod", ad: "Ad", grupId: "Grup", markaId: "Marka", tur: "Hizmet", birim: "Birim", barkod: "Barkod", kdvOrani: "KDV oranı", otvOrani: "ÖTV oranı", alisFiyati: "Alış fiyatı", satisFiyati: "Satış fiyatı", fiyatTipi: "Fiyat şekli", karOrani: "Kâr oranı",
-  paraBirimi: "Para birimi", raf: "Raf", kritikStok: "Kritik stok", aktif: "Aktiflik", not: "Not", aciklama: "Açıklama", ureticiKodu: "Üretici kodu", esdegerKodlar: "Eşdeğer kodlar", tedarikciId: "Tedarikçi", tedarikciKodu: "Tedarikçi kodu", garantiAy: "Garanti", mensei: "Menşei",
+  paraBirimi: "Para birimi", raf: "Raf", kritikStok: "Kritik stok", aktif: "Aktiflik", not: "Not", aciklama: "Açıklama", ureticiKodu: "Üretici kodu", esdegerKodlar: "Eşdeğer kodlar", tedarikciId: "Ana tedarikçi", tedarikciKodu: "Tedarikçi kodu", tedarikciler: "Tedarikçiler", yeniUrunId: "Yerine geçen parça", garantiAy: "Garanti", mensei: "Menşei",
 };
 
+const tedarikciIzi = (l: FormTedarikcisi[]) => l.map((x) => [x.tedarikciId, x.kod, x.fiyat ?? null, x.birim]).sort((a, b) => Number(a[0]) - Number(b[0]));
 const dec = (n: number | null) => (n === null ? null : new Prisma.Decimal(n));
 
 type Resim = { id: number } | { tur: string; veri: Uint8Array<ArrayBuffer> };
@@ -58,7 +62,7 @@ const yeniTanim = (form: FormData, secim: string, alan: string) => (form.get(sec
 export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData): Promise<UrunDurum> {
   const k = await yetkiIste("stok.kart");
   // maliyeti göremeyen kullanıcı alış fiyatına ve kâr oranına dokunamaz (formda olmayan alan gönderilse de)
-  if (!maliyetGorur(k)) for (const x of ["alisFiyati", "fiyatTipi", "karOrani"]) form.delete(x);
+  if (!maliyetGorur(k)) for (const x of ["alisFiyati", "fiyatTipi", "karOrani", "t_fiyat", "t_para"]) form.delete(x);
   const { veri, hatalar: h1 } = urunDogrula(form);
   const { detay, hatalar: h2 } = urunDetayDogrula(form);
   const hatalar = { ...h1, ...h2 };
@@ -70,14 +74,22 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   if ("hata" in resim) hatalar.resimler = resim.hata;
   if ("hata" in resim || Object.keys(hatalar).length) return { hatalar };
   const kod = veri.kod || (await yeniUrunKodu(db, veri.hizmet));
-  if (await db.urun.findFirst({ where: { kod, ...(id ? { NOT: { id } } : {}) }, select: { id: true } })) return { hatalar: { kod: "Bu kodla kayıtlı ürün var." } };
+  if (await db.urun.findFirst({ where: { kod, ...(id ? { NOT: { OR: [{ id }, { birlestigiUrunId: id }] } } : {}) }, select: { id: true } })) return { hatalar: { kod: "Bu kodla kayıtlı ürün var." } };
   if (veri.barkod) {
     const b = await db.urun.findFirst({ where: { barkod: veri.barkod, ...(id ? { NOT: { id } } : {}) }, select: { kod: true } });
     if (b) return { hatalar: { barkod: `Bu barkod ${b.kod} kodlu üründe kayıtlı.` } };
   }
   if (veri.grupId && !(await db.urunGrubu.findUnique({ where: { id: veri.grupId }, select: { id: true } }))) return { hatalar: { grupId: "Grup bulunamadı." } };
   if (veri.markaId && !(await db.urunMarkasi.findUnique({ where: { id: veri.markaId }, select: { id: true } }))) return { hatalar: { markaId: "Marka bulunamadı." } };
-  if (veri.tedarikciId && !(await db.cari.findUnique({ where: { id: veri.tedarikciId, ...KULLANILABILIR }, select: { id: true } }))) return { hatalar: { tedarikciId: "Tedarikçi bulunamadı." } };
+  if (veri.tedarikciler.length) {
+    const idler = veri.tedarikciler.map((x) => x.tedarikciId);
+    // karta önceden bağlı kapalı firma düzenlemeyi engellemez
+    const uygun = await db.cari.count({ where: { id: { in: idler }, OR: [...KULLANILABILIR.OR, ...(id ? [{ urunFiyatlari: { some: { urunId: id } } }] : [])] } });
+    if (uygun !== idler.length) return { hatalar: { tedarikciId: "Tedarikçi bulunamadı." } };
+  }
+  // yerine geçen parça: düzenlemede seçilir, yeni kart ise ?yerine= ile eski karttan açılır
+  const yeniUrunId = Number(form.get("yeniUrunId")) || null, yerine = id ? null : Number(form.get("yerine")) || null;
+  if (!yeniUrunId && String(form.get("yeniUrunYazi") ?? "").trim()) return { hatalar: { yeniUrunId: "Yeni parçayı listeden seçin ya da kutuyu boşaltın. Kartı yoksa önce eski kartta Yerine yeni parça aç'a basın." } };
   if (detay.modelIdler.length && (await db.aracModeli.count({ where: { id: { in: detay.modelIdler } } })) !== detay.modelIdler.length) return { hatalar: { uyum: "Seçilen modellerden biri silinmiş, sayfayı yenileyin." } };
   // aynı ürüne ikinci kart açılmasın: ad ya da üretici kodu aynıysa bir kez sorulur
   if (!id) {
@@ -87,12 +99,13 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
       orderBy: { id: "asc" },
       select: { id: true, kod: true, ad: true, ureticiKodu: true },
     });
-    const benzer = adaylar.find((x) => x.ad === veri.ad || (kodu && kodAnahtari(x.ureticiKodu) === kodu));
+    const benzer = adaylar.filter((x) => x.id !== yerine).find((x) => x.ad === veri.ad || (kodu && kodAnahtari(x.ureticiKodu) === kodu));
     if (benzer && form.get("benzerOnay") !== String(benzer.id)) return { benzer: { id: benzer.id, kod: benzer.kod, ad: benzer.ad } };
   }
   const eski = id ? await db.urun.findUnique({ where: { id }, include: URUN_VERGILERI }) : null;
   if (id) {
     if (!eski) return { genel: "Ürün bulunamadı." };
+    if (eski.birlestigiUrunId) return { genel: "Bu kart başka bir kartla birleştirilmiş, artık değiştirilemez." };
     if (veri.hizmet && eski.tur !== "HIZMET" && Number(eski.miktar) !== 0) return { hatalar: { hizmet: "Stokta miktarı olan ürün hizmete çevrilemez." } };
   }
   const secilen = await formVergileri(db, form);
@@ -108,7 +121,7 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
     if (!baz) return { hatalar: { karOrani: "Kâr oranıyla fiyat için alış fiyatı yazılmalı." } };
     satisFiyati = marjliFiyat(baz, kar, veri.kdvOrani, veri.otvOrani, ekler);
   }
-  const { fiyatTipi, hizmet, ...kalan } = veri;
+  const { fiyatTipi, hizmet, tedarikciler, ...kalan } = veri;
   // Tür artık sorulmaz, ürünler grupla ayrılır; sütun yalnız hizmeti ayırır. Eski kartın türü korunur.
   const tur: UrunTur = hizmet ? "HIZMET" : eski && eski.tur !== "HIZMET" ? eski.tur : "DIGER";
   const data = {
@@ -129,7 +142,11 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
   const depo = detay.acilis ? await formDepo(form.get("depoId"), k) : null;
   if (depo && "hata" in depo) return { genel: depo.hata };
   const u = await db.$transaction(async (tx) => {
-    if (id) await formDenetle(tx, form, "Urun", id, maliyetGorur(k));
+    if (id) {
+      await urunleriKilitle(tx, [id, yeniUrunId]); // ters yönde bağlanan iki kart birbirini beklemesin diye sırayla
+      await formDenetle(tx, form, "Urun", id, maliyetGorur(k));
+    }
+    const eskiTedarikciler = id ? await urunTedarikcileri(tx, id, true) : [];
     for (const [ad, tablo] of [[yeniGrup, "grup"], [yeniMarka, "marka"]] as const) {
       if (!ad) continue;
       const kayit = { where: { ad }, update: { aktif: true }, create: { ad } };
@@ -150,8 +167,13 @@ export async function urunKaydet(id: number | null, _: UrunDurum, form: FormData
       if ("id" in x) await tx.urunResim.updateMany({ where: { id: x.id, urunId: u.id }, data: { sira } });
       else await tx.urunResim.create({ data: { ...x, urunId: u.id, sira } });
     }
+    await urunTedarikcileriYaz(tx, u.id, tedarikciler);
+    // hizmete çevrilen kartın bağı kalkar; formda alan yoksa (hizmet) boş gelir
+    const bag = id ? await yerineGecir(tx, id, yeniUrunId) : yerine ? await yerineGecir(tx, yerine, u.id) : null;
+    if (bag && "hata" in bag) throw new DuzeltmeHatasi(bag.hata);
+    if (yerine) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "GUNCELLE", tablo: "Urun", kayitId: String(yerine), detay: { degisen: ["Yerine geçen parça"] } } });
     if (detay.acilis) await stokHareketYaz(tx, { urunId: u.id, tur: "ACILIS", miktar: detay.acilis.miktar, birimMaliyet: detay.acilis.maliyet, depoId: depo?.id, aciklama: "Açılış stoğu", kaydeden: k.adSoyad });
-    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Urun", kayitId: String(u.id), detay: degisenler(eski, data, URUN_ALANLARI) } });
+    await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: id ? "GUNCELLE" : "EKLE", tablo: "Urun", kayitId: String(u.id), detay: degisenler(eski && { ...eski, tedarikciler: tedarikciIzi(eskiTedarikciler) }, { ...data, tedarikciler: tedarikciIzi(await urunTedarikcileri(tx, u.id, true)), yeniUrunId: id && bag ? bag.yeniId : undefined }, URUN_ALANLARI) } });
     return u;
   }).catch((e) => {
     if (e instanceof DuzeltmeHatasi) return e.message;
@@ -189,8 +211,9 @@ export async function stokDuzelt(urunId: number, _: UrunDurum, form: FormData): 
     maliyet = sayi(form.get("maliyet"));
     if (maliyet === null || maliyet < 0) return { hatalar: { maliyet: "Birim maliyet (KDV hariç) yazılmalı." } };
   }
-  const u = await db.urun.findUnique({ where: { id: urunId }, select: { tur: true, miktar: true, birim: true } });
+  const u = await db.urun.findUnique({ where: { id: urunId }, select: { tur: true, miktar: true, birim: true, birlestigiUrunId: true } });
   if (!u) return { genel: "Ürün bulunamadı." };
+  if (u.birlestigiUrunId) return { genel: "Bu kart başka bir kartla birleştirilmiş; stok işlemini kalan kartta yapın." };
   if (u.tur === "HIZMET") return { genel: "Hizmet kartları stok tutmaz." };
   const depo = await formDepo(form.get("depoId"), k);
   if ("hata" in depo) return { genel: depo.hata };

@@ -3,6 +3,8 @@ import { BIRLESMEMIS } from "./cariSql";
 import { girisToplam, type GirisSatiri } from "./dogrulama/stokGiris";
 import { dovizAlani, type IslemDovizi } from "./doviz";
 import { yeniUrunKodu } from "./stok";
+import { alisTedarikcisiYaz } from "./urunTedarikci";
+import { kodDuzelt } from "./urunDetay";
 import { marjliFiyat } from "./stokHesap";
 import { URUN_VERGILERI, ekVergi } from "./urunVergi";
 
@@ -87,6 +89,7 @@ export async function alisFaturasiYaz(
       data: { girisId: g.id, sira: i + 1, urunId, faturaAdi: x.faturaAdi, miktar: dec(x.miktar), birimFiyat: dec(x.birimFiyat), kdvOrani: dec(x.kdvOrani), tutar: dec(t.satirlar[i].tutar), oncekiAlisFiyati: onceki },
     });
     if (x.anahtar) await tx.urunEsleme.upsert({ where: { anahtar: x.anahtar }, create: { anahtar: x.anahtar, urunId }, update: { urunId } });
+    if (v.tedarikciId) await alisTedarikcisiYaz(tx, urunId, v.tedarikciId, kodDuzelt(x.saticiKodu) ?? x.anahtar?.match(/\|K:(.+)$/)?.[1] ?? null);
     kalemler.push({ urunId, miktar: x.miktar, birimFiyat: x.birimFiyat });
   }
   return { id: g.id, girisNo: g.girisNo, tutar: t.genelToplam, kalemler };

@@ -56,7 +56,7 @@ export function SayimGirisFormu({ eylem, depoId }: { depoId?: number; eylem: Eyl
       <input type="hidden" name="urunId" value={urun?.id ?? ""} />
       <input type="hidden" name="mod" value="yaz" />
       <div className="grid gap-2 md:grid-cols-[1fr_9rem_auto]">
-        <UrunSecici key={durum?.anahtar ?? 0} deger={yazi} secili={!!urun} depoId={depoId} autoFocus placeholder="Ürün ara ya da barkod okut" onYazi={(s) => { setYazi(s); setUrun(null); }} onSec={sec} />
+        <UrunSecici mod="hepsi" key={durum?.anahtar ?? 0} deger={yazi} secili={!!urun} depoId={depoId} autoFocus placeholder="Ürün ara ya da barkod okut" onYazi={(s) => { setYazi(s); setUrun(null); }} onSec={sec} />
         <Girdi ref={miktarKutu} name="miktar" inputMode="decimal" placeholder={urun ? `Sayılan (${urun.birim})` : "Sayılan"} value={miktar} onChange={(e) => setMiktar(e.target.value)} disabled={okut} />
         <Buton type="submit" disabled={bekliyor || !urun || okut}>Yaz</Buton>
       </div>

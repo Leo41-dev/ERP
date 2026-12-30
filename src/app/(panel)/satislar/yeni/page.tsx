@@ -94,9 +94,12 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
   ]);
   const bekleyen = bekleyenKaydi && { id: bekleyenKaydi.id, taslak: taslakOku(bekleyenKaydi.veri) };
   const bekleyenUrunler = new Map((bekleyen ? await db.urun.findMany({ where: { id: { in: bekleyen.taslak.kalemler.flatMap((x) => x.urunId ?? []) } }, include: URUN_VERGILERI }) : []).map((u) => [u.id, urunBulunan(u)]));
+  // satıştan sonra başka kartla birleştirilen ürünün yerine kalan kart gelir
+  const birlesen = async (idler: number[]) => new Map((idler.length ? await db.urun.findMany({ where: { id: { in: idler }, birlestigiUrun: { aktif: true } }, select: { id: true, birlestigiUrun: { include: URUN_VERGILERI } } }) : []).map((u) => [u.id, urunBulunan(u.birlestigiUrun!)]));
+  const kalanKart = await birlesen([...(bekleyen?.taslak.kalemler ?? []), ...(tekrar?.kalemler ?? []), ...(t?.kalemler ?? [])].flatMap((x) => x.urunId ?? []));
   const bekleyenKalemleri = (bekleyen?.taslak.kalemler ?? []).filter((x) => (x.tur === "ARAC" ? aracSatar : urunSatar)).map(({ urunId: uid, aracId: aid, ...x }): IlkKalem => {
     if (x.tur === "ARAC") return { ...x, aracId: formAraclari.some((a) => String(a.id) === aid) ? aid : "", modelAd: x.modelAd };
-    const u = uid ? bekleyenUrunler.get(uid) : null;
+    const u = uid ? (kalanKart.get(uid) ?? bekleyenUrunler.get(uid)) : null;
     return { ...x, urun: u, ...(u ? { otv: String(u.otvOrani) } : {}) };
   });
   const gidenArac = bekleyen?.taslak.kalemler.some((x) => x.aracId && !formAraclari.some((a) => String(a.id) === x.aracId));
@@ -104,13 +107,13 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     ? t.kalemler.flatMap((x): IlkKalem[] => {
         const ortak = { fiyat: virgul(Number(x.birimFiyat)), kdv: String(Number(x.kdvOrani)), otv: String(Number(x.otvOrani)), tekliften: true };
         if (x.modelId) return Array.from({ length: Math.max(1, Math.round(Number(x.miktar))) }, () => ({ ...ortak, /* teklifte ÖTV seçilmemişse satışta seçtirilir; sessizce %0 geçmez */ otv: Number(x.otvOrani) ? ortak.otv : "", tur: "ARAC" as const, modelId: x.modelId, modelAd: x.aciklama }));
-        return Number(x.birimFiyat) > 0 ? [{ ...ortak, tur: "URUN", urun: x.urun && urunBulunan(x.urun), aciklama: x.aciklama, miktar: virgul(Number(x.miktar), 3) }] : [];
+        return Number(x.birimFiyat) > 0 ? [{ ...ortak, tur: "URUN", urun: kalanKart.get(x.urunId ?? 0) ?? (x.urun && urunBulunan(x.urun)), aciklama: x.aciklama, miktar: virgul(Number(x.miktar), 3) }] : [];
       })
     : secili
       ? [{ tur: "ARAC", aracId: String(secili.id), kdv: secili.kdv, otv: secili.otv, fiyat: secili.fiyat }]
       : tekrar
         ? tekrar.kalemler.map((x): IlkKalem => {
-            const u = x.urun?.aktif ? urunBulunan(x.urun) : null;
+            const u = kalanKart.get(x.urunId ?? 0) ?? (x.urun?.aktif ? urunBulunan(x.urun) : null);
             return { tur: "URUN", urun: u, aciklama: u?.ad ?? x.aciklama, miktar: virgul(Number(x.miktar), 3), kdv: String(u?.kdvOrani ?? Number(x.kdvOrani)), otv: String(u?.otvOrani ?? 0), fiyat: u?.satisFiyati ? virgul(u.satisFiyati) : virgul(Number(x.tutar) / (Number(x.miktar) || 1)) };
           })
       : ilkUrun

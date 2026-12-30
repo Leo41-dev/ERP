@@ -1,6 +1,8 @@
 // Örnek parça/aksesuar stoğu (`npm run demo:stok`): yalnızca hiç ürün kartı yokken çalışır.
 // Demo veritabanının stok ekranları boş görünmesin diye; gerçek kurulumda kullanılmaz.
 import { Prisma, PrismaClient, type UrunTur } from "@prisma/client";
+import { kodAramaMetni } from "../src/lib/urunDetay";
+import { yerineGecir } from "../src/lib/parcaDegisimi";
 import { stokHareketYaz } from "../src/lib/stok";
 
 const dec = (n: number) => new Prisma.Decimal(n);
@@ -81,6 +83,21 @@ async function satinalmaOrnekleri(tx: Prisma.TransactionClient, tedarikciId: num
   await tx.cariHareket.create({ data: { cariId: tedarikciId, tarih: gunOnce(2), borc: dec(ara * 1.2), aciklama: `Alış iadesi ${iade.belgeNo}`, alisIadeId: iade.id } });
 }
 
+/** Aynı parçayı veren ikinci firma (elle yazılmış teklif fiyatları) ve kodu değişen kayışın yerine geçen kart */
+async function tedarikciOrnekleri(tx: Prisma.TransactionClient, tedarikciId: number, alinanlar: number[]) {
+  await tx.urunTedarikci.createMany({ data: alinanlar.map((urunId) => ({ urunId, tedarikciId })) });
+  await tx.urun.updateMany({ where: { id: { in: alinanlar } }, data: { tedarikciId } });
+  const ikinci = await tx.cari.create({ data: { unvan: "ÖRNEK YAĞ VE FİLTRE DAĞITIM A.Ş.", tip: "KURUMSAL", rol: "TEDARIKCI", not: "Demo verisi" } });
+  for (const [kod, fiyat, firmaKodu] of [["YP-00001", 398, "MT-104091"], ["YP-00002", 1590, "MT-104092"], ["YP-00003", 132.5, "CF-0113"], ["YP-00004", 372, "BR-6123"], ["DG-00002", 265, "AF-3"]] as const) {
+    const u = await tx.urun.findUniqueOrThrow({ where: { kod }, select: { id: true } });
+    await tx.urunTedarikci.create({ data: { urunId: u.id, tedarikciId: ikinci.id, kod: firmaKodu, fiyat: dec(fiyat), fiyatZamani: gunOnce(6) } });
+    await tx.urun.update({ where: { id: u.id }, data: { kodArama: kodAramaMetni([firmaKodu]) } });
+  }
+  const { id: eskiId, grupId, markaId } = await tx.urun.findUniqueOrThrow({ where: { kod: "YP-00010" } });
+  const yeni = await tx.urun.create({ data: { kod: "YP-00014", ad: "CFMOTO V KAYIŞI 0180-055000-A", tur: "YEDEK_PARCA", grupId, markaId, birim: "Adet", raf: "C3", kritikStok: dec(2), alisFiyati: dec(2780), satisFiyati: dec(4700), kdvDahil: true, kdvOrani: dec(0.2), tedarikciId, tedarikciler: { create: { tedarikciId, fiyat: dec(2780), fiyatZamani: gunOnce(2) } } } });
+  await yerineGecir(tx, eskiId, yeni.id);
+}
+
 /** Aynı faturayla alınan iki araçtan biri tedarikçiye iade edilmiş */
 async function aracIadeOrnegi(tx: Prisma.TransactionClient) {
   const [modeller, konum] = await Promise.all([tx.aracModeli.findMany({ orderBy: { id: "asc" }, take: 1 }), tx.konum.findFirst({ orderBy: { id: "asc" } })]);
@@ -146,6 +163,7 @@ async function main() {
       for (const x of cikanlar) await stokHareketYaz(tx, { urunId: x.urunId, tur: "CIKIS", miktar: -x.miktar, tarih: gunOnce(5), aciklama: "Demo: önceki satışlar ve servis kullanımı", kaydeden: "Demo" });
       for (const [kod, ad, fiyat] of HIZMETLER) await tx.urun.create({ data: { kod, ad, tur: "HIZMET", grupId: grupId.get("SERVİS"), birim: "Adet", satisFiyati: dec(fiyat), kdvDahil: true, kdvOrani: dec(0.2) } });
       await satinalmaOrnekleri(tx, ted.id, g.id);
+      await tedarikciOrnekleri(tx, ted.id, gelenler.map((x) => x.urunId));
       await aracIadeOrnegi(tx);
       await irsaliyeOrnekleri(tx);
     }, { timeout: 60_000 });

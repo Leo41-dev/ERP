@@ -124,8 +124,8 @@ export async function kabulOkut(kabulId: number, f: FormData): Promise<NonNullab
     if (urunId) return { tamam: await satiraEkle(tx, kabulId, urunId, miktar) };
     const s = await tx.malKabulSatiri.findFirst({ where: { kabulId, barkod: kod }, orderBy: { sira: "asc" } });
     if (!s) {
-      const u = await tx.urun.findFirst({ where: { tur: { not: "ARAC" }, OR: [{ barkod: kod }, { kod: kod.toLocaleUpperCase("tr-TR") }, { kod: okutulanKod(kod) }] }, orderBy: { aktif: "desc" }, select: { id: true } });
-      return u ? { tamam: await satiraEkle(tx, kabulId, u.id, miktar) } : { tanimsiz: kod };
+      const u = await tx.urun.findFirst({ where: { tur: { not: "ARAC" }, OR: [{ barkod: kod }, { kod: kod.toLocaleUpperCase("tr-TR") }, { kod: okutulanKod(kod) }] }, orderBy: { aktif: "desc" }, select: { id: true, birlestigiUrunId: true } });
+      return u ? { tamam: await satiraEkle(tx, kabulId, u.birlestigiUrunId ?? u.id, miktar) } : { tanimsiz: kod };
     }
     if (s.urunId) return { tamam: await satiraEkle(tx, kabulId, s.urunId, miktar) };
     const y = await tx.malKabulSatiri.update({ where: { id: s.id }, data: { gelen: { increment: dec(miktar) } } });

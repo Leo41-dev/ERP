@@ -12,14 +12,19 @@ import { sayi } from "@/lib/normalize";
 import { tl, yuzde } from "@/lib/bicim";
 import type { DepoSecimi } from "@/lib/depo";
 import { AcilisStogu, Fotograflar, OzellikSatirlari, TanimSecimi, UyumluModeller } from "./UrunDetayAlanlari";
+import { TedarikciSatirlari, YerineGecen, type DegisenParca, type FormSatiriTedarikci } from "./TedarikciAlanlari";
 import { barkodOlustur, type UrunDurum } from "./eylem";
 
 type Eylem = (d: UrunDurum, f: FormData) => Promise<UrunDurum>;
-type Alanlar = "ad" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" | "kritikStok" | "satisFiyati" | "kdvOrani" | "otvOrani" | "fiyatTipi" | "karOrani" | "alisFiyati" | "not" | "aciklama" | "ureticiKodu" | "esdegerKodlar" | "tedarikciId" | "tedarikciKodu" | "garantiAy" | "mensei";
+type Alanlar = "ad" | "kod" | "barkod" | "grupId" | "markaId" | "birim" | "raf" | "kritikStok" | "satisFiyati" | "kdvOrani" | "otvOrani" | "fiyatTipi" | "karOrani" | "alisFiyati" | "not" | "aciklama" | "ureticiKodu" | "esdegerKodlar" | "tedarikciId" | "garantiAy" | "mensei";
 export type UrunVarsayilan = Partial<Record<Alanlar, string>> & { aktif?: boolean; hizmet?: boolean };
 
 
-export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [], depolar }: {
+export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yeni, maliyetGoster, yonetici, bazMaliyet = null, kdvOranlari, otvOranlari, vergiTanimlari, seciliVergiler = [], tedarikciler, modeller, ozellikAdlari, ozellikler = [], uyumlar = [], resimler = [], depolar, urunTedarikcileri = [], dovizli = false, yeniUrun = null, yerine }: {
+  urunTedarikcileri?: FormSatiriTedarikci[];
+  dovizli?: boolean; // dövizli cari açık: teklif fiyatı dövizle yazılabilir
+  yeniUrun?: DegisenParca | null; // bu kartın yerine geçen
+  yerine?: DegisenParca; // yeni kart bu eski kartın yerine geçecek
   iz?: string;
   depolar?: DepoSecimi | null; // yeni kartta açılış stoğunun gireceği depo
   id?: number | null; // kayıtlı ürün
@@ -50,6 +55,7 @@ export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yen
       {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={durum?.genel} />
       {yeni && <input type="hidden" name="yeni" value="1" />}
+      {yerine && <input type="hidden" name="yerine" value={yerine.id} />}
       {durum?.benzer && (
         <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <input type="hidden" name="benzerOnay" value={durum.benzer.id} />
@@ -94,14 +100,9 @@ export function UrunFormu({ id = null, iz, eylem, v = {}, gruplar, markalar, yen
       {!hizmet && <Kart baslik="Uyumlu araçlar"><UyumluModeller modeller={modeller} ilk={uyumlar} hata={h.uyum} /></Kart>}
       <Kart baslik="Tedarik ve garanti">
         <div className="grid gap-4 md:grid-cols-3">
-          <Alan etiket="Tedarikçi" hata={h.tedarikciId} className="md:col-span-2">
-            <Secim name="tedarikciId" defaultValue={v.tedarikciId ?? ""}>
-              <option value="">Seçilmedi</option>
-              {tedarikciler.map((t) => <option key={t.id} value={t.id}>{t.unvan}</option>)}
-            </Secim>
-          </Alan>
-          <Alan etiket="Tedarikçideki kodu"><Girdi name="tedarikciKodu" defaultValue={v.tedarikciKodu} className="font-mono uppercase" /></Alan>
+          <div className="md:col-span-3"><TedarikciSatirlari ilk={urunTedarikcileri} ana={v.tedarikciId ?? ""} tedarikciler={tedarikciler} fiyatli={maliyetGoster} dovizli={dovizli} hata={h.tedarikciId} /></div>
           <Alan etiket="Eşdeğer / eski kodlar" className="md:col-span-3"><Girdi name="esdegerKodlar" defaultValue={v.esdegerKodlar} placeholder="Virgülle ayırın; aramada bu kodlarla da bulunur" className="font-mono uppercase placeholder:normal-case" /></Alan>
+          {!yeni && !hizmet && <YerineGecen ilk={yeniUrun} hata={h.yeniUrunId} />}
           <Alan etiket="Garanti (ay)" hata={h.garantiAy}><Girdi name="garantiAy" inputMode="numeric" defaultValue={v.garantiAy} /></Alan>
           <Alan etiket="Menşei"><Girdi name="mensei" defaultValue={v.mensei} className="uppercase" /></Alan>
         </div>

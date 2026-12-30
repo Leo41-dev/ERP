@@ -12,6 +12,7 @@ import { DuzeltmeHatasi, degismisUyarisi, kayitIzi } from "./duzeltme";
 import { DOVIZLI_ENGEL, alisEngeli } from "./duzeltmeKural";
 import { cariSec, duzeltmeDenetimi } from "./finansDuzelt";
 import { miktarYuvarla } from "./stokHesap";
+import { alisTedarikcisiYaz } from "./urunTedarikci";
 
 /**
  * Alış faturasını yerinde düzeltme: belge, satırlar, stok hareketi, ortalama maliyet, son alış fiyatı ve tedarikçi borcu
@@ -78,6 +79,8 @@ export function girisDuzelt(k: Kim, id: number, f: FormData, y: GirisDuzeltme) {
 
     const t = girisToplam(satirlar.map((s) => s.n));
     if (satirDegisti) {
+      const birlesen = await tx.urun.findFirst({ where: { id: { in: satirlar.filter((s) => s.degisti).map((s) => s.x.urunId) }, birlestigiUrunId: { not: null } }, select: { kod: true, birlestigiUrun: { select: { kod: true } } } });
+      if (birlesen) dur(`${birlesen.kod} kartı ${birlesen.birlestigiUrun?.kod} ile birleştirilmiş; bu satır düzeltilemez. Yanlışsa faturayı iptal edip yeniden girin.`);
       // doğrudan girişte her satıra bir stok hareketi, satır sırasıyla yazılır
       const hareketler = await tx.stokHareketi.findMany({ where: { stokGirisId: id, tur: "ALIS" }, orderBy: { id: "asc" } });
       if (hareketler.length !== satirlar.length || hareketler.some((h, i) => h.urunId !== satirlar[i].x.urunId || Number(h.miktar) !== satirlar[i].e.miktar)) dur("Bu faturanın stok hareketleri satırlarla bire bir eşleşmiyor; düzeltmek için faturayı iptal edip yeniden girin.");
@@ -105,6 +108,7 @@ export function girisDuzelt(k: Kim, id: number, f: FormData, y: GirisDuzeltme) {
     }
     const toplam = satirDegisti ? { araToplam: dec(t.araToplam), kdvToplam: dec(t.kdvToplam), genelToplam: dec(t.genelToplam) } : {};
     const yeni = await tx.stokGiris.update({ where: { id }, data: { tedarikciId: ted?.id ?? null, faturaNo: y.faturaNo, tarih: y.tarih, vade: y.vade, not: y.not, ...toplam } });
+    if (ted && ted.id !== g.tedarikciId) for (const urunId of new Set(g.kalemler.map((x) => x.urunId))) await alisTedarikcisiYaz(tx, urunId, ted.id, null);
     const ch = g.cariHareketler[0];
     if (ted && (ch || Number(yeni.genelToplam) > 0)) {
       const veri = { cariId: ted.id, tarih: y.tarih, aciklama: `Alış faturası ${y.faturaNo ?? `giriş ${g.girisNo}`}`, ...(dovizli ? {} : { alacak: yeni.genelToplam }) };

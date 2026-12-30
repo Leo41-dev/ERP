@@ -88,6 +88,7 @@ enum StokHareketTur {
   ALIS_IADE // tedarikçiye geri gönderilen mal
   IRSALIYE // faturasından önce irsaliyeyle giden mal (-) ve satışa bağlanınca, iptalinde ya da dönüşünde geri alınması (+)
   TRANSFER // depolar arası: kaynak depodan çıkış ve hedef depoya giriş, iki satır; toplam değişmez
+  BIRLESTIRME // iki stok kartının birleşmesi: kapanan karttan çıkış (-), kalan karta giriş (+)
 }
 
 /// Vergi motoru: hesap şekilleri (src/lib/vergiHesap.ts)
@@ -432,6 +433,7 @@ model Cari {
   hesapHareketleri HesapHareketi[]
   stokGirisleri    StokGiris[]        @relation("StokGirisTedarikci")
   tedarikUrunleri  Urun[]             @relation("UrunTedarikci")
+  urunFiyatlari    UrunTedarikci[]
   malKabuller      MalKabul[]
   siparisler       SatinalmaSiparisi[]
   surecler         Surec[]
@@ -626,7 +628,14 @@ model Urun {
   esdegerKodlar   String? // muadil ve eski kodlar, virgülle ayrılmış
   tedarikciId     Int? // varsayılan tedarikçi
   tedarikci       Cari?             @relation("UrunTedarikci", fields: [tedarikciId], references: [id])
-  tedarikciKodu   String? // tedarikçinin bu ürüne verdiği kod
+  tedarikciKodu   String? // ana tedarikçinin bu ürüne verdiği kod; aynısı UrunTedarikci'de
+  tedarikciler    UrunTedarikci[]
+  yeniUrunId      Int? // eski parça kodunun yerine geçen kart; hep son karta gösterir, zincir kurulmaz (lib/parcaDegisimi.ts)
+  yeniUrun        Urun?             @relation("ParcaDegisimi", fields: [yeniUrunId], references: [id], onDelete: Restrict)
+  eskiler         Urun[]            @relation("ParcaDegisimi")
+  birlestigiUrunId Int? // aynı parçaya açılmış ikinci kart: kayıtları durur, stoğu bu karta geçti (lib/kartBirlestir.ts)
+  birlestigiUrun  Urun?             @relation("KartBirlesimi", fields: [birlestigiUrunId], references: [id], onDelete: Restrict)
+  birlesenler     Urun[]            @relation("KartBirlesimi")
   kodArama        String? // üretici, eşdeğer ve tedarikçi kodlarının noktalamasız hali (lib/urunDetay.ts)
   garantiAy       Int?
   mensei          String?
@@ -656,6 +665,25 @@ model Urun {
   @@index([barkod])
   @@index([ad])
   @@index([yuklemeId])
+  @@index([yeniUrunId])
+  @@index([birlestigiUrunId])
+}
+
+/// Ürünün alındığı firmalar. Alış faturası kaydedilince kendiliğinden eklenir. Son alış fiyatı burada tutulmaz,
+/// faturadan okunur (lib/urunTedarikci.ts): fatura düzeltilince ya da iptal edilince fiyat da düzelir.
+model UrunTedarikci {
+  id          Int        @id @default(autoincrement())
+  urunId      Int
+  urun        Urun       @relation(fields: [urunId], references: [id], onDelete: Cascade)
+  tedarikciId Int
+  tedarikci   Cari       @relation(fields: [tedarikciId], references: [id])
+  kod         String? // tedarikçinin bu ürüne verdiği kod
+  fiyat       Decimal?   @db.Decimal(14, 4) // elle yazılan teklif ya da liste fiyatı, KDV hariç, paraBirimi cinsinden
+  paraBirimi  ParaBirimi @default(TRY)
+  fiyatZamani DateTime? // elle fiyatın yazıldığı an
+
+  @@unique([urunId, tedarikciId])
+  @@index([tedarikciId])
 }
 
 /// Karta serbestçe eklenen özellikler: "Beden: L", "Viskozite: 10W-40"
@@ -801,6 +829,7 @@ model StokGirisKalemi {
   iadeler          AlisIadeKalemi[]
 
   @@index([girisId])
+  @@index([urunId])
 }
 
 /// Tedarikçiye iade: alış faturasının satırlarından. Stoktan gönderilen miktar stoktan düşer; hiç teslim alınmamış

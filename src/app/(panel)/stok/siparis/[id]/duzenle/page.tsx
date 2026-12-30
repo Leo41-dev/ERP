@@ -6,6 +6,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { siparisOku } from "@/lib/siparis";
 import { kdvOranlari } from "@/lib/vergi";
+import { tedarikciFiyatlari } from "@/lib/urunTedarikci";
 import { siparisKaydet } from "../../eylem";
 import { SiparisFormu } from "../../SiparisFormu";
 
@@ -23,9 +24,10 @@ export default async function SiparisDuzenle({ params }: { params: Promise<{ id:
       <SayfaBaslik baslik={`Siparişi düzenle: ${s.belgeNo}`} aciklama="Gelen malın altına inilemez. Tedarikçiye gönderdiyseniz değişikliği yeniden bildirin." />
       <SiparisFormu
         eylem={siparisKaydet.bind(null, s.id)} tedarikciler={tedarikciler} kdvOranlari={await kdvOranlari(db)} bugun={bugunTr()} fiyatli={fiyatli}
+        fiyatlar={fiyatli ? Object.fromEntries(await tedarikciFiyatlari(db, s.satirlar.flatMap((x) => x.urunId ?? []))) : undefined}
         veri={{
           tedarikciId: s.tedarikciId, tarih: s.tarih.toISOString().slice(0, 10), beklenenTarih: s.beklenenTarih?.toISOString().slice(0, 10) ?? "", not: s.not ?? "", surum: s.guncelleme.toISOString(),
-          satirlar: s.satirlar.map((x) => ({ id: x.id, urun: x.urun && { id: x.urun.id, kod: x.urun.kod, ad: x.urun.ad, birim: x.birim, miktar: Number(x.urun.miktar) }, ad: x.ad, birim: x.birim, miktar: x.miktar, fiyat: fiyatli ? x.birimFiyat : null, kdv: x.kdvOrani, not: x.not ?? "", gelen: x.gelen })),
+          satirlar: s.satirlar.map((x) => ({ id: x.id, urun: x.urun && { id: x.urun.id, kod: x.urun.kod, ad: x.urun.ad, birim: x.birim, miktar: Number(x.urun.miktar) }, ad: x.ad, birim: x.birim, miktar: x.miktar, fiyat: fiyatli ? x.birimFiyat : null, kdv: x.kdvOrani, not: x.not ?? "", gelen: x.gelen, elle: true })),
         }}
       />
     </>

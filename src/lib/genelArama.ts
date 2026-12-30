@@ -9,7 +9,7 @@ import { belgeNoAra } from "./liste";
 import { menuOgeleri } from "./moduller";
 import { okutulanKod } from "./okutma";
 import { SERVIS_DURUM_AD } from "./servisHesap";
-import { buyukHarfler, urunFiltresi } from "./stokTanim";
+import { buyukHarfler, urunSuzgeci } from "./stokTanim";
 import { satisSuzgeci, yalnizKendi, yetkiVar, type Yetkili } from "./yetki";
 
 /** Bir grupta gösterilen sonuç; fazlası bölümün kendi listesinde */
@@ -39,7 +39,7 @@ export async function genelAra(k: Yetkili & { cokluDepo?: boolean }, ham: string
       where: { OR: [{ sase: { contains: kod } }, { plaka: { contains: bitisik } }, { motorNo: { contains: kod } }, ...buyuk.map((b) => ({ model: { OR: [{ model: { contains: b } }, { altModel: { contains: b } }] } }))] },
       orderBy: { id: "desc" }, take: KAC + 1, select: { id: true, sase: true, plaka: true, durum: true, model: { select: { model: true, altModel: true, marka: { select: { ad: true } } } } },
     }) : [],
-    yetkiVar(k, "stok.gor") ? db.urun.findMany({ where: { aktif: true, OR: [urunFiltresi({ q }), { kod, tur: { not: "ARAC" } }] }, orderBy: { ad: "asc" }, take: KAC + 1, select: { id: true, kod: true, ad: true, tur: true, miktar: true, birim: true, barkod: true } }) : [],
+    yetkiVar(k, "stok.gor") ? db.urun.findMany({ where: { aktif: true, OR: [urunSuzgeci({ q }), { kod, tur: { not: "ARAC" } }] }, orderBy: { ad: "asc" }, take: KAC + 1, select: { id: true, kod: true, ad: true, tur: true, miktar: true, birim: true, barkod: true, yeniUrun: { select: { kod: true } } } }) : [],
     satisGorur ? db.satis.findMany({
       where: { AND: [{ OR: [...(no !== null ? [{ formNo: no }] : []), { belgeNo: { contains: kod } }, { faturaNo: { contains: kod } }, { cariId }, { kalemler: { some: { arac: { plaka: { contains: bitisik } } } } }] }, satisSuzgeci(k)] },
       orderBy: { formNo: "desc" }, take: KAC + 1, select: { id: true, formNo: true, belgeNo: true, tarih: true, durum: true, fisTarihi: true, cari: { select: { unvan: true } } },
@@ -67,7 +67,7 @@ export async function genelAra(k: Yetkili & { cokluDepo?: boolean }, ham: string
     { ad: "Ekranlar", sonuclar: ekranlariBul(menuOgeleri(k), q).map((e) => ({ ad: e.ad, not: e.modul, href: e.href })) },
     grup("Cariler", cariler, adres("/musteriler", q), (c) => ({ ad: c.unvan, not: yaz(c.telefon && telefonGoster(c.telefon), c.il), href: `/musteriler/${c.id}` })),
     grup("Araçlar", araclar, adres("/araclar", q), (a) => ({ ad: a.sase, not: yaz(a.model && `${a.model.marka.ad} ${a.model.altModel || a.model.model}`, a.plaka, ARAC_DURUM_AD[a.durum]), href: `/araclar/${a.id}` })),
-    grup("Ürünler", [...urunler].sort((a, b) => tam(a) - tam(b)), adres("/stok", q), (u) => ({ ad: u.ad, not: yaz(u.kod, u.tur !== "HIZMET" && `${miktar(u.miktar)} ${u.birim}`), href: `/stok/${u.id}`, ...(tam(u) ? {} : { tam: true as const }) })),
+    grup("Ürünler", [...urunler].sort((a, b) => tam(a) - tam(b)), adres("/stok", q), (u) => ({ ad: u.ad, not: yaz(u.kod, u.tur !== "HIZMET" && `${miktar(u.miktar)} ${u.birim}`, u.yeniUrun && `yerine ${u.yeniUrun.kod} geçti`), href: `/stok/${u.id}`, ...(tam(u) ? {} : { tam: true as const }) })),
     grup("Servis kayıtları", servisler, adres("/servis", q, "&durum=HEPSI"), (s) => ({ ad: `${belgeNoGoster(s.belgeNo, s.servisNo)} · ${s.cari.unvan}`, not: yaz([s.cihaz, s.marka, s.model].filter(Boolean).join(" "), s.plaka, SERVIS_DURUM_AD[s.durum], tarih(s.kabulTarihi)), href: `/servis/${s.id}` })),
     grup("Satışlar", satislar, adres("/satislar", q), (s) => ({ ad: `${belgeNoGoster(s.belgeNo, s.formNo)} · ${s.cari.unvan}`, not: yaz(tarih(s.tarih), satisDurumAd(s)), href: `/satislar/${s.id}` })),
     grup("Teklifler", teklifler, adres("/teklifler", q), (t) => ({ ad: `${belgeNoGoster(t.belgeNo, t.teklifNo)} · ${t.musteriAd}`, not: tarih(t.tarih), href: `/teklifler/${t.id}` })),

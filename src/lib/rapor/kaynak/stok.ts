@@ -4,7 +4,10 @@ import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { KABUL_SATIR_AD, kabulSatirDurumu } from "../../kabulHesap";
 import { para } from "../../normalize";
-import { kritikDurum, miktarYuvarla } from "../../stokHesap";
+import { eskiStoklar } from "../../parcaDegisimi";
+import { parcaDurumu, miktarYuvarla } from "../../stokHesap";
+import { birimFiyatYaz, kurAciklamasi } from "../../tedarikciHesap";
+import { tedarikciFiyatlari } from "../../urunTedarikci";
 import { gunAraligi } from "../donem";
 import type { Kolon, Rapor, Satir } from "../tur";
 import { evet, n, s0 } from "./ortak";
@@ -12,7 +15,7 @@ import { evet, n, s0 } from "./ortak";
 const GUN90 = 90;
 // tarihler saat dilimsiz UTC saklanır; Date olarak verilirse karşılaştırma sunucunun saat dilimine göre kayar
 const utc = (d: Date) => d.toISOString().slice(0, 23);
-const DURUM_AD = { eksi: "Eksi", yok: "Yok", kritik: "Kritik", normal: "Yeterli" } as const;
+const DURUM_AD = { eksi: "Eksi", yok: "Yok", kritik: "Kritik", normal: "Yeterli", degisti: "Yenisi geçti" } as const;
 const URUN = { include: { grup: { select: { ad: true } }, marka: { select: { ad: true } } } } as const;
 const urunAlanlari = (u: { kod: string; ad: string; birim: string; grup: { ad: string } | null; marka: { ad: string } | null }) => ({ kod: u.kod, urun: u.ad, birim: u.birim, grup: u.grup?.ad ?? null, marka: u.marka?.ad ?? null });
 const URUN_KOLON: Kolon[] = [
@@ -33,6 +36,7 @@ const durum: Rapor = {
     { a: "tedarikci", ad: "Tedarikçi", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "raf", ad: "Raf", tur: "metin", grup: true },
     { a: "durum", ad: "Stok durumu", tur: "metin", suz: true, grup: true },
+    { a: "yeni", ad: "Yerine geçen", tur: "metin", gizli: true },
     { a: "aktif", ad: "Aktif", tur: "metin", suz: true, gizli: true },
     { a: "miktar", ad: "Miktar", tur: "miktar", top: "toplam" },
     { a: "kritik", ad: "Kritik seviye", tur: "miktar" },
@@ -52,18 +56,19 @@ const durum: Rapor = {
     { ad: "Bütün kartlar", sorgu: "" },
   ],
   veri: async () => {
-    const [urunler, cikis] = await Promise.all([
-      db.urun.findMany({ where: { tur: { notIn: ["ARAC", "HIZMET"] } }, include: { ...URUN.include, tedarikci: { select: { unvan: true } } } }),
+    const [urunler, cikis, eskiler] = await Promise.all([
+      db.urun.findMany({ where: { tur: { notIn: ["ARAC", "HIZMET"] } }, include: { ...URUN.include, tedarikci: { select: { unvan: true } }, yeniUrun: { select: { kod: true } } } }),
       // çıkış: satış ve servis; iadeyle ya da iptalle dönen düşülür (mal kabul ve alış iptali satışa bağlı değildir)
       db.$queryRaw<{ urunId: number; cikan: number | null; son: Date | null }[]>`
         SELECT "urunId", (-sum(miktar) FILTER (WHERE tarih >= ${utc(new Date(Date.now() - GUN90 * 86_400_000))}::timestamp))::float AS cikan, max(tarih) FILTER (WHERE tur IN ('SATIS', 'SERVIS')) AS son
         FROM "StokHareketi" WHERE "satisId" IS NOT NULL OR "servisId" IS NOT NULL GROUP BY "urunId"`,
+      eskiStoklar(db),
     ]);
     const c = new Map(cikis.map((x) => [x.urunId, x]));
     return urunler.map((u): Satir => {
       const m = s0(u.miktar), x = c.get(u.id), cikan = Math.max(0, miktarYuvarla(x?.cikan ?? 0)), ort = n(u.ortMaliyet), fiyat = n(u.satisFiyati);
       return {
-        _yol: `/stok/${u.id}`, ...urunAlanlari(u), barkod: u.barkod, parcaKodu: u.ureticiKodu, tedarikci: u.tedarikci?.unvan ?? null, raf: u.raf, durum: DURUM_AD[kritikDurum(m, n(u.kritikStok))], aktif: evet(u.aktif), miktar: m, kritik: n(u.kritikStok), cikan,
+        _yol: `/stok/${u.id}`, ...urunAlanlari(u), barkod: u.barkod, parcaKodu: u.ureticiKodu, tedarikci: u.tedarikci?.unvan ?? null, raf: u.raf, durum: DURUM_AD[parcaDurumu(m, n(u.kritikStok), { yeni: !!u.yeniUrunId, eskiStok: eskiler.get(u.id) ?? 0 })], aktif: evet(u.aktif), yeni: u.yeniUrun?.kod ?? null, miktar: m, kritik: n(u.kritikStok), cikan,
         yeter: cikan > 0 && m > 0 ? Math.round(m / (cikan / GUN90)) : null, sonSatis: x?.son ?? null, fiyat, satisDegeri: fiyat !== null && m > 0 ? para(fiyat * m) : null, ort, deger: ort !== null && m > 0 ? para(ort * m) : null,
       };
     });
@@ -173,6 +178,32 @@ const alislar: Rapor = {
   },
 };
 
+const tedarikciler: Rapor = {
+  a: "parca-tedarikcileri", modul: "stok", ad: "Parça tedarikçileri ve fiyatları", yetki: ["stok.gor"], sirala: "urun",
+  aciklama: "Her parçanın alındığı firmalar, firmadaki kodu ve geçerli fiyatı: son alış faturası ya da karta elle yazılan fiyat, hangisi yeniyse. Fiyatlar KDV hariçtir; dövizli fiyat bugünkü kayıtlı kurla TL'ye çevrilip karşılaştırılır.",
+  kolonlar: [
+    ...URUN_KOLON,
+    { a: "tedarikci", ad: "Tedarikçi", tur: "metin", suz: true, grup: true },
+    { a: "tedarikciKodu", ad: "Tedarikçideki kodu", tur: "metin" },
+    { a: "ana", ad: "Ana tedarikçi", tur: "metin", suz: true, gizli: true },
+    { a: "fiyat", ad: "Birim fiyat (TL)", tur: "tl", yetki: "maliyet" },
+    { a: "enUcuz", ad: "En ucuz", tur: "metin", suz: true, yetki: "maliyet" },
+    { a: "firmaFiyati", ad: "Firmanın fiyatı", tur: "metin", yetki: "maliyet", gizli: true },
+    { a: "kur", ad: "Kur", tur: "metin", yetki: "maliyet" },
+    { a: "kaynak", ad: "Nereden", tur: "metin", suz: true, yetki: "maliyet" },
+    { a: "gun", ad: "Fiyat günü", tur: "tarih", yetki: "maliyet" },
+  ],
+  hazir: [{ ad: "Bütün firmalar", sorgu: "" }, { ad: "Tedarikçiye göre", sorgu: "g1=tedarikci&sirala=urun" }],
+  veri: async () => {
+    const urunler = await db.urun.findMany({ where: { tur: { not: "ARAC" }, tedarikciler: { some: {} } }, ...URUN });
+    const m = await tedarikciFiyatlari(db, urunler.map((u) => u.id));
+    return urunler.flatMap((u): Satir[] => (m.get(u.id) ?? []).map((x) => ({
+      _yol: `/stok/${u.id}`, ...urunAlanlari(u), tedarikci: x.unvan, tedarikciKodu: x.kod, ana: evet(x.ana), fiyat: x.tl, enUcuz: x.enUcuz ? "Evet" : null, firmaFiyati: x.fiyat === null ? null : birimFiyatYaz(x.fiyat, x.birim),
+      kur: kurAciklamasi(x) || null, kaynak: x.kaynak === "fatura" ? "Alış faturası" : x.kaynak === "elle" ? "Elle yazılan" : null, gun: x.gun ? new Date(`${x.gun}T00:00:00Z`) : null,
+    })));
+  },
+};
+
 const kabuller: Rapor = {
   a: "mal-kabuller", modul: "stok", ad: "Mal kabul raporu", yetki: ["stok.kabul"], donem: { ad: "Geliş tarihi", varsayilan: "90" }, sirala: "-tarih", olcu: "gelen",
   aciklama: "Tamamlanan mal kabullerin satırları: belgede yazan, gelen, hasarlı ve stoğa giren miktar. Sayımı süren kabuller yazılmaz.",
@@ -225,4 +256,4 @@ const sayimlar: Rapor = {
     }),
 };
 
-export const STOK_RAPORLARI = [durum, donemOzeti, hareketler, alislar, kabuller, sayimlar];
+export const STOK_RAPORLARI = [durum, donemOzeti, hareketler, alislar, tedarikciler, kabuller, sayimlar];

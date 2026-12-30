@@ -69,3 +69,10 @@ export function siparisKarsilastir(
     .map((x, i): KarsilastirmaSatiri => ({ id: `k${i}`, urunId: x.urunId, ad: x.ad, birim: x.birim, siparis: null, onceki: 0, buKabul: x.kabul, kalan: 0, siparisFiyati: null, faturaFiyati: x.faturaFiyati }));
   return [...l, ...fazla];
 }
+
+/** Tedarikçinin tanıyacağı kod: siparişin verildiği firmanın kodu, yoksa üretici numarası. Başka firmanın kodu yazılmaz. */
+export function tedarikciyeKod(u: { kod: string; ureticiKodu: string | null; tedarikciId: number | null; tedarikciKodu: string | null; tedarikciler: { tedarikciId: number; kod: string | null }[] } | null, tedarikciId: number): string {
+  if (!u) return "";
+  const kendi = u.tedarikciler.find((x) => x.tedarikciId === tedarikciId)?.kod;
+  return kendi || (u.tedarikciId === null || u.tedarikciId === tedarikciId ? u.tedarikciKodu : null) || u.ureticiKodu || u.kod;
+}

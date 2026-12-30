@@ -139,7 +139,7 @@ export function KabulAcFormu({ tedarikciler, bugun, efatura, siparisler, siparis
             <div key={x.anahtar}>
               {([["s_urun", x.urun?.id ?? ""], ["s_ad", x.urun ? "" : x.yazi], ["s_belgeAdi", x.belgeAdi], ["s_birim", x.urun?.birim ?? x.birim], ["s_barkod", x.barkod], ["s_anahtar", x.esleme], ["s_fiyat", x.fiyat], ["s_kdv", x.kdv], ["s_siparis", x.siparis]] as const).map(([ad, d]) => <input key={ad} type="hidden" name={ad} value={d} />)}
               <div className="grid grid-cols-[1fr_7rem_4rem_auto] items-center gap-2">
-                <UrunSecici deger={x.yazi} secili={!!x.urun} autoFocus={!x.yazi} placeholder="Ürün ara ya da barkod okut" onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null, siparis: x.urun ? "" : x.siparis })} onSec={(u) => guncelle(x.anahtar, { urun: u, yazi: `${u.kod} · ${u.ad}` })} />
+                <UrunSecici mod="hepsi" deger={x.yazi} secili={!!x.urun} autoFocus={!x.yazi} placeholder="Ürün ara ya da barkod okut" onYazi={(s) => guncelle(x.anahtar, { yazi: s, urun: null, siparis: x.urun ? "" : x.siparis })} onSec={(u) => guncelle(x.anahtar, { urun: u, yazi: `${u.kod} · ${u.ad}` })} />
                 <Girdi name="s_miktar" inputMode="decimal" value={x.miktar} onChange={(e) => guncelle(x.anahtar, { miktar: e.target.value })} aria-label="Beklenen miktar" placeholder="Miktar" />
                 <span className="text-sm text-zinc-500">{x.urun?.birim ?? x.birim}</span>
                 <Buton type="button" tur="ikincil" onClick={() => setSatirlar((l) => l.filter((y) => y.anahtar !== x.anahtar))}>Sil</Buton>

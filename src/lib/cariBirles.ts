@@ -136,10 +136,11 @@ export async function kartlariBirlestir(kaynakId: number, hedefId: number, imza:
     const tasinan: Record<string, number[]> = {};
     for (const b of TASINAN) {
       // Prisma ile yazılsaydı "son işlem zamanı" alanları da değişirdi
-      const l = await tx.$queryRaw<{ id: number }[]>`UPDATE ${tablo(b.model)} SET ${tablo(b.alan)} = ${hedefId} WHERE ${tablo(b.alan)} = ${kaynakId} RETURNING id`;
+      const l = await tx.$queryRaw<{ id: number }[]>`UPDATE ${tablo(b.model)} SET ${tablo(b.alan)} = ${hedefId} WHERE ${tablo(b.alan)} = ${kaynakId} ${b.model === "UrunTedarikci" ? AYNI_URUN_DEGIL(hedefId) : Prisma.empty} RETURNING id`;
       if (l.length) tasinan[`${b.model}.${b.alan}`] = l.map((x) => x.id);
     }
     await taslaklariCevir(tx, tasinan, hedefId);
+    Object.assign(tasinan, await tedarikciBilgisiTamamla(tx, kaynakId, hedefId));
     const { kaynak, hedef, kart } = p;
     const zincir = (await tx.cari.findMany({ where: { birlestigiId: kaynakId }, select: { id: true } })).map((x) => x.id);
     await tx.cari.updateMany({ where: { id: { in: zincir } }, data: { birlestigiId: hedefId } });
@@ -160,6 +161,17 @@ export async function kartlariBirlestir(kaynakId: number, hedefId: number, imza:
     return { id: b.id, unvan: hedef.unvan, toplam: p.toplam };
   }, ZAMAN);
 }
+
+/** Ürünün tedarikçi listesinde firma bir kez bulunur: iki kart da yazılıysa kapananın satırı yerinde kalır (kapalı kart hiçbir listede çıkmaz) */
+const AYNI_URUN_DEGIL = (hedefId: number) => Prisma.sql`AND NOT EXISTS (SELECT 1 FROM "UrunTedarikci" h WHERE h."urunId" = "UrunTedarikci"."urunId" AND h."tedarikciId" = ${hedefId})`;
+/** O satırda yazılı parça kodu ve teklif fiyatı, kalan kartın satırında boşsa oraya da yazılır. Dönen kayıt numaralarıyla geri alınır. */
+async function tedarikciBilgisiTamamla(tx: Tx, kaynakId: number, hedefId: number) {
+  const eslesen = Prisma.sql`FROM "UrunTedarikci" k WHERE k."tedarikciId" = ${kaynakId} AND h."tedarikciId" = ${hedefId} AND h."urunId" = k."urunId"`;
+  const kod = await tx.$queryRaw<{ id: number }[]>`UPDATE "UrunTedarikci" h SET "kod" = k."kod" ${eslesen} AND h."kod" IS NULL AND k."kod" IS NOT NULL RETURNING h.id`;
+  const fiyat = await tx.$queryRaw<{ id: number }[]>`UPDATE "UrunTedarikci" h SET "fiyat" = k."fiyat", "paraBirimi" = k."paraBirimi", "fiyatZamani" = k."fiyatZamani" ${eslesen} AND h."fiyat" IS NULL AND k."fiyat" IS NOT NULL RETURNING h.id`;
+  return { ...(kod.length ? { [TED_KOD]: kod.map((x) => x.id) } : {}), ...(fiyat.length ? { [TED_FIYAT]: fiyat.map((x) => x.id) } : {}) };
+}
+const TED_KOD = "UrunTedarikci.kod", TED_FIYAT = "UrunTedarikci.fiyat";
 
 /** Beklemedeki satış müşteriyi formun saklanan halinde de tutar, satış ekranı oradan okur */
 const taslaklariCevir = (tx: Tx, tasinan: Record<string, number[]>, cariId: number) =>
@@ -199,6 +211,10 @@ export async function birlestirmeyiGeriAl(id: number, neden: string, k: OturumKu
       if (l) await tx.$executeRaw`UPDATE ${tablo(x.model)} SET ${tablo(x.alan)} = ${kaynakId} WHERE id = ANY(${l}) AND ${tablo(x.alan)} = ${hedefId}`;
     }
     await taslaklariCevir(tx, tasinan, kaynakId);
+    // birleştirirken doldurulan kod ve fiyat, sonradan değiştirilmediyse yeniden boşalır
+    const doldurulan = Prisma.sql`FROM "UrunTedarikci" k WHERE k."tedarikciId" = ${kaynakId} AND k."urunId" = h."urunId"`;
+    if (tasinan[TED_KOD]) await tx.$executeRaw`UPDATE "UrunTedarikci" h SET "kod" = NULL ${doldurulan} AND h.id = ANY(${tasinan[TED_KOD]}) AND h."kod" = k."kod"`;
+    if (tasinan[TED_FIYAT]) await tx.$executeRaw`UPDATE "UrunTedarikci" h SET "fiyat" = NULL, "fiyatZamani" = NULL ${doldurulan} AND h.id = ANY(${tasinan[TED_FIYAT]}) AND h."fiyat" = k."fiyat"`;
     const onceki = new Set(iz.capraz);
     if ((await caprazBaglar(tx, kaynakId, hedefId)).some((x) => !onceki.has(x))) dur("Birleştirmeden sonra iki kartın kayıtları birbirine bağlanmış (ör. bir kartın teklifi öbürünün görüşmesine), geri alınamaz.");
     await tx.cari.updateMany({ where: { id: { in: iz.zincir }, birlestigiId: hedefId }, data: { birlestigiId: kaynakId } });
