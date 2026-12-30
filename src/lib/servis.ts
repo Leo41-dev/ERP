@@ -79,3 +79,21 @@ export async function servisGecmisiBul(p: { aracId?: number; seriNo?: string | n
   const liste = await db.servisKaydi.findMany({ where, orderBy: [{ kabulTarihi: "desc" }, { id: "desc" }], skip: d.skip, take: d.take, select: { id: true, servisNo: true, belgeNo: true, kabulTarihi: true, durum: true, sikayet: true, cihaz: true, marka: true, model: true, seriNo: true, garanti: true, satis: { select: { genelToplam: true } } } });
   return { d, liste };
 }
+
+/**
+ * Bakımı gelen müşteriler: günü önümüzdeki 30 günde olan ya da son 90 günde geçen teslim edilmiş kayıtlar.
+ * Aynı araç sonradan yeniden servise alındıysa (araç, şase ya da plaka aynı) hatırlatma işini bitirmiştir.
+ */
+export async function bakimiGelenler(bugun: Date) {
+  const GUN = 86_400_000;
+  const l = await db.$queryRaw<{ id: number; cariId: number; unvan: string; telefon: string | null; cihaz: string; marka: string | null; model: string | null; plaka: string | null; seriNo: string | null; sonrakiBakimTarihi: Date; sonrakiBakimSayac: number | null; sayacBirim: string }[]>`
+    SELECT s.id, s."cariId", c.unvan, c.telefon, s.cihaz, s.marka, s.model, s.plaka, s."seriNo", s."sonrakiBakimTarihi", s."sonrakiBakimSayac", s."sayacBirim"
+    FROM "ServisKaydi" s JOIN "Cari" c ON c.id = s."cariId"
+    WHERE s.durum = 'TESLIM' AND s."sonrakiBakimTarihi" BETWEEN ${new Date(bugun.getTime() - 90 * GUN)}::date AND ${new Date(bugun.getTime() + 30 * GUN)}::date
+      AND NOT EXISTS (
+        SELECT 1 FROM "ServisKaydi" y
+        WHERE y.id > s.id AND y.durum <> 'IPTAL' AND (y."aracId" = s."aracId" OR y."seriNo" = s."seriNo" OR y.plaka = s.plaka))
+    ORDER BY s."sonrakiBakimTarihi", s.id`;
+  const randevular = l.length ? await db.servisRandevu.findMany({ where: { durum: "BEKLIYOR", tarih: { gte: bugun }, cariId: { in: l.map((x) => x.cariId) } }, orderBy: { tarih: "asc" }, select: { id: true, tarih: true, cariId: true, seriNo: true, plaka: true } }) : [];
+  return l.map((x) => ({ ...x, randevu: randevular.find((r) => r.cariId === x.cariId && (!r.plaka || !x.plaka || r.plaka === x.plaka) && (!r.seriNo || !x.seriNo || r.seriNo === x.seriNo)) ?? null }));
+}

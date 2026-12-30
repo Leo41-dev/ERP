@@ -12,6 +12,7 @@ import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
+import { mahsupDengele } from "@/lib/satis/mahsup";
 import { PORTFOY, yontemleriBagla } from "@/lib/finans";
 import { HESAP_TUR_AD, hesapYolu } from "@/lib/hesapBolum";
 import { masrafKdvOku } from "@/lib/masrafKdv";
@@ -170,6 +171,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
         await tx.cariHareket.create({
           data: { cariId: cari.id, tarih: t, [tur === "GIRIS" ? "alacak" : "borc"]: dec(tl), ...dovizAlani(d, tur === "GIRIS" ? { dovizAlacak: doviz } : { dovizBorc: doviz }), aciklama: `${tur === "GIRIS" ? "Hesaba giriş" : "Hesaptan ödeme"} (${hesap!.ad})${aciklama ? `: ${aciklama}` : ""}`, hesapHareketiId: x.id },
         });
+        if (tur === "CIKIS") await mahsupDengele(tx, k, cari.id, tl);
       }
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hareketId), detay: { hesapId, tutar, hedefId, cariId, kategoriId, ...(d ? { doviz: d.birim, kur: d.kur } : {}), ...(hedefTutar ? { hedefTutar } : {}), ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
@@ -204,6 +206,7 @@ export async function hareketIptal(id: number, neden: string): Promise<{ hata?: 
     if (x.cariHareket) {
       const c = x.cariHareket;
       await tx.cariHareket.create({ data: { cariId: c.cariId, tarih: new Date(), borc: c.alacak, alacak: c.borc, ...tersDoviz(c), aciklama: `İptal (${x.hesap.ad}): ${neden}` } });
+      await mahsupDengele(tx, k, c.cariId, Number(c.alacak));
     }
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "HesapHareketi", kayitId: String(id), detay: { neden } } });
     return true;

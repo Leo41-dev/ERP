@@ -7,13 +7,14 @@ import { uygulamaAdi } from "@/lib/belgeAyarlari";
 import { ROL_AD } from "@/lib/bicim";
 import { denemeMi } from "@/lib/deneme";
 import { isleriBul } from "@/lib/isler";
-import { KISAYOLLAR } from "@/lib/kisayol";
+import { GENEL_ARAMA, KISAYOLLAR, kisayolTusu } from "@/lib/kisayol";
 import { YENI_SATIS, gorur, menuOgeleri } from "@/lib/moduller";
 import { yetkiIste } from "@/lib/oturum";
 import { lisansDurumu } from "@/lib/lisans";
 import { lisansUyarisi } from "@/lib/lisans/hesap";
 import { yetkiVar } from "@/lib/yetki";
 import { cikisEylemi } from "./eylem";
+import { GenelArama } from "./GenelArama";
 import { IsSaglayici, IsTakibi, IsTakibiDugmesi } from "./IsTakibi";
 import { KisayolDinleyici } from "./KisayolDinleyici";
 import { Menu } from "./Menu";
@@ -40,6 +41,7 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
             <Link href="/" className="shrink-0 whitespace-nowrap text-sm font-semibold">{await uygulamaAdi()}</Link>
             <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1"><Menu ogeler={menuOgeleri(k, k.menu)} /></div>
             <div className="ml-auto flex min-w-0 items-center gap-3 sm:shrink-0">
+              <GenelArama tus={kisayolTusu(`#${GENEL_ARAMA}`)} />
               <IsTakibiDugmesi />
               {gorur(k, YENI_SATIS) && <Link href={YENI_SATIS.href} className="whitespace-nowrap rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600">{yetkiVar(k, "satis.fatura") ? "Satış / fatura" : YENI_SATIS.ad}<Tus href={YENI_SATIS.href} /></Link>}
               <div className="text-right text-xs leading-tight">

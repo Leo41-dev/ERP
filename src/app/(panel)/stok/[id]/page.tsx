@@ -1,10 +1,11 @@
+import { CariBagi } from "@/components/CariBagi";
 import { SilButonu } from "@/components/SilButonu";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KayitGecmisi } from "@/components/KayitGecmisi";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
-import { STOK_HAREKET_AD, miktar, tarihSaat, tl, yuzde } from "@/lib/bicim";
+import { STOK_HAREKET_AD, miktar, tarih, tarihSaat, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
@@ -33,16 +34,17 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
   const yonetebilir = yetkiVar(k, "stok.kart");
   const kosul = { urunId: id, tarih: tarihKosulu(p) };
   const sayfa = dilimle(await db.stokHareketi.count({ where: kosul }), p.sayfa);
-  const [hareketler, satis90, yolda] = await Promise.all([
+  const [hareketler, satis90, yolda, sonAlislar] = await Promise.all([
     db.stokHareketi.findMany({
       where: kosul,
       orderBy: { id: "desc" },
       skip: sayfa.skip,
       take: sayfa.take,
-      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, irsaliye: { select: { id: true, belgeNo: true, cari: { select: { unvan: true } } } }, iade: { select: { iadeNo: true, belgeNo: true } }, depo: { select: { ad: true } }, transfer: { select: { id: true, belgeNo: true, kaynak: { select: { ad: true } }, hedef: { select: { ad: true } } } } },
+      include: { satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, stokGiris: { select: { id: true, girisNo: true, faturaNo: true, tedarikci: { select: { unvan: true } } } }, sayim: { select: { id: true, sayimNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true, cari: { select: { unvan: true } } } }, irsaliye: { select: { id: true, belgeNo: true, cari: { select: { unvan: true } } } }, iade: { select: { iadeNo: true, belgeNo: true } }, depo: { select: { ad: true } }, transfer: { select: { id: true, belgeNo: true, kaynak: { select: { ad: true } }, hedef: { select: { ad: true } } } } },
     }),
     db.stokHareketi.aggregate({ where: { urunId: id, satisId: { not: null }, tur: { in: ["SATIS", "IADE", "IPTAL"] }, tarih: { gte: new Date(Date.now() - 90 * 86_400_000) } }, _sum: { miktar: true } }),
     yoldakiler(db, id),
+    maliyet ? db.stokGirisKalemi.findMany({ where: { urunId: id, giris: { iptalZamani: null } }, orderBy: [{ giris: { tarih: "desc" } }, { id: "desc" }], take: 5, select: { id: true, miktar: true, birimFiyat: true, giris: { select: { id: true, tarih: true, tedarikci: { select: { id: true, unvan: true } } } } } }) : [],
   ]);
   const m = Number(u.miktar);
   const dagilim = k.cokluDepo && u.tur !== "HIZMET" ? ((await depoDagilimi([id])).get(id) ?? []) : null;
@@ -54,6 +56,8 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
     // satışı göremeyen kullanıcıya yalnız belge numarası yazılır, müşteri adı ve bağlantı verilmez
     if (h.satis && (!yetkiVar(k, "satis.gor") || kendiDisi(k, h.satis.saticiId))) return `Satış ${belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}`;
     if (h.satis) return <Link href={`/satislar/${h.satis.id}`} className="hover:underline">Satış {belgeNoGoster(h.satis.belgeNo, h.satis.formNo)}{h.iade ? ` · iade ${belgeNoGoster(h.iade.belgeNo, h.iade.iadeNo)}` : ""} · {h.satis.cari.unvan}</Link>;
+    if (h.servis && !yetkiVar(k, "servis.islem")) return `Servis ${belgeNoGoster(h.servis.belgeNo, h.servis.servisNo)}`;
+    if (h.servis) return <Link href={`/servis/${h.servis.id}`} className="hover:underline">Servis {belgeNoGoster(h.servis.belgeNo, h.servis.servisNo)} · {h.servis.cari.unvan}</Link>;
     if (h.irsaliye && !yetkiVar(k, "irsaliye")) return `İrsaliye ${h.irsaliye.belgeNo}`;
     if (h.irsaliye) return <Link href={`/irsaliye/${h.irsaliye.id}`} className="hover:underline">İrsaliye {h.irsaliye.belgeNo}{h.irsaliye.cari ? ` · ${h.irsaliye.cari.unvan}` : ""} · {h.aciklama}</Link>;
     if (h.stokGiris && !yetkiVar(k, "stok.giris")) return `Giriş ${h.stokGiris.girisNo}`;
@@ -72,7 +76,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
       <SayfaBaslik
         baslik={u.ad}
         aciklama={<><span className="font-mono">{u.kod}</span>{u.tur === "HIZMET" && " · hizmet"}{u.grup ? ` · ${u.grup.ad}` : ""}{u.marka ? ` · ${u.marka.ad}` : ""}{!u.aktif && " · pasif"}</>}
-        sag={<div className="flex flex-wrap gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}{u.tur !== "HIZMET" && yetkiVar(k, "stok.siparis") && <BaglantiButon href={`/stok/siparis/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sipariş ver</BaglantiButon>}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`}>Düzenle</BaglantiButon>}</div>}
+        sag={<div className="flex flex-wrap gap-2">{yonetebilir && <SilButonu tur="urun" id={u.id} ad={u.ad} />}{u.tur !== "HIZMET" && yetkiVar(k, "stok.siparis") && <BaglantiButon href={`/stok/siparis/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sipariş ver</BaglantiButon>}<BaglantiButon href={`/stok/etiket?u=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Etiket bas</BaglantiButon>{yonetebilir && <BaglantiButon href={`/stok/yeni?kopya=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Kopyala</BaglantiButon>}{yonetebilir && <BaglantiButon href={`/stok/${u.id}/duzenle`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Düzenle</BaglantiButon>}{u.aktif && u.tur !== "HIZMET" && yetkiVar(k, "stok.giris") && <BaglantiButon href={`/stok/giris/yeni?urun=${u.id}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Stok girişi</BaglantiButon>}{u.aktif && yetkiVar(k, "satis.hizli") && <BaglantiButon href={`/satislar/yeni?urun=${u.id}`}>Sat</BaglantiButon>}</div>}
       />
       {p.kayit && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Ürün kartı kaydedildi.</p>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -128,6 +132,19 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
           </div>
         )}
       </Kart>
+      {sonAlislar.length > 0 && (
+        <Kart baslik="Son alışlar" className="mb-4">
+          <ul className="divide-y divide-zinc-100 text-sm">
+            {sonAlislar.map((x) => (
+              <li key={x.id} className="flex justify-between gap-3 py-1.5">
+                <span className="min-w-0 truncate">{yetkiVar(k, "stok.giris") ? <Link href={`/stok/giris/${x.giris.id}`} className="hover:underline">{tarih(x.giris.tarih)}</Link> : tarih(x.giris.tarih)}{x.giris.tedarikci && <> · <CariBagi id={x.giris.tedarikci.id} unvan={x.giris.tedarikci.unvan} /></>}</span>
+                <span className="whitespace-nowrap tabular-nums">{miktar(x.miktar)} {u.birim} × {tl(x.birimFiyat)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-zinc-500">Fiyatlar KDV hariç.</p>
+        </Kart>
+      )}
       {yonetebilir && u.tur !== "HIZMET" && (
         <Kart baslik="Stok çıkışı / elle giriş">
           <StokDuzeltFormu depolar={await depoSecimi(k)} eylem={stokDuzelt.bind(null, u.id)} birim={u.birim} />

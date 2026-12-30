@@ -1,3 +1,4 @@
+import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
 import { notFound } from "next/navigation";
 import { islemZamani, tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
 import { DuzenleBagi } from "@/app/yazdir/BelgeSayfasi";
@@ -20,11 +21,12 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
   const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
-    ? await db.satis.findUnique({ where: { id }, include: { cari: true, satici: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, geriOdemeler: { select: { tutar: true } } } }, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, urun: { select: { kod: true } }, vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } } } })
+    ? await db.satis.findUnique({ where: { id }, include: { cari: true, satici: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, geriOdemeler: { select: { tutar: true } } } }, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, urun: { select: { kod: true } }, vergiler: { orderBy: { id: "asc" } } } }, mahsuplar: ETKIN_MAHSUP, tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } } } })
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
   const [ayar, kimlik, duzen, bakiye] = await Promise.all([belgeAyarlari(), belgeKimligi(s.firmaId), belgeDuzeni("fis", k), cariBakiyeGorur(k) ? cariBakiye(s.cariId) : null]);
-  const odenen = s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0);
+  const mahsup = mahsupToplami(s.mahsuplar);
+  const odenen = s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0) + mahsup;
   const borc = satisKalani({
     genelToplam: Number(s.genelToplam), kesinti: Number(s.kesintiToplam), tahsil: odenen,
     iade: s.iadeler.reduce((t, i) => t + Number(i.tutar), 0), iadeKesinti: s.iadeler.reduce((t, i) => t + Number(i.kesintiToplam), 0),
@@ -73,7 +75,7 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
             } },
             toplam: { alanlar: { genel: tl(s.genelToplam), ...(Number(s.kesintiToplam) > 0 ? { kesinti: deger({ ciftler: ekSatirlari(true) }), tahsil: tl(Number(s.genelToplam) - Number(s.kesintiToplam)) } : {}) } },
             odemeler: { alanlar: {
-              liste: deger({ ciftler: s.tahsilatlar.map((t) => [`${t.tanim.ad}${t.taksit ? ` · ${t.taksit} taksit` : ""}${t.aciklama ? ` · ${t.aciklama}` : ""}`, tl(t.tutar)]) }),
+              liste: deger({ ciftler: [...s.tahsilatlar.map((t): [string, string] => [`${t.tanim.ad}${t.taksit ? ` · ${t.taksit} taksit` : ""}${t.aciklama ? ` · ${t.aciklama}` : ""}`, tl(t.tutar)]), ...(mahsup ? [["Önceki ödemesinden (kapora)", tl(mahsup)] as [string, string]] : [])] }),
               vade: borc >= 0.01 && s.vade ? tarih(s.vade) : undefined, kalan: borc >= 0.01 ? tl(borc) : undefined,
             } },
             not: { metin: s.not },

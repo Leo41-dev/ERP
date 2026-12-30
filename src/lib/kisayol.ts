@@ -8,12 +8,16 @@ import type { Yetki } from "./yetki";
  */
 export type Kisayol = { tus: string; ad: string; href: string; yetki?: readonly Yetki[]; odakla?: true; pencere?: true };
 
+/** Üst çubuktaki arama kutusunun id'si; F7 ekran değiştirmez, imleci bu kutuya götürür */
+export const GENEL_ARAMA = "genel-arama";
+
 export const KISAYOLLAR: readonly Kisayol[] = [
   { tus: "F1", ad: "Yardım", href: "/yardim" },
   { tus: "F2", ad: "Yeni satış", href: "/satislar/yeni", yetki: ["satis.arac", "satis.hizli"] },
   { tus: "F3", ad: "Müşteri ara", href: "/musteriler", yetki: ["cari.gor"], odakla: true },
   { tus: "F4", ad: "Servis kabul", href: "/servis/yeni", yetki: ["servis.islem"], pencere: true },
   { tus: "F6", ad: "Tahsilat al", href: "/tahsilat/yeni", yetki: ["tahsilat.al"], pencere: true },
+  { tus: "F7", ad: "Her yerde ara", href: `#${GENEL_ARAMA}` },
   { tus: "F8", ad: "Servis listesi", href: "/servis", yetki: ["servis.islem"] },
 ];
 

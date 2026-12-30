@@ -4,6 +4,7 @@ import { BaglantiButon, Etiket, Girdi, Hucre, SayfaBaslik, Secim, Tablo } from "
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { ARAC_DURUM_AD, KONDISYON_AD, tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { tescilBekleyen } from "@/lib/isler";
 import { dilimle, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { buyukHarfler } from "@/lib/stokTanim";
@@ -15,13 +16,13 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
   const k = await yetkiIste("arac.gor");
   const p = await searchParams;
   const q = (p.q ?? "").trim();
-  const durum = (p.durum ?? "STOKTA") as AracDurum | "TUMU";
+  const durum = (p.durum ?? "STOKTA") as AracDurum | "TUMU" | "TESCIL";
   const where: Prisma.AracWhereInput = {
     gelisTarihi: tarihKosulu(p, true),
-    ...(durum !== "TUMU" ? { durum } : {}),
+    ...(durum === "TESCIL" ? tescilBekleyen() : durum !== "TUMU" ? { durum: durum in ARAC_DURUM_AD ? durum : "STOKTA" } : {}),
     ...(p.konum ? { konumId: Number(p.konum) || -1 } : {}),
     ...(q
-      ? { OR: buyukHarfler(q).flatMap((b) => [{ sase: { contains: b } }, { plaka: { contains: b } }, { model: { OR: [{ model: { contains: b } }, { altModel: { contains: b } }, { marka: { ad: { contains: b } } }] } }]) }
+      ? { OR: buyukHarfler(q).flatMap((b) => [{ sase: { contains: b } }, { plaka: { contains: b.replace(/\s/g, "") } }, { model: { OR: [{ model: { contains: b } }, { altModel: { contains: b } }, { marka: { ad: { contains: b } } }] } }]) }
       : {}),
   };
   const maliyet = maliyetGorur(k);
@@ -55,6 +56,7 @@ export default async function Araclar({ searchParams }: { searchParams: Promise<
         <Secim name="durum" defaultValue={durum} className="!w-40" aria-label="Durum">
           <option value="TUMU">Tüm durumlar</option>
           {Object.entries(ARAC_DURUM_AD).map(([kod, ad]) => <option key={kod} value={kod}>{ad}</option>)}
+          <option value="TESCIL">Tescil işlenecek</option>
         </Secim>
         <Secim name="konum" defaultValue={p.konum ?? ""} className="!w-40" aria-label="Konum">
           <option value="">Tüm konumlar</option>

@@ -6,6 +6,7 @@ import { db } from "../../db";
 import { para } from "../../normalize";
 import { gunFarki } from "../../panoHesap";
 import { aracKari } from "../../aracKar";
+import { ETKIN_MAHSUP, mahsupToplami } from "../../satis/mahsup";
 import { satisKalani } from "../../satis/iade";
 import { servisKalemEsleri } from "../../servisHesap";
 import { yalnizKendi } from "../../yetki";
@@ -33,6 +34,7 @@ export async function satisKalemleri(b: Baglam, ek: Prisma.SatisWhereInput = {})
       servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, urunId: true, garanti: true, birimFiyat: true } } } },
       iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, kalemler: { select: { satisKalemiId: true, tutar: true, miktar: true } }, geriOdemeler: { select: { tutar: true } } } },
       tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true, kurFarki: true, tanim: { select: { ad: true } } } },
+      mahsuplar: ETKIN_MAHSUP,
       kalemler: {
         orderBy: { id: "asc" },
         include: {
@@ -114,13 +116,13 @@ const satislar: Rapor = {
   veri: async (b) =>
     (await satisKalemleri(b)).map(({ s, kalemler, iade }): Satir => {
       const geri = topla(s.iadeler.flatMap((i) => i.geriOdemeler), (g) => g.tutar);
-      const tahsil = topla(s.tahsilatlar, (t) => t.tutar);
+      const tahsil = topla(s.tahsilatlar, (t) => t.tutar) + mahsupToplami(s.mahsuplar);
       return {
         _yol: `/satislar/${s.id}`,
         belge: belgeNoGoster(s.belgeNo, s.formNo), tarih: s.tarih, tur: SATIS_TUR_AD[s.tur], musteri: s.cari.unvan, telefon: s.cari.telefon ? telefonGoster(s.cari.telefon) : null, il: s.cari.il, ilce: s.cari.ilce,
         icerik: s.kalemler.map((k) => (k.arac ? `${modelYaz(k.arac.model)} ${k.arac.sase}` : k.aciklama)).join(", "),
         satici: s.satici?.adSoyad ?? null, firma: s.firma?.unvan ?? null, durum: satisDurumAd(s), fatura: satisBelgeNo(s), faturali: satisBelgesi(s),
-        odeme: [...new Set(s.tahsilatlar.map((t) => t.tanim.ad))].sort().join(" + ") || null, vade: s.vade,
+        odeme: [...new Set([...s.tahsilatlar.map((t) => t.tanim.ad), ...(s.mahsuplar.length ? ["Alacağından düşüldü"] : [])])].sort().join(" + ") || null, vade: s.vade,
         matrah: n(s.araToplam), otv: n(s.otvToplam), kdv: n(s.kdvToplam), ekVergi: s0(s.ekVergiToplam), kesinti: s0(s.kesintiToplam),
         tutar: s0(s.genelToplam), iade, net: para(s0(s.genelToplam) - iade), tahsil: para(tahsil - geri),
         kalan: satisKalani({ genelToplam: s0(s.genelToplam), iade, tahsil: tahsil - topla(s.tahsilatlar, (t) => t.kurFarki), geriOdeme: geri, kesinti: s0(s.kesintiToplam), iadeKesinti: topla(s.iadeler, (i) => i.kesintiToplam) }),

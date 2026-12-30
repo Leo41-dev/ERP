@@ -11,6 +11,7 @@ import { kendiDisi } from "@/lib/yetki";
 import { KabulHatasi } from "@/lib/malKabul";
 import { giderPusulasiOlur } from "@/lib/satis/giderPusulasi";
 import { satisIadeIptalEt } from "@/lib/satis/iadeIptal";
+import { ETKIN_MAHSUP, mahsupToplami } from "@/lib/satis/mahsup";
 import { alinanOdemeler, iadeKalemleri, iadeKesintisi, kalemKesintisi, satisKalani } from "@/lib/satis/iade";
 import { KALEM_VERGI, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
@@ -31,7 +32,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
   const k = await yetkiIste("satis.iade");
   const s = await db.satis.findUnique({
     where: { id: satisId },
-    include: { cari: { select: { vkn: true } }, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, vergiler: { select: { ...KALEM_VERGI.select, tutar: true } }, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
+    include: { cari: { select: { vkn: true } }, kalemler: { orderBy: { id: "asc" }, include: { iadeler: { where: { iade: { iptalZamani: null } } }, vergiler: { select: { ...KALEM_VERGI.select, tutar: true } }, urun: { select: { tur: true } } } }, iadeler: { where: { iptalZamani: null }, include: { geriOdemeler: true } }, tahsilatlar: true, mahsuplar: ETKIN_MAHSUP, servis: { select: { id: true, kalemler: { orderBy: { id: "asc" }, select: { id: true, garanti: true, birimFiyat: true } } } } },
   });
   if (!s) return { genel: "Satış bulunamadı." };
   if (kendiDisi(k, s.saticiId)) return { genel: "Bu satış üzerinde yetkiniz yok." };
@@ -55,7 +56,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     else tutar = para(t);
   }
   const geriOdemeler = odemeSatirlari(form, h, await odemeYontemleri());
-  const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar);
+  const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar, mahsupToplami(s.mahsuplar));
   const oncekiGeri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const geriToplam = para(geriOdemeler.reduce((a, g) => a + g.tutar, 0));
   if (geriToplam - (eldeki - oncekiGeri) > 0.005) h.odemeler = `Geri ödeme, müşteriden alınan tutarı (${tl(para(eldeki - oncekiGeri))}) aşamaz.${bekleyen ? " Tahsil edilmemiş senet ve çek alınan paraya girmez." : ""}`;

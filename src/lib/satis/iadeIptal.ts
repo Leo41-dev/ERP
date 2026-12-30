@@ -1,4 +1,5 @@
 import "server-only";
+import { mahsupDengele } from "./mahsup";
 import { Prisma } from "@prisma/client";
 import { stoktanCikar } from "../alisIade";
 import { tersDovizGruplari } from "../doviz";
@@ -52,5 +53,6 @@ export async function satisIadeIptalEt(tx: Tx, id: number, neden: string, k: { k
   const ters = tersDovizGruplari(await tx.cariHareket.findMany({ where: { iadeId: id, doviz: { not: null } } }))[0];
   await tx.cariHareket.create({ data: { cariId: s.cariId, tarih: iptal.iptalZamani, ...ters, borc: dec(para(Number(x.tutar) - Number(x.kesintiToplam))), alacak: dec(geri), aciklama: `İade ${no} iptali (satış ${s.belgeNo ?? s.formNo}): ${neden}`, satisId, iadeId: id } });
   if (durum !== s.durum) await tx.satis.update({ where: { id: satisId }, data: { durum } });
+  await mahsupDengele(tx, k, s.cariId, para(Number(x.tutar) - Number(x.kesintiToplam) - geri));
   await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IADE_IPTAL", tablo: "Satis", kayitId: String(satisId), detay: { iadeNo: no, tutar: Number(x.tutar), geriOdeme: geri, neden } } });
 }

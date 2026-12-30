@@ -51,6 +51,9 @@ export function TahsilatFormu({ cariId, satislar, secili, bugun, hesaplar }: { h
             </Secim>
           </Alan>
           <Alan etiket="Tahsilat tarihi"><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} /></Alan>
+          {!satisId && satislar.length > 0 && !satislar.some((s) => s.doviz) && (
+            <label className="flex items-center gap-2 text-sm md:col-span-3"><input type="checkbox" name="dagit" value="1" defaultChecked /> Açık satışlardan düş, en eskisinden başla ({satislar.length} satış). Kapora alıyorsanız işareti kaldırın.</label>
+          )}
           <DovizSecimi cariId={cariId} satisId={satisId || null} tutar={toplam || null} className="md:col-span-3" onDegis={(d) => kurDegisti(d?.kur ?? null)} />
         </div>
       </Kart>
