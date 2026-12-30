@@ -183,7 +183,7 @@ export default async function UrunKarti({ params, searchParams }: { params: Prom
               <Hucre>{tarihSaat(h.tarih)}</Hucre>
               <Hucre>{STOK_HAREKET_AD[h.tur]}</Hucre>
               {k.cokluDepo && <Hucre className="max-w-40 truncate">{h.depo.ad}</Hucre>}
-              <Hucre className="max-w-96 truncate">{belge(h)}</Hucre>
+              <Hucre className="max-w-44 truncate 2xl:max-w-96">{belge(h)}</Hucre>
               <Hucre className="text-right tabular-nums">{x > 0 ? miktar(x) : ""}</Hucre>
               <Hucre className="text-right tabular-nums">{x < 0 ? miktar(-x) : ""}</Hucre>
               <Hucre className={`text-right tabular-nums ${Number(h.bakiye) < 0 ? "text-red-700" : ""}`}>{miktar(h.bakiye)}</Hucre>

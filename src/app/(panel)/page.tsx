@@ -82,7 +82,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
         )}
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Gosterge ad="Stoktaki araç" deger={sayi(o.stokAdet)} alt={`${sayi(o.rezerveAdet)} rezerve`} href="/araclar" />
+        <Gosterge ad="Stoktaki araç" deger={sayi(o.stokAdet)} alt={`${sayi(o.rezerveAdet)} rezerve`} href="/araclar?durum=STOKTA" />
         {maliyet && <Gosterge ad="Stok değeri (maliyet)" deger={kisa(o.stokDeger ?? 0)} alt="Stokta ve rezerve" />}
         <Gosterge ad="Ortalama bekleme" deger={`${sayi(o.ortBekleme)} gün`} alt="Geliş tarihinden bugüne" />
         <Gosterge ad={`Ölü stok (${oluEsik}+ gün)`} deger={v.olu.length ? <span className="text-amber-700">{sayi(v.olu.length)}</span> : "0"} alt={maliyet ? kisa(v.olu.reduce((t, a) => t + a.deger, 0)) : undefined} />

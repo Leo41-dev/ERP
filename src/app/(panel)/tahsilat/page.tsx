@@ -145,7 +145,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
       <div id="alinan" className="mb-2 flex scroll-mt-24 flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Alınan tahsilatlar</h2>
         <SuzgecFormu yol="/tahsilat" p={p} suz={["q", "onay"]} tarih="Tarih" capa="alinan" className="">
-          <Girdi name="q" defaultValue={q} placeholder="Müşteri, makbuz ya da satış no" className="!w-56" />
+          <Girdi name="q" defaultValue={q} placeholder="Müşteri, makbuz ya da satış no" className="!w-64" />
           <Secim name="onay" defaultValue={p.onay ?? ""} className="!w-44" aria-label="Muhasebe onayı"><option value="">Bütün ödemeler</option>{Object.entries(ONAY_AD).map(([a, x]) => <option key={a} value={a}>{x.ad}</option>)}</Secim>
         </SuzgecFormu>
       </div>

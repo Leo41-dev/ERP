@@ -37,7 +37,7 @@ export function DurumFormu({ id, secenekler, oneri }: { id: number; oneri?: stri
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <Secim name="durum" className="w-auto flex-1" defaultValue={oneri ?? secenekler[0]?.kod}>{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.ad}</option>)}</Secim>
+        <Secim name="durum" className="w-auto flex-1" required aria-label="Yeni durum" defaultValue={oneri ?? ""}>{!oneri && <option value="">Yeni durumu seçin</option>}{secenekler.map((s) => <option key={s.kod} value={s.kod}>{s.ad}</option>)}</Secim>
         <Buton disabled={bekliyor}>Durumu değiştir</Buton>
       </div>
       <Girdi name="aciklama" placeholder="Not (isteğe bağlı): ör. parça siparişi verildi" />
@@ -208,7 +208,7 @@ export function TeslimFormu({ muhasebede, sorumluluk, id, tutar, alacak, vkn, fi
         <>
           <p className="text-sm">Müşteriden alınacak: <b>{tl(alacak ? Math.max(0, para(tutar - alacak)) : tutar)}</b>{alacak > 0 && <span className="ml-2 text-zinc-600">(servis ücreti {tl(tutar)})</span>}{!muhasebede && Math.abs(kalan) >= 0.01 && <span className="ml-2 text-amber-700">Ödemeler: {tl(toplam)}</span>}</p>
           {!muhasebede && !toplam && kalan >= 0.01 && <p className="text-xs text-zinc-500">Ödemeyi aldıysanız yöntemini seçin, tutar kendiliğinden dolar. Alınmadıysa boş bırakın; tutar müşterinin borcuna yazılır.</p>}
-          {alacak > 0 && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">Müşterinin bizde {tl(alacak)} parası var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu servisten düşülecek.</b> : "Ücretin tamamı ayrıca alınıyor; bu para müşterinin hesabında kalır."}</p>}
+          {alacak > 0 && <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">Müşterinin {tl(alacak)} alacağı var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu servisten düşülecek.</b> : "Ücretin tamamı ayrıca alınıyor; bu para müşterinin hesabında kalır."}</p>}
           {!muhasebede && <><OdemeSatirlari hesaplar={hesaplar} odemeler={odemeler} kalan={kalan} guncelle={(a, v) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, ...v } : o)))} sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))} />
           <Buton type="button" tur="ikincil" onClick={() => setOdemeler((l) => [...l, yeniOdeme()])}>Ödeme satırı ekle</Buton></>}
           {h.odemeler && <p className="text-xs text-red-600">{h.odemeler}</p>}

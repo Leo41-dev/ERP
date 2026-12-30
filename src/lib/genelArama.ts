@@ -64,11 +64,11 @@ export async function genelAra(k: Yetkili & { cokluDepo?: boolean }, ham: string
   return [
     { ad: "Ekranlar", sonuclar: ekranlariBul(menuOgeleri(k), q).map((e) => ({ ad: e.ad, not: e.modul, href: e.href })) },
     grup("Cariler", cariler, adres("/musteriler", q), (c) => ({ ad: c.unvan, not: yaz(c.telefon && telefonGoster(c.telefon), c.il), href: `/musteriler/${c.id}` })),
-    grup("Araçlar", araclar, adres("/araclar", q, "&durum=TUMU"), (a) => ({ ad: a.sase, not: yaz(a.model && `${a.model.marka.ad} ${a.model.altModel || a.model.model}`, a.plaka, ARAC_DURUM_AD[a.durum]), href: `/araclar/${a.id}` })),
+    grup("Araçlar", araclar, adres("/araclar", q), (a) => ({ ad: a.sase, not: yaz(a.model && `${a.model.marka.ad} ${a.model.altModel || a.model.model}`, a.plaka, ARAC_DURUM_AD[a.durum]), href: `/araclar/${a.id}` })),
     grup("Ürünler", [...urunler].sort((a, b) => tam(a) - tam(b)), adres("/stok", q), (u) => ({ ad: u.ad, not: yaz(u.kod, u.tur !== "HIZMET" && `${miktar(u.miktar)} ${u.birim}`), href: `/stok/${u.id}`, ...(tam(u) ? {} : { tam: true as const }) })),
     grup("Servis kayıtları", servisler, adres("/servis", q, "&durum=HEPSI"), (s) => ({ ad: `${belgeNoGoster(s.belgeNo, s.servisNo)} · ${s.cari.unvan}`, not: yaz([s.cihaz, s.marka, s.model].filter(Boolean).join(" "), s.plaka, SERVIS_DURUM_AD[s.durum], tarih(s.kabulTarihi)), href: `/servis/${s.id}` })),
     grup("Satışlar", satislar, adres("/satislar", q), (s) => ({ ad: `${belgeNoGoster(s.belgeNo, s.formNo)} · ${s.cari.unvan}`, not: yaz(tarih(s.tarih), satisDurumAd(s)), href: `/satislar/${s.id}` })),
     grup("Teklifler", teklifler, adres("/teklifler", q), (t) => ({ ad: `${belgeNoGoster(t.belgeNo, t.teklifNo)} · ${t.musteriAd}`, not: tarih(t.tarih), href: `/teklifler/${t.id}` })),
-    grup("Müşteri siparişleri", siparisler, adres("/musteri-siparis", q, "&durum=hepsi"), (s) => ({ ad: `${s.belgeNo} · ${s.cari.unvan}`, not: yaz(s.satirlar[0]?.ad, tarih(s.tarih), s.iptalZamani && "İptal"), href: `/musteri-siparis/${s.id}` })),
+    grup("Müşteri siparişleri", siparisler, adres("/musteri-siparis", q), (s) => ({ ad: `${s.belgeNo} · ${s.cari.unvan}`, not: yaz(s.satirlar[0]?.ad, tarih(s.tarih), s.iptalZamani && "İptal"), href: `/musteri-siparis/${s.id}` })),
   ].filter((g) => g.sonuclar.length);
 }
