@@ -35,7 +35,7 @@ async function hazirla(tx: Tx, y: FisBilgisi, eski?: { cariId: number; karsiCari
   if (karsiCariId === y.cariId) dur("Virman iki ayrı cari arasında yapılır.");
   // iki virman birbirini kilitlemesin diye hep aynı sırayla
   for (const id of [...new Set([y.cariId, karsiCariId, eski?.cariId, eski?.karsiCariId].filter((n): n is number => !!n))].sort((a, b) => a - b)) await cariKilitle(tx, id);
-  for (const id of [y.cariId, karsiCariId]) if (id && id !== eski?.cariId && id !== eski?.karsiCariId) await cariSec(tx, id);
+  for (const id of [y.cariId, karsiCariId]) if (id && id !== eski?.cariId && id !== eski?.karsiCariId) await cariSec(tx, id, !eski);
   const tur = fisKategorisi(y.tur), kategoriId = tur ? y.kategoriId : null;
   if (masraf && !kategoriId) dur("Masrafın kategorisi seçilmeli.");
   if (kategoriId && !(await tx.finansKategori.findFirst({ where: { id: kategoriId, tur: tur!, ...(kategoriId === eski?.kategoriId ? {} : { aktif: true }) } }))) dur("Kategori bu fişe uymuyor.");

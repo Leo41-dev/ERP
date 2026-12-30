@@ -43,7 +43,7 @@ export default async function AracAlisDetay({ params }: { params: Promise<{ id: 
         </dl>
         {f.iadeler.length > 0 && <p className="mt-3 text-sm text-zinc-600">Tedarikçiye iade: {f.iadeler.map((x, i) => <span key={x.id}>{i > 0 && ", "}{yetkiVar(k, "arac.iade") ? <Link href={`/araclar/alis-iade/${x.id}`} className="underline">{x.belgeNo}</Link> : x.belgeNo}{maliyet && ` (${tl(x.genelToplam)})`}</span>)}</p>}
       </Kart>
-      <Tablo basliklar={["Şase", "Durum", "KDV / ÖTV", ...(maliyet ? ["Tutar (vergiler dahil)"] : [])]}>
+      <Tablo basliklar={["Şase", "Durum", "KDV / ÖTV", ...(maliyet ? ["Tutar (vergiler dahil)"] : [])]} sagaYasli={["Tutar (vergiler dahil)"]}>
         {f.kalemler.map((x) => (
           <tr key={x.id}>
             <Hucre className="font-mono text-xs">{x.aracId ?? iadeli.get(x.sase) ? <Link href={`/araclar/${x.aracId ?? iadeli.get(x.sase)}`} className="hover:underline">{x.sase}</Link> : x.sase}</Hucre>

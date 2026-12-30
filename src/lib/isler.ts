@@ -261,7 +261,7 @@ async function stok(k: Kisi, simdi: Date): Gruplar {
     isGrubu({ kod: "siparisGeciken", modul: "Stok", ad: "Geciken sipariş sorulacak", href: "/stok/siparis?durum=geciken", isler: gecikenler.map((x) => ({ id: x.id, ad: x.tedarikci.unvan, href: `/stok/siparis/${x.id}`, gec: true, not: yaz(x.belgeNo, `beklenen ${tarih(x.beklenenTarih)}`) })) }),
     isGrubu({ kod: "sayim", modul: "Stok", ad: "Sayım kapatılacak", isler: sayimlar.map((x) => ({ id: x.id, ad: x.aciklama, href: `/stok/sayim/${x.id}`, not: sure(x.baslangic, simdi) })) }),
     isGrubu({ kod: "musteriIcinSiparis", modul: "Stok", ad: "Müşteri için sipariş verilecek", isler: istenen.map((x) => ({ id: x.id, ad: x.ad, href: `/stok/siparis/yeni?musteriSiparis=${x.s.id}`, gec: !!x.s.sozTarihi && x.s.sozTarihi < trKunye(simdi), not: yaz(`${miktar(talepEksigi(x))} ${x.birim}`, x.s.belgeNo, x.s.cari.unvan) })) }),
-    isGrubu({ kod: "siparis", modul: "Stok", ad: "Sipariş verilecek ürün", ...(siparis ? { href: "/stok/siparis/oneri" } : {}), isler: (kritik?.liste ?? []).filter((u) => !verilmis.has(u.id) && !istenenUrun.has(u.id)).map((u) => ({ id: u.id, ad: u.ad, href: `/stok/${u.id}`, gec: u.miktar < 0, not: `stokta ${u.miktar.toLocaleString("tr-TR")} ${u.birim}` })) }),
+    isGrubu({ kod: "siparis", modul: "Stok", ad: "Sipariş verilecek ürün", href: siparis ? "/stok/siparis/oneri" : "/stok?durum=kritik", isler: (kritik?.liste ?? []).filter((u) => !verilmis.has(u.id) && !istenenUrun.has(u.id)).map((u) => ({ id: u.id, ad: u.ad, href: `/stok/${u.id}`, gec: u.miktar < 0, not: `stokta ${u.miktar.toLocaleString("tr-TR")} ${u.birim}` })) }),
   ];
 }
 

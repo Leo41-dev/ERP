@@ -82,25 +82,33 @@ export function KabulSayim({ satirlar, belgeli, kor, ozet, okut, tanit, yaz, bag
           <Buton type="button" tur="ikincil" disabled={islemde} onClick={() => { if (confirm(`Sayılmamış ${sayilmayan} kaleme belgedeki miktar yazılacak. Malı gördünüz mü?`)) calistir(hepsiTam); }}>Sayılmayan {sayilmayan} kalemi tam say</Buton>
         )}
       </div>
-      <Tablo basliklar={["Ürün", "Raf", ...(belgeli ? ["Beklenen"] : []), "Gelen", "Hasarlı", "Birim", ...(belgeli ? ["Fark"] : []), "Durum", "Not", ""]} bos={!satirlar.length}>
-        {satirlar.map((x) => <Satir key={`${x.id}-${x.gelen}-${x.hasarli}-${x.urunId}`} x={x} belgeli={belgeli} yaz={yaz} bagla={bagla} sil={() => calistir(() => sil(x.id))} hataVer={setHata} />)}
+      <Tablo basliklar={["Ürün", "Raf", ...(belgeli ? ["Beklenen"] : []), "Gelen", "Hasarlı", "Birim", ...(belgeli ? ["Fark"] : []), "Durum", "Not", ""]} sagaYasli={["Beklenen", "Gelen", "Hasarlı", "Fark"]} bos={!satirlar.length}>
+        {satirlar.map((x) => <Satir key={`${x.id}-${x.urunId}`} x={x} belgeli={belgeli} yaz={yaz} bagla={bagla} sil={() => calistir(() => sil(x.id))} hataVer={setHata} />)}
       </Tablo>
     </>
   );
 }
 
 function Satir({ x, belgeli, yaz, bagla, sil, hataVer }: { x: SayimSatiri; belgeli: boolean; yaz: P["yaz"]; bagla: P["bagla"]; sil: () => void; hataVer: (h: string | null) => void }) {
-  const [v, setV] = useState({ gelen: miktarYaz(x.gelen), hasarli: x.hasarli ? miktarYaz(x.hasarli) : "", not: x.not });
-  const [bekliyor, basla] = useTransition();
+  const gelen = miktarYaz(x.gelen), hasarli = x.hasarli ? miktarYaz(x.hasarli) : "", not = x.not;
+  const [v, setV] = useState({ gelen, hasarli, not });
+  const [, basla] = useTransition();
+  // Kayıt sürerken yandaki kutuya yazılan kaybolmasın: sunucudan gelen değer yalnız dokunulmamış kutuya yazılır
+  const temel = useRef({ gelen, hasarli, not });
+  useEffect(() => {
+    const e = temel.current;
+    temel.current = { gelen, hasarli, not };
+    setV((y) => ({ gelen: y.gelen === e.gelen ? gelen : y.gelen, hasarli: y.hasarli === e.hasarli ? hasarli : y.hasarli, not: y.not === e.not ? not : y.not }));
+  }, [gelen, hasarli, not]);
   const [renk, ad] = KABUL_SATIR_AD[x.durum];
   const kaydet = () => {
-    if (v.gelen === miktarYaz(x.gelen) && v.hasarli === (x.hasarli ? miktarYaz(x.hasarli) : "") && v.not === x.not) return;
+    if (v.gelen === gelen && v.hasarli === hasarli && v.not.trim() === not) return;
     basla(async () => hataVer((await yaz(x.id, v)).hata ?? null));
   };
   const kutu = (alan: keyof typeof v, etiket: string, genislik: string) => (
     <input
-      value={v[alan]} aria-label={`${x.ad} ${etiket}`} inputMode={alan === "not" ? undefined : "decimal"} disabled={bekliyor}
-      onChange={(e) => setV({ ...v, [alan]: e.target.value })} onBlur={kaydet} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      value={v[alan]} aria-label={`${x.ad} ${etiket}`} inputMode={alan === "not" ? undefined : "decimal"}
+      onChange={(e) => { const d = e.target.value; setV((y) => ({ ...y, [alan]: d })); }} onBlur={kaydet} onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
       className={`${genislik} rounded border border-zinc-300 bg-white px-2 py-1 text-sm focus:border-zinc-500 focus:outline-none ${alan === "not" ? "" : "text-right tabular-nums"}`}
     />
   );
@@ -194,7 +202,7 @@ function BitirFormu({ eylem, ozet, farklar, yeniKart, fatura, bedelsiz }: BitirP
       <p className="text-sm text-zinc-600">{ozet.join(" · ")}. Sağlam gelen miktar stoğa girer; tamamlanan sayım değiştirilemez.</p>
       <HataKutusu mesaj={durum?.genel} />
       {farklar && farklar.length > 0 && (
-        <Tablo basliklar={["Fark olan ürün", "Beklenen", "Gelen", "Hasarlı", "Stoğa girecek"]}>
+        <Tablo basliklar={["Fark olan ürün", "Beklenen", "Gelen", "Hasarlı", "Stoğa girecek"]} sagaYasli={["Beklenen", "Gelen", "Hasarlı", "Stoğa girecek"]}>
           {farklar.map((x) => (
             <tr key={x.id}>
               <Hucre className="max-w-80 truncate">{x.ad}</Hucre>

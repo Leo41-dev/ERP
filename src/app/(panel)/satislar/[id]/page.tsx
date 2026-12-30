@@ -21,7 +21,7 @@ import { mahsupToplami, satistanDusulebilir } from "@/lib/satis/mahsup";
 import { satisKalani } from "@/lib/satis/iade";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { iadeIptal } from "./iade/eylem";
-import { faturaIsle, fisGeriAl, satisIptal, teslimKontrolKaydet } from "../eylem";
+import { faturaGeriAl, faturaIsle, fisGeriAl, satisIptal, teslimKontrolKaydet } from "../eylem";
 import { FaturaFormu, IptalFormu, TeslimKontrolFormu, VadeDegistir } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { gunTr } from "@/lib/dogrulama/teklif";
@@ -51,13 +51,13 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const servisNotlari = await satisinServisNotlari(k, s.servis ? s.id : null);
   const yapilan = (s.teslimKontrol?.maddeler ?? []) as { ad: string; tamam: boolean }[];
   const teslimKarti = s.durum !== "IPTAL" && s.tur === "ARAC" && yetkiVar(k, "satis.teslim") && (
-    <Kart baslik="Araç teslim ve son kontrol listesi (PDI)" className="mt-6" sag={s.teslimKontrol && <span className="text-xs text-zinc-500">{tarihSaat(s.teslimKontrol.tarih)}</span>}>
+    <div id="kontrol" className="scroll-mt-28"><Kart baslik="Araç teslim ve son kontrol listesi (PDI)" className="mt-6" sag={s.teslimKontrol && <span className="text-xs text-zinc-500">{tarihSaat(s.teslimKontrol.tarih)}</span>}>
       <TeslimKontrolFormu
         eylem={teslimKontrolKaydet.bind(null, s.id)}
         kontrolEden={s.teslimKontrol?.kontrolEden ?? belge["belge.kontrolEden"]}
         maddeler={maddeler.map((m) => ({ id: m.id, ad: m.ad, tamam: yapilan.some((y) => y.ad === m.ad && y.tamam) }))}
       />
-    </Kart>
+    </Kart></div>
   );
   // satışları görme yetkisi olmayan teslim personeli: müşteri, araç ve kontrol listesi; hiçbir tutar gönderilmez
   if (!tutar) {
@@ -177,6 +177,12 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
           </dl>
           {s.faturaNo && <p className="mt-2 text-xs text-zinc-500">Fatura {s.faturaNo} · {tarih(s.faturaTarihi)}{eFatura?.kilit && eFatura.belgeNo && <> · <a href={`/efatura/giden/${eFatura.id}/pdf`} target="_blank" className="underline">görüntüsü</a></>}</p>}
         </Kart>
+        {yetkiVar(k, "satis.fatura") && s.durum === "FATURALANDI" && s.faturaTarihi && !s.fisTarihi && !s.eFaturaUuid && !eFatura?.kilit && !iadeler.length && (
+          <Kart baslik="Fatura">
+            <p className="text-sm">{s.faturaNo ?? "Numarasız"} · {tarih(s.faturaTarihi)}</p>
+            <div className="mt-2"><NedenPenceresi baslik="Fatura kaydını kaldır" dugme="Fatura kaydını kaldır" aciklama="Numara yanlış yazıldıysa ya da başka satışa işlendiyse kullanın. Satış yeniden Fatura kesilecekler listesine düşer; doğru numarayı oradan yazar ya da satışı iptal edersiniz. Kesilmiş gerçek faturayı iptal etmez." eylem={faturaGeriAl.bind(null, s.id)} bitti="Fatura kaydı kaldırıldı; satış fatura bekliyor." /></div>
+          </Kart>
+        )}
         {yetkiVar(k, "satis.fatura") && (kayitli || eFatura) && (
           <Kart baslik="Fatura" sag={kayitli && <Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}>
             <FaturaBolumu kaynak={{ tur: "SATIS", id: s.id }} kesilebilir={kayitli} dugme="Fatura kes"><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></FaturaBolumu>

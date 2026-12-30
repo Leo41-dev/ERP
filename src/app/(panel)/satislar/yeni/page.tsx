@@ -88,7 +88,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
   const ilkKalemler: IlkKalem[] = irsaliyeKalemleri.length ? irsaliyeKalemleri : msKalemleri.length ? msKalemleri : t
     ? t.kalemler.flatMap((x): IlkKalem[] => {
         const ortak = { fiyat: virgul(Number(x.birimFiyat)), kdv: String(Number(x.kdvOrani)), otv: String(Number(x.otvOrani)), tekliften: true };
-        if (x.modelId) return Array.from({ length: Math.max(1, Math.round(Number(x.miktar))) }, () => ({ ...ortak, tur: "ARAC" as const, modelId: x.modelId, modelAd: x.aciklama }));
+        if (x.modelId) return Array.from({ length: Math.max(1, Math.round(Number(x.miktar))) }, () => ({ ...ortak, /* teklifte ÖTV seçilmemişse satışta seçtirilir; sessizce %0 geçmez */ otv: Number(x.otvOrani) ? ortak.otv : "", tur: "ARAC" as const, modelId: x.modelId, modelAd: x.aciklama }));
         return Number(x.birimFiyat) > 0 ? [{ ...ortak, tur: "URUN", urun: x.urun && urunBulunan(x.urun), aciklama: x.aciklama, miktar: virgul(Number(x.miktar), 3) }] : [];
       })
     : secili

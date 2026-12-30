@@ -50,6 +50,17 @@ export async function satisFisiGeriAl(tx: Tx, id: number): Promise<string | null
   return r.count ? null : "Bu satışta fiş kaydı yok; sayfayı yenileyin.";
 }
 
+/** Numarası elle, yanlış işlenen fatura kaldırılır; satış yeniden fatura bekler. Programdan gönderilmiş e-fatura buradan kalkmaz. */
+export async function satisFaturasiniGeriAl(tx: Tx, id: number): Promise<string | null> {
+  if ((await satisKilitle(tx, id)).gonderimSuruyor) return GONDERIM_SURUYOR;
+  const s = await tx.satis.findUniqueOrThrow({ where: { id }, select: { durum: true, fisTarihi: true, faturaTarihi: true, eFaturaUuid: true } });
+  if (s.durum !== "FATURALANDI" || s.fisTarihi || !s.faturaTarihi) return "Bu satışta elle işlenmiş fatura yok; sayfayı yenileyin.";
+  if (s.eFaturaUuid) return "Bu fatura programdan gönderilmiş; e-fatura ekranından iptal edilir.";
+  if (await tx.iade.count({ where: { satisId: id, iptalZamani: null } })) return "Bu satıştan iade alınmış; fatura kaydı kaldırılamaz.";
+  await satisFaturasiDustu(tx, id);
+  return null;
+}
+
 /** Faturası iptal edilen satış yeniden faturalanabilir ya da iptal edilebilir hale gelir */
 export async function satisFaturasiDustu(tx: Tx, id: number) {
   const r = await tx.satis.updateMany({ where: { id, durum: "FATURALANDI", fisTarihi: null }, data: { durum: "KAYITLI", faturaNo: null, faturaTarihi: null, eFaturaUuid: null } });

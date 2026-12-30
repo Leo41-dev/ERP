@@ -13,7 +13,7 @@ import { PERAKENDE, perakendeMi } from "@/lib/satis/perakende";
 import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { evrakAlanlari, kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
 import { fisSecimi } from "@/lib/satis/belge";
-import { fisSiniri, GONDERIM_SURUYOR, satisFaturalandi, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
+import { fisSiniri, GONDERIM_SURUYOR, satisFaturalandi, satisFaturasiniGeriAl, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { anahtar, para } from "@/lib/normalize";
 import { gunTr } from "@/lib/dogrulama/teklif";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -429,6 +429,20 @@ export async function fisGeriAl(id: number, neden: string): Promise<{ hata?: str
   const engel = await db.$transaction(async (tx) => {
     const e = await satisFisiGeriAl(tx, id);
     if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS_GERI", tablo: "Satis", kayitId: String(id), detay: { fisTarihi: s.fisTarihi, neden: neden.trim() } } });
+    return e;
+  });
+  if (engel) return { hata: engel };
+  belgeYenile();
+  return {};
+}
+
+export async function faturaGeriAl(id: number, neden: string): Promise<{ hata?: string }> {
+  const k = await yetkiIste("satis.fatura");
+  if (!neden.trim()) return { hata: "Neden yazılmalı." };
+  const s = await satisGetir(k, id);
+  const engel = await db.$transaction(async (tx) => {
+    const e = await satisFaturasiniGeriAl(tx, id);
+    if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FATURA_GERI", tablo: "Satis", kayitId: String(id), detay: { faturaNo: s.faturaNo, faturaTarihi: s.faturaTarihi, neden: neden.trim() } } });
     return e;
   });
   if (engel) return { hata: engel };

@@ -46,7 +46,7 @@ export default async function KesilenFaturalar({ searchParams }: { searchParams:
         <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-56" aria-label="Durum"><option value="">Hepsi</option>{Object.entries(SUZGEC).map(([kod, x]) => <option key={kod} value={kod}>{x.ad}</option>)}</Secim>
       </SuzgecFormu>
       <ListeOzeti d={d} birim="fatura" />
-      <Tablo basliklar={["Tarih", "Fatura no", "Tür", "Alıcı", "Tutar", "Kaynak", "Durum", "Kesen", ""]} bos={!liste.length}>
+      <Tablo basliklar={["Tarih", "Fatura no", "Tür", "Alıcı", "Tutar", "Kaynak", "Durum", "Kesen", ""]} sagaYasli={["Tutar"]} bos={!liste.length}>
         {liste.map((b) => (
           <tr key={b.id} className={b.kilit ? "hover:bg-zinc-50" : "text-zinc-400"}>
             <Hucre>{tarihSaat(b.gonderim)}</Hucre>

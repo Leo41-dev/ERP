@@ -38,11 +38,11 @@ export const duzeltmeDenetimi = (tx: Tx, k: Kim, tablo: string, id: number, fark
   fark.degisen ? tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "DUZELT", tablo, kayitId: String(id), detay: fark } }) : null;
 
 /** Yeni seçilen cari kullanılabilir ve TL olmalı */
-export async function cariSec(tx: Tx, id: number | null) {
+export async function cariSec(tx: Tx, id: number | null, yeniKayit = false) {
   if (!id) return null;
   const c = await tx.cari.findUnique({ where: { id, ...KULLANILABILIR }, select: { id: true, unvan: true } });
   if (!c) return dur("Cari bulunamadı ya da artık kullanılamıyor.");
-  if (await cariDovizi(tx, id)) return dur(DOVIZLI_CARI);
+  if (await cariDovizi(tx, id)) return dur(yeniKayit ? `${c.unvan} dövizle izleniyor; dövizli hesaba dekont, virman ya da masraf fişi yazılamaz.` : DOVIZLI_CARI);
   return c;
 }
 
