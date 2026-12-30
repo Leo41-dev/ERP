@@ -428,6 +428,7 @@ model Cari {
   randevular       ServisRandevu[]
   servisler        ServisKaydi[]
   irsaliyeler      Irsaliye[]
+  musteriSiparisleri MusteriSiparisi[]
 
   @@index([tckn])
   @@index([vkn])
@@ -535,6 +536,7 @@ model Urun {
   irsaliyeler     IrsaliyeKalemi[]
   depoStoklari    DepoStok[]
   transferler     DepoTransferKalemi[]
+  musteriSiparisSatirlari MusteriSiparisSatiri[]
 
   @@index([barkod])
   @@index([ad])
@@ -831,9 +833,79 @@ model SiparisSatiri {
   kdvOrani   Decimal           @default(0.2) @db.Decimal(6, 4)
   not        String?
   kabuller   MalKabulSatiri[]
+  musteriSatirlari MusteriSiparisSatiri[]
 
   @@index([siparisId])
   @@index([urunId])
+}
+
+/// Müşterinin istediği, elde olmayan parça ya da ürün. Teslim ve hazır durumu kayıtlı değildir, src/lib/musteriSiparis.ts hesaplar.
+model MusteriSiparisi {
+  id          Int                    @id @default(autoincrement())
+  belgeNo     String                 @unique
+  cariId      Int
+  cari        Cari                   @relation(fields: [cariId], references: [id], onDelete: Restrict)
+  servisId    Int? // servisteki araç için istenen parça
+  servis      ServisKaydi?           @relation(fields: [servisId], references: [id], onDelete: SetNull)
+  tarih       DateTime               @db.Date
+  sozTarihi   DateTime?              @db.Date // müşteriye söylenen tarih
+  not         String?
+  olusturan   String
+  olusturma   DateTime               @default(now())
+  guncelleme  DateTime               @updatedAt
+  haberZamani DateTime? // müşteriye "geldi" denilen an
+  sonArama    DateTime? // ulaşılamasa da yazılır
+  arayan      String?
+  aramaNotu   String?
+  iptalNedeni String?
+  iptalEden   String?
+  iptalZamani DateTime?
+  satirlar    MusteriSiparisSatiri[]
+
+  @@index([cariId])
+  @@index([servisId])
+  @@index([iptalZamani, tarih])
+}
+
+model MusteriSiparisSatiri {
+  id              Int                     @id @default(autoincrement())
+  siparisId       Int
+  siparis         MusteriSiparisi         @relation(fields: [siparisId], references: [id], onDelete: Cascade)
+  sira            Int
+  urunId          Int? // stok kartı yoksa boş; mal gelince açılan karta bağlanır
+  urun            Urun?                   @relation(fields: [urunId], references: [id], onDelete: Restrict)
+  ad              String
+  birim           String                  @default("Adet")
+  miktar          Decimal                 @db.Decimal(14, 3)
+  fiyat           Decimal?                @db.Decimal(14, 2) // müşteriye söylenen birim fiyat, vergiler dahil
+  not             String?
+  ayrilan         Decimal                 @default(0) @db.Decimal(14, 3) // bugüne kadar ayrılan toplam, verilenler dahil
+  ayirmaZamani    DateTime?
+  siparisSatiriId Int? // malı getirecek satın alma siparişi satırı
+  siparisSatiri   SiparisSatiri?          @relation(fields: [siparisSatiriId], references: [id], onDelete: SetNull)
+  teslimler       MusteriSiparisTeslimi[]
+
+  @@index([siparisId])
+  @@index([urunId])
+  @@index([siparisSatiriId])
+}
+
+/// Müşteriye verilen miktar: satışla, servis kaydındaki parçayla ya da ikisi de boşsa elle işaretlenerek. Satış ya da servis iptal edilince sayılmaz.
+model MusteriSiparisTeslimi {
+  id             Int                  @id @default(autoincrement())
+  satirId        Int
+  satir          MusteriSiparisSatiri @relation(fields: [satirId], references: [id], onDelete: Cascade)
+  miktar         Decimal              @db.Decimal(14, 3)
+  satisId        Int?
+  satis          Satis?               @relation(fields: [satisId], references: [id], onDelete: Cascade)
+  servisKalemiId Int?
+  servisKalemi   ServisKalemi?        @relation(fields: [servisKalemiId], references: [id], onDelete: Cascade)
+  kaydeden       String
+  zaman          DateTime             @default(now())
+
+  @@index([satirId])
+  @@index([satisId])
+  @@index([servisKalemiId])
 }
 
 /// Tedarikçi faturasındaki ürünün karşılığı olan stok kartı (anahtar: tedarikçi VKN | tedarikçi ürün kodu ya da adı)
@@ -1069,6 +1141,7 @@ model Satis {
   surec           Surec?         @relation(fields: [surecId], references: [id])
   servis          ServisKaydi?
   irsaliyeler     Irsaliye[]
+  musteriTeslimleri MusteriSiparisTeslimi[]
 
   @@index([surecId])
   @@index([tarih])
@@ -1601,6 +1674,7 @@ model ServisKaydi {
   fotolar            ServisFoto[]
   imzalar            ServisImza[]
   randevu            ServisRandevu?
+  musteriSiparisleri MusteriSiparisi[]
 
   @@index([durum])
   @@index([cariId])
@@ -1624,6 +1698,7 @@ model ServisKalemi {
   tutar      Decimal     @db.Decimal(14, 2) // vergiler dahil; garantili satırda müşteriye 0
   ekleyen    String
   olusturma  DateTime    @default(now())
+  musteriTeslimleri MusteriSiparisTeslimi[]
 
   @@index([servisId])
 }
@@ -1748,6 +1823,7 @@ enum BelgeTur {
   IRSALIYE
   PERSONEL_ODEME // maaş, avans ve avans iadesi makbuzu
   DEPO_TRANSFER
+  MUSTERI_SIPARISI
 }
 
 /// Belge numarası: önek + (yıl) + sıra. Sıra kaydedilirken satır kilidiyle artar; yıllık seride yıl değişince 1'den başlar.

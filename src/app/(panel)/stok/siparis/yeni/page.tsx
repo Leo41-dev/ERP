@@ -3,7 +3,10 @@ import { miktar } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
+import { ACIK_TALEP, talepSatirlari } from "@/lib/musteriSiparis";
+import { talepEksigi } from "@/lib/musteriSiparisHesap";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
+import { miktarYuvarla } from "@/lib/stokHesap";
 import { siparisOku, siparisOnerileri } from "@/lib/siparis";
 import { kdvOranlari } from "@/lib/vergi";
 import { siparisKaydet } from "../eylem";
@@ -11,8 +14,8 @@ import { SiparisFormu, type FormSatiri } from "../SiparisFormu";
 
 export const metadata = { title: "Yeni sipariş" };
 
-/** ?oneri=<tedarikçi id> (0: tedarikçisi belli olmayanlar) öneriyle, ?kopya=<sipariş id> eski siparişle, ?urun=<id> tek ürünle dolu açılır */
-export default async function YeniSiparis({ searchParams }: { searchParams: Promise<{ oneri?: string; kopya?: string; urun?: string }> }) {
+/** ?oneri=<tedarikçi id> (0: tedarikçisi belli olmayanlar) öneriyle, ?kopya=<sipariş id> eski siparişle, ?urun=<id> tek ürünle, ?musteriSiparis=<id> bir müşterinin, ?serbest=1 bütün müşterilerin kartsız istekleriyle dolu açılır */
+export default async function YeniSiparis({ searchParams }: { searchParams: Promise<{ oneri?: string; kopya?: string; urun?: string; musteriSiparis?: string; serbest?: string }> }) {
   const k = await yetkiIste("stok.siparis");
   const p = await searchParams;
   const fiyatli = maliyetGorur(k);
@@ -25,6 +28,18 @@ export default async function YeniSiparis({ searchParams }: { searchParams: Prom
     const s = await siparisOku(Number(p.kopya));
     tedarikciId = s?.tedarikciId ?? null;
     satirlar = (s?.satirlar ?? []).map((x) => ({ id: null, urun: x.urun && { ...x.urun, birim: x.birim, miktar: Number(x.urun.miktar) }, ad: x.ad, birim: x.birim, miktar: x.miktar, fiyat: fiyatli ? x.birimFiyat : null, kdv: x.kdvOrani, not: x.not ?? "" }));
+  } else if (p.musteriSiparis || p.serbest) {
+    const no = Number(p.musteriSiparis);
+    const bekleyen = (await talepSatirlari(db, ACIK_TALEP)).filter((x) => talepEksigi(x) > 0 && x.yolda === 0 && (p.serbest ? !x.urunId : x.siparisId === no));
+    const urunler = new Map((await db.urun.findMany({ where: { id: { in: bekleyen.flatMap((x) => x.urunId ?? []) } } })).map((u) => [u.id, u]));
+    // aynı ürün (kartsızda aynı ad) tek satırda toplanır
+    const toplam = new Map<string, { x: (typeof bekleyen)[number]; m: number }>();
+    for (const x of bekleyen) { const a = x.urunId ? `u${x.urunId}` : `a${x.ad}`; toplam.set(a, { x, m: miktarYuvarla((toplam.get(a)?.m ?? 0) + talepEksigi(x)) }); }
+    tedarikciId = [...urunler.values()].find((u) => u.tedarikciId)?.tedarikciId ?? null;
+    satirlar = [...toplam.values()].map(({ x, m }) => {
+      const u = x.urunId ? urunler.get(x.urunId) : null;
+      return { id: null, urun: u ? { id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, miktar: Number(u.miktar) } : null, ad: u?.ad ?? x.ad, birim: x.birim, miktar: m, fiyat: fiyatli && u && u.alisFiyati !== null ? Number(u.alisFiyati) : null, kdv: u ? Number(u.kdvOrani) : 0.2, not: "", bilgi: "Müşteri bekliyor" };
+    });
   } else if (p.oneri !== undefined || p.urun) {
     const l = (await siparisOnerileri(db)).filter((x) => x.oneri > 0 && (p.urun ? x.urunId === Number(p.urun) : (x.tedarikciId ?? 0) === Number(p.oneri)));
     const oneri = new Map(l.map((x) => [x.urunId, x]));
@@ -34,7 +49,7 @@ export default async function YeniSiparis({ searchParams }: { searchParams: Prom
       const o = oneri.get(u.id);
       return {
         id: null, urun: { id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, miktar: Number(u.miktar) }, ad: u.ad, birim: u.birim, miktar: o?.oneri ?? 1, fiyat: fiyatli && u.alisFiyati !== null ? Number(u.alisFiyati) : null, kdv: Number(u.kdvOrani), not: "",
-        ...(o ? { bilgi: `Stokta ${miktar(o.miktar)}${o.yolda ? `, yolda ${miktar(o.yolda)}` : ""}${o.kritik === null ? "" : `, kritik ${miktar(o.kritik)}`}, 30 günde çıkan ${miktar(o.tuketim30)}` } : {}),
+        ...(o ? { bilgi: `Stokta ${miktar(o.miktar)}${o.yolda ? `, yolda ${miktar(o.yolda)}` : ""}${o.musteri ? `, müşteriye gereken ${miktar(o.musteri)}` : ""}${o.kritik === null ? "" : `, kritik ${miktar(o.kritik)}`}, 30 günde çıkan ${miktar(o.tuketim30)}` } : {}),
       };
     });
   }

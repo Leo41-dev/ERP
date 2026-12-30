@@ -118,7 +118,7 @@ export function KalemFormu({ id, kdvOranlari, garantiVarsayilan, ucret, depolar 
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="garanti" checked={garanti} onChange={(e) => setGaranti(e.target.checked)} /> Garanti kapsamında (müşteriye ücret yansımaz)</label>
-        {urun && urun.tur !== "HIZMET" && <span className={depodaki(urun, depoId) < (sayi(miktar) ?? 0) ? "text-red-600" : "text-zinc-500"}>{depolar ? "Bu depoda" : "Stokta"} {depodaki(urun, depoId).toLocaleString("tr-TR")} {urun.birim} · eklenince stoktan düşer</span>}
+        {urun && urun.tur !== "HIZMET" && <span className={depodaki(urun, depoId) < (sayi(miktar) ?? 0) ? "text-red-600" : "text-zinc-500"}>{depolar ? "Bu depoda" : "Stokta"} {depodaki(urun, depoId).toLocaleString("tr-TR")} {urun.birim}{urun.ayrilan ? `, ${urun.ayrilan.toLocaleString("tr-TR")} tanesi bekleyen müşterilere ayrılmış` : ""} · eklenince stoktan düşer</span>}
         {ucret && tutar > 0 && <span className="text-zinc-600">Satır: {tl(tutar)}{garanti ? " (garanti)" : ""}</span>}
       </div>
       {(h.aciklama || h.miktar || h.birimFiyat || h.kdvOrani) && <p className="text-xs text-red-600">{h.aciklama ?? h.miktar ?? h.birimFiyat ?? h.kdvOrani}</p>}

@@ -6,7 +6,7 @@ import { yetkiVar } from "@/lib/yetki";
 export async function GET(istek: Request) {
   const k = await mevcutKullanici();
   if (!k) return Response.json([], { status: 401 });
-  const iletisim = yetkiVar(k, "cari.gor", "satis.gor", "teklif", "servis.islem", "tahsilat.al", "finans.islem", "irsaliye");
+  const iletisim = yetkiVar(k, "cari.gor", "satis.gor", "teklif", "servis.islem", "tahsilat.al", "finans.islem", "irsaliye", "musteriSiparisi");
   if (!iletisim && !yetkiVar(k, "stok.giris", "arac.yonet")) return Response.json([], { status: 403 });
   const q = (new URL(istek.url).searchParams.get("q") ?? "").trim();
   if (q.length < 2) return Response.json([]);
