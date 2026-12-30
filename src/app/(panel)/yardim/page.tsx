@@ -106,6 +106,8 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Tahsilat al</b>&apos;a basın, müşteriyi arayın ya da listeden borcu olan satışın yanındaki <b>Seç</b>&apos;e basın.</>,
       <>Tutarı ve ödeme şeklini yazıp <b>Tahsilatı kaydet</b>&apos;e basın.</>,
+      <>Müşterinin birden çok borcu varsa satış seçmeden kaydedin: <b>Açık satışlardan düş</b> işaretliyken para en eski satıştan başlayarak dağıtılır, artan müşterinin hesabında kalır.</>,
+      <>Satıştan önce kapora alırsanız aynı ekrandan girin. Sonra satış yaparken <b>Müşterinin bizde parası var</b> kutusu çıkar; işaretli kalırsa kapora satıştan düşer, kasaya ikinci kez para yazılmaz. Yanlış olursa satışın sayfasında <b>Geri al</b>&apos;a basın.</>,
     ],
   },
   {

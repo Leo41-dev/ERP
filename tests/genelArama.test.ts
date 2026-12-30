@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ekranlariBul, enterSonucu, kimlikNoMu, type AramaGrubu } from "../src/lib/genelAramaHesap";
+import { ekranlariBul, enterSonucu, type AramaGrubu } from "../src/lib/genelAramaHesap";
 import type { MenuOgesi } from "../src/lib/moduller";
 
 const menu: MenuOgesi[] = [
@@ -24,9 +24,5 @@ describe("her yerden arama", () => {
     expect(enterSonucu([{ ad: "x", sonuclar: [a] }], -1)).toBe(a);
     expect(enterSonucu([{ ad: "x", sonuclar: [a, { ad: "C", href: "/c" }] }], -1)).toBeNull();
     expect(enterSonucu([], -1)).toBeNull();
-  });
-  it("yarım kimlik numarası aranmaz", () => {
-    expect(kimlikNoMu("123456789")).toBe(false);
-    expect(kimlikNoMu("1234567890")).toBe(true);
   });
 });

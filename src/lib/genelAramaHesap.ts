@@ -5,9 +5,6 @@ import type { MenuOgesi } from "./moduller";
 export type AramaSonucu = { ad: string; not?: string; href: string; tam?: true /* okutulan barkod ya da kod birebir bu */ };
 export type AramaGrubu = { ad: string; sonuclar: AramaSonucu[]; tumu?: string /* bölümün süzülmüş listesi */ };
 
-/** TCKN 11, VKN 10 hanedir; yarım yazılan kimlik numarası aranmaz */
-export const kimlikNoMu = (rakam: string) => rakam.length === 10 || rakam.length === 11;
-
 /** Ekran adında "siparis" yazan da "sipariş"i bulsun */
 const sade = (v: string) => anahtar(v).replace(/[ÇĞÖŞÜ]/g, (h) => ({ Ç: "C", Ğ: "G", Ö: "O", Ş: "S", Ü: "U" })[h]!);
 

@@ -2,9 +2,9 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { belgeNoGoster } from "./belgeSeriHesap";
 import { ARAC_DURUM_AD, miktar, satisDurumAd, tarih, telefonGoster } from "./bicim";
-import { KULLANILABILIR } from "./cari";
+import { aramaRakami, cariAra } from "./cariAra";
 import { db } from "./db";
-import { ekranlariBul, kimlikNoMu, type AramaGrubu } from "./genelAramaHesap";
+import { ekranlariBul, type AramaGrubu } from "./genelAramaHesap";
 import { belgeNoAra } from "./liste";
 import { menuOgeleri } from "./moduller";
 import { okutulanKod } from "./okutma";
@@ -24,31 +24,32 @@ export async function genelAra(k: Yetkili & { cokluDepo?: boolean }, ham: string
   const q = ham.trim().slice(0, 100);
   if (q.length < 2) return [];
   const buyuk = buyukHarfler(q);
-  const rakam = q.replace(/\D/g, ""), telefon = rakam.replace(/^(90|0)(?=5)/, "");
-  const numarali = rakam.length >= 4 && /^[\d\s()+-]+$/.test(q); // telefon, kimlik ya da vergi no gibi yazılmış
+  const telefon = aramaRakami(q).replace(/^(90|0)(?=5)/, "");
   const bitisik = q.toLocaleUpperCase("tr-TR").replace(/\s/g, ""), kod = okutulanKod(q);
   const no = belgeNoAra(q);
   const icerir = <T extends string>(alan: T) => buyuk.map((b) => ({ [alan]: { contains: b } })) as Record<T, { contains: string }>[];
-  const cariKosulu: Prisma.CariWhereInput = { OR: [...icerir("unvan"), ...(numarali ? [{ telefon: { contains: telefon } }] : []), ...(kimlikNoMu(rakam) && numarali ? [{ tckn: rakam }, { vkn: rakam }] : [])] };
+  // satış ve servis, bulunan müşterilerin kayıtlarını da getirir; ad ve telefon araması cari aramasıyla aynıdır
+  const bulunan = yetkiVar(k, "cari.gor", "satis.gor", "satis.teslim", "servis.islem") ? await cariAra(q, { sinir: 50 }) : [];
+  const cariId = { in: bulunan.map((c) => c.id) };
   const satisGorur = yetkiVar(k, "satis.gor", "satis.teslim");
 
-  const [cariler, araclar, urunler, satislar, servisler, teklifler] = await Promise.all([
-    yetkiVar(k, "cari.gor") ? db.cari.findMany({ where: { AND: [cariKosulu, KULLANILABILIR] }, orderBy: { id: "desc" }, take: KAC + 1, select: { id: true, unvan: true, telefon: true, il: true } }) : [],
+  const cariler = yetkiVar(k, "cari.gor") ? bulunan : [];
+  const [araclar, urunler, satislar, servisler, teklifler] = await Promise.all([
     yetkiVar(k, "arac.gor") ? db.arac.findMany({
       where: { OR: [{ sase: { contains: kod } }, { plaka: { contains: bitisik } }, { motorNo: { contains: kod } }, ...buyuk.map((b) => ({ model: { OR: [{ model: { contains: b } }, { altModel: { contains: b } }] } }))] },
       orderBy: { id: "desc" }, take: KAC + 1, select: { id: true, sase: true, plaka: true, durum: true, model: { select: { model: true, altModel: true, marka: { select: { ad: true } } } } },
     }) : [],
     yetkiVar(k, "stok.gor") ? db.urun.findMany({ where: { aktif: true, OR: [urunFiltresi({ q }), { kod, tur: { not: "ARAC" } }] }, orderBy: { ad: "asc" }, take: KAC + 1, select: { id: true, kod: true, ad: true, tur: true, miktar: true, birim: true, barkod: true } }) : [],
     satisGorur ? db.satis.findMany({
-      where: { AND: [{ OR: [...(no !== null ? [{ formNo: no }] : []), { belgeNo: { contains: kod } }, { faturaNo: { contains: kod } }, { cari: cariKosulu }, { kalemler: { some: { arac: { plaka: { contains: bitisik } } } } }] }, satisSuzgeci(k)] },
+      where: { AND: [{ OR: [...(no !== null ? [{ formNo: no }] : []), { belgeNo: { contains: kod } }, { faturaNo: { contains: kod } }, { cariId }, { kalemler: { some: { arac: { plaka: { contains: bitisik } } } } }] }, satisSuzgeci(k)] },
       orderBy: { formNo: "desc" }, take: KAC + 1, select: { id: true, formNo: true, belgeNo: true, tarih: true, durum: true, fisTarihi: true, cari: { select: { unvan: true } } },
     }) : [],
     yetkiVar(k, "servis.islem") ? db.servisKaydi.findMany({
-      where: { OR: [...(no !== null ? [{ servisNo: no }] : []), { belgeNo: { contains: kod } }, { seriNo: { contains: kod } }, { plaka: { contains: bitisik } }, { cari: cariKosulu }] },
+      where: { OR: [...(no !== null ? [{ servisNo: no }] : []), { belgeNo: { contains: kod } }, { seriNo: { contains: kod } }, { plaka: { contains: bitisik } }, { cariId }] },
       orderBy: { id: "desc" }, take: KAC + 1, select: { id: true, servisNo: true, belgeNo: true, durum: true, kabulTarihi: true, cihaz: true, marka: true, model: true, plaka: true, cari: { select: { unvan: true } } },
     }) : [],
     yetkiVar(k, "teklif") ? db.teklif.findMany({
-      where: { ...yalnizKendi(k), OR: [...(no !== null ? [{ teklifNo: no }] : []), { belgeNo: { contains: kod } }, ...icerir("musteriAd"), ...(numarali ? [{ telefon: { contains: telefon } }] : [])] },
+      where: { ...yalnizKendi(k), OR: [...(no !== null ? [{ teklifNo: no }] : []), { belgeNo: { contains: kod } }, ...icerir("musteriAd"), ...(telefon ? [{ telefon: { contains: telefon } }] : [])] },
       orderBy: { id: "desc" }, take: KAC + 1, select: { id: true, teklifNo: true, belgeNo: true, tarih: true, musteriAd: true },
     }) : [],
   ]);
