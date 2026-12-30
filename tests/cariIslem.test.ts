@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fisSatirlari } from "../src/lib/cariFisHesap";
 import { cariIslemi, type CariIslemi } from "../src/lib/cariIslem";
 
 const T = new Date("2026-12-30T09:00:00Z"), SONRA = new Date("2026-12-30T10:00:00Z");
@@ -16,6 +17,21 @@ describe("cari hareketinin adı", () => {
   it("geri dönen çek / senet, satışa bağlı olsa da kendi adıyla yazılır", () => {
     expect(cariIslemi(h({ ...satis, borc: 100, tarih: SONRA, aciklama: "Çek C-6 karşılıksız çıktı: bankadan döndü" }), true)).toMatchObject({ tur: "Karşılıksız çek / senet", ters: true });
     expect(cariIslemi(h({ borc: 100, aciklama: "Senet 4 müşteriye iade edildi: nakit ödedi" }), true)).toMatchObject({ tur: "Çek / senet iadesi", ters: true });
+  });
+  it("cari fişi türüyle; virmanda iki carinin yönü ayrı", () => {
+    const fis = (tur: "BORC" | "ALACAK" | "VIRMAN" | "MASRAF", x: Partial<CariIslemi>) => cariIslemi(h({ cariFisId: 4, cariId: 1, cariFis: { tur, cariId: 1 }, ...x }), true);
+    expect(fis("BORC", { borc: 10 })).toEqual({ tur: "Borç dekontu", belge: "carifis4" });
+    expect(fis("ALACAK", { borc: 10 }).tur).toBe("Alacak dekontu iptali");
+    expect(fis("MASRAF", { alacak: 10 }).tur).toBe("Masraf faturası");
+    expect(fis("VIRMAN", { borc: 10 }).tur).toBe("Cari virman");
+    expect(fis("VIRMAN", { alacak: 10, cariId: 2 }).tur).toBe("Cari virman");
+    expect(fis("VIRMAN", { borc: 10, cariId: 2 })).toMatchObject({ tur: "Cari virman iptali", ters: true });
+  });
+  it("fişin yazdığı satırlar: virmanda borç ve alacak eşittir", () => {
+    const x = { cariId: 1, karsiCariId: 2, tutar: 50 };
+    expect(fisSatirlari({ ...x, tur: "VIRMAN" })).toEqual([{ cariId: 1, borc: 50, alacak: 0 }, { cariId: 2, borc: 0, alacak: 50 }]);
+    expect(fisSatirlari({ ...x, tur: "MASRAF", karsiCariId: null })).toEqual([{ cariId: 1, borc: 0, alacak: 50 }]);
+    expect(fisSatirlari({ ...x, tur: "BORC", karsiCariId: null })).toEqual([{ cariId: 1, borc: 50, alacak: 0 }]);
   });
   it("teslimle oluşan satış, servisi görene servistir", () => {
     expect(cariIslemi(h({ ...servis, borc: 100 }), true)).toEqual({ tur: "Servis", belge: "servis8" });

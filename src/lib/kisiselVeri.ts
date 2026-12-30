@@ -46,6 +46,8 @@ export async function sonTarihler(tx: Tx, id?: number): Promise<Map<number, SonT
       UNION ALL SELECT "cariId", tarih FROM "CariHareket"
       UNION ALL SELECT "cariId", tarih FROM "HesapHareketi" WHERE "cariId" IS NOT NULL
       UNION ALL SELECT "cariId", GREATEST(tarih, vade) FROM "VerilenEvrak"
+      UNION ALL SELECT "cariId", GREATEST(tarih, vade) FROM "CariFisi"
+      UNION ALL SELECT "karsiCariId", tarih FROM "CariFisi" WHERE "karsiCariId" IS NOT NULL
       UNION ALL SELECT "tedarikciId", tarih FROM "StokGiris" WHERE "tedarikciId" IS NOT NULL
       UNION ALL SELECT "tedarikciId", tarih FROM "AracAlisFaturasi"
       UNION ALL SELECT "tedarikciId", tarih FROM "AracAlisIade"
@@ -273,6 +275,11 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       await tx.odemeNotu.updateMany({ where: { tahsilat: { cariId: id } }, data: { metin: SILINDI } });
       await tx.tahsilat.updateMany({ where: { cariId: id, iptalNedeni: { not: null } }, data: { iptalNedeni: SILINDI } });
       await tx.verilenEvrak.updateMany({ where: { cariId: id }, data: { aciklama: null } });
+      // virmanın öbür carideki açıklamasında bu kişinin adı yazar
+      const fisler: Prisma.CariFisiWhereInput = { OR: [{ cariId: id }, { karsiCariId: id }] };
+      await tx.cariHareket.updateMany({ where: { cariFis: fisler, cariId: { not: id } }, data: { aciklama: "Cari virman" } });
+      await tx.cariFisi.updateMany({ where: fisler, data: { aciklama: null } });
+      await tx.cariFisi.updateMany({ where: { AND: [fisler, { iptalNedeni: { not: null } }] }, data: { iptalNedeni: SILINDI } });
       await tx.hesapHareketi.updateMany({ where: { OR: [{ cariId: id }, { tahsilat: { cariId: id } }, { geriOdeme: { iade: { satis: { cariId: id } } } }, { verilenEvrak: { cariId: id } }] }, data: { aciklama: null } });
       await tx.cariHareket.updateMany({ where: { cariId: id, satisId: { not: null } }, data: { aciklama: "Satış işlemi" } });
       await tx.cariHareket.updateMany({ where: { cariId: id, satisId: null, acilisCariId: null }, data: { aciklama: "Ödeme ya da alış işlemi" } });
@@ -297,6 +304,7 @@ export async function kisiselVerileriSil(id: number, g: { imza: string; neden: S
       OR (${tam} AND tablo = 'Iade' AND "kayitId" IN (SELECT i.id::text FROM "Iade" i JOIN "Satis" s ON s.id = i."satisId" WHERE s."cariId" = ${id}))
       OR (${tam} AND tablo = 'SatinalmaSiparisi' AND "kayitId" IN (SELECT id::text FROM "SatinalmaSiparisi" WHERE "tedarikciId" = ${id}))
       OR (${tam} AND tablo = 'Irsaliye' AND "kayitId" IN (SELECT id::text FROM "Irsaliye" WHERE "cariId" = ${id}))
+      OR (${tam} AND tablo = 'CariFisi' AND "kayitId" IN (SELECT id::text FROM "CariFisi" WHERE "cariId" = ${id} OR "karsiCariId" = ${id}))
       OR (${tam} AND tablo = 'Tahsilat' AND "kayitId" IN (SELECT id::text FROM "Tahsilat" WHERE "cariId" = ${id})))`;
     // işlemin kendi kaydı en az üç yıl saklanır; silinen bilginin kendisi yazılmaz
     const d = await tx.denetimKaydi.create({

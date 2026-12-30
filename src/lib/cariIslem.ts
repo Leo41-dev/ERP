@@ -1,8 +1,11 @@
+import type { CariFisTur } from "@prisma/client";
+import { FIS_AD } from "./cariFisHesap";
+
 type Bag = number | null;
 /** Cari hareketinin türünü belirlemeye yeten alanlar */
 export type CariIslemi = {
   id: number; tarih: Date; borc: number; alacak: number; aciklama: string | null; acilisCariId: Bag; tahsilatId: Bag; geriOdemeId: Bag; iadeId: Bag; hesapHareketiId: Bag; stokGirisId: Bag; aracAlisId: Bag; alisIadeId: Bag; aracAlisIadeId: Bag;
-  verilenEvrakId: Bag; garantiTalebiId: Bag; kurFarkiId: Bag; satisId: Bag; kurFarki?: { tutar: number } | null; satis?: { tarih: Date; servisId: Bag } | null;
+  verilenEvrakId: Bag; cariFisId?: Bag; cariId?: number; cariFis?: { tur: CariFisTur; cariId: number } | null; garantiTalebiId: Bag; kurFarkiId: Bag; satisId: Bag; kurFarki?: { tutar: number } | null; satis?: { tarih: Date; servisId: Bag } | null;
 };
 
 /**
@@ -23,6 +26,7 @@ export function cariIslemi(h: CariIslemi, servis: boolean): { tur: string; belge
   if (h.alisIadeId) return iki("Tedarikçiye iade", `alisiade${h.alisIadeId}`, borc);
   if (h.aracAlisIadeId) return iki("Araç iadesi", `araciade${h.aracAlisIadeId}`, borc);
   if (h.verilenEvrakId) return iki("Verilen çek / senet", `evrak${h.verilenEvrakId}`, borc);
+  if (h.cariFisId && h.cariFis) return iki(FIS_AD[h.cariFis.tur], `carifis${h.cariFisId}`, borc === (h.cariFis.tur === "BORC" || (h.cariFis.tur === "VIRMAN" && h.cariFis.cariId === h.cariId)));
   if (h.garantiTalebiId) return iki("Garanti bedeli", `garanti${h.garantiTalebiId}`, borc);
   if (h.kurFarkiId) return iki("Kur farkı", `kur${h.kurFarkiId}`, borc === (h.kurFarki?.tutar ?? 0) > 0);
   // çek / senedin geri dönmesi (alinanEvrak.ts); satışa bağlı olsa da kendi adıyla yazılır

@@ -211,6 +211,16 @@ export const BELGE_TANIMLARI: readonly BelgeTanimi[] = [
     ],
   },
   {
+    a: "carifis", ad: "Cari fişi", aciklama: "Borç ve alacak dekontu, cari virman ve sonra ödenecek masraf faturası", yetki: ["finans.gor"], kagit: "A5", baslik: "CARİ FİŞİ",
+    bolumler: [
+      { a: "ust", ad: "Üst bilgi", tur: "ust", ...Z, alanlar: [al("no", "Fiş No", "CFS2026000007", Z), al("tarih", "Tarih", "30.12.2026", Z)] },
+      { a: "kisi", ad: "Cari ve açıklama", tur: "alanlar", ...Z, alanlar: [al("tur", "FİŞ TÜRÜ", "Cari virman", { ...Z, ...G }), al("borclu", "BORÇ YAZILAN", "ÖRNEK YEDEK PARÇA LTD. ŞTİ.", { ...Z, ...G }), al("alacakli", "ALACAK YAZILAN", MUSTERI, { ...Z, ...G }), al("fatura", "FATURA NO", "ABC2026000000012", G), al("vade", "VADE", "30.01.2027", G), al("aciklama", "AÇIKLAMA", "Borcun ortak hesaba aktarılması", G)] },
+      { a: "toplamlar", ad: "Tutar", tur: "toplam", ...Z, alanlar: [al("kdv", "İÇİNDEKİ KDV", "₺0,00"), al("tutar", "TUTAR", "₺25.000,00", { ...Z, kalin: true })] },
+      { ...yaziyla, metin: "Yirmi beş bin Türk lirası" },
+      { a: "imza", ad: "İmzalar", tur: "imza", ...Z, alanlar: [al("duzenleyen", "DÜZENLEYEN", "ZEYNEP KAYA"), al("cari", "CARİ", MUSTERI, Z)] },
+    ],
+  },
+  {
     a: "iade", ad: "İade belgesi", aciklama: "Müşteriden alınan iadenin belgesi (gider pusulası ayrıdır)", yetki: ["satis.gor"], kagit: "A5", baslik: "İADE BELGESİ",
     bolumler: [
       { a: "ust", ad: "Üst bilgi", tur: "ust", ...Z, alanlar: [al("no", "İade No", "IAD2026000009", Z), al("tarih", "Tarih", "30.12.2026 13:10", Z)] },

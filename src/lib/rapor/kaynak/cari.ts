@@ -5,6 +5,7 @@ import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { KULLANILABILIR, acikSatislar, cariBakiyeleri } from "../../cari";
 import { ALINAN_DURUM, alinanDurumu, type AlinanDurum } from "../../cekSenetHesap";
+import { FIS_AD } from "../../cariFisHesap";
 import { db } from "../../db";
 import { PORTFOYDE } from "../../finans";
 import { para } from "../../normalize";
@@ -206,9 +207,9 @@ const cariHareketleri: Rapor = {
   ],
   hazir: [{ ad: "Hareket listesi", sorgu: "" }, { ad: "Cariye göre", sorgu: "g1=cari&gor=ozet" }, { ad: "İşlem türüne göre", sorgu: "g1=islem&gor=ozet" }, { ad: "Cari cari dökümlü", sorgu: "g1=cari&sirala=tarih" }],
   veri: async (b) =>
-    (await db.cariHareket.findMany({ where: { tarih: { gte: b.bas, lt: b.bit } }, include: { cari: { select: { unvan: true, rol: true } } } })).map((h): Satir => {
+    (await db.cariHareket.findMany({ where: { tarih: { gte: b.bas, lt: b.bit } }, include: { cari: { select: { unvan: true, rol: true } }, cariFis: { select: { tur: true } } } })).map((h): Satir => {
       const borc = s0(h.borc), alacak = s0(h.alacak);
-      const islem = h.acilisCariId ? "Açılış bakiyesi" : /iptal[iı]\b|^İptal/.test(h.aciklama ?? "") ? "İptal kaydı" : h.kurFarkiId ? "Kur farkı" : h.garantiTalebiId ? "Garanti bedeli" : h.geriOdemeId ? "İade ödemesi" : h.iadeId ? "İade" : h.tahsilatId ? "Tahsilat" : h.alisIadeId || h.aracAlisIadeId ? "Alış iadesi" : h.stokGirisId || h.aracAlisId ? "Alış faturası" : h.verilenEvrakId ? "Çek / senet verme" : h.hesapHareketiId ? "Banka / kasa" : h.satisId && borc > 0 ? "Satış" : "Diğer";
+      const islem = h.acilisCariId ? "Açılış bakiyesi" : /iptal[iı]\b|^İptal/.test(h.aciklama ?? "") ? "İptal kaydı" : h.kurFarkiId ? "Kur farkı" : h.garantiTalebiId ? "Garanti bedeli" : h.cariFis ? FIS_AD[h.cariFis.tur] : h.geriOdemeId ? "İade ödemesi" : h.iadeId ? "İade" : h.tahsilatId ? "Tahsilat" : h.alisIadeId || h.aracAlisIadeId ? "Alış iadesi" : h.stokGirisId || h.aracAlisId ? "Alış faturası" : h.verilenEvrakId ? "Çek / senet verme" : h.hesapHareketiId ? "Banka / kasa" : h.satisId && borc > 0 ? "Satış" : "Diğer";
       return { _yol: `/musteriler/${h.cariId}`, tarih: h.tarih, cari: h.cari.unvan, rol: h.cari.rol === "MUSTERI" ? "Müşteri" : h.cari.rol === "TEDARIKCI" ? "Tedarikçi" : "Müşteri ve tedarikçi", islem, aciklama: h.aciklama, borc, alacak, fark: borc - alacak };
     }),
 };
