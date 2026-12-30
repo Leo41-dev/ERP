@@ -1,8 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Alan, Girdi } from "@/components/ui";
+import { telefonGoster } from "@/lib/bicim";
 
-export type CariBulunan = { id: number; unvan: string; telefon: string | null };
+export type CariBulunan = { id: number; unvan: string; telefon: string | null; il?: string | null; ilce?: string | null };
+
+/** Aynı adlı müşteriler ayırt edilsin diye adın yanında yazılan telefon ve yer */
+export const cariYeri = (c: CariBulunan) => [c.telefon && telefonGoster(c.telefon), [c.ilce, c.il].filter(Boolean).join("/")].filter(Boolean).join(" · ");
 
 /**
  * Cari arayıp seçen kutu (/musteriler/ara). Seçilen cari gizli "cariId" alanıyla gönderilir;
@@ -33,7 +37,7 @@ export function CariSecici({ etiket = "Cari (isteğe bağlı)", hata, placeholde
       {liste.length > 0 && (
         <ul className="absolute z-10 mt-1 w-full rounded-md border border-zinc-200 bg-white text-sm shadow">
           {liste.map((c) => (
-            <li key={c.id}><button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-zinc-50" onClick={() => sec(c)}>{c.unvan}{c.telefon ? <span className="ml-2 text-xs text-zinc-500">{c.telefon}</span> : null}</button></li>
+            <li key={c.id}><button type="button" className="block w-full px-3 py-1.5 text-left hover:bg-zinc-50" onClick={() => sec(c)}>{c.unvan}{cariYeri(c) && <span className="ml-2 text-xs text-zinc-500">{cariYeri(c)}</span>}</button></li>
           ))}
         </ul>
       )}

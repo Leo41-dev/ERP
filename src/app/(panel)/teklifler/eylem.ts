@@ -1,13 +1,14 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { DuzeltmeHatasi } from "@/lib/duzeltme";
 import { formDenetle } from "@/lib/formIzi";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { teklifDogrula } from "@/lib/dogrulama/teklif";
 import { yetkiIste, type OturumKullanici } from "@/lib/oturum";
-import { kendiDisi } from "@/lib/yetki";
+import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { teklifHesapla } from "@/lib/satis/hesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
 import { surecNotu, surecSuzgeci } from "@/lib/akis";
@@ -23,6 +24,13 @@ async function teklifGetir(k: OturumKullanici, id: number) {
   if (!t) throw new Error("Teklif bulunamadı.");
   if (kendiDisi(k, t.saticiId)) throw new Error("Bu teklif üzerinde yetkiniz yok.");
   return t;
+}
+
+/** Teklif formunda seçilen kayıtlı müşterinin bilgileri; kimlik no yalnız müşteri kartını görebilene gider */
+export async function teklifMusterisi(id: number) {
+  const k = await yetkiIste("teklif");
+  const c = Number.isInteger(id) ? await db.cari.findUnique({ where: { id, ...KULLANILABILIR } }) : null;
+  return c && { musteriAd: c.unvan, telefon: c.telefon ?? "", eposta: c.eposta ?? "", kimlikNo: yetkiVar(k, "cari.gor") ? c.tckn ?? c.vkn ?? "" : "" };
 }
 
 /** teklifId verilirse açık teklif güncellenir, yoksa yeni teklif açılır. */
@@ -42,11 +50,14 @@ export async function teklifKaydet(teklifId: number | null, _: TeklifDurumu, for
   if (v.firmaId && !(await db.firma.findFirst({ where: { id: v.firmaId, aktif: true } }))) return { genel: "Firma geçersiz." };
 
   // kayıtlı müşteri varsa bağlanır; teklif için yeni cari açılmaz
-  const cari = v.kimlikNo
+  const secilenId = Number(form.get("cariId")) || null;
+  const secilen = secilenId ? await db.cari.findUnique({ where: { id: secilenId, ...KULLANILABILIR }, select: { id: true } }) : null;
+  if (secilenId && !secilen) return { genel: "Seçilen müşteri bulunamadı, yeniden seçin." };
+  const cari = secilen ?? (v.kimlikNo
     ? await db.cari.findFirst({ where: v.kimlikNo.length === 11 ? { tckn: v.kimlikNo } : { vkn: v.kimlikNo } })
     : v.telefon
       ? await db.cari.findFirst({ where: { telefon: v.telefon }, orderBy: { id: "asc" } })
-      : null;
+      : null);
   const istenen = teklifId ? null : Number(form.get("surecId")) || null;
   const surec = istenen ? await db.surec.findFirst({ where: { id: istenen, durum: "ACIK", ...surecSuzgeci(k) }, select: { id: true } }) : null;
   if (istenen && !surec) return { genel: "Bu teklifin bağlanacağı süreç kapalı ya da üzerinde yetkiniz yok." };

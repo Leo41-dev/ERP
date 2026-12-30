@@ -1,5 +1,4 @@
-import { KULLANILABILIR } from "@/lib/cari";
-import { db } from "@/lib/db";
+import { cariAra } from "@/lib/cariAra";
 import { mevcutKullanici } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 
@@ -11,12 +10,6 @@ export async function GET(istek: Request) {
   if (!iletisim && !yetkiVar(k, "stok.giris", "arac.yonet")) return Response.json([], { status: 403 });
   const q = (new URL(istek.url).searchParams.get("q") ?? "").trim();
   if (q.length < 2) return Response.json([]);
-  const rakam = iletisim ? q.replace(/\D/g, "") : "";
-  const sonuc = await db.cari.findMany({
-    where: { AND: [KULLANILABILIR], OR: [{ unvan: { contains: q.toLocaleUpperCase("tr-TR") } }, ...(rakam.length >= 4 ? [{ telefon: { contains: rakam.replace(/^0/, "") } }, { tckn: rakam }, { vkn: rakam }] : [])] },
-    select: { id: true, unvan: true, telefon: true },
-    orderBy: { unvan: "asc" },
-    take: 10,
-  });
-  return Response.json(iletisim ? sonuc : sonuc.map((c) => ({ ...c, telefon: null })));
+  const sonuc = await cariAra(q, { iletisim });
+  return Response.json(iletisim ? sonuc : sonuc.map((c) => ({ ...c, telefon: null, il: null, ilce: null })));
 }

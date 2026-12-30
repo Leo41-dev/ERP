@@ -37,7 +37,7 @@ export async function formVerisi() {
 }
 
 /** Form başlangıcı için kalemler, bağlı stok kartlarıyla */
-export const TEKLIF_KALEMLERI = { kalemler: { include: { urun: { include: URUN_VERGILERI } } } } satisfies Prisma.TeklifInclude;
+export const TEKLIF_KALEMLERI = { cari: { select: { id: true, unvan: true, telefon: true } }, kalemler: { include: { urun: { include: URUN_VERGILERI } } } } satisfies Prisma.TeklifInclude;
 
 type TeklifTam = Prisma.TeklifGetPayload<{ include: typeof TEKLIF_KALEMLERI }>;
 
@@ -46,6 +46,7 @@ const virgul = (v: Prisma.Decimal) => Number(v).toLocaleString("tr-TR", { maximu
 /** Var olan tekliften form başlangıcı; kopyada geçerlilik tarihi yenilenir. */
 export function baslangicYap(t: TeklifTam | null, gecerlilik: string): TeklifBaslangic {
   return {
+    cari: t?.cari ?? null,
     musteriAd: t?.musteriAd ?? "",
     telefon: t?.telefon ?? "",
     eposta: t?.eposta ?? "",
