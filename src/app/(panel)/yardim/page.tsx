@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { TusNotu } from "@/components/Tus";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { denemeMi } from "@/lib/deneme";
-import { DIGER_TUSLAR, KISAYOLLAR } from "@/lib/kisayol";
+import { DIGER_TUSLAR, GENEL_ARAMA, kisayollari } from "@/lib/kisayol";
+import { kisayolHaritasi } from "@/lib/kisayolAyar";
 import { dovizAcik } from "@/lib/doviz";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar, type Yetki } from "@/lib/yetki";
@@ -15,19 +17,20 @@ const KONULAR: Konu[] = [
   {
     ad: "Servis: aracı kabul etme", yetki: ["servis.islem"],
     adimlar: [
-      <><b>Servis kabul</b>&apos;e basın.</>,
+      <><b>Servis kabul</b>&apos;e basın<TusNotu href="/servis/yeni" />.</>,
       <>Araç bizden alındıysa şasesini ya da plakasını yazıp listeden seçin; müşteri ve garanti kendiliğinden gelir. Değilse aracı ve müşteriyi elle yazın.</>,
       <>Müşterinin söylediği arızayı, teslim alınanları ve çizik, hasar gibi görünen durumu yazın.</>,
       <><b>Garanti kapsamında</b> kutusunu yalnız iş ücretsiz yapılacaksa işaretleyin.</>,
-      <>İsterseniz aracın fotoğraflarını ekleyin ve müşteriye aynı ekranda imzalatın; imza kabul fişine basılır.</>,
-      <><b>Servis kaydını aç</b>, sonra <b>Kabul fişini yazdır</b>. Ekranda imza almadıysanız fişi müşteriye imzalatın.</>,
+      <>İsterseniz aracın fotoğraflarını ekleyin.</>,
+      <><b>Servis kaydını aç</b>, sonra <b>Kabul fişini yazdır</b>. İki nüsha çıkar: müşteri birini imzalar, serviste kalır; öbürü müşteriye verilir.</>,
+      <>Müşteri ekranda da imza atsın isterseniz yönetici <b>Ayarlar → Teknik servis → Müşteri imzası</b>&apos;ndan açar.</>,
       <>Yanlış yazılan plaka, şase, müşteri ya da arıza için kaydı açıp <b>Bilgileri düzelt</b>&apos;e basın. Eski ve yeni bilgi kaydın geçmişinde kalır.</>,
     ],
   },
   {
     ad: "Her şeyi tek yerden arama", yetki: ["cari.gor", "arac.gor", "stok.gor", "satis.gor", "servis.islem", "teklif"],
     adimlar: [
-      <>Hangi ekranda olursanız olun <b>F7</b>&apos;ye basın ya da üstteki <b>Ara</b> kutusuna tıklayın.</>,
+      <>Hangi ekranda olursanız olun üstteki <b>Ara</b> kutusuna tıklayın<TusNotu href={`#${GENEL_ARAMA}`} />.</>,
       <>Müşterinin adını, telefonunu, plakayı, şaseyi, ürün adını ya da belge numarasını yazın; barkod da okutabilirsiniz. Ekran adı da olur: <b>kasa</b>, <b>sayım</b>.</>,
       <>Ok tuşlarıyla seçip <b>Enter</b>&apos;a basın ya da sonuca tıklayın. Yalnız görmeye yetkiniz olan kayıtlar çıkar.</>,
     ],
@@ -104,7 +107,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Satış yapma", yetki: ["satis.arac", "satis.hizli"],
     adimlar: [
-      <>Sağ üstteki satış düğmesine basın (<b>F2</b>).</>,
+      <>Sağ üstteki satış düğmesine basın<TusNotu href="/satislar/yeni" />.</>,
       <>Barkodu okutun ya da ürünün adını, aracın şasesini yazıp seçin. Araç satışında müşteri bilgileri zorunludur.</>,
       <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
@@ -327,6 +330,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Kısayol tuşlarını değiştirme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Kısayol tuşları</b>&apos;nı açın. Her tuşun karşısında tek başına ve <b>Shift</b> ile basılınca açacağı ekran yazar.</>,
+      <>İstediğiniz ekranı ya da işlemi seçin; o tuşu kullanmayacaksanız <b>Boş</b> bırakın. Bir ekranı başka tuşa verince eski tuşu boşalır.</>,
+      <><b>Tuşları kaydet</b>&apos;e basın. Bütün kullanıcılarda değişir; menüde, düğmelerde ve Yardım&apos;da yeni tuşlar yazar. <b>Varsayılana dön</b> ilk düzeni getirir.</>,
+      <>Kişi, yetkisi olmayan ekranın tuşuna basarsa bir şey açılmaz.</>,
+    ],
+  },
+  {
     ad: "Belgelere firma logosu ekleme", yetki: ["ayarlar"],
     adimlar: [
       <><b>Ayarlar → Genel</b>&apos;de firmanın altındaki <b>Logo seç</b>&apos;e basıp dosyayı seçin. Boş kenarlar kendiliğinden kırpılır.</>,
@@ -346,7 +358,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Ayarlar → Yazdırılan belgeler</b>&apos;de belgeyi seçin; belgenin yazdırma ekranındaki <b>Bu belgeyi düzenle</b> de buraya getirir.</>,
       <>Bölümün adına basınca alanları açılır. İşareti kaldırılan alan basılmaz; sürükleyerek ya da oklarla yeri, üstüne yazarak adı değişir.</>,
-      <><b>Kendi alanımı ekle</b> ve <b>Kendi bölümümü ekle</b> ile banka hesabı, garanti koşulu gibi bilgiler eklenir. Sağdaki önizlemeye bakıp <b>Kaydet</b>&apos;e basın.</>,
+      <><b>Kendi alanımı ekle</b> ve <b>Kendi bölümümü ekle</b> ile banka hesabı, garanti koşulu gibi bilgiler eklenir. Eklediğiniz bölümün başlığı ve yazısı Word&apos;deki gibi biçimlenir: yazıyı seçip boyutunu, kalın, italik ya da altı çizili olmasını, sola, ortaya, sağa ya da iki yana yaslanmasını seçin. Sağdaki önizlemeye bakıp <b>Kaydet</b>&apos;e basın.</>,
       <>Kilitli alan yasal olarak ya da belge anlaşılsın diye gereklidir, çıkarılamaz. <b>Program düzenine dön</b> ilk hali getirir.</>,
     ],
   },
@@ -371,6 +383,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <>Bölüm kapalı gelir; yönetici <b>Ayarlar → Personel</b>&apos;den <b>Bölümü aç</b>&apos;a basar.</>,
       <><b>Personel → Yeni personel</b>&apos;e basın, ad ve işe giriş gününü yazın. Eskiden beri çalışıyorsa <b>Kalan izin</b>&apos;i ve hangi güne ait olduğunu da yazın.</>,
+      <>Personelin <b>Müşteriler</b>&apos;de cari kartı kendiliğinden açılır. Zaten müşterinizse program sorar, kartını seçin; ikinci kart açılmaz. Maaş ve avans cari bakiyeye karışmaz.</>,
       <>İzin için kartta <b>İzin gir</b>&apos;e basın. Hafta tatili ve resmî tatiller düşülerek gün önerilir. Kayıttan sonra <b>İzin formunu yazdır</b>.</>,
       <>İşten ayrılanda <b>Düzenle</b>&apos;ye basıp son çalıştığı günü yazın; kart ayrılanlar listesine geçer, kayıtları durur.</>,
     ],
@@ -400,13 +413,13 @@ const Tuslar = ({ liste }: { liste: readonly { tus: string; ad: string }[] }) =>
 
 export default async function Yardim() {
   const k = await yetkiIste();
-  const doviz = await dovizAcik();
+  const [doviz, tuslar] = await Promise.all([dovizAcik(), kisayolHaritasi()]);
   return (
     <>
       <SayfaBaslik baslik="Yardım" aciklama="Klavye kısayolları ve sık yapılan işler. Yalnız sizin yapabildiğiniz işler görünür." />
       <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
         <Kart baslik="Klavye kısayolları">
-          <Tuslar liste={KISAYOLLAR.filter((x) => !x.yetki || yetkiVar(k, ...x.yetki))} />
+          <Tuslar liste={kisayollari(k, tuslar)} />
           <div className="mt-4 border-t border-zinc-100 pt-4"><Tuslar liste={DIGER_TUSLAR} /></div>
         </Kart>
         <div className="grid gap-4 xl:grid-cols-2">

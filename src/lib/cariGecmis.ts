@@ -11,6 +11,7 @@ import { dilimle, tarihKosulu, type Suzgecler } from "./liste";
 import { siparisSatirlari } from "./musteriSiparis";
 import { TALEP_DURUM, talepOzeti } from "./musteriSiparisHesap";
 import { cariBakiyeGorur, maliyetGorur, type OturumKullanici } from "./oturum";
+import { HAREKET_AD, ayAdi, ayYaz } from "./personelHesap";
 import { RANDEVU_DURUM_AD, RANDEVU_DURUM_RENK } from "./randevuHesap";
 import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK } from "./servisHesap";
 import { yalnizKendi, yetkiVar } from "./yetki";
@@ -87,6 +88,11 @@ function kaynaklar(k: OturumKullanici, cariId: number, zaman: Tarih, gun: Tarih)
       (await db.kurFarki.findMany({ where, orderBy: SIRA, take })).map((x) => ({ id: `kur${x.id}`, tarih: x.tarih, tur: "Kur farkı", no: x.belgeNo, ozet: x.aciklama ?? x.doviz, durum: x.iptalZamani ? IPTAL : undefined, tutar: Number(x.tutar) })));
     ekle<Prisma.CariHareketWhereInput>({ acilisCariId: cariId, tarih: zaman }, (a) => db.cariHareket.count(a), async (where, take) =>
       (await db.cariHareket.findMany({ where, take })).map((x) => ({ id: `acilis${x.id}`, tarih: x.tarih, tur: "Açılış bakiyesi", no: "-", ozet: Number(x.borc) > 0 ? "Müşteri borçlu" : "Müşteri alacaklı", tutar: Number(x.borc) || Number(x.alacak) })));
+  }
+  if (yetkiVar(k, "personel.maas")) {
+    // çalışanımızın maaş hesabı; cari bakiyeye karışmaz
+    ekle<Prisma.PersonelHareketWhereInput>({ personel: { cariId }, tarih: gun }, (a) => db.personelHareket.count(a), async (where, take) =>
+      (await db.personelHareket.findMany({ where, orderBy: SIRA, take })).map((x) => ({ id: `personel${x.id}`, tarih: x.tarih, tur: `Personel: ${HAREKET_AD[x.tur]}`, no: x.belgeNo ?? "-", href: `/personel/${x.personelId}`, ozet: [x.donem && ayAdi(ayYaz(x.donem)), x.aciklama].filter(Boolean).join(" · "), durum: x.iptalZamani ? IPTAL : undefined, tutar: Number(x.alacak) || Number(x.borc) })));
   }
   if (yetkiVar(k, "servis.garanti")) {
     // üretici ya da distribütörün kartında: ondan istenen garanti bedelleri

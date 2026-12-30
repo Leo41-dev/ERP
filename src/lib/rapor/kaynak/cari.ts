@@ -224,7 +224,8 @@ const saklama: Rapor = {
   veri: async () => {
     const y = await saklamaYillari(), bugun = trKunye(new Date());
     const [l, son, teklifler, surecler, randevular] = await Promise.all([
-      db.cari.findMany({ where: KULLANILABILIR, select: { id: true, unvan: true, tckn: true, vkn: true, kisiselSilme: true } }),
+      // çalışan personelin kartı, alışverişi olmasa da eskimiş sayılmaz
+      db.cari.findMany({ where: { ...KULLANILABILIR, NOT: { personel: { is: { OR: [{ istenCikis: null }, { istenCikis: { gte: bugun } }] } } } }, select: { id: true, unvan: true, tckn: true, vkn: true, kisiselSilme: true } }),
       sonTarihler(db),
       db.teklif.findMany({ where: { cariId: null, satisId: null, musteriAd: { not: SILINDI } }, select: { id: true, musteriAd: true, tarih: true } }),
       db.surec.findMany({ where: { cariId: null, musteriAd: { not: SILINDI } }, select: { id: true, musteriAd: true, guncelleme: true } }),

@@ -1,14 +1,12 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { ACIK, SADE } from "./cariSql";
 import { db } from "./db";
 import { sadeAd } from "./normalize";
 import { PERAKENDE } from "./satis/perakende";
 
 export type CariSatiri = { id: number; unvan: string; telefon: string | null; il: string | null; ilce: string | null };
 
-// sadeAd'ın veritabanındaki karşılığı; i harfi upper()'dan önce çevrilir, sunucunun diline göre İ olmasın
-const SADE = Prisma.sql`upper(translate(c.unvan, 'ÇĞİÖŞÜÂÎÛçğıiöşüâîû', 'CGIOSUAIUCGIIOSUAIU'))`;
-const ACIK = Prisma.sql`(c."kisiselKapsam" IS NULL OR c."kisiselKapsam" = 'KISMI')`;
 const kalip = (s: string) => s.replace(/[\\%_]/g, "\\$&");
 
 /** Yazılan sayıysa telefon ya da kimlik no olarak aranacak rakamlar; başındaki 0 / 90 telefonda yoktur */

@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { useTus } from "@/components/Tus";
 import { enterSonucu, type AramaGrubu } from "@/lib/genelAramaHesap";
 import { GENEL_ARAMA } from "@/lib/kisayol";
 
 /** Üst çubukta her ekrandan arama: cari, araç, ürün, belge no, barkod, ekran adı. Sonuç seçilince o kart açılır. */
-export function GenelArama({ tus }: { tus?: string }) {
+export function GenelArama() {
+  const tus = useTus(`#${GENEL_ARAMA}`);
   const router = useRouter();
   const kimlik = useId();
   const [q, setQ] = useState("");

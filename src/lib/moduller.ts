@@ -175,6 +175,7 @@ export const MODULLER: Modul[] = [
       { href: "/ayarlar/finans", ad: "Finans ayarları", yetki: ["ayarlar"] },
       { href: "/ayarlar/yazdirma", ad: "Yazdırılan belgeleri düzenle", yetki: ["ayarlar"] },
       { href: "/ayarlar/servis", ad: "Servis ayarları", yetki: ["ayarlar"] },
+      { href: "/ayarlar/kisayollar", ad: "Kısayol tuşları", yetki: ["ayarlar"] },
       { href: "/ayarlar/kullanicilar", ad: "Kullanıcılar", yetki: ["kullanici.yonet"] },
     ],
   },

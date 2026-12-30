@@ -7,18 +7,20 @@ import { AcilirPencere } from "@/components/Pencere";
 import { SilButonu } from "@/components/SilButonu";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
+import { cariBakiye } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { kayitIzi } from "@/lib/duzeltme";
 import { ODEME_HESABI } from "@/lib/finans";
 import { hesapYolu } from "@/lib/hesapBolum";
 import { dilimle, type Suzgecler } from "@/lib/liste";
-import { yetkiIste } from "@/lib/oturum";
+import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { trKunye } from "@/lib/panoHesap";
 import { izinDurumlari, personelBakiyeleri } from "@/lib/personel";
+import { cariAdaylari } from "@/lib/personelCari";
 import { HAREKET_AD, IZIN_AD, ayAdi, ayYaz, gecerliUcret, tamYil } from "@/lib/personelHesap";
 import { yetkiVar } from "@/lib/yetki";
 import { ucretSil } from "../eylem";
-import { HareketDuzelt, HareketIptali, IzinDuzelt, IzinIptali, UcretFormu } from "../Formlar";
+import { CariKartiFormu, HareketDuzelt, HareketIptali, IzinDuzelt, IzinIptali, UcretFormu } from "../Formlar";
 import { numara } from "../secenek";
 
 export const metadata = { title: "Personel kartı" };
@@ -36,7 +38,7 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
   const id = numara((await params).id);
   const q = await searchParams;
   const maas = yetkiVar(k, "personel.maas"), islem = yetkiVar(k, "personel.maasIslem"), ozel = yetkiVar(k, "personel.ozel"), izinGir = yetkiVar(k, "personel.izin"), duzenle = yetkiVar(k, "personel.duzenle"), finans = yetkiVar(k, "finans.gor");
-  const x = await db.personel.findUnique({ where: { id }, include: { kullanici: { select: { adSoyad: true } }, ucretler: maas ? { orderBy: { gecerli: "desc" } } : false } });
+  const x = await db.personel.findUnique({ where: { id }, include: { kullanici: { select: { adSoyad: true } }, cari: { select: { unvan: true } }, ucretler: maas ? { orderBy: { gecerli: "desc" } } : false } });
   if (!x) notFound();
   const bugun = trKunye(new Date());
   const izinD = dilimle(await db.personelIzin.count({ where: { personelId: id } }), q.izinSayfa, 10);
@@ -48,6 +50,8 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
     maas ? personelBakiyeleri([id]) : null,
   ]);
   const hesaplar = islem ? await db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true } }) : [];
+  const cariGor = yetkiVar(k, "cari.gor");
+  const [cariHesap, adaylar] = await Promise.all([x.cariId && cariBakiyeGorur(k) ? cariBakiye(x.cariId) : null, duzenle ? cariAdaylari(db, x).then((l) => l.filter((c) => c.id !== x.cariId).map((c) => (cariGor ? c : { ...c, telefon: null, il: null, ilce: null }))) : []]);
   const izin = durumlar.get(id)!;
   const ucretler = maas ? x.ucretler : [];
   const simdiki = gecerliUcret(ucretler, ayYaz(bugun));
@@ -121,6 +125,10 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
         </div>
         <div className="space-y-4">
           <Kart baslik="İş bilgileri"><Bilgi l={[["İşe giriş", tarih(x.iseGiris)], ["Görev", x.gorev], ["Bölüm", x.bolum], ["Programdaki kullanıcısı", x.kullanici?.adSoyad], ...(x.yillikIzin ? [["Yıllık izin hakkı", gunYaz(x.yillikIzin)] as [string, ReactNode]] : [])]} /></Kart>
+          <Kart baslik="Cari kartı" sag={duzenle && <AcilirPencere dugme={x.cariId ? "Değiştir" : "Cari kartını seç"} tur="ikincil" genislik="dar" baslik={`${x.adSoyad}, cari kartı`}><CariKartiFormu personelId={id} adaylar={adaylar} ara={cariGor} /></AcilirPencere>}>
+            {x.cari ? <Bilgi l={[["Müşteri", cariGor ? <Link href={`/musteriler/${x.cariId}`} className="font-medium hover:underline">{x.cari.unvan}</Link> : x.cari.unvan], ...(cariHesap ? [["Bakiye", `${tl(Math.abs(cariHesap.bakiye))}${cariHesap.bakiye > 0.004 ? " borçlu" : cariHesap.bakiye < -0.004 ? " alacaklı" : ""}`] as [string, ReactNode]] : [])]} />
+              : <p className="text-sm text-amber-800">{adaylar.length ? "Aynı adlı ya da telefonlu müşteri var. Bu kişi olup olmadığını seçin." : "Cari kartı yok."}</p>}
+          </Kart>
           {ozel && <Kart baslik="Kişisel bilgiler"><Bilgi l={[["TC kimlik no", x.tckn], ["Doğum tarihi", x.dogumTarihi && tarih(x.dogumTarihi)], ["Telefon", x.telefon && telefonGoster(x.telefon)], ["E-posta", x.eposta], ["Adres", x.adres], ["IBAN", x.iban], ["Acil durumda", [x.acilKisi, x.acilTelefon && telefonGoster(x.acilTelefon)].filter(Boolean).join(" · ")], ...(x.cikisNedeni ? [["Ayrılış nedeni", x.cikisNedeni] as [string, ReactNode]] : []), ["Not", x.not]]} /></Kart>}
           {maas && (
             <Kart baslik="Maaş geçmişi" sag={islem && <AcilirPencere dugme="Maaş değiştir" tur="ikincil" genislik="dar" baslik={`${x.adSoyad}, maaş`}><UcretFormu personelId={id} ay={ucretler.length ? ayYaz(bugun) : ayYaz(x.iseGiris)} maas={simdiki ? Number(simdiki.tutar) : null} /></AcilirPencere>}>

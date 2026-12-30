@@ -192,7 +192,7 @@ export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number })
 
 /** Teslim: ödeme alınır (bölünebilir); tahsil edilmeyen kısım müşterinin hesabına yazılır */
 /** alacak: müşterinin bizde duran parası (kapora); ödeme onu düşerek önerilir, kasiyer tamamını alırsa kapora müşterinin hesabında kalır */
-export function TeslimFormu({ sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { sorumluluk: string; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
+export function TeslimFormu({ sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { sorumluluk: string | null; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {};
   const [odemeler, setOdemeler] = useState<Odeme[]>(() => (tutar - alacak >= 0.01 ? [yeniOdeme()] : []));
@@ -219,10 +219,10 @@ export function TeslimFormu({ sorumluluk, id, tutar, alacak, vkn, fisSiniri, hes
       ) : (
         <p className="text-sm text-zinc-600">Ücretli kalem yok; satış ve tahsilat oluşmaz.</p>
       )}
-      <details className="rounded-md border border-zinc-200 p-3" open={!!h.imza || undefined}>
+      {sorumluluk !== null && <details className="rounded-md border border-zinc-200 p-3" open={!!h.imza || undefined}>
         <summary className="cursor-pointer text-sm font-medium">Teslim alan ekranda imzalasın (isteğe bağlı)</summary>
         <div className="mt-3"><ServisImzasi metin={sorumluluk} etiket="Teslim alanın imzası" hatalar={h} /></div>
-      </details>
+      </details>}
       {d?.uyari && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{d.uyari}</p>}
       <FormAlt><Buton disabled={bekliyor}>{d?.onayIste ? "Onaylıyorum, teslim et" : "Teslim et"}</Buton></FormAlt>
     </form>

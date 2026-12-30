@@ -108,7 +108,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 {fiyatsiz > 0 && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fiyatsiz} satırın fiyatı yazılmamış; bu haliyle müşteriye yansımaz.</p>}
                 <div className="grid items-start gap-4 lg:grid-cols-[22rem_1fr]">
                   <CariOzet cariId={s.cariId} />
-                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={`${t.ucretli}-${alacak}`} alacak={alacak} sorumluluk={ayar.sorumluluk} id={s.id} tutar={t.ucretli} vkn={s.cari.vkn} fisSiniri={await fisSiniri()} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
+                  <Kart baslik="Teslim ve ödeme"><TeslimFormu key={`${t.ucretli}-${alacak}`} alacak={alacak} sorumluluk={ayar.ekranImza ? ayar.sorumluluk : null} id={s.id} tutar={t.ucretli} vkn={s.cari.vkn} fisSiniri={await fisSiniri()} hesaplar={hesaplar} musteri={s.cari.unvan} /></Kart>
                 </div>
               </AcilirPencere>
             )}
@@ -127,8 +127,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
       {(p.kabul || p.teslim) && (
         <Kart className="mb-4 border-green-300 bg-green-50">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-green-800">{p.kabul ? `Servis kaydı açıldı. ${kabulImza ? "Müşterinin imzası kabul fişinde." : "Kabul fişini yazdırıp müşteriye imzalatın."}` : "Teslim edildi."}</p>
-            {(p.kabul || ucret) && <BaglantiButon href={`/yazdir/servis/${s.id}${p.teslim ? "?tip=teslim" : ""}`} target="_blank">{p.kabul ? "Kabul fişini yazdır" : "Teslim fişini yazdır"}</BaglantiButon>}
+            <p className="text-sm font-medium text-green-800">{p.kabul ? `Servis kaydı açıldı. ${kabulImza ? "Müşterinin imzası kabul fişinde." : "Kabul fişini yazdırıp müşteriye imzalatın."}` : teslimImza ? "Teslim edildi. Teslim alanın imzası fişte." : ucret ? "Teslim edildi. Teslim fişini yazdırıp teslim alana imzalatın." : "Teslim edildi."}</p>
+            {(p.kabul || ucret) && <BaglantiButon href={`/yazdir/servis/${s.id}?yazdir=1${p.teslim ? "&tip=teslim" : ""}`} target="_blank">{p.kabul ? "Kabul fişini yazdır" : "Teslim fişini yazdır"}</BaglantiButon>}
           </div>
         </Kart>
       )}
@@ -170,8 +170,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           {s.teslimAlinanlar && <p className="mt-2 text-xs text-zinc-600"><b>Teslim alınanlar:</b> {s.teslimAlinanlar}</p>}
           {s.gorselDurum && <p className="mt-1 text-xs text-zinc-600"><b>Kabuldeki durum:</b> {s.gorselDurum}</p>}
           {ucret && s.onayNotu && <p className="mt-1 text-xs text-zinc-600"><b>Onay:</b> {s.onayNotu}</p>}
-          {(kabulImza || acik) && (
-            <div className="mt-2 text-xs text-zinc-600"><b>Kabul imzası:</b> {imzaBilgisi(kabulImza) ?? "ekranda alınmadı"}{acik && <> · <ImzaAl id={s.id} teslim={false} dugme={kabulImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.cari.unvan} ozet={[cihazAdi, `Arıza: ${s.sikayet}`, s.teslimAlinanlar && `Teslim alınanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Kabuldeki durum: ${s.gorselDurum}`].filter(Boolean).join("\n")} /></>}</div>
+          {(kabulImza || (acik && ayar.ekranImza)) && (
+            <div className="mt-2 text-xs text-zinc-600"><b>Kabul imzası:</b> {imzaBilgisi(kabulImza) ?? "ekranda alınmadı"}{acik && ayar.ekranImza && <> · <ImzaAl id={s.id} teslim={false} dugme={kabulImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.cari.unvan} ozet={[cihazAdi, `Arıza: ${s.sikayet}`, s.teslimAlinanlar && `Teslim alınanlar: ${s.teslimAlinanlar}`, s.gorselDurum && `Kabuldeki durum: ${s.gorselDurum}`].filter(Boolean).join("\n")} /></>}</div>
           )}
         </Kart>
         {acik ? (
@@ -188,7 +188,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                 {!ucret ? null : s.satis ? (
                   <p>Satış: {yetkiVar(k, "satis.gor") && !kendiDisi(k, s.satis.saticiId) ? <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> : belgeNoGoster(s.satis.belgeNo, s.satis.formNo)} · {tl(s.satis.genelToplam)}{s.satis.fisTarihi ? " · KDV'li fişi verildi" : s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
                 ) : <p className="text-zinc-600">Ücretsiz / garanti kapsamında teslim.</p>}
-                <div className="text-zinc-600">Teslim imzası: {imzaBilgisi(teslimImza) ?? "ekranda alınmadı"}{yetkiVar(k, "servis.teslim") && <> · <ImzaAl id={s.id} teslim dugme={teslimImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.teslimAlan ?? s.cari.unvan} ozet={[cihazAdi, s.yapilanIslem && `Yapılan işlem: ${s.yapilanIslem}`, `Ücret: ${tl(t.ucretli)}`].filter(Boolean).join("\n")} /></>}</div>
+                {(teslimImza || ayar.ekranImza) && <div className="text-zinc-600">Teslim imzası: {imzaBilgisi(teslimImza) ?? "ekranda alınmadı"}{ayar.ekranImza && yetkiVar(k, "servis.teslim") && <> · <ImzaAl id={s.id} teslim dugme={teslimImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.teslimAlan ?? s.cari.unvan} ozet={[cihazAdi, s.yapilanIslem && `Yapılan işlem: ${s.yapilanIslem}`, `Ücret: ${tl(t.ucretli)}`].filter(Boolean).join("\n")} /></>}</div>}
                 {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</p>}
               </div>
             ) : <p className="text-sm text-red-700">{s.iptalNedeni}</p>}
