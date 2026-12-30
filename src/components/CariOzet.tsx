@@ -9,6 +9,7 @@ import { PORTFOYDE } from "@/lib/finans";
 import { cariBakiyeGorur, mevcutKullanici } from "@/lib/oturum";
 import { limitDurumu } from "@/lib/satis/riskHesap";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
+import { CariUyarisi } from "./CariUyarisi";
 import { Kart } from "./ui";
 
 /**
@@ -41,6 +42,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
         </div>
         {sag}
       </div>
+      <CariUyarisi metin={c.uyari} className="mt-3" />
       {b && <div className="mt-3 rounded-md bg-zinc-50 px-3 py-2">
         <p className="text-xs text-zinc-500">Cari bakiye</p>
         <p className={`text-2xl font-semibold tabular-nums ${b.bakiye > 0.004 ? "text-red-600" : b.bakiye < -0.004 ? "text-green-700" : ""}`}>

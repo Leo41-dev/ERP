@@ -70,8 +70,11 @@ export function CariFormu({ eylem, cari, iz }: { eylem: Eylem; iz?: string; cari
         </div>
       </Kart>
       </div>
-      <Kart baslik="Not">
-        <MetinAlani name="not" defaultValue={cari?.not ?? ""} />
+      <Kart baslik="Not ve uyarı">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Alan etiket="Uyarı (müşteri seçilince satışta ve serviste kırmızı görünür)"><MetinAlani name="uyari" rows={2} maxLength={200} defaultValue={cari?.uyari ?? ""} placeholder="Ör. Eski borcu kapanmadan mal verilmeyecek" /></Alan>
+          <Alan etiket="Not (yalnız müşteri kartında durur)"><MetinAlani name="not" rows={2} defaultValue={cari?.not ?? ""} /></Alan>
+        </div>
       </Kart>
       {durum?.benzer && <BenzerMusteriler b={durum.benzer} />}
       <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : durum?.benzer ? "Farklı kişi, yeni kart aç" : "Kaydet"}</Buton></FormAlt>

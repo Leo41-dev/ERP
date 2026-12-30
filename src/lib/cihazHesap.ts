@@ -1,6 +1,6 @@
 /** Müşterinin araçları ve cihazları: bizden aldıkları ile servise getirdikleri tek listede. Saf modül, sorguları lib/cihaz.ts. */
 
-export type Sahip = { id: number; unvan: string; telefon: string | null };
+export type Sahip = { id: number; unvan: string; telefon: string | null; uyari?: string | null };
 export type Cihaz = {
   anahtar: string; // adreste taşınır: a<araç no> ya da s<servis kaydı no>
   aracId: number | null;
