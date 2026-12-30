@@ -1,13 +1,15 @@
 import "server-only";
-import { Prisma } from "@prisma/client";
+import { Prisma, type ServisDurum } from "@prisma/client";
 import { belgeAyarlari } from "./belgeAyarlari";
 import { db } from "./db";
 import { dilimle } from "./liste";
 import { stokHareketYaz } from "./stok";
 import { miktarYuvarla } from "./stokHesap";
-import { tatilKumesi } from "./servisHesap";
+import { WA_METNI, tatilKumesi } from "./servisHesap";
 
 type Tx = Prisma.TransactionClient;
+
+const tam = (s: string) => (/^\d{1,3}$/.test(s.trim()) ? Number(s) : 0);
 
 export async function servisAyarlari() {
   const b = await belgeAyarlari();
@@ -19,6 +21,11 @@ export async function servisAyarlari() {
     // bu yıl, geçen yıl ve gelecek yıl için sabit tatiller (açık kayıtlar yıl sınırını aşabilir)
     tatiller: tatilKumesi(b["belge.servisTatiller"], [-1, 0, 1].map((d) => new Date().getFullYear() + d)),
     cihazlar: b["belge.servisCihazlar"].split(",").map((x) => x.trim()).filter(Boolean),
+    // söz verilen gün önerisi: yazılmadıysa yasal sürenin dörtte biri; müşteriye gerçekçi bir gün söylenir, yasal sınırın gerisinde kalınır
+    sozGun: tam(b["belge.servisSozGun"]) || Math.max(1, Math.ceil((tam(b["belge.servisAzamiGun"]) || 20) / 4)),
+    bakimAy: Math.min(60, tam(b["belge.servisBakimAy"]) || 6),
+    kontrol: [...new Set(b["belge.servisKontrol"].split(/\r?\n/).map((x) => x.trim()).filter(Boolean))],
+    whatsapp: { ...WA_METNI, KABUL: b["belge.waKabul"], ONAY_BEKLIYOR: b["belge.waOnay"], PARCA_BEKLIYOR: b["belge.waParca"], HAZIR: b["belge.waHazir"], TESLIM: b["belge.waTeslim"], BAKIM: b["belge.waBakim"] } as Record<ServisDurum | "BAKIM", string>,
     kabulBaslik: b["belge.servisKabulBaslik"],
     teslimBaslik: b["belge.servisTeslimBaslik"],
     sorumluluk: b["belge.servisSorumluluk"],
@@ -86,14 +93,15 @@ export async function servisGecmisiBul(p: { aracId?: number; seriNo?: string | n
 
 /**
  * Bakımı gelen müşteriler: günü önümüzdeki 30 günde olan ya da son 90 günde geçen teslim edilmiş kayıtlar.
+ * Müşteri gelmeyeceğini söylediyse (bakimKapandi) listeye girmez.
  * Aynı araç sonradan yeniden servise alındıysa (araç, şase ya da plaka aynı) hatırlatma işini bitirmiştir.
  */
 export async function bakimiGelenler(bugun: Date) {
   const GUN = 86_400_000;
-  const l = await db.$queryRaw<{ id: number; cariId: number; unvan: string; telefon: string | null; cihaz: string; marka: string | null; model: string | null; plaka: string | null; seriNo: string | null; sonrakiBakimTarihi: Date; sonrakiBakimSayac: number | null; sayacBirim: string }[]>`
-    SELECT s.id, s."cariId", c.unvan, c.telefon, s.cihaz, s.marka, s.model, s.plaka, s."seriNo", s."sonrakiBakimTarihi", s."sonrakiBakimSayac", s."sayacBirim"
+  const l = await db.$queryRaw<{ id: number; cariId: number; unvan: string; telefon: string | null; cihaz: string; marka: string | null; model: string | null; plaka: string | null; seriNo: string | null; sonrakiBakimTarihi: Date; sonrakiBakimSayac: number | null; sayacBirim: string; bakimAraTarihi: Date | null; bakimNotu: string | null }[]>`
+    SELECT s.id, s."cariId", c.unvan, c.telefon, s.cihaz, s.marka, s.model, s.plaka, s."seriNo", s."sonrakiBakimTarihi", s."sonrakiBakimSayac", s."sayacBirim", s."bakimAraTarihi", s."bakimNotu"
     FROM "ServisKaydi" s JOIN "Cari" c ON c.id = s."cariId"
-    WHERE s.durum = 'TESLIM' AND s."sonrakiBakimTarihi" BETWEEN ${new Date(bugun.getTime() - 90 * GUN)}::date AND ${new Date(bugun.getTime() + 30 * GUN)}::date
+    WHERE s.durum = 'TESLIM' AND NOT s."bakimKapandi" AND s."sonrakiBakimTarihi" BETWEEN ${new Date(bugun.getTime() - 90 * GUN)}::date AND ${new Date(bugun.getTime() + 30 * GUN)}::date
       AND NOT EXISTS (
         SELECT 1 FROM "ServisKaydi" y
         WHERE y.id > s.id AND y.durum <> 'IPTAL' AND (y."aracId" = s."aracId" OR y."seriNo" = s."seriNo" OR y.plaka = s.plaka))

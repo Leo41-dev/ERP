@@ -19,7 +19,7 @@ export class DuzeltmeHatasi extends Error {}
 /** Kaydın o anki halinin kısa özeti. Yalnız düz alanlar sayılır, bağlı kayıtlar sayılmaz. */
 export function kayitIzi(kayit: object): string {
   const duz = Object.entries(kayit)
-    .filter(([, v]) => v === null || typeof v !== "object" || v instanceof Date || Prisma.Decimal.isDecimal(v))
+    .filter(([, v]) => v !== undefined && (v === null || typeof v !== "object" || v instanceof Date || Prisma.Decimal.isDecimal(v)))
     .map(([a, v]) => [a, v instanceof Date ? v.toISOString() : Prisma.Decimal.isDecimal(v) ? Number(v) : (v ?? null)] as const)
     .sort(([a], [b]) => (a < b ? -1 : 1));
   return createHash("sha256").update(JSON.stringify(duz)).digest("hex").slice(0, 24);

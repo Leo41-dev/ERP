@@ -134,20 +134,38 @@ export function servisKalemEsleri(satisKalemleri: { id: number }[], servisKaleml
   return new Map(ucretli.length === satisKalemleri.length ? satisKalemleri.map((k, i) => [k.id, ucretli[i].id] as const) : []);
 }
 
-/** Müşteriye gönderilecek durum mesajı (WhatsApp) */
-export function durumMesaji(p: { firma: string; servisNo: number | string; cihaz: string; durum: ServisDurum; tutar?: number | null; tahmini?: number | null }) {
-  const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
-  const bas = `Merhaba, ${p.firma} teknik servis. ${p.servisNo} numaralı kaydınız (${p.cihaz})`;
-  switch (p.durum) {
-    case "KABUL": return `${bas} alınmıştır. Durumu bu numarayla sorabilirsiniz.`;
-    case "INCELEME": return `${bas} incelemeye alındı.`;
-    case "ONAY_BEKLIYOR": return `${bas} için tespit yapıldı.${p.tahmini ? ` Tahmini tutar ${tl(p.tahmini)}.` : ""} Onayınızı bekliyoruz.`;
-    case "PARCA_BEKLIYOR": return `${bas} için parça bekleniyor. Parça gelince onarıma alınacak.`;
-    case "ONARIMDA": return `${bas} onarıma alındı.`;
-    case "HAZIR": return `${bas} teslime hazırdır.${p.tutar ? ` Tutar: ${tl(p.tutar)}.` : ""} Mesai saatlerinde teslim alabilirsiniz.`;
-    case "TESLIM": return `${bas} teslim edilmiştir. Bizi tercih ettiğiniz için teşekkür ederiz.`;
-    case "IPTAL": return `${bas} iptal edilmiştir.`;
-  }
+const WA_BAS = "Merhaba, {firma} teknik servis. {servis no} numaralı kaydınız ({araç})";
+/** WhatsApp ile bildirilen metinlerin program hali; alanlar SMS metinleriyle aynıdır (sms/metin.ts). Ayarlar → Teknik servis'ten değişir. */
+export const WA_METNI: Record<ServisDurum | "BAKIM", string> = {
+  KABUL: `${WA_BAS} alınmıştır. Durumu bu numarayla sorabilirsiniz.`,
+  INCELEME: `${WA_BAS} incelemeye alındı.`,
+  ONAY_BEKLIYOR: `${WA_BAS} için tespit yapıldı. Tahmini tutar {tutar}. Onayınızı bekliyoruz.`,
+  PARCA_BEKLIYOR: `${WA_BAS} için parça bekleniyor. Parça gelince onarıma alınacak.`,
+  ONARIMDA: `${WA_BAS} onarıma alındı.`,
+  HAZIR: `${WA_BAS} teslime hazırdır. Ödenecek tutar {tutar}. Mesai saatlerinde teslim alabilirsiniz.`,
+  TESLIM: `${WA_BAS} teslim edilmiştir. Bizi tercih ettiğiniz için teşekkür ederiz.`,
+  IPTAL: `${WA_BAS} iptal edilmiştir.`,
+  BAKIM: "Sayın {müşteri}, {araç} aracınızın bakım tarihi {sonraki bakım}. Randevu için bize yazabilirsiniz. {firma}",
+};
+
+/** Bakım kontrol listesinin satırı; sonuc boşsa henüz bakılmadı */
+export type KontrolSonucu = "IYI" | "DIKKAT" | "DEGISTI";
+export type KontrolSatiri = { ad: string; sonuc: KontrolSonucu | null; not: string | null };
+export const KONTROL_AD: Record<KontrolSonucu, string> = { IYI: "İyi", DIKKAT: "Dikkat", DEGISTI: "Değişti" };
+export const KONTROL_RENK = { IYI: "yesil", DIKKAT: "sari", DEGISTI: "mavi" } as const;
+export function kontrolOku(v: unknown): KontrolSatiri[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((x) => (x && typeof x.ad === "string" ? [{ ad: x.ad, sonuc: x.sonuc in KONTROL_AD ? (x.sonuc as KontrolSonucu) : null, not: typeof x.not === "string" && x.not ? x.not : null }] : []));
+}
+/** Formdaki satırlar: kayıttaki maddeler yerinde kalır, listeye sonradan eklenen maddeler alta gelir */
+export const kontrolSatirlari = (kayitli: KontrolSatiri[], maddeler: string[]): KontrolSatiri[] => [...kayitli, ...maddeler.filter((m) => !kayitli.some((k) => k.ad === m)).map((ad) => ({ ad, sonuc: null, not: null }))];
+
+/** Onarım teklifinin WhatsApp yazısı: satırlar, toplam ve garanti kapsamındakiler */
+export function teklifMesaji(p: { firma: string; servisNo: string; cihaz: string; tahmini: number | null; kalemler: { aciklama: string; miktar: number; birimFiyat: number; garanti: boolean }[] }) {
+  const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
+  const satirlar = p.kalemler.map((x) => `- ${x.aciklama}${x.miktar === 1 ? "" : ` (${x.miktar.toLocaleString("tr-TR")})`}: ${x.garanti ? "garanti kapsamında" : tl(para(x.miktar * x.birimFiyat))}`);
+  const { ucretli } = servisToplam(p.kalemler), toplam = ucretli || p.tahmini;
+  return [`Merhaba, ${p.firma} teknik servis. ${p.servisNo} numaralı ${p.cihaz} için onarım teklifimiz:`, ...satirlar, ...(toplam ? [`Toplam (KDV dahil): ${tl(toplam)}`] : []), "Onaylıyorsanız bu mesajı yanıtlamanız yeterli."].join("\n");
 }
 
 /** Servis geçmişinde düzeltilen alan: ServisGecmisi.degisiklik bunların listesidir */

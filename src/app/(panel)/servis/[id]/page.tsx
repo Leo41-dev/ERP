@@ -19,14 +19,17 @@ import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { servisAyarlari } from "@/lib/servis";
 import { smsAyarlari } from "@/lib/sms/ayar";
 import { servisAlanlari } from "@/lib/sms/kuyruk";
-import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, degisiklikOku, durumMesaji, gecerliImza, imzadanSonra, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
+import { durumOlayi, sablonDoldur } from "@/lib/sms/metin";
+import { SERVIS_DURUM_AD, SERVIS_DURUM_RENK, KONTROL_AD, KONTROL_RENK, degisiklikOku, kontrolOku, kontrolSatirlari, teklifMesaji, gecerliImza, imzadanSonra, gecilebilir, gecmisMetni, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti } from "@/lib/servisHesap";
 import { kdvOranlari } from "@/lib/vergi";
 import { SERVIS_FOTO_SINIR } from "@/lib/dogrulama/servis";
 import { parcayiServiseEkle } from "../../musteri-siparis/eylem";
 import { IslemButonu } from "../../musteri-siparis/[id]/Islemler";
 import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
-import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
+import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, KontrolFormu, NotFormu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
+import { NedenPenceresi } from "@/components/NedenPenceresi";
+import { servisBakimAc, servisTeslimiGeriAlUcretsiz } from "../eylem";
 import { kayitIzi } from "@/lib/duzeltme";
 import { GARANTI_TALEP_DURUM } from "@/lib/garantiHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -36,7 +39,7 @@ export const metadata = { title: "Servis kaydı" };
 
 const gun = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
-export default async function ServisKaydi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kabul?: string; teslim?: string }> }) {
+export default async function ServisKaydi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kabul?: string; teslim?: string; ac?: string }> }) {
   const k = await yetkiIste("servis.islem");
   const ucret = yetkiVar(k, "servis.ucret");
   const id = Number((await params).id);
@@ -48,7 +51,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           cari: true,
           arac: { include: { garanti: true } },
           teknisyen: { select: { adSoyad: true } },
-          kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } } } },
+          kalemler: { orderBy: { id: "asc" }, include: { urun: { select: { kod: true, tur: true } }, teknisyen: { select: { adSoyad: true } } } },
           gecmis: { orderBy: { zaman: "desc" } },
           smsler: { orderBy: { id: "desc" } },
           fotolar: { orderBy: { id: "asc" }, omit: { veri: true } },
@@ -79,10 +82,15 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
   const kapora = acik ? await servisKaporasi(s.id) : 0;
   const alacak = acik && t.ucretli > 0 && yetkiVar(k, "servis.teslim") ? await satistanDusulebilir(s.cariId) : 0; // kapora, satışa sayılmamış ödeme
   const sure = sureDurumu(s, new Date(), ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
+  const yapanVar = s.kalemler.some((x) => x.teknisyenId); // başka teknisyenin yaptığı satır yoksa sütun açılmaz
   const paketler = await db.servisPaketi.findMany({ where: { aktif: true }, orderBy: { ad: "asc" }, select: { id: true, ad: true } });
   // garanti işaretli kayıtta da ücretli satır ya da tahmini ücret varsa müşteri onayı alınır
   const onayGerekli = !s.onayZamani && (!s.garanti || s.durum === "ONAY_BEKLIYOR" || t.ucretli > 0 || Number(s.tahminiTutar ?? 0) > 0);
-  const mesaj = durumMesaji({ firma: firmaAdi, servisNo: s.belgeNo ?? s.servisNo, cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, durum: s.durum, tutar: ucret ? t.ucretli || null : null, tahmini: !ucret || s.tahminiTutar === null ? null : Number(s.tahminiTutar) });
+  const waAlan = (await servisAlanlari(db, s.id, durumOlayi(s.durum) ?? "DIGER", sms)).alanlar;
+  const mesaj = sablonDoldur(ayar.whatsapp[s.durum], { ...waAlan, firma: waAlan.firma || firmaAdi, tutar: ucret ? waAlan.tutar : "" });
+  const teklifVar = ucret && acik && (s.kalemler.length > 0 || Number(s.tahminiTutar ?? 0) > 0), teklifOnde = teklifVar && onayGerekli && (s.durum === "INCELEME" || s.durum === "ONAY_BEKLIYOR");
+  const teklifWa = teklifVar ? whatsappBaglanti(s.cari.telefon, teklifMesaji({ firma: firmaAdi, servisNo: belgeNoGoster(s.belgeNo, s.servisNo), cihaz: [s.marka, s.model].filter(Boolean).join(" ") || s.cihaz, tahmini: s.tahminiTutar === null ? null : Number(s.tahminiTutar), kalemler: s.kalemler.map((x) => ({ aciklama: x.aciklama, miktar: Number(x.miktar), birimFiyat: Number(x.birimFiyat), garanti: x.garanti })) })) : null;
+  const kontrol = kontrolOku(s.kontrol);
   const fiyatsiz = s.kalemler.filter((x) => !x.garanti && Number(x.birimFiyat) === 0).length;
   const wa = whatsappBaglanti(s.cari.telefon, mesaj);
   const waOnde = !!wa && (s.durum === "HAZIR" || s.durum === "ONAY_BEKLIYOR"); // müşteriye haber verilecek anda düğme önde durur
@@ -105,7 +113,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
             {s.garanti && <Etiket renk="yesil">Garanti</Etiket>}
             {s.durum === "TESLIM" && ucret && <BaglantiButon href={`/yazdir/servis/${s.id}?tip=teslim`} target="_blank">Teslim fişi</BaglantiButon>}
             {acik && yetkiVar(k, "servis.teslim") && (
-              <AcilirPencere dugme="Teslim et" baslik={`Servis ${belgeNoGoster(s.belgeNo, s.servisNo)} · teslim`} genislik="islem">
+              <AcilirPencere acik={p.ac === "teslim"} dugme="Teslim et" baslik={`Servis ${belgeNoGoster(s.belgeNo, s.servisNo)} · teslim`} genislik="islem">
                 {s.durum !== "HAZIR" && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Kayıt henüz &quot;Teslime hazır&quot; değil.</p>}
                 {fiyatsiz > 0 && <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{fiyatsiz} satırın fiyatı yazılmamış; bu haliyle müşteriye yansımaz.</p>}
                 <div className="esit grid gap-4 lg:grid-cols-[22rem_1fr]">
@@ -115,13 +123,17 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               </AcilirPencere>
             )}
             {wa && waOnde && <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50">WhatsApp ile bildir</a>}
+            {teklifOnde && <BaglantiButon tur="ikincil" href={`/yazdir/servis/${s.id}?tip=teklif`} target="_blank">Onarım teklifi</BaglantiButon>}
             {s.durum !== "IPTAL" && yetkiVar(k, "servis.duzelt") && <BaglantiButon tur="ikincil" href={`/servis/${s.id}/duzenle`}>Bilgileri düzelt</BaglantiButon>}
-            {acik && <BaglantiButon tur="ikincil" href={`/yazdir/servis/${s.id}`} target="_blank">Kabul fişi</BaglantiButon>}
+            {acik && !teklifOnde && <BaglantiButon tur="ikincil" href={`/yazdir/servis/${s.id}`} target="_blank">Kabul fişi</BaglantiButon>}
             <DigerIslemler islemler={[
+              acik && { ad: "İş emri yazdır", href: `/yazdir/servis/${s.id}?tip=isemri`, yeniSekme: true },
+              teklifVar && !teklifOnde && { ad: "Onarım teklifi", href: `/yazdir/servis/${s.id}?tip=teklif`, yeniSekme: true },
+              teklifWa && { ad: "Teklifi WhatsApp'tan gönder", href: teklifWa, yeniSekme: true },
               wa && !waOnde && { ad: "WhatsApp ile bildir", href: wa, yeniSekme: true },
               !acik && { ad: "Yeniden servise al", href: `/servis/yeni?servis=${s.id}` },
               s.durum === "TESLIM" && yetkiVar(k, "servis.randevu") && { ad: "Randevu ver", href: `/servis/randevu/yeni?servis=${s.id}` },
-              !acik && { ad: "Kabul fişi", href: `/yazdir/servis/${s.id}`, yeniSekme: true },
+              (!acik || teklifOnde) && { ad: "Kabul fişi", href: `/yazdir/servis/${s.id}`, yeniSekme: true },
             ]} />
           </div>
         }
@@ -191,7 +203,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
                   <p>Satış: {yetkiVar(k, "satis.gor") && !kendiDisi(k, s.satis.saticiId) ? <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> : belgeNoGoster(s.satis.belgeNo, s.satis.formNo)} · {tl(s.satis.genelToplam)}{s.satis.fisTarihi ? " · KDV'li fişi verildi" : s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
                 ) : <p className="text-zinc-600">Ücretsiz / garanti kapsamında teslim.</p>}
                 {(teslimImza || ayar.ekranImza) && <div className="text-zinc-600">Teslim imzası: {imzaBilgisi(teslimImza) ?? "ekranda alınmadı"}{ayar.ekranImza && yetkiVar(k, "servis.teslim") && <> · <ImzaAl id={s.id} teslim dugme={teslimImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.teslimAlan ?? s.cari.unvan} ozet={[cihazAdi, s.yapilanIslem && `Yapılan işlem: ${s.yapilanIslem}`, `Ücret: ${tl(t.ucretli)}`].filter(Boolean).join("\n")} /></>}</div>}
-                {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</p>}
+                {!s.satis && yetkiVar(k, "servis.teslim") && <NedenPenceresi dugme="Teslimi geri al" baslik="Teslimi geri al" aciklama="Yanlışlıkla teslim edilen kayıt yeniden Teslime hazır olur. Parçalar kayıtta kalır." bitti="Teslim geri alındı." eylem={servisTeslimiGeriAlUcretsiz.bind(null, s.id)} />}
+                {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}{s.bakimKapandi ? " · müşteri gelmeyecek" : s.bakimAraTarihi ? ` · ${tarih(s.bakimAraTarihi)} günü aranacak` : ""}{s.bakimNotu && ` (${s.bakimNotu})`}{s.bakimKapandi && <> <IslemButonu eylem={servisBakimAc.bind(null, s.id)} yazi="Hatırlatmayı aç" /></>}</p>}
               </div>
             ) : <p className="text-sm text-red-700">{s.iptalNedeni}</p>}
           </Kart>
@@ -241,7 +254,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         {acik && !istenen.length && siparisGorur && <Link href={`/musteri-siparis/yeni?servis=${s.id}`} className="hover:underline">Stokta olmayan parça iste</Link>}
         {yetkiVar(k, "servis.paket") && s.kalemler.length > 0 && <Link href={`/servis/isler/yeni?servis=${s.id}`} className="hover:underline">Bunu hazır iş olarak kaydet</Link>}
       </span>}>
-        <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>
+        <Tablo basliklar={["Açıklama", "Miktar", ...(ucret ? ["Birim fiyat", "KDV", "Tutar"] : []), ...(yapanVar ? ["Yapan"] : []), "", " "]} sagaYasli={["Miktar", "Birim fiyat", "Tutar"]} bos={!s.kalemler.length}>
           {s.kalemler.map((x) => (
             <tr key={x.id}>
               <Hucre>{x.aciklama}{x.urun && <span className="ml-2 font-mono text-xs text-zinc-500">{x.urun.kod}</span>}</Hucre>
@@ -249,14 +262,25 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               {ucret && <><Hucre className="text-right tabular-nums">{!x.garanti && Number(x.birimFiyat) === 0 ? <Etiket renk="sari">Fiyat yazılmadı</Etiket> : tl(x.birimFiyat)}</Hucre>
               <Hucre>{yuzde(x.kdvOrani)}</Hucre>
               <Hucre className={`text-right tabular-nums ${x.garanti ? "text-zinc-400 line-through" : ""}`}>{tl(x.tutar)}</Hucre></>}
+              {yapanVar && <Hucre className="text-zinc-600">{x.teknisyen?.adSoyad ?? s.teknisyen?.adSoyad ?? "-"}</Hucre>}
               <Hucre>{x.garanti ? <Etiket renk="yesil">Garanti</Etiket> : null}</Hucre>
-              <Hucre>{acik && <span className="flex justify-end gap-3"><KalemDuzelt id={s.id} ucret={ucret} kdvOranlari={kdv} stoklu={!!x.urun} x={{ id: x.id, iz: kayitIzi(x), aciklama: x.aciklama, miktar: String(Number(x.miktar)).replace(".", ","), birimFiyat: ucret ? Number(x.birimFiyat).toFixed(2).replace(".", ",") : "", kdvOrani: String(Number(x.kdvOrani)), garanti: x.garanti }} /><KalemSilButonu id={s.id} kalemId={x.id} /></span>}</Hucre>
+              <Hucre>{acik && <span className="flex justify-end gap-3"><KalemDuzelt id={s.id} ucret={ucret} kdvOranlari={kdv} stoklu={!!x.urun} teknisyenler={teknisyenler} x={{ yapanId: x.teknisyenId, id: x.id, iz: kayitIzi({ ...x, urun: undefined, teknisyen: undefined }), aciklama: x.aciklama, miktar: String(Number(x.miktar)).replace(".", ","), birimFiyat: ucret ? Number(x.birimFiyat).toFixed(2).replace(".", ",") : "", kdvOrani: String(Number(x.kdvOrani)), garanti: x.garanti }} /><KalemSilButonu id={s.id} kalemId={x.id} /></span>}</Hucre>
             </tr>
           ))}
         </Tablo>
         {ucret && s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
-        {acik && <div className="mt-4 border-t border-zinc-100 pt-3">{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
+        {acik && <div className="mt-4 border-t border-zinc-100 pt-3">{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu teknisyenler={teknisyenler} depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
       </Kart>
+
+      {(acik ? ayar.kontrol.length > 0 : kontrol.length > 0) && (
+        <Kart baslik="Kontrol listesi" className="mt-4" sag={acik && <AcilirPencere tur="yazi" dugme={kontrol.length ? "Düzelt" : "Listeyi doldur"} dugmeSinif="text-sm text-blue-700 hover:underline" genislik="orta" baslik={`Kontrol listesi · servis ${belgeNoGoster(s.belgeNo, s.servisNo)}`}><KontrolFormu id={s.id} iz={kayitIzi({ kontrol: JSON.stringify(s.kontrol) })} satirlar={kontrolSatirlari(kontrol, ayar.kontrol)} /></AcilirPencere>}>
+          {kontrol.length ? (
+            <ul className="grid gap-x-6 gap-y-1 text-sm md:grid-cols-2 xl:grid-cols-3">
+              {kontrol.map((x) => <li key={x.ad} className="flex items-start gap-2"><span className="flex-1">{x.ad}{x.not && <span className="block text-xs text-zinc-500">{x.not}</span>}</span>{x.sonuc && <Etiket renk={KONTROL_RENK[x.sonuc]}>{KONTROL_AD[x.sonuc]}</Etiket>}</li>)}
+            </ul>
+          ) : <p className="text-sm text-zinc-500">Bakımda bakılan yerler işaretlenir, teslim fişine basılır. Doldurulmazsa fişte görünmez.</p>}
+        </Kart>
+      )}
 
       {yetkiVar(k, "servis.garanti") && s.durum !== "IPTAL" && (s.garantiTalepleri.length > 0 || s.kalemler.some((x) => x.garanti)) && (
         <Kart baslik="Garanti bedeli (üreticiden)" className="mt-4" sag={s.garantiTalepleri.every((x) => x.durum === "RET") && s.kalemler.some((x) => x.garanti) && <Link href={`/servis/garanti/yeni?servis=${s.id}`} className="text-sm text-blue-700 hover:underline">{s.garantiTalepleri.length ? "Yeniden iste" : "Bedelini iste"}</Link>}>
@@ -281,7 +305,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
             ucret={ucret}
             id={s.id}
             teknisyenler={teknisyenler}
-            v={{ onTespit: s.onTespit ?? "", yapilanIslem: s.yapilanIslem ?? "", teknisyenId: String(s.teknisyenId ?? ""), tahminiTutar: !ucret || s.tahminiTutar === null ? "" : String(Number(s.tahminiTutar)).replace(".", ","), sozTarihi: gun(s.sozTarihi), garanti: s.garanti, sonrakiBakimTarihi: gun(s.sonrakiBakimTarihi), sonrakiBakimSayac: s.sonrakiBakimSayac === null ? "" : String(s.sonrakiBakimSayac), sayacBirim: s.sayacBirim }}
+            v={{ onTespit: s.onTespit ?? "", yapilanIslem: s.yapilanIslem ?? "", teknisyenId: String(s.teknisyenId ?? ""), tahminiTutar: !ucret || s.tahminiTutar === null ? "" : String(Number(s.tahminiTutar)).replace(".", ","), sozTarihi: gun(s.sozTarihi), garanti: s.garanti, sonrakiBakimTarihi: gun(s.sonrakiBakimTarihi), sonrakiBakimSayac: s.sonrakiBakimSayac === null ? "" : String(s.sonrakiBakimSayac), sayacBirim: s.sayacBirim, bakimAy: ayar.bakimAy }}
           />
         </Kart>
       )}
@@ -293,7 +317,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
       )}
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <Kart baslik="Geçmiş">
+        <Kart baslik="Geçmiş ve görüşmeler">
+          <NotFormu id={s.id} />
           <ol className="space-y-2 text-sm">
             {s.gecmis.map((g) => (
               <li key={g.id} className="flex gap-3">

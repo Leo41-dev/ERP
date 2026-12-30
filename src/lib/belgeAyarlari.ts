@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { WA_METNI } from "./servisHesap";
 
 /** Yazdırılan belgelerde Ayarlar'dan değiştirilebilen başlık ve metinler; boş bırakılan alan varsayılana döner. */
 export const BELGE_AYARLARI = {
@@ -55,6 +56,22 @@ export const BELGE_AYARLARI = {
     cokSatir: true,
   },
   "belge.servisCihazlar": { ad: "Cihaz / araç türleri (virgülle)", varsayilan: "ATV, UTV, Motosiklet, Jet ski, Deniz motoru, Jeneratör, Diğer", cokSatir: false },
+  "belge.servisSozGun": { ad: "Kabulde önerilen teslim günü (kaç iş günü sonra; boşsa azami sürenin dörtte biri)", varsayilan: "", cokSatir: false },
+  "belge.servisBakimAy": { ad: "Sonraki bakım için önerilen aralık (ay)", varsayilan: "6", cokSatir: false },
+  "belge.servisKontrol": {
+    ad: "Bakım kontrol listesi (her satıra bir madde)",
+    varsayilan: "Motor yağı ve filtresi\nHava filtresi\nBuji\nSoğutma sıvısı\nFren balataları ve hidroliği\nLastikler ve jantlar\nŞanzıman ve diferansiyel yağı\nKayış, zincir ve şaft\nSüspansiyon ve direksiyon\nAkü ve şarj\nFar, sinyal ve göstergeler\nCıvata ve bağlantılar",
+    cokSatir: true,
+  },
+  "belge.waKabul": { ad: "Servise alındı", varsayilan: WA_METNI.KABUL, cokSatir: true },
+  "belge.waOnay": { ad: "Müşteri onayı bekleniyor", varsayilan: WA_METNI.ONAY_BEKLIYOR, cokSatir: true },
+  "belge.waParca": { ad: "Parça bekleniyor", varsayilan: WA_METNI.PARCA_BEKLIYOR, cokSatir: true },
+  "belge.waHazir": { ad: "Teslime hazır", varsayilan: WA_METNI.HAZIR, cokSatir: true },
+  "belge.waTeslim": { ad: "Teslim edildi", varsayilan: WA_METNI.TESLIM, cokSatir: true },
+  "belge.waBakim": { ad: "Bakımı geldi", varsayilan: WA_METNI.BAKIM, cokSatir: true },
+  "belge.servisIsEmriBaslik": { ad: "İş emri başlığı", varsayilan: "SERVİS İŞ EMRİ", cokSatir: false },
+  "belge.servisTeklifBaslik": { ad: "Onarım teklifi başlığı", varsayilan: "ONARIM TEKLİFİ", cokSatir: false },
+  "belge.servisTeklifNotu": { ad: "Onarım teklifi alt metni", varsayilan: "Fiyatlara KDV dahildir. Onarım sırasında başka bir arıza çıkarsa ek işlem için onayınız ayrıca alınır.", cokSatir: true },
   "belge.servisKabulBaslik": { ad: "Servis kabul fişi başlığı", varsayilan: "SERVİS KABUL FİŞİ", cokSatir: false },
   "belge.servisTeslimBaslik": { ad: "Servis teslim fişi başlığı", varsayilan: "SERVİS TESLİM FİŞİ", cokSatir: false },
   // müşteri imzası (Ayarlar → Teknik servis): kapalıyken fiş kâğıtta imzalanır, önceden atılan ekran imzaları görünmeye devam eder

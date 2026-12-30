@@ -233,6 +233,7 @@ model Kullanici {
   teklifler      Teklif[]        @relation("TeklifSatici")
   hedefler       SatisHedefi[]
   servisler      ServisKaydi[]   @relation("Teknisyen")
+  servisKalemleri ServisKalemi[] @relation("KalemTeknisyeni")
   randevular     ServisRandevu[]
   surecler       Surec[]
   bildirimler    Bildirim[]
@@ -1734,6 +1735,10 @@ model ServisKaydi {
   teslimAlan         String?
   sonrakiBakimTarihi DateTime?       @db.Date
   sonrakiBakimSayac  Int?
+  kontrol            Json? // bakım kontrol listesi: [{ ad, sonuc, not }] (servisHesap.ts KontrolSatiri)
+  bakimAraTarihi     DateTime?       @db.Date // bakımı gelen müşteri bu gün yeniden aranacak
+  bakimNotu          String? // son bakım aramasının sonucu
+  bakimKapandi       Boolean         @default(false) // müşteri bakıma gelmeyecek, hatırlatma kapandı
   satisId            Int?            @unique
   satis              Satis?          @relation(fields: [satisId], references: [id])
   kabulEden          String
@@ -1756,6 +1761,8 @@ model ServisKaydi {
   @@index([aracId])
   @@index([seriNo])
   @@index([plaka])
+  @@index([sonrakiBakimTarihi])
+  @@index([teslimTarihi])
 }
 
 enum GarantiTalepDurum {
@@ -1808,10 +1815,13 @@ model ServisKalemi {
   garanti    Boolean     @default(false)
   tutar      Decimal     @db.Decimal(14, 2) // vergiler dahil; garantili satırda müşteriye 0
   ekleyen    String
+  teknisyenId Int? // işi yapan, kaydın teknisyeninden farklıysa
+  teknisyen  Kullanici?  @relation("KalemTeknisyeni", fields: [teknisyenId], references: [id], onDelete: SetNull)
   olusturma  DateTime    @default(now())
   musteriTeslimleri MusteriSiparisTeslimi[]
 
   @@index([servisId])
+  @@index([teknisyenId])
 }
 
 /// Hazır servis işi: birlikte eklenen parça ve işçilikler ("10.000 km bakımı"). Servis kaydına eklenince satırları kopyalanır.

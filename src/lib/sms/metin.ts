@@ -64,12 +64,19 @@ const alanAdi = (s: string): string => { const a = s.trim().replace(/\s+/g, " ")
 /** Reklam sayılabilecek sözler: işlem bilgilendirmesine eklenirse mesaj ticari ileti olur, İYS izni gerekir (Yönetmelik m.6/2) */
 const REKLAM = /kampanya|indirim|fırsat|promosyon|çekiliş|hediye|özel teklif|kaçırma|avantajlı/;
 
-/** Ayarlarda yazılan metni denetler; sorun yoksa null */
-export function sablonHatasi(metin: string): string | null {
-  if (!metin.trim()) return "Mesaj metni boş olamaz.";
+/** Bilinmeyen alan ya da kapanmamış parantez; sorun yoksa null */
+export function alanHatasi(metin: string): string | null {
   const bilinmeyen = [...metin.matchAll(ALAN)].map((m) => m[1]).filter((a) => !(alanAdi(a) in SMS_ALANLARI));
   if (bilinmeyen.length) return `Bilinmeyen alan: ${bilinmeyen.map((a) => `{${a}}`).join(", ")}. Kullanılabilenler: ${SMS_ALAN_ADLARI.map((a) => `{${a}}`).join(" ")}`;
   if (/[{}]/.test(metin.replace(ALAN, ""))) return "Süslü parantez açılıp kapanmalı, ör. {müşteri}.";
+  return null;
+}
+
+/** Ayarlarda yazılan SMS metnini denetler; sorun yoksa null */
+export function sablonHatasi(metin: string): string | null {
+  if (!metin.trim()) return "Mesaj metni boş olamaz.";
+  const alan = alanHatasi(metin);
+  if (alan) return alan;
   const reklam = REKLAM.exec(metin.toLocaleLowerCase("tr-TR"));
   if (reklam) return `"${reklam[0]}" reklam sayılır. Bu mesajlar izinsiz gidebilen bilgilendirme mesajlarıdır; reklam eklenirse müşterinin ileti izni ve İYS kaydı gerekir.`;
   return null;
