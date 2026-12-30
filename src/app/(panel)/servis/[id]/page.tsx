@@ -1,7 +1,8 @@
-import { ETKIN_MAHSUP, mahsupToplami, satistanDusulebilir } from "@/lib/satis/mahsup";
+import { satistanDusulebilir } from "@/lib/satis/mahsup";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CariOzet } from "@/components/CariOzet";
+import { ServisOdemesi } from "@/components/ServisOdemesi";
 import { AcilirPencere } from "@/components/Pencere";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { miktar, tarih, tarihSaat, telefonGoster, tl, yuzde } from "@/lib/bicim";
@@ -52,7 +53,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           fotolar: { orderBy: { id: "asc" }, omit: { veri: true } },
           garantiTalepleri: { where: { iptalZamani: null }, orderBy: { id: "desc" }, include: { cari: { select: { unvan: true } } } },
           imzalar: { omit: { imza: true, metin: true } },
-          satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } }, mahsuplar: ETKIN_MAHSUP } },
+          satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true } },
         },
       })
     : null;
@@ -90,7 +91,6 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
     return <>{i.adSoyad}, {tarihSaat(i.zaman)}{sonra.length > 0 && <span className="text-amber-700"> · imzadan sonra düzeltilen: {sonra.join(", ")}</span>}</>;
   };
   const cihazAdi = [s.cihaz, s.marka, s.model, s.seriNo, s.plaka].filter(Boolean).join(" · ");
-  const tahsil = s.satis ? s.satis.tahsilatlar.reduce((a, x) => a + Number(x.tutar), 0) + mahsupToplami(s.satis.mahsuplar) : 0;
 
   return (
     <>
@@ -162,6 +162,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         </Kart>
       </div>
 
+      {s.durum === "TESLIM" && <ServisOdemesi servis={s} k={k} className="mt-4" />}
+
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <Kart baslik="Müşterinin bildirdiği">
           <p className="whitespace-pre-line text-sm">{s.sikayet}</p>
@@ -184,7 +186,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
               <div className="space-y-1 text-sm">
                 <p>{tarihSaat(s.teslimTarihi)} · teslim alan {s.teslimAlan}</p>
                 {!ucret ? null : s.satis ? (
-                  <p>Satış: {yetkiVar(k, "satis.gor") && !kendiDisi(k, s.satis.saticiId) ? <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> : belgeNoGoster(s.satis.belgeNo, s.satis.formNo)} · {tl(s.satis.genelToplam)} · tahsil edilen {tl(tahsil)}{s.satis.fisTarihi ? " · KDV'li fişi verildi" : s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
+                  <p>Satış: {yetkiVar(k, "satis.gor") && !kendiDisi(k, s.satis.saticiId) ? <Link href={`/satislar/${s.satis.id}`} className="font-medium text-blue-700 hover:underline">{belgeNoGoster(s.satis.belgeNo, s.satis.formNo)}</Link> : belgeNoGoster(s.satis.belgeNo, s.satis.formNo)} · {tl(s.satis.genelToplam)}{s.satis.fisTarihi ? " · KDV'li fişi verildi" : s.satis.faturaNo ? ` · fatura ${s.satis.faturaNo}` : " · faturası satış ekranından işlenir"}</p>
                 ) : <p className="text-zinc-600">Ücretsiz / garanti kapsamında teslim.</p>}
                 <div className="text-zinc-600">Teslim imzası: {imzaBilgisi(teslimImza) ?? "ekranda alınmadı"}{yetkiVar(k, "servis.teslim") && <> · <ImzaAl id={s.id} teslim dugme={teslimImza ? "Yeniden imzalat" : "Ekranda imzalat"} metin={ayar.sorumluluk} musteri={s.teslimAlan ?? s.cari.unvan} ozet={[cihazAdi, s.yapilanIslem && `Yapılan işlem: ${s.yapilanIslem}`, `Ücret: ${tl(t.ucretli)}`].filter(Boolean).join("\n")} /></>}</div>
                 {s.sonrakiBakimTarihi && <p className="text-zinc-600">Sonraki bakım: {tarih(s.sonrakiBakimTarihi)}{s.sonrakiBakimSayac ? ` · ${s.sonrakiBakimSayac.toLocaleString("tr-TR")} ${s.sayacBirim}` : ""}</p>}
@@ -268,6 +270,8 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           )}
         </Kart>
       )}
+
+      {acik && <ServisOdemesi servis={s} k={k} className="mt-4" />}
 
       {acik && (
         <Kart baslik="Teknik bilgiler" className="mt-4">

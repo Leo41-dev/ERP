@@ -12,6 +12,7 @@ import { DOVIZLER, DOVIZ_AD, dovizMi, kurOku, kurYaz, satisOdemesi, tcmbOku } fr
 import { PORTFOY } from "@/lib/finans";
 import { masrafKdvOku } from "@/lib/masrafKdv";
 import { para, sayi } from "@/lib/normalize";
+import { onayAlani } from "@/lib/odemeOnay";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { satisKilitle } from "@/lib/satis/fatura";
@@ -198,7 +199,7 @@ export async function dovizTahsilatKaydet(_: DovizDurum, f: FormData): Promise<D
     const { kurFarki } = sd ? satisOdemesi({ tutar: karsilik, dovizTutar: tutar!, kur: doviz.kur, satisKuru: sd.kur, acikDoviz: sd.acikDoviz, acikTl: sd.acikTl }) : { kurFarki: 0 };
     const yazi = `Tahsilat (${tanim!.ad}, ${paraYaz(tutar, doviz.birim)}, kur ${kurYaz(doviz.kur)})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
     const t = await tx.tahsilat.create({
-      data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: tanim!.tur, tanimId: tanim!.id, tutar: dec(karsilik), doviz: doviz.birim, kur: dec(doviz.kur), dovizTutar: dec(tutar!), kurFarki: dec(kurFarki), hesapId: hesap!.id, aciklama: metin(f, "aciklama") || null, kaydeden: k.adSoyad },
+      data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: tanim!.tur, tanimId: tanim!.id, tutar: dec(karsilik), doviz: doviz.birim, kur: dec(doviz.kur), dovizTutar: dec(tutar!), kurFarki: dec(kurFarki), hesapId: hesap!.id, aciklama: metin(f, "aciklama") || null, kaydeden: k.adSoyad, ...(await onayAlani(tx, k)) },
     });
     await tx.cariHareket.create({ data: { cariId, tarih, alacak: dec(karsilik), aciklama: yazi, satisId: satis?.id ?? null, tahsilatId: t.id, ...dovizAlani(doviz, { dovizAlacak: tutar! }) } });
     await tx.hesapHareketi.create({ data: { hesapId: hesap!.id, tarih, giris: dec(tutar!), aciklama: `${yazi} · ${cari.unvan}`, cariId, tahsilatId: t.id, kaynak: "TAHSILAT", kaydeden: k.adSoyad } });

@@ -19,7 +19,7 @@ export function TahsilatFormu({ cariId, satislar, secili, kapora = false, bugun,
   const h = durum?.hatalar ?? {};
   const ilk = satislar.find((s) => s.id === secili);
   const [satisId, setSatisId] = useState(ilk ? String(ilk.id) : "");
-  const [odemeler, setOdemeler] = useState<Odeme[]>([yeniOdeme(hesaplar, "NAKIT", ilk ? String(ilk.kalan).replace(".", ",") : "")]);
+  const [odemeler, setOdemeler] = useState<Odeme[]>([yeniOdeme(ilk ? String(ilk.kalan).replace(".", ",") : "")]);
   const toplam = odemeler.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0);
   const secilen = satislar.find((s) => String(s.id) === satisId);
   // dövizli satışın kalanı bugünün kuruyla değişir
@@ -61,11 +61,12 @@ export function TahsilatFormu({ cariId, satislar, secili, kapora = false, bugun,
       <Kart baslik="Ödeme" sag={<span className={`text-sm ${kalan !== undefined && toplam - kalan >= 0.01 ? "text-amber-600" : "text-zinc-600"}`}>{tl(toplam)}{kalan !== undefined ? ` / kalan ${tl(kalan)}` : ""}</span>}>
         <OdemeSatirlari hesaplar={hesaplar}
           odemeler={odemeler}
-          guncelle={(a, alan, d) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, [alan]: d } : o)))}
+          guncelle={(a, d) => setOdemeler((l) => l.map((o) => (o.anahtar === a ? { ...o, ...d } : o)))}
+          kalan={kalan === undefined ? 0 : para(kalan - toplam)}
           sil={(a) => setOdemeler((l) => l.filter((o) => o.anahtar !== a))}
         />
         {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
-        <Buton type="button" tur="ikincil" className="mt-3" onClick={() => setOdemeler((l) => [...l, yeniOdeme(hesaplar, "NAKIT")])}>Ödeme satırı ekle</Buton>
+        <Buton type="button" tur="ikincil" className="mt-3" onClick={() => setOdemeler((l) => [...l, yeniOdeme()])}>Ödeme satırı ekle</Buton>
         <Alan etiket="Açıklama" className="mt-4"><Girdi name="aciklama" defaultValue={kapora ? "Kapora" : undefined} placeholder="Kapora, kalan ödeme, taksit..." /></Alan>
       </Kart>
       <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `Tahsilatı kaydet · ${tl(toplam)}`}</Buton></FormAlt>

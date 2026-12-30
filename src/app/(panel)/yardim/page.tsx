@@ -86,7 +86,8 @@ const KONULAR: Konu[] = [
     ad: "Servis: teslim ve ödeme", yetki: ["servis.teslim"],
     adimlar: [
       <>Yapılan işlemi yazın (teslim fişine basılır), durumu <b>Teslime hazır</b> yapın.</>,
-      <><b>Teslim et</b>&apos;e basın; tutar dolu gelir, müşterinin kaporası varsa düşülmüş olur. Ödeme şeklini seçin, iki ayrı şekilde ödeniyorsa <b>Ödeme satırı ekle</b>.</>,
+      <><b>Teslim et</b>&apos;e basın; alınacak tutar yazar, müşterinin kaporası varsa düşülmüş olur. Ödeme yöntemini siz seçersiniz, seçince tutar dolar; iki ayrı şekilde ödeniyorsa <b>Ödeme satırı ekle</b>. Ödeme alınmadıysa boş bırakın, tutar müşterinin borcuna yazılır.</>,
+      <>Muhasebenin bilmesi gereken bir şey varsa <b>Ödeme notu</b>&apos;na yazın. Teslimden sonra da servis kaydındaki <b>Ödeme notu yaz</b> ile not eklenir.</>,
       <>Müşteri şimdi ödemiyorsa tutarı düşürün; kalan, onayınızla müşterinin borcuna yazılır.</>,
       <>Teslim edilen kayıt değiştirilemez. <b>Teslim fişini yazdır</b> ile fişi alın; fişte alınan para, kapora ve kalan borç da yazar.</>,
     ],
@@ -124,7 +125,7 @@ const KONULAR: Konu[] = [
     ad: "Tahsilat alma", yetki: ["tahsilat.al"],
     adimlar: [
       <><b>Tahsilat al</b>&apos;a basın, müşteriyi arayın ya da listeden borcu olan satışın yanındaki <b>Seç</b>&apos;e basın.</>,
-      <>Tutarı ve ödeme şeklini yazıp <b>Tahsilatı kaydet</b>&apos;e basın.</>,
+      <>Tutarı yazın, ödeme yöntemini seçin ve <b>Tahsilatı kaydet</b>&apos;e basın.</>,
       <>Müşterinin birden çok borcu varsa satış seçmeden kaydedin: <b>Açık satışlardan düş</b> işaretliyken para en eski satıştan başlayarak dağıtılır, artan müşterinin hesabında kalır.</>,
       <>Satıştan önce kapora alırsanız aynı ekrandan girin. Sonra satış yaparken <b>Müşterinin bizde parası var</b> kutusu çıkar; işaretli kalırsa kapora satıştan düşer, kasaya ikinci kez para yazılmaz. Yanlış olursa satışın sayfasında <b>Geri al</b>&apos;a basın.</>,
     ],
@@ -166,6 +167,15 @@ const KONULAR: Konu[] = [
       <><b>Kasa</b> ya da <b>Banka</b>&apos;da hareketin satırındaki <b>Düzelt</b>&apos;e basın. Verdiğiniz çek ve senet için <b>Çek ve senet</b> ekranında aynısını yapın.</>,
       <>Tutar, tarih, hesap, kategori, cari ya da açıklamayı düzeltip kaydedin. Hesabın bakiyesi ve cari hesap kendiliğinden düzelir; virmanda iki hesap birlikte değişir.</>,
       <>Düzeltilemeyen kayıtta program nedenini ve ne yapmanız gerektiğini yazar.</>,
+    ],
+  },
+  {
+    ad: "Alınan ödemeleri onaylama (muhasebe)", yetki: ["tahsilat.onay"],
+    adimlar: [
+      <><b>Tahsilat → Ödeme onayı</b>&apos;nı açın. Serviste, satışta ve tahsilatta alınan ödemeler; alan kişi, yöntem ve notuyla listelenir.</>,
+      <>Doğruysa <b>Onayla</b>&apos;ya basın; birkaçını işaretleyip birlikte de onaylayabilirsiniz. Adınız ve onay zamanı kayıtta kalır.</>,
+      <>Anlaşılmayan bir şey varsa <b>Soru sor</b>&apos;a basın. Soru, ödemeyi alanın İş takibi listesine düşer; yanıt yazınca ödeme yeniden onayınıza gelir.</>,
+      <>Para, ödeme alındığı anda kasaya işlenir; onay kasayı değiştirmez. Tutar ya da yöntem yanlışsa <b>Düzelt</b>, ödeme hiç alınmadıysa tahsilatı iptal edin.</>,
     ],
   },
   {

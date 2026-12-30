@@ -236,6 +236,7 @@ model Kullanici {
   randevular     ServisRandevu[]
   surecler       Surec[]
   bildirimler    Bildirim[]
+  tahsilatlar    Tahsilat[]      @relation("TahsilatKaydeden")
   raporGorunumleri RaporGorunumu[]
   personel       Personel?
   depoId         Int? // formlarda seçili gelen depo; boşsa varsayılan depo. Kısıtlama değildir.
@@ -1327,11 +1328,43 @@ model Tahsilat {
   hesapId       Int? // paranın girdiği kasa / banka / POS hesabı (senet ve çekte tahsil edildiğinde)
   hesap         FinansHesabi?  @relation(fields: [hesapId], references: [id])
   hesapHareketi HesapHareketi?
+  kaydedenId    Int? // muhasebenin sorusu bu kişiye gider
+  kaydedenKisi  Kullanici?     @relation("TahsilatKaydeden", fields: [kaydedenId], references: [id], onDelete: SetNull)
+  onay          OdemeOnay? // muhasebe onayı (lib/odemeOnay.ts); boş: onaydan önceki kayıt ya da onay istenmeyen. Kasayı ve cariyi etkilemez.
+  onayEden      String?
+  onayZamani    DateTime?
+  notlar        OdemeNotu[]
 
+  @@index([onay])
   @@index([yontem, vade])
   @@index([satisId])
   @@index([cariId])
   @@index([tarih])
+}
+
+enum OdemeOnay {
+  BEKLIYOR
+  SORU // muhasebe soru sordu, ödemeyi alan yanıtlayacak
+  ONAYLANDI
+}
+
+/// Ödemeyle ilgili not: servis kaydına ya da tahsilata yazılır, muhasebe Ödeme onayı ekranında görür
+model OdemeNotu {
+  id          Int          @id @default(autoincrement())
+  servisId    Int?
+  servis      ServisKaydi? @relation(fields: [servisId], references: [id], onDelete: Cascade)
+  tahsilatId  Int?
+  tahsilat    Tahsilat?    @relation(fields: [tahsilatId], references: [id], onDelete: Cascade)
+  metin       String
+  soru        Boolean      @default(false) // muhasebenin sorusu
+  yazan       String
+  zaman       DateTime     @default(now())
+  goren       String? // muhasebede inceleyen
+  gorulme     DateTime?
+
+  @@index([servisId])
+  @@index([tahsilatId])
+  @@index([gorulme])
 }
 
 // Toplu fiyat değişikliği: hangi ürünün fiyatı neyden neye gitti; geri alınabilsin diye saklanır
@@ -1711,6 +1744,7 @@ model ServisKaydi {
   imzalar            ServisImza[]
   randevu            ServisRandevu?
   musteriSiparisleri MusteriSiparisi[]
+  odemeNotlari       OdemeNotu[]
 
   @@index([durum])
   @@index([cariId])

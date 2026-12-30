@@ -16,6 +16,7 @@ export const ISLEM_AD: Record<string, string> = {
   CARI_LIMIT: "Risk limiti değişikliği",
   DOVIZ_CARI: "Cari dövizi değişikliği", DOVIZ_KUR: "Döviz kuru girişi", DOVIZ_AYAR: "Dövizli cari ayarı", KUR_FARKI: "Kur farkı kaydı", KUR_FARKI_IPTAL: "Kur farkı iptali",
   SAYIM_IPTAL: "Sayım iptali",
+  ODEME_ONAY: "Ödeme onayı", ODEME_ONAY_GERI: "Ödeme onayını geri alma", ODEME_SORU: "Ödeme sorusu", ODEME_NOT: "Ödeme notu", ODEME_NOT_GORULDU: "Ödeme notu incelendi", ODEME_ONAY_AYAR: "Ödeme onayı ayarı",
   RAPOR_GORUNUM: "Rapor görünümü kaydetme", RAPOR_GORUNUM_SIL: "Rapor görünümü silme", BELGE_DUZENI: "Yazdırılan belgeyi düzenleme", BELGE_DUZENI_SIL: "Belgeyi program düzenine döndürme",
   PERSONEL_MAAS: "Aylık maaş yazma", PERSONEL_UCRET: "Maaş belirleme", PERSONEL_UCRET_SIL: "Maaş satırı silme", PERSONEL_HAREKET: "Personel avans / ödeme", PERSONEL_ODE: "Maaş ödeme", PERSONEL_IZIN: "Personel izni", PERSONEL_AC: "Personel bölümünü açma", PERSONEL_KAPAT: "Personel bölümünü kapatma",
   DEPO_TRANSFER: "Depo transferi", DEPO_TRANSFER_IPTAL: "Depo transferi iptali", DEPO_VARSAYILAN: "Varsayılan depo değişikliği",

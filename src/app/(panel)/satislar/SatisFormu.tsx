@@ -41,7 +41,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
   const h = durum?.hatalar ?? {};
   const [kalemler, setKalemler] = useState<Kalem[]>(() => (ilkKalemler.length ? ilkKalemler : [{ tur: urunSatar ? "URUN" : "ARAC" } as IlkKalem]).map(yeniKalem));
   const aracli = kalemler.some((k) => k.tur === "ARAC");
-  const [odemeler, setOdemeler] = useState<Odeme[]>(() => [yeniOdeme(hesaplar, ilkKalemler.some((k) => k.tur === "ARAC") ? "HAVALE" : "KART")]);
+  const [odemeler, setOdemeler] = useState<Odeme[]>(() => [yeniOdeme()]);
   const [tutarElle, setTutarElle] = useState(false);
   const [satisGunu, setSatisGunu] = useState("");
   const [dovizli, setDovizli] = useState(false);
@@ -126,25 +126,25 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
     <option key={a.id} value={a.id} disabled={String(a.id) !== secili && secilenler.includes(String(a.id))}>{a.sase} · {a.ad}</option>
   ));
 
-  /* ---- ödeme: araçsız satışta tek ödeme satırı toplamı izler; araçta alınan tutar elle yazılır ---- */
+  /* ---- ödeme: araçsız satışta tek ödeme satırı, yöntemi seçilince toplamı izler; araçta alınan tutar elle yazılır ---- */
   const beklenen = hesap.tahsilEdilecek; // stopaj ve tevkifat alıcıda kalır
   const [mahsupSec, setMahsupSec] = useState(true);
   const alacak = mahsupSec && !dovizli ? musteri?.alacak ?? 0 : 0; // müşterinin bizde duran, satışa sayılmamış parası
   const izler = odemeler.length === 1 && !tutarElle && !aracli;
-  const odemeListesi = izler ? [{ ...odemeler[0], tutar: beklenen - alacak >= 0.01 ? virgul(para(beklenen - alacak)) : "" }] : odemeler;
+  const odemeListesi = izler ? [{ ...odemeler[0], tutar: odemeler[0].yontem && beklenen - alacak >= 0.01 ? virgul(para(beklenen - alacak)) : "" }] : odemeler;
   const vkn = /^\d{10}$/.test((alanlar.kimlikNo ?? "").replace(/\D/g, "")) ? alanlar.kimlikNo : null;
   const fisEngel = durum?.fisEngel ?? fisEngeli({ aracli, vkn, tutar: hesap.genelToplam, sinir: fisSiniri });
   const odemeToplam = para(odemeListesi.reduce((t, o) => t + (sayi(o.tutar) ?? 0), 0));
   const dusulen = para(Math.min(alacak, Math.max(0, beklenen - odemeToplam)));
   const kalan = para(beklenen - odemeToplam - dusulen);
-  const odemeGuncelle = (a: number, alan: keyof Odeme, d: string) => {
-    if (alan === "tutar") setTutarElle(true);
-    setOdemeler(odemeListesi.map((o) => (o.anahtar === a ? { ...o, [alan]: d } : o)));
+  const odemeGuncelle = (a: number, d: Partial<Odeme>) => {
+    if (d.tutar !== undefined) setTutarElle(true);
+    setOdemeler(odemeListesi.map((o) => (o.anahtar === a ? { ...o, ...d } : o)));
   };
   const kalaniYaz = () => {
     setTutarElle(true);
     const bos = odemeListesi.find((o) => !o.tutar.trim());
-    setOdemeler(bos ? odemeListesi.map((o) => (o === bos ? { ...o, tutar: virgul(kalan) } : o)) : [...odemeListesi, yeniOdeme(hesaplar, "NAKIT", virgul(kalan))]);
+    setOdemeler(bos ? odemeListesi.map((o) => (o === bos ? { ...o, tutar: virgul(kalan) } : o)) : [...odemeListesi, yeniOdeme(virgul(kalan))]);
   };
 
   return (
@@ -295,10 +295,10 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
                 <span>Müşterinin bizde {tl(musteri.alacak)} parası var (kapora, önceki ödeme). {dusulen > 0 ? <b>{tl(dusulen)} bu satıştan düşülecek.</b> : "Bu satıştan düş."}</span>
               </label>
             )}
-            <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeListesi} guncelle={odemeGuncelle} sil={(a) => setOdemeler(odemeListesi.filter((x) => x.anahtar !== a))} />
+            <OdemeSatirlari hesaplar={hesaplar} odemeler={odemeListesi} kalan={izler || aracli ? 0 : kalan} guncelle={odemeGuncelle} sil={(a) => setOdemeler(odemeListesi.filter((x) => x.anahtar !== a))} />
             {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Buton type="button" tur="ikincil" onClick={() => { setTutarElle(true); setOdemeler([...odemeListesi, yeniOdeme(hesaplar, "NAKIT")]); }}>Ödemeyi böl</Buton>
+              <Buton type="button" tur="ikincil" onClick={() => { setTutarElle(true); setOdemeler([...odemeListesi, yeniOdeme()]); }}>Ödemeyi böl</Buton>
               {kalan >= 0.01 && <Buton type="button" tur="ikincil" onClick={kalaniYaz}>Kalan {tl(kalan)} alındı</Buton>}
             </div>
             {hesap.genelToplam > 0 && kalan >= 0.01 && (

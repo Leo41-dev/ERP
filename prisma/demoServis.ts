@@ -154,7 +154,8 @@ async function main() {
       await db.cariHareket.create({ data: { cariId, tarih: teslim, borc: dec(h.genelToplam), aciklama: `Servis ${s.servisNo} (satış ${sat.formNo})`, satisId: sat.id } });
       const tanim = yontemler.find((y) => y.tur === o.odeme);
       if (tanim) {
-        const t = await db.tahsilat.create({ data: { cariId, satisId: sat.id, tarih: teslim, yontem: tanim.tur, tanimId: tanim.id, tutar: dec(h.genelToplam), kaydeden: teknisyen.adSoyad } });
+        const t = await db.tahsilat.create({ data: { cariId, satisId: sat.id, tarih: teslim, yontem: tanim.tur, tanimId: tanim.id, tutar: dec(h.genelToplam), kaydeden: teknisyen.adSoyad, kaydedenId: teknisyen.id, onay: "BEKLIYOR" } });
+        await db.odemeNotu.create({ data: { servisId: s.id, metin: "Ödeme teslimde alındı, makbuz müşteriye verildi.", yazan: teknisyen.adSoyad, zaman: teslim } });
         await db.cariHareket.create({ data: { cariId, tarih: teslim, alacak: dec(h.genelToplam), aciklama: `Tahsilat (servis ${s.servisNo})`, satisId: sat.id, tahsilatId: t.id } });
         const hesapId = tanim.hesapId;
         if (hesapId) {
