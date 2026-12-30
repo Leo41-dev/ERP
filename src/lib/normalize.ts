@@ -83,3 +83,7 @@ export function kimlikAyir(v: unknown): { tckn?: string; vkn?: string; gecersiz?
 export function para(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+const SADE_HARF: Record<string, string> = { Ç: "C", Ğ: "G", İ: "I", Ö: "O", Ş: "S", Ü: "U", Â: "A", Î: "I", Û: "U" };
+/** Aramada kullanılan yazım: büyük harf, Türkçe harfler sade ("oğuz ışık" ve "oguz isik" aynı) */
+export const sadeAd = (v: unknown) => metin(v).replace(/[ÇĞİÖŞÜÂÎÛ]/g, (h) => SADE_HARF[h]);

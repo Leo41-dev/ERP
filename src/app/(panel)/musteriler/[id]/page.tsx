@@ -11,6 +11,10 @@ import { satisDurumAd, tarih, teklifDurum, telefonGoster, tl } from "@/lib/bicim
 import { izinleriBul, surecSuzgeci } from "@/lib/akis";
 import { SUREC_DURUM_AD } from "@/lib/akisHesap";
 import { cariEkstre } from "@/lib/cari";
+import { cariGecmisi } from "@/lib/cariGecmis";
+import { cihazlariBul } from "@/lib/cihaz";
+import { cihazAdi } from "@/lib/cihazHesap";
+import { perakendeMi } from "@/lib/satis/perakende";
 import { db } from "@/lib/db";
 import { dilimle, gunler, kes, listeAdresi, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
@@ -31,9 +35,6 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   const c = Number.isInteger(id)
     ? await db.cari.findUnique({
         where: { id },
-        include: {
-          garantiler: { include: { arac: true } },
-        },
       })
     : null;
   if (!c) notFound();
@@ -59,9 +60,13 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   const teklifler = teklifGorur ? await db.teklif.findMany({ where: kendi, orderBy: [{ tarih: "desc" }, { id: "desc" }], skip: teklifDilim.skip, take: teklifDilim.take, include: { kalemler: { orderBy: { sira: "asc" }, select: { aciklama: true } } } }) : [];
   const izinler = yetkiVar(k, "izin.al") ? await izinleriBul({ cariId: c.id }) : null;
   const surecler = akisGorur ? await db.surec.findMany({ where: surecKosulu, orderBy: { id: "desc" }, skip: surecDilim.skip, take: surecDilim.take, include: { satici: { select: { adSoyad: true } } } }) : null;
+  const servisGorur = yetkiVar(k, "servis.islem"), servisAdet = servisGorur ? await db.servisKaydi.count({ where: { cariId: c.id } }) : 0;
+  const bolumler: [kod: string, ad: string, adet?: number][] = [["hepsi", "Tüm hareketler"], ...(satisGorur ? [["satis", "Satışlar", satisAdet] as [string, string, number]] : []), ...(servisGorur ? [["servis", "Servis", servisAdet] as [string, string, number]] : []), ...(teklifGorur ? [["teklif", "Teklifler", teklifAdet] as [string, string, number]] : []), ...(ekstre ? [["ekstre", "Cari ekstre"] as [string, string]] : [])];
+  const bolum = bolumler.find(([x]) => x === p.bolum)?.[0] ?? "hepsi";
+  const [gecmis, cihazlar] = await Promise.all([bolum === "hepsi" ? cariGecmisi(k, c.id, p) : null, servisGorur || yetkiVar(k, "arac.gor") ? cihazlariBul({ cariId: c.id }) : []]);
   const yol = `/musteriler/${c.id}`;
   // kişisel verileri tümüyle silinen kartta yeni işlem yapılmaz
-  const kapali = c.kisiselKapsam === "TAM";
+  const kapali = c.kisiselKapsam === "TAM", perakende = perakendeMi(c);
   const bilgi: [string, string][] = [
     ["TCKN / VKN", c.tckn ?? c.vkn ?? "-"],
     ["Vergi dairesi", c.vergiDairesi ?? "-"],
@@ -76,7 +81,11 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
       <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={
           <div className="flex flex-wrap items-center gap-2">
             {kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>}
-            {!kapali && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`}>Tahsilat al</BaglantiButon>}
+            {!kapali && yetkiVar(k, "satis.arac", "satis.hizli") && <BaglantiButon href={perakende ? "/satislar/yeni" : `/satislar/yeni?cari=${c.id}`}>Satış yap</BaglantiButon>}
+            {!kapali && !perakende && servisGorur && <BaglantiButon href={`/servis/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Servise al</BaglantiButon>}
+            {!kapali && !perakende && yetkiVar(k, "servis.randevu") && <BaglantiButon href={`/servis/randevu/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Randevu ver</BaglantiButon>}
+            {!kapali && !perakende && teklifGorur && <BaglantiButon href={`/teklifler/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Teklif ver</BaglantiButon>}
+            {!kapali && yetkiVar(k, "tahsilat.al") && <BaglantiButon href={`/tahsilat/yeni?cari=${c.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tahsilat al</BaglantiButon>}
             {!kapali && yetkiVar(k, "finans.islem") && (
               <BaglantiButon href={`/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Ödeme yap</BaglantiButon>
             )}
@@ -116,6 +125,22 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
         </dl>
         {c.not && <p className="mt-4 whitespace-pre-line text-sm text-zinc-600">{c.not}</p>}
       </Kart>
+      {cihazlar.length > 0 && (
+        <Kart baslik="Araçları ve cihazları">
+          <ul className="max-h-80 divide-y divide-zinc-100 overflow-y-auto text-sm">
+            {cihazlar.map((x) => (
+              <li key={x.anahtar} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="font-medium">{x.aracId && yetkiVar(k, "arac.gor") ? <Link href={`/araclar/${x.aracId}`} className="hover:underline">{cihazAdi(x)}</Link> : cihazAdi(x)}</p>
+                  <p className="truncate font-mono text-xs text-zinc-500">{[x.seriNo, x.plaka].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-zinc-500">{[x.garanti && `garanti ${tarih(new Date(x.garanti.bitis))}${x.garanti.gecerli ? "" : " bitti"}`, servisGorur && (x.sonServis ? `${x.servisSayisi} servis, son ${tarih(new Date(x.sonServis))}` : "servise gelmedi")].filter(Boolean).join(" · ")}</p>
+                </div>
+                {!kapali && !perakende && servisGorur && <Link href={`/servis/yeni?cari=${c.id}&cihaz=${x.anahtar}`} className="shrink-0 text-zinc-600 underline">Servise al</Link>}
+              </li>
+            ))}
+          </ul>
+        </Kart>
+      )}
       {izinler && (
         <Kart baslik="KVKK ve izinler" sag={!kapali && <Link href={`/izinler/al?cari=${c.id}`} className="text-sm text-zinc-600 hover:underline">İzin al</Link>}><IzinListesi izinler={izinler} geriCekilir /></Kart>
       )}
@@ -129,8 +154,31 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
       )}
       </div>
       <div className="min-w-0">
-      {satislar && <>
-      <h2 id="satislar" className="mb-2 scroll-mt-24 text-sm font-semibold">Satışlar</h2>
+      <nav aria-label="Müşterinin kayıtları" className="mb-4 flex flex-wrap gap-2">
+        {bolumler.map(([kod, ad, adet]) => (
+          <Link key={kod} href={listeAdresi(yol, { bolum: kod === "hepsi" ? "" : kod })} scroll={false} aria-current={bolum === kod ? "page" : undefined} className={`whitespace-nowrap rounded-md border px-3 py-1.5 text-sm ${bolum === kod ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}>{ad}{adet !== undefined && ` (${adet.toLocaleString("tr-TR")})`}</Link>
+        ))}
+      </nav>
+
+      {bolum === "hepsi" && <>
+        <SuzgecFormu yol={yol} p={p} suz={[]} tarih="Tarih" className="mb-3" />
+        <ListeOzeti d={gecmis!.d} birim="kayıt" />
+        <Tablo basliklar={["Tarih", "İşlem", "No", "Ayrıntı", "Tutar", "Durum"]} sagaYasli={["Tutar"]} bos={!gecmis!.liste.length}>
+          {gecmis!.liste.map((x) => (
+            <tr key={x.id} className="hover:bg-zinc-50">
+              <Hucre>{tarih(x.tarih)}</Hucre>
+              <Hucre className="font-medium">{x.tur}</Hucre>
+              <Hucre className="max-w-48 truncate" baslik={x.no}>{x.href ? <Link href={x.href} target={x.yeniSekme ? "_blank" : undefined} className="font-medium hover:underline">{x.no}</Link> : x.no}</Hucre>
+              <Hucre className="max-w-96 truncate" baslik={x.ozet}>{x.ozet || "-"}</Hucre>
+              <Hucre className="text-right tabular-nums">{x.tutar == null ? "" : tl(x.tutar)}</Hucre>
+              <Hucre>{x.durum && <Etiket renk={x.durum.renk}>{x.durum.ad}</Etiket>}</Hucre>
+            </tr>
+          ))}
+        </Tablo>
+        <Sayfalar yol={yol} p={p} d={gecmis!.d} />
+      </>}
+
+      {bolum === "satis" && satislar && <>
       <ListeOzeti d={satisDilim} birim="satış" />
       <Tablo basliklar={["Form no", "Tarih", "Araç / ürün", "Tutar", "Durum", "Satıcı"]} bos={!satislar.length}>
         {satislar.map((s) => (
@@ -144,14 +192,13 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
           </tr>
         ))}
       </Tablo>
-      <Sayfalar yol={yol} p={p} d={satisDilim} ad="satis" capa="satislar" />
+      <Sayfalar yol={yol} p={p} d={satisDilim} ad="satis" />
       </>}
 
-      {teklifler.length > 0 && (
+      {bolum === "teklif" && (
         <>
-          <h2 id="teklifler" className="mb-2 mt-6 scroll-mt-24 text-sm font-semibold">Teklifler</h2>
           <ListeOzeti d={teklifDilim} birim="teklif" />
-          <Tablo basliklar={["No", "Tarih", "Kalemler", "Tutar", "Durum"]}>
+          <Tablo basliklar={["No", "Tarih", "Kalemler", "Tutar", "Durum"]} bos={!teklifler.length}>
             {teklifler.map((t) => {
               const d = teklifDurum(t);
               return (
@@ -165,17 +212,18 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
               );
             })}
           </Tablo>
-          <Sayfalar yol={yol} p={p} d={teklifDilim} ad="teklif" capa="teklifler" />
+          <Sayfalar yol={yol} p={p} d={teklifDilim} ad="teklif" />
         </>
       )}
 
-      <ServisGecmisi cariId={c.id} yol={yol} p={p} />
+      {bolum === "servis" && !servisAdet && <p className="rounded-lg border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-500">Bu müşterinin servis kaydı yok.</p>}
+      {bolum === "servis" && <ServisGecmisi cariId={c.id} yol={yol} p={p} />}
 
-      {ekstre && <>
-      <div id="ekstre" className="mb-2 mt-6 flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
+      {bolum === "ekstre" && ekstre && <>
+      <div id="ekstre" className="mb-2 flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">Cari ekstre</h2>
         <div className="flex flex-wrap items-center gap-4">
-          <SuzgecFormu yol={yol} p={p} suz={[]} tarih="Tarih" capa="ekstre" className="" />
+          <SuzgecFormu yol={yol} p={p} suz={[]} koru={["bolum"]} tarih="Tarih" capa="ekstre" className="" />
           {!kapali && yetkiVar(k, "finans.islem") && (
             <AcilisBakiyesi doviz={await cariDovizi(db, c.id)} cariId={c.id} tedarikci={c.rol === "TEDARIKCI"} bugun={bugunTr()}
               kayit={acilis ? { yon: acilis.borc ? "BORC" : "ALACAK", tutar: String(acilis.doviz ? Number(acilis.dovizBorc) || Number(acilis.dovizAlacak) : acilis.borc || acilis.alacak).replace(".", ","), tarih: gunTr(acilis.tarih), dovizle: !!acilis.doviz } : null} />

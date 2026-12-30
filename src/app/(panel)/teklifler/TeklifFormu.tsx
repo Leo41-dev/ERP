@@ -1,18 +1,20 @@
 "use client";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { sifirlamadan } from "@/components/form";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
+import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { UrunSecici, type UrunBulunan } from "@/components/UrunSecici";
 import { yuzde } from "@/lib/bicim";
 import { anahtar, sayi } from "@/lib/normalize";
 import { teklifEkVergi, teklifHesapla } from "@/lib/satis/hesap";
-import type { TeklifDurumu } from "./eylem";
+import { teklifMusterisi, type TeklifDurumu } from "./eylem";
 import { secenekli } from "@/lib/vergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
 
 export type ModelSecenek = { id: number; etiket: string; otv: number | null; stok: number };
 export type TeklifBaslangic = {
+  cari: CariBulunan | null;
   musteriAd: string; telefon: string; eposta: string; kimlikNo: string; gecerlilik: string; odemeKosullari: string; not: string; firmaId: number | null;
   kalemler: { aciklama: string; modelId: number | null; urun: UrunBulunan | null; miktar: string; fiyat: string; kdv: string; otv: string }[];
 };
@@ -38,6 +40,15 @@ export function TeklifFormu({ iz, eylem, modeller, otvOranlari, kdvOranlari, one
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
   const h = durum?.hatalar ?? {};
   const [kalemler, setKalemler] = useState<Kalem[]>(() => (baslangic.kalemler.length ? baslangic.kalemler.map((x) => ({ ...x, anahtar: anahtarUret() })) : [bosKalem()]));
+  // kayıtlı müşteri seçilince bilgileri dolar; teklif doğrudan onun kartına bağlanır
+  const [musteri, setMusteri] = useState({ musteriAd: baslangic.musteriAd, telefon: baslangic.telefon, eposta: baslangic.eposta, kimlikNo: baslangic.kimlikNo });
+  const istek = useRef(0);
+  const cariSec = async (c: CariBulunan | null) => {
+    const no = ++istek.current;
+    const m = c && (await teklifMusterisi(c.id));
+    if (m && no === istek.current) setMusteri(m);
+  };
+  const alan = (ad: keyof typeof musteri) => ({ name: ad, value: musteri[ad], onChange: (e: { target: { value: string } }) => setMusteri((x) => ({ ...x, [ad]: e.target.value })) });
   const otvSecenek = [...new Set([0, ...otvOranlari])].sort((a, b) => a - b);
 
   const hesap = teklifHesapla(
@@ -86,10 +97,11 @@ export function TeklifFormu({ iz, eylem, modeller, otvOranlari, kdvOranlari, one
       {surecId && <input type="hidden" name="surecId" value={surecId} />}
       <Kart baslik="Müşteri">
         <div className="grid gap-3 md:grid-cols-4">
-          <Alan etiket="Ad soyad / ünvan" hata={h.musteriAd} className="md:col-span-2"><Girdi name="musteriAd" defaultValue={baslangic.musteriAd} required className="uppercase" /></Alan>
-          <Alan etiket="Telefon" hata={h.telefon}><Girdi name="telefon" defaultValue={baslangic.telefon} inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
-          <Alan etiket="E-posta" hata={h.eposta}><Girdi name="eposta" defaultValue={baslangic.eposta} type="email" /></Alan>
-          <Alan etiket="TCKN / VKN (isteğe bağlı)" hata={h.kimlikNo}><Girdi name="kimlikNo" defaultValue={baslangic.kimlikNo} inputMode="numeric" /></Alan>
+          <CariSecici etiket="Kayıtlı müşteri ara" ilk={baslangic.cari} onSec={cariSec} />
+          <Alan etiket="Ad soyad / ünvan" hata={h.musteriAd}><Girdi {...alan("musteriAd")} required className="uppercase" /></Alan>
+          <Alan etiket="Telefon" hata={h.telefon}><Girdi {...alan("telefon")} inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
+          <Alan etiket="E-posta" hata={h.eposta}><Girdi {...alan("eposta")} type="email" /></Alan>
+          <Alan etiket="TCKN / VKN (isteğe bağlı)" hata={h.kimlikNo}><Girdi {...alan("kimlikNo")} inputMode="numeric" /></Alan>
           <Alan etiket="Geçerlilik tarihi" hata={h.gecerlilik}><Girdi name="gecerlilik" type="date" defaultValue={baslangic.gecerlilik} required /></Alan>
           {firmalar.length > 1 && (
             <Alan etiket="Teklifi veren firma" className="md:col-span-2">
@@ -99,7 +111,7 @@ export function TeklifFormu({ iz, eylem, modeller, otvOranlari, kdvOranlari, one
             </Alan>
           )}
         </div>
-        <p className="mt-2 text-xs text-zinc-500">Teklif müşteri kaydı açmaz. Telefon ya da kimlik no kayıtlı bir müşteriye aitse teklif o müşterinin kartında da görünür.</p>
+        <p className="mt-2 text-xs text-zinc-500">Teklif müşteri kaydı açmaz. Kayıtlı müşteri seçilirse, ya da telefonu veya kimlik numarası bir müşteriye aitse, teklif o müşterinin kartında da görünür.</p>
       </Kart>
 
       <Kart baslik="Kalemler" sag={<span className="text-sm font-semibold">{tl(hesap.genelToplam)}</span>}>

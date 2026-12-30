@@ -30,7 +30,8 @@ const TUR_NOT = {
 };
 
 /** mod: "yeni" tek başına, "hazir" satış ya da alış iadesinden, "duzelt" yalnız sevk bilgileri */
-export function IrsaliyeFormu({ eylem, mod, alanlar, hazir = [], araclar = [], kilitliMiktar = false, gecmisGirer, depolar = null }: {
+export function IrsaliyeFormu({ eylem, mod, alanlar, hazir = [], araclar = [], kilitliMiktar = false, gecmisGirer, depolar = null, cari = null }: {
+  cari?: CariBulunan | null;
   depolar?: DepoSecimi | null;  eylem: (d: IrsaliyeDurumu, f: FormData) => Promise<IrsaliyeDurumu>; mod: "yeni" | "hazir" | "duzelt"; alanlar: SevkAlanlari; hazir?: HazirSatir[]; araclar?: Arac[]; kilitliMiktar?: boolean; gecmisGirer: boolean;
 }) {
   const [durum, gonder, bekliyor] = useFormEylemi(eylem);
@@ -72,7 +73,7 @@ export function IrsaliyeFormu({ eylem, mod, alanlar, hazir = [], araclar = [], k
             <Alan etiket="Ne için gönderiliyor" hata={h.tur}>
               <Secim name="tur" value={tur} onChange={(e) => setTur(e.target.value as typeof tur)}>{TURLER.map((t) => <option key={t} value={t}>{IRSALIYE_TUR_AD[t]}</option>)}</Secim>
             </Alan>
-            {tur !== "NAKIL" && <CariSecici etiket="Kime" hata={h.cariId} onSec={cariSec} />}
+            {tur !== "NAKIL" && <CariSecici etiket="Kime" ilk={cari} hata={h.cariId} onSec={cariSec} />}
             {tur === "SATIS" && <DepoAlani secim={depolar} etiket="Malın çıkacağı depo" deger={depoId} onDegis={setDepoId} hata={h.depo} />}
           </div>
           <p className="mt-2 text-xs text-zinc-500">{TUR_NOT[tur]}</p>

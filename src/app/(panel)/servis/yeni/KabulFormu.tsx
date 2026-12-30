@@ -1,76 +1,133 @@
 "use client";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CariSecici, type CariBulunan } from "@/components/CariSecici";
+import { BenzerMusteriler } from "@/components/BenzerMusteriler";
+import { cariYeri, type CariBulunan } from "@/components/CariSecici";
 import { sifirlamadan } from "@/components/form";
+import { MusteriAraclari, servisAra } from "@/components/MusteriAraclari";
 import { FotoSecici } from "@/components/FotoSecici";
 import { ServisImzasi } from "@/components/ServisImzasi";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
+import { cihazAdi, type Cihaz } from "@/lib/cihazHesap";
 import { servisKabulKaydet } from "../eylem";
-import type { ServisAraci } from "../arac/route";
+import type { ServisArama } from "../ara/route";
 
 /** Randevudan gelen araç: form dolu açılır, kaydedince randevu "geldi" olur */
 export type KabulRandevusu = { id: number; cari: CariBulunan | null; musteriAd: string; telefon: string; cihaz: string; marka: string; model: string; seriNo: string; plaka: string; konu: string; teknisyenId: string };
 
-export function KabulFormu({ randevu, fotoSinir, sorumluluk, ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { randevu: KabulRandevusu | null; fotoSinir: number; sorumluluk: string; ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
+const gun = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
+const alanlari = (c: Cihaz) => ({ marka: c.marka ?? "", model: c.model ?? "", seriNo: c.seriNo ?? "", plaka: c.plaka ?? "" });
+
+/** Önce kim geldiği bulunur (ad, telefon, kimlik no, şase ya da plaka); kayıtlı müşterinin bilinen araçları tek dokunuşla forma gelir. */
+export function KabulFormu({ randevu, ilkCari, ilkCihaz, kartGorur, fotoSinir, sorumluluk, ucret, cihazlar, teknisyenler, firmalar, sozOnerisi }: { randevu: KabulRandevusu | null; ilkCari: CariBulunan | null; ilkCihaz: Cihaz | null; kartGorur: boolean; fotoSinir: number; sorumluluk: string; ucret: boolean; cihazlar: string[]; teknisyenler: { id: number; adSoyad: string }[]; firmalar: { id: number; unvan: string }[]; sozOnerisi: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(servisKabulKaydet);
   const h = d?.hatalar ?? {};
   const [arama, setArama] = useState("");
-  const [adaylar, setAdaylar] = useState<ServisAraci[]>([]);
-  const [arac, setArac] = useState<ServisAraci | null>(null);
-  const [cari, setCari] = useState<CariBulunan | null>(randevu?.cari ?? null);
-  const [cariAnahtar, setCariAnahtar] = useState(0);
-  const [musteriYazi, setMusteriYazi] = useState(randevu && !randevu.cari ? randevu.musteriAd : "");
-  const [alanlar, setAlanlar] = useState(randevu ? { cihaz: randevu.cihaz, marka: randevu.marka, model: randevu.model, seriNo: randevu.seriNo, plaka: randevu.plaka } : { cihaz: cihazlar[0] ?? "", marka: "", model: "", seriNo: "", plaka: "" });
+  const [bulunan, setBulunan] = useState<ServisArama & { q: string }>({ musteriler: [], cihazlar: [], q: "" });
+  const [arac, setArac] = useState<Cihaz | null>(ilkCihaz);
+  const [cari, setCari] = useState<CariBulunan | null>(ilkCari);
+  const [yeni, setYeni] = useState({ musteriAd: randevu?.musteriAd ?? "", musteriTelefon: randevu?.telefon ?? "" });
+  const [alanlar, setAlanlar] = useState({
+    cihaz: ilkCihaz?.cihaz && cihazlar.includes(ilkCihaz.cihaz) ? ilkCihaz.cihaz : randevu?.cihaz ?? cihazlar[0] ?? "",
+    ...(ilkCihaz ? alanlari(ilkCihaz) : { marka: randevu?.marka ?? "", model: randevu?.model ?? "", seriNo: randevu?.seriNo ?? "", plaka: randevu?.plaka ?? "" }),
+  });
   const [garanti, setGaranti] = useState(false);
+  const [gizle, setGizle] = useState<unknown>(null); // müşterisi seçilmiş uyarı
   const sira = useRef(0);
+  const q = arama.trim();
 
   useEffect(() => {
-    if (arac || arama.trim().length < 4) return setAdaylar([]);
+    if (q.length < 2) return;
     const no = ++sira.current;
     const t = setTimeout(async () => {
-      const r = await fetch(`/servis/arac?q=${encodeURIComponent(arama.trim())}`).catch(() => null);
-      const l: ServisAraci[] = r?.ok ? await r.json() : [];
-      if (no === sira.current) setAdaylar(l);
-    }, 300);
+      const l = await servisAra(`q=${encodeURIComponent(q)}`);
+      if (no === sira.current) setBulunan({ ...l, q });
+    }, 250);
     return () => clearTimeout(t);
-  }, [arama, arac]);
-
-  const aracSec = (a: ServisAraci) => {
+  }, [q]);
+  const cihazSec = (a: Cihaz) => {
     setArac(a);
-    setAdaylar([]);
-    setAlanlar((x) => ({ ...x, marka: a.marka ?? "", model: a.model ?? "", seriNo: a.sase, plaka: a.plaka ?? "" }));
-    if (a.sahibi && !cari) { setCari(a.sahibi); setCariAnahtar((n) => n + 1); }
+    setAlanlar((x) => ({ ...alanlari(a), cihaz: a.cihaz && cihazlar.includes(a.cihaz) ? a.cihaz : x.cihaz }));
+    if (a.sahibi && !cari) setCari(a.sahibi);
+    setArama("");
   };
-  const alan = (k: keyof typeof alanlar) => ({ name: k, value: alanlar[k], onChange: (e: { target: { value: string } }) => setAlanlar((x) => ({ ...x, [k]: e.target.value })) });
+  const baskaArac = () => { setArac(null); setAlanlar((x) => ({ ...x, marka: "", model: "", seriNo: "", plaka: "" })); };
+  const cariSec = (c: CariBulunan | null) => {
+    // önceki müşterinin aracı yeni seçilene kalmasın
+    if (cari && arac && c?.id !== arac.sahibi?.id) baskaArac();
+    setCari(c);
+    setArama("");
+  };
+  const yeniMusteri = () => { setYeni(/^[\d\s()+-]+$/.test(q) ? { musteriAd: "", musteriTelefon: q } : { musteriAd: q, musteriTelefon: "" }); setArama(""); };
+  const alan = (k: keyof typeof alanlar) => ({
+    name: k, value: alanlar[k],
+    onChange: (e: { target: { value: string } }) => { if (k === "seriNo") setArac(null); setAlanlar((x) => ({ ...x, [k]: e.target.value })); },
+  });
+  const yeniAlan = (k: keyof typeof yeni) => ({ name: k, value: yeni[k], onChange: (e: { target: { value: string } }) => setYeni((x) => ({ ...x, [k]: e.target.value })) });
+  const acik = q.length >= 2 && bulunan.q === q, bos = !bulunan.musteriler.length && !bulunan.cihazlar.length;
+  const benzer = d?.benzer && d.benzer !== gizle && !cari ? d.benzer : null;
+  const secenek = "flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-zinc-50";
 
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <HataKutusu mesaj={d?.genel} />
       {randevu && <><input type="hidden" name="randevuId" value={randevu.id} /><p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-800">{randevu.musteriAd} randevusundan dolduruldu. Kaydedince randevu &quot;Geldi&quot; olur.</p></>}
+      <input type="hidden" name="cariId" value={cari?.id ?? ""} />
+      <input type="hidden" name="aracId" value={arac?.aracId ?? ""} />
+      <Kart baslik="Müşteri">
+        <Alan etiket={cari ? "Başka müşteri ya da araç ara" : "Kayıtlı müşteriyi ya da aracını ara"} hata={h.musteri} className="relative max-w-3xl">
+          <Girdi value={arama} onChange={(e) => setArama(e.target.value)} placeholder="Ad, telefon, TCKN / VKN, şase ya da plaka" autoComplete="off" autoFocus={!cari && !randevu}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              // tek sonuç varsa Enter onu seçer
+              if (acik && bulunan.musteriler.length + bulunan.cihazlar.length === 1) { if (bulunan.musteriler[0]) cariSec(bulunan.musteriler[0]); else cihazSec(bulunan.cihazlar[0]); }
+            }} />
+          {acik && (
+            <div className="absolute z-10 mt-1 max-h-96 w-full overflow-y-auto rounded-md border border-zinc-200 bg-white text-sm shadow-lg">
+              {bulunan.musteriler.length > 0 && <p className="bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-500">Müşteriler</p>}
+              {bulunan.musteriler.map((c) => <button key={c.id} type="button" onClick={() => cariSec(c)} className={secenek}><span className="font-medium">{c.unvan}</span><span className="text-xs text-zinc-500">{cariYeri(c)}</span></button>)}
+              {bulunan.cihazlar.length > 0 && <p className="bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-500">Araç ve cihazlar</p>}
+              {bulunan.cihazlar.map((a) => (
+                <button key={a.anahtar} type="button" onClick={() => cihazSec(a)} className={secenek}>
+                  <span><span className="font-medium">{cihazAdi(a)}</span> <span className="font-mono text-xs text-zinc-500">{[a.seriNo, a.plaka].filter(Boolean).join(" · ")}</span></span>
+                  <span className="text-xs text-zinc-500">{a.sahibi?.unvan ?? "stokta"}</span>
+                </button>
+              ))}
+              {bos && <p className="px-3 py-2 text-zinc-500">Kayıt bulunamadı.</p>}
+              {!cari && <button type="button" onClick={yeniMusteri} className={`${secenek} border-t border-zinc-200 font-medium`}>Yeni müşteri: {q}</button>}
+            </div>
+          )}
+        </Alan>
+        {cari ? (
+          <div className="mt-3 space-y-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-zinc-50 px-3 py-2">
+              <span className="font-semibold">{cari.unvan}</span>
+              <span className="text-sm text-zinc-600">{cariYeri(cari)}</span>
+              {kartGorur && <Link href={`/musteriler/${cari.id}`} target="_blank" className="text-sm text-zinc-600 underline">Müşteri kartı</Link>}
+              <button type="button" onClick={() => cariSec(null)} className="text-sm text-zinc-600 underline">Müşteriyi kaldır</button>
+            </div>
+            {arac?.sahibi && arac.sahibi.id !== cari.id && (
+              <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Bu araç son olarak {arac.sahibi.unvan} adına kayıtlı. <button type="button" onClick={() => setCari(arac.sahibi)} className="font-medium underline">Müşteriyi {arac.sahibi.unvan} yap</button></p>
+            )}
+            <MusteriAraclari cariId={cari.id} secili={arac?.anahtar} onSec={cihazSec} onBaska={baskaArac} />
+          </div>
+        ) : (
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            <Alan etiket="Kayıtlı değilse adı soyadı"><Girdi {...yeniAlan("musteriAd")} /></Alan>
+            <Alan etiket="Telefon" hata={h.musteriTelefon}><Girdi {...yeniAlan("musteriTelefon")} inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
+            <Alan etiket="TCKN / VKN (isteğe bağlı)" hata={h.musteriKimlik}><Girdi name="musteriKimlik" inputMode="numeric" /></Alan>
+          </div>
+        )}
+        {benzer && <div className="mt-3"><BenzerMusteriler b={benzer} onSec={(c) => { setGizle(benzer); cariSec(c); }} /></div>}
+      </Kart>
       <div className="grid items-start gap-4 xl:grid-cols-2">
-      <div className="space-y-4">
       <Kart baslik="Araç / cihaz">
         <div className="grid gap-3 md:grid-cols-3">
-          <Alan etiket="Bizden alınan araç mı? Şase ya da plaka ile bul" className="relative md:col-span-3">
-            <input type="hidden" name="aracId" value={arac?.id ?? ""} />
-            <Girdi value={arac ? `${arac.sase}${arac.plaka ? ` · ${arac.plaka}` : ""}` : arama} onChange={(e) => { setArac(null); setArama(e.target.value); }} placeholder="En az 4 karakter; bulunamazsa aşağıya elle yazın" autoComplete="off" />
-            {adaylar.length > 0 && (
-              <ul className="absolute z-10 mt-1 w-full rounded-md border border-zinc-200 bg-white text-sm shadow">
-                {adaylar.map((a) => (
-                  <li key={a.id}>
-                    <button type="button" onClick={() => aracSec(a)} className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left hover:bg-zinc-50">
-                      <span><span className="font-mono">{a.sase}</span> · {[a.marka, a.model, a.yil].filter(Boolean).join(" ")}{a.plaka ? ` · ${a.plaka}` : ""}</span>
-                      <span className="text-xs text-zinc-500">{a.sahibi?.unvan ?? "stokta"}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Alan>
           {arac && (
             <div className="flex flex-wrap items-center gap-2 text-sm md:col-span-3">
-              {arac.garanti ? (arac.garanti.gecerli ? <Etiket renk="yesil">Garanti {arac.garanti.bitis.split("-").reverse().join(".")} tarihine kadar</Etiket> : <Etiket renk="kirmizi">Garanti {arac.garanti.bitis.split("-").reverse().join(".")} tarihinde bitti</Etiket>) : <Etiket>Garanti kaydı yok</Etiket>}
+              {arac.garanti ? (arac.garanti.gecerli ? <Etiket renk="yesil">Garanti {gun(arac.garanti.bitis)} tarihine kadar</Etiket> : <Etiket renk="kirmizi">Garanti {gun(arac.garanti.bitis)} tarihinde bitti</Etiket>) : <Etiket>Garanti kaydı yok</Etiket>}
               {arac.servisSayisi > 0 && <Etiket renk="mavi">{arac.servisSayisi} önceki servis kaydı</Etiket>}
               {arac.garanti?.kapsam && <span className="text-xs text-zinc-500">Kapsam: {arac.garanti.kapsam}</span>}
             </div>
@@ -88,24 +145,6 @@ export function KabulFormu({ randevu, fotoSinir, sorumluluk, ucret, cihazlar, te
           </div>
         </div>
       </Kart>
-
-      <Kart baslik="Müşteri">
-        <div className="grid gap-3 md:grid-cols-3">
-          <div className="md:col-span-3">
-            <CariSecici key={cariAnahtar} etiket="Kayıtlı müşteri" ilk={cari} hata={h.musteri} onSec={setCari} onYazi={setMusteriYazi} />
-          </div>
-          {!cari && (
-            <>
-              <Alan etiket="Yeni müşteri adı soyadı"><Girdi name="musteriAd" defaultValue={musteriYazi} key={musteriYazi ? "y" : "b"} /></Alan>
-              <Alan etiket="Telefon" hata={h.musteriTelefon}><Girdi name="musteriTelefon" defaultValue={randevu?.telefon} inputMode="tel" placeholder="5xx xxx xx xx" /></Alan>
-              <Alan etiket="TCKN / VKN (isteğe bağlı)" hata={h.musteriKimlik}><Girdi name="musteriKimlik" inputMode="numeric" /></Alan>
-              <p className="text-xs text-zinc-500 md:col-span-3">Aynı telefon ya da kimlik numarasıyla kayıtlı müşteri varsa yenisi açılmaz, o kullanılır.</p>
-            </>
-          )}
-        </div>
-      </Kart>
-
-      </div>
       <Kart baslik="Arıza ve kabul">
         <div className="grid gap-3 md:grid-cols-2">
           <Alan etiket="Müşterinin bildirdiği arıza / istek" hata={h.sikayet} className="md:col-span-2"><MetinAlani name="sikayet" rows={3} defaultValue={randevu?.konu} placeholder="Ör. Soğukta geç çalışıyor, 4x4 devreye girmiyor. Periyodik bakım." /></Alan>
@@ -135,7 +174,7 @@ export function KabulFormu({ randevu, fotoSinir, sorumluluk, ucret, cihazlar, te
         </Kart>
         <Kart baslik="Müşteri imzası (isteğe bağlı)"><ServisImzasi metin={sorumluluk} ad="" etiket="Müşterinin imzası" hatalar={h} /></Kart>
       </div>
-      <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Servis kaydını aç"}</Buton></FormAlt>
+      <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : benzer ? "Farklı kişi, yeni kart aç ve kaydet" : "Servis kaydını aç"}</Buton></FormAlt>
     </form>
   );
 }
