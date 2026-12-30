@@ -16,7 +16,7 @@ export default async function ServisKabul({ searchParams }: { searchParams: Prom
   const p = await searchParams;
   const randevuId = Number(p.randevu) || 0;
   const [r, ayar, teknisyenler, firmalar] = await Promise.all([
-    randevuId > 0 ? db.servisRandevu.findUnique({ where: { id: randevuId }, include: { cari: { select: { id: true, unvan: true, telefon: true } } } }) : null,
+    randevuId > 0 ? db.servisRandevu.findUnique({ where: { id: randevuId }, include: { cari: { select: { id: true, unvan: true, telefon: true, uyari: true } } } }) : null,
     servisAyarlari(),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
     db.firma.findMany({ where: { aktif: true }, select: { id: true, unvan: true }, orderBy: [{ varsayilan: "desc" }, { id: "asc" }] }),

@@ -1,3 +1,4 @@
+import { CariUyarisi } from "@/components/CariUyarisi";
 import { FATURA_TUR_AD, acikFaturalar } from "@/lib/faturaKapama";
 import { ServisGecmisi } from "@/components/ServisGecmisi";
 import { IzinListesi } from "@/components/IzinListesi";
@@ -120,6 +121,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
   return (
     <>
       <SayfaBaslik baslik={c.unvan} aciklama={`Müşteri no ${c.id}`} sag={(personel || kapali) && <div className="flex gap-2">{personel && <Etiket renk="mavi">Personel</Etiket>}{kapali && <Etiket renk="gri">Kişisel verileri silindi · {tarih(c.kisiselSilme)}</Etiket>}</div>} />
+      <CariUyarisi metin={c.uyari} className="mb-4" />
       <div className={`esit grid gap-4 ${islemVar ? "xl:grid-cols-[20rem_minmax(0,1fr)_11rem] panelli:grid-cols-[17rem_minmax(0,1fr)] genis:grid-cols-[24rem_minmax(0,1fr)_13rem]" : "xl:grid-cols-[24rem_minmax(0,1fr)]"}`}>
       {islemVar && (
         <Kart baslik="İşlemler" className="xl:sticky xl:top-20 xl:order-last xl:self-start panelli:static panelli:order-first panelli:col-span-full">

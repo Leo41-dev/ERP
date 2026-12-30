@@ -5,7 +5,7 @@ import { cihazlariBirlestir, type Cihaz, type Sahip } from "./cihazHesap";
 import { db } from "./db";
 import { sase } from "./normalize";
 
-const SAHIP = { select: { id: true, unvan: true, telefon: true } } as const;
+const SAHIP = { select: { id: true, unvan: true, telefon: true, uyari: true } } as const;
 const gun = (d: Date) => d.toISOString().slice(0, 10);
 
 const no = (s: string | undefined) => (/^\d{1,9}$/.test(s ?? "") ? Number(s) : 0);

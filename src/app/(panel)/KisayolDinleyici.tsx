@@ -36,6 +36,12 @@ export function KisayolDinleyici({ liste }: { liste: Kisayol[] }) {
       const oncekiTusMs = e.timeStamp - sonTus.current;
       sonTus.current = e.timeStamp;
       const hedef = e.target instanceof Element ? e.target : null;
+      // Ctrl + Enter: yazılan formun Kaydet düğmesi. Arama kutularında bir şey yapmaz.
+      if (e.key === "Enter" && e.ctrlKey && !e.altKey && !e.shiftKey) {
+        const dugme = hedef?.closest('form:not([role="search"])')?.querySelector<HTMLButtonElement>("button[type=submit]:not(:disabled)");
+        if (dugme && !e.repeat) { e.preventDefault(); dugme.click(); }
+        return;
+      }
       const k = kisayolBul(liste, e, {
         pencereAcik: !!document.querySelector("dialog[open]"),
         secimde: !!hedef?.matches('select, input[type="date"]'),
