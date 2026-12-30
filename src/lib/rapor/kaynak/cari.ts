@@ -1,4 +1,5 @@
 import "server-only";
+import { ONAY_AD } from "../../odemeOnayHesap";
 import { YAS_KOVALARI } from "../../analizHesap";
 import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
@@ -33,11 +34,14 @@ const tahsilatlar: Rapor = {
     { a: "satis", ad: "Satış", tur: "metin" },
     { a: "satisTuru", ad: "Satış türü", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "kaydeden", ad: "Kaydeden", tur: "metin", suz: true, grup: true },
+    { a: "onay", ad: "Muhasebe onayı", tur: "metin", suz: true, grup: true },
+    { a: "onayEden", ad: "Onaylayan", tur: "metin", suz: true, grup: true, gizli: true },
     { a: "aciklama", ad: "Açıklama", tur: "metin", gizli: true },
     { a: "tutar", ad: "Tutar", tur: "tl", top: "toplam" },
   ],
   hazir: [
     { ad: "Tahsilat listesi", sorgu: "" },
+    { ad: "Onay bekleyenler", sorgu: "donem=tumu&s_onay=Onay bekliyor&s_onay=Muhasebe sordu&sirala=tarih" },
     { ad: "Ödeme yöntemine göre", sorgu: "g1=yontem&gor=ozet" },
     { ad: "Gün gün, yönteme göre", sorgu: "g1=tarih@gun&g2=yontem&gor=ozet" },
     { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=tarih@ay&gor=ozet" },
@@ -50,7 +54,7 @@ const tahsilatlar: Rapor = {
       include: { tanim: { select: { ad: true } }, cari: { select: { unvan: true } }, hesap: { select: { ad: true } }, satis: { select: { id: true, belgeNo: true, formNo: true, tur: true } } },
     })).map((t): Satir => ({
       _yol: t.satis ? `/satislar/${t.satis.id}` : `/musteriler/${t.cariId}`, belge: t.belgeNo ?? String(t.id), tarih: t.tarih, musteri: t.cari.unvan, yontem: t.tanim.ad, taksit: t.taksit, hesap: t.hesap?.ad ?? null, vade: t.vade,
-      satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, satisTuru: t.satis ? SATIS_TUR_AD[t.satis.tur] : null, kaydeden: t.kaydeden, aciklama: t.aciklama, tutar: s0(t.tutar),
+      satis: t.satis ? belgeNoGoster(t.satis.belgeNo, t.satis.formNo) : null, satisTuru: t.satis ? SATIS_TUR_AD[t.satis.tur] : null, kaydeden: t.kaydeden, onay: t.onay ? ONAY_AD[t.onay].ad : null, onayEden: t.onayEden, aciklama: t.aciklama, tutar: s0(t.tutar),
     })),
 };
 

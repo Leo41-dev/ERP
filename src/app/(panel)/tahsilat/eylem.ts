@@ -9,6 +9,7 @@ import { satisOdemesi } from "@/lib/doviz/hesap";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
+import { onayAlani } from "@/lib/odemeOnay";
 import { yetkiIste } from "@/lib/oturum";
 import { mahsupDengele, mahsupEt, mahsupGeriAl } from "@/lib/satis/mahsup";
 import { satisKilitle } from "@/lib/satis/fatura";
@@ -57,12 +58,13 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
     // satış bu sırada iptal edildiyse ödeme iptal edilmiş satışa yazılıp geri alınamaz hale gelmesin
     if (satis && (await satisKilitle(tx, satis.id)).durum === "IPTAL") return null;
     if (d) await cariKilitle(tx, cariId);
+    const onay = await onayAlani(tx, k);
     for (const o of odemeler) {
       // dövizli cari: ödeme günün kuruyla dövize çevrilir; satışın kuruna göre fazlası kur farkıdır, satışın kalanından düşmez
       const sd = d && satis ? await satisDovizi(tx, satis.id) : null;
       const od = !d ? null : sd?.birim === d.birim ? satisOdemesi({ tutar: o.tutar, kur: d.kur, satisKuru: sd.kur, acikDoviz: sd.acikDoviz, acikTl: sd.acikTl }) : { dovizTutar: await odemeDovizi(tx, cariId, d, o.tutar, -1), kurFarki: 0 };
       const t = await tx.tahsilat.create({
-        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad, ...(d && od ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(od.dovizTutar), kurFarki: dec(od.kurFarki) } : {}) },
+        data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad, ...onay, ...(d && od ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(od.dovizTutar), kurFarki: dec(od.kurFarki) } : {}) },
       });
       const metin = `Tahsilat (${o.ad})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
       await tx.cariHareket.create({ data: { cariId, tarih, alacak: dec(o.tutar), aciklama: metin, satisId: satis?.id ?? null, tahsilatId: t.id, ...dovizAlani(d, { alacak: o.tutar, dovizAlacak: od?.dovizTutar }) } });

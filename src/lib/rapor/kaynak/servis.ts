@@ -4,6 +4,8 @@ import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
 import { GARANTI_TALEP_DURUM } from "../../garantiHesap";
 import { para } from "../../normalize";
+import { ONAY_AD } from "../../odemeOnayHesap";
+import { odemeDokumu, SATIS_ODEMESI } from "../../satis/odemeDokumu";
 import { gunFarki, trKunye } from "../../panoHesap";
 import { RANDEVU_DURUM_AD } from "../../randevuHesap";
 import { servisAyarlari } from "../../servis";
@@ -41,6 +43,10 @@ const kayitlar: Rapor = {
     { a: "tahmini", ad: "Tahmini tutar", tur: "tl", top: "toplam", yetki: "servis.ucret", gizli: true },
     { a: "ucretli", ad: "Müşteri tutarı", tur: "tl", top: "toplam", yetki: "servis.ucret" },
     { a: "garantiTutar", ad: "Garanti tutarı", tur: "tl", top: "toplam", yetki: "servis.ucret" },
+    { a: "odeme", ad: "Ödeme yöntemi", tur: "metin", suz: true, grup: true, yetki: "servis.ucret" },
+    { a: "alan", ad: "Ödemeyi alan", tur: "metin", suz: true, grup: true, gizli: true, yetki: "servis.ucret" },
+    { a: "onay", ad: "Muhasebe onayı", tur: "metin", suz: true, grup: true, gizli: true, yetki: "servis.ucret" },
+    { a: "kalan", ad: "Ödemesi kalan", tur: "tl", top: "toplam", yetki: "servis.ucret" },
     { a: "parcaMaliyet", ad: "Parça maliyeti", tur: "tl", top: "toplam", yetki: "maliyet" },
   ],
   hazir: [
@@ -49,15 +55,17 @@ const kayitlar: Rapor = {
     { ad: "Atölyede bekleyenler", sorgu: `donem=tumu&${ACIK_DURUMLAR.map((d) => `s_durum=${SERVIS_DURUM_AD[d]}`).join("&")}&sirala=-sure` },
     { ad: "Marka ve modele göre", sorgu: "donem=365&g1=cihaz&gor=ozet" },
     { ad: "Aylara göre (12 ay)", sorgu: "donem=365&g1=kabul@ay&gor=ozet" },
+    { ad: "Teslim edilenler", sorgu: `donem=365&s_durum=${SERVIS_DURUM_AD.TESLIM}&sirala=-teslim` },
     { ad: "Garantili işler", sorgu: "donem=365&s_garanti=Evet" },
   ],
   veri: async (b) => {
-    const [l, ayar] = await Promise.all([db.servisKaydi.findMany({ where: { kabulTarihi: { gte: b.bas, lt: b.bit } }, include: { ...ORTAK, kalemler: { select: { id: true, miktar: true, birimFiyat: true, garanti: true } } } }), servisAyarlari()]);
+    const [l, ayar] = await Promise.all([db.servisKaydi.findMany({ where: { kabulTarihi: { gte: b.bas, lt: b.bit } }, include: { ...ORTAK, kalemler: { select: { id: true, miktar: true, birimFiyat: true, garanti: true } }, satis: { include: { ...SATIS_ODEMESI, tahsilatlar: { ...SATIS_ODEMESI.tahsilatlar, select: { ...SATIS_ODEMESI.tahsilatlar.select, onay: true, kaydeden: true } } } } } }), servisAyarlari()]);
     const mal = await kalemMaliyetleri({ servisIdler: l.map((s) => s.id) });
     const bugun = new Date();
     return l.map((s): Satir => {
       const t = servisToplam(s.kalemler.map((k) => ({ miktar: s0(k.miktar), birimFiyat: s0(k.birimFiyat), garanti: k.garanti })));
       const yasal = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller);
+      const satis = s.satis?.durum === "IPTAL" ? null : s.satis, tekil = (l: (string | null | undefined)[]) => [...new Set(l.filter(Boolean))].sort().join(" + ") || null;
       const bitis = s.teslimTarihi ?? (s.durum === "IPTAL" ? null : bugun);
       return {
         _yol: `/servis/${s.id}`, belge: belgeNoGoster(s.belgeNo, s.servisNo), kabul: s.kabulTarihi, teslim: s.teslimTarihi, soz: s.sozTarihi, musteri: s.cari.unvan, telefon: s.cari.telefon, tur: s.cihaz, cihaz: cihaz(s), seri: s.seriNo, plaka: s.plaka,
@@ -66,6 +74,7 @@ const kayitlar: Rapor = {
         sozUydu: s.sozTarihi && bitis ? (trKunye(bitis) <= s.sozTarihi ? (s.teslimTarihi ? "Evet" : "Süresi var") : "Hayır") : null,
         yasal: yasal ? { gecikti: "Aşıldı", yakin: "Yaklaşıyor", normal: "Normal" }[yasal.seviye] : null,
         tahmini: n(s.tahminiTutar), ucretli: s.durum === "IPTAL" ? 0 : t.ucretli, garantiTutar: s.durum === "IPTAL" ? 0 : t.garanti,
+        odeme: satis && tekil([...satis.tahsilatlar.map((x) => x.tanim.ad), satis.mahsuplar.length > 0 && "Kapora"].map((x) => x || null)), alan: satis && tekil(satis.tahsilatlar.map((x) => x.kaydeden)), onay: satis && tekil(satis.tahsilatlar.map((x) => x.onay && ONAY_AD[x.onay].ad)), kalan: satis ? odemeDokumu(satis).kalan : 0,
         parcaMaliyet: topla(s.kalemler, (k) => mal.get(`servis:${k.id}`)),
       };
     });

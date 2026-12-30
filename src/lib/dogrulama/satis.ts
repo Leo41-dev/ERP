@@ -69,7 +69,7 @@ export function satisDogrula(f: FormData, yontemSecenekleri: YontemSecenegi[]): 
 
 /**
  * Formdaki ödeme satırları (odeme_yontem, odeme_tutar, odeme_taksit, odeme_vade, odeme_aciklama); boş satırlar atlanır.
- * odeme_yontem tanımın numarasıdır (Ayarlar → Finans).
+ * odeme_yontem tanımın numarasıdır (Ayarlar → Finans). Yöntemi seçilmemiş ödeme kaydedilmez, kendiliğinden yöntem de atanmaz.
  * Taksit yalnızca kartta, vade yalnızca senet ve çekte alınır (senet/çekte zorunlu).
  */
 export function odemeSatirlari(f: FormData, h: Hatalar, secenekler: YontemSecenegi[]): OdemeSatiri[] {
@@ -83,7 +83,15 @@ export function odemeSatirlari(f: FormData, h: Hatalar, secenekler: YontemSecene
   yontemler.forEach((y, i) => {
     const tutarHam = (tutarlar[i] ?? "").trim();
     const aciklama = (aciklamalar[i] ?? "").trim() || null;
-    if (!tutarHam && !aciklama) return;
+    if (!tutarHam && !aciklama && !y) return;
+    if (!y) {
+      h.odemeler = `${i + 1}. ödeme satırında ödeme yöntemini seçin (nakit, kart, havale...). Bu ödeme alınmadıysa satırı boşaltın.`;
+      return;
+    }
+    if (!tutarHam) {
+      h.odemeler = `${i + 1}. ödeme satırında tutarı yazın. Bu ödeme alınmadıysa "Yöntem seçin"e dönün.`;
+      return;
+    }
     const tutar = sayi(tutarHam);
     if (!tutar || tutar <= 0) {
       h.odemeler = `${i + 1}. ödeme satırında tutar geçersiz.`;

@@ -1,3 +1,4 @@
+import { ONAY_AD } from "@/lib/odemeOnayHesap";
 import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { IsAkisiDugmesi } from "@/components/IsAkisiDugmesi";
 import Link from "next/link";
@@ -228,7 +229,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         {s.tahsilatlar.map((t) => (
           <tr key={t.id} className={t.iptalZamani ? "text-zinc-400 line-through" : ""}>
             <Hucre>{tarih(t.tarih)}</Hucre><Hucre>{t.tanim.ad}</Hucre><Hucre>{tl(t.tutar)}</Hucre>
-            <Hucre>{t.taksit ? `${t.taksit} taksit` : t.vade ? `vade ${tarih(t.vade)}${t.ciroTarihi ? " · ciro edildi" : ""}` : "-"}</Hucre><Hucre className="!whitespace-normal">{t.aciklama ?? "-"}</Hucre><Hucre>{t.kaydeden ?? "-"}</Hucre>
+            <Hucre>{t.taksit ? `${t.taksit} taksit` : t.vade ? `vade ${tarih(t.vade)}${t.ciroTarihi ? " · ciro edildi" : ""}` : "-"}</Hucre><Hucre className="!whitespace-normal">{t.aciklama ?? "-"}</Hucre><Hucre>{t.kaydeden ?? "-"}{t.onay && !t.iptalZamani && <span className="ml-2"><Etiket renk={ONAY_AD[t.onay].renk}>{ONAY_AD[t.onay].ad}</Etiket></span>}</Hucre>
             <Hucre>{t.iptalZamani ? <span className="text-xs">İptal: {t.iptalNedeni}</span> : <Link href={`/yazdir/makbuz?id=${t.id}`} target="_blank" className="text-xs text-zinc-600 hover:underline">Makbuz</Link>}{!t.iptalZamani && s.durum !== "IPTAL" && yetkiVar(k, "tahsilat.duzelt") && <span className="ml-3"><DuzeltBagi href={`/tahsilat/${t.id}/duzelt`} /></span>}</Hucre>
           </tr>
         ))}
