@@ -47,7 +47,7 @@ export async function cariEkstre(cariId: number, basla?: Date, bitis?: Date) {
 }
 
 /** İptal edilmemiş satışların tahsil edilmemiş kısmı (iadeler düşülür, müşteriye geri ödenen eklenir) */
-export async function acikSatislar(filtre: { cariId?: number; saticiId?: number } = {}) {
+export async function acikSatislar(filtre: { cariId?: number; saticiId?: number; idler?: number[] } = {}) {
   const rows = await db.$queryRaw<{ id: number; formNo: number; belgeNo: string | null; cariId: number; unvan: string; tarih: Date; vade: Date | null; genelToplam: Prisma.Decimal; tahsil: Prisma.Decimal; iade: Prisma.Decimal; geri: Prisma.Decimal; kesinti: Prisma.Decimal; iadeKesinti: Prisma.Decimal }[]>`
     SELECT * FROM (
       SELECT s.id, s."formNo", s."belgeNo", s."cariId", c.unvan, s.tarih, s.vade, s."genelToplam", s."kesintiToplam" AS kesinti,
@@ -59,6 +59,7 @@ export async function acikSatislar(filtre: { cariId?: number; saticiId?: number 
       JOIN "Cari" c ON c.id = s."cariId"
       WHERE s.durum IN ('KAYITLI', 'FATURALANDI')
         ${filtre.cariId ? Prisma.sql`AND s."cariId" = ${filtre.cariId}` : Prisma.empty}
+        ${filtre.idler ? Prisma.sql`AND s.id = ANY(${filtre.idler})` : Prisma.empty}
         ${filtre.saticiId ? Prisma.sql`AND s."saticiId" = ${filtre.saticiId}` : Prisma.empty}
     ) x
     WHERE x."genelToplam" - x.kesinti - (x.iade - x."iadeKesinti") - x.tahsil + x.geri >= 0.01

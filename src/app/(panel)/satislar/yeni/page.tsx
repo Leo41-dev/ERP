@@ -24,7 +24,7 @@ const virgul = (n: number, hane = 2) => n.toLocaleString("tr-TR", { maximumFract
 const ikincil = "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50";
 
 /** Tek satış ekranı: araç, parça ve hizmet aynı satışta. Kaydedince aynı ekranda belge bağlantıları ve yetkisi olana fatura adımı görünür. */
-export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; irsaliye?: string }> }) {
+export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; urun?: string; irsaliye?: string }> }) {
   const k = await yetkiIste("satis.arac", "satis.hizli");
   const p = await searchParams;
   const aracSatar = yetkiVar(k, "satis.arac"), urunSatar = yetkiVar(k, "satis.hizli");
@@ -33,6 +33,8 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
   const irsaliyeIdler = kayitId || !yetkiVar(k, "irsaliye") ? [] : [...new Set((p.irsaliye ?? "").split(",").map(Number))].filter((x) => Number.isInteger(x) && x > 0);
   const irsaliyeler = irsaliyeIdler.length ? await db.irsaliye.findMany({ where: { id: { in: irsaliyeIdler }, ...SATISA_BAGLANABILIR }, orderBy: { id: "asc" }, include: { kalemler: { orderBy: { sira: "asc" }, include: { urun: { include: URUN_VERGILERI } } } } }) : [];
   const irsaliyeHata = irsaliyeler.length !== irsaliyeIdler.length ? "İrsaliye satışa bağlanmış ya da kapatılmış; Sevk irsaliyeleri listesinden bakın." : new Set(irsaliyeler.map((x) => x.cariId)).size > 1 ? "Farklı müşterilerin irsaliyeleri tek satışa çevrilemez." : null;
+  const urunId = kayitId || !urunSatar ? null : Number(p.urun) || null; // ürün kartından "Sat"
+  const ilkUrun = urunId ? await db.urun.findFirst({ where: { id: urunId, aktif: true, tur: { not: "ARAC" } }, include: URUN_VERGILERI }) : null;
   const giden = irsaliyeHata ? [] : irsaliyeler.flatMap((i) => i.kalemler.map((x) => ({ ...x, miktar: Number(x.miktar) - Number(x.donen) }))).filter((x) => x.miktar > 0);
   // Türkiye saatiyle bugünün başı (UTC+3, yaz saati yok)
   const gunBasi = new Date(Math.floor((Date.now() + 3 * 3_600_000) / 86_400_000) * 86_400_000 - 3 * 3_600_000);
@@ -78,7 +80,9 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
       })
     : secili
       ? [{ tur: "ARAC", aracId: String(secili.id), kdv: secili.kdv, otv: secili.otv }]
-      : [];
+      : ilkUrun
+        ? [{ tur: "URUN", urun: urunBulunan(ilkUrun), aciklama: ilkUrun.ad, miktar: "1", kdv: String(Number(ilkUrun.kdvOrani)), otv: String(Number(ilkUrun.otvOrani)), fiyat: ilkUrun.satisFiyati ? virgul(Number(ilkUrun.satisFiyati)) : "" }]
+        : [];
   const [depolar, ilkUrunler] = await Promise.all([urunSatar ? depoSecimi(k) : null, depoluUrunler(ilkKalemler.flatMap((x) => x.urun ?? []))]);
   // birden fazla depoda satış, malın irsaliyeyle çıktığı depoyla açılır; dönecek mal o depoya sayılır
   if (depolar && giden.length) {
@@ -138,7 +142,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
         ? <Kart><p className="text-sm">Bu teklifte araç var; satışa dönüştürmek için araç satma yetkisi gerekir.</p></Kart>
         : (
           <SatisFormu
-            key={[kayitId, teklifId, surecId, aracId, ...irsaliyeIdler].join("-")}
+            key={[kayitId, teklifId, surecId, aracId, urunId, ...irsaliyeIdler].join("-")}
             araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
             otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
             depolar={depolar} gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}

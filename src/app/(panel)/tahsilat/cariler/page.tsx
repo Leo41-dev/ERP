@@ -4,6 +4,8 @@ import { Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
+import { uygulamaAdi } from "@/lib/belgeAyarlari";
+import { whatsappBaglanti } from "@/lib/servisHesap";
 import { dilimle, kes, listeAdresi, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { buyukHarfler } from "@/lib/stokTanim";
@@ -31,6 +33,7 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
   const suzulen = (yon === "borcumuz" ? borc : alacak).filter(uyar);
   const d = dilimle(suzulen.length, p.sayfa);
   const gosterilen = kes(suzulen, d);
+  const firma = await uygulamaAdi();
   const sekme = (y: string, ad: string, n: number) => (
     <Link href={listeAdresi("/tahsilat/cariler", { yon: y, q })} className={`rounded-md border px-3 py-1.5 text-sm ${yon === y ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>{ad} ({n})</Link>
   );
@@ -60,7 +63,10 @@ export default async function CariBakiyeler({ searchParams }: { searchParams: Pr
             <Hucre>
               {s.bakiye < 0
                 ? yetkiVar(k, "finans.islem") && <Link href={`/finans/hareket?tur=CIKIS&cari=${s.id}&tutar=${Math.abs(s.bakiye).toFixed(2)}`} className="text-sm text-zinc-700 hover:underline">Ödeme yap</Link>
-                : yetkiVar(k, "tahsilat.al") && <Link href={`/tahsilat/yeni?cari=${s.id}`} className="text-sm text-zinc-700 hover:underline">Tahsilat al</Link>}
+                : <span className="flex gap-4">
+                    {yetkiVar(k, "tahsilat.al") && <Link href={`/tahsilat/yeni?cari=${s.id}`} className="text-sm text-zinc-700 hover:underline">Tahsilat al</Link>}
+                    {whatsappBaglanti(s.telefon, "") && <a href={whatsappBaglanti(s.telefon, `Sayın ${s.unvan}, ${tarih(new Date())} itibarıyla hesabınızda ${tl(s.bakiye)} borç görünmektedir. Ödemeniz yolda ise bu mesajı dikkate almayın. ${firma}`)!} target="_blank" rel="noreferrer" title="Hatırlatma metni hazır gelir; siz göndermeden gitmez" className="text-sm text-zinc-700 hover:underline">WhatsApp ile hatırlat</a>}
+                  </span>}
             </Hucre>
           </tr>
         ))}

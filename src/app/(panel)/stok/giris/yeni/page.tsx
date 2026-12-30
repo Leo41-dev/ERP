@@ -7,11 +7,12 @@ import { depoSecimi } from "@/lib/depo";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { faturalanacakKabuller, type FaturalanacakKabul } from "@/lib/malKabul";
 import { GirisFormu, type KabulFaturasi } from "../GirisFormu";
+import { URUN_VERGILERI, urunBulunan } from "@/lib/urunVergi";
 import { kdvOranlari } from "@/lib/vergi";
 
 export const metadata = { title: "Stok girişi" };
 
-export default async function YeniGiris({ searchParams }: { searchParams: Promise<{ efatura?: string; kabul?: string | string[] }> }) {
+export default async function YeniGiris({ searchParams }: { searchParams: Promise<{ efatura?: string; kabul?: string | string[]; urun?: string }> }) {
   const k = await yetkiIste("stok.giris");
   const p = await searchParams;
   const kabulIdler = [p.kabul ?? []].flat().map(Number).filter(Number.isInteger);
@@ -26,10 +27,11 @@ export default async function YeniGiris({ searchParams }: { searchParams: Promis
     );
   }
   const tedarikciler = await db.cari.findMany({ where: { rol: { in: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] }, ...KULLANILABILIR }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } });
+  const urun = Number(p.urun) > 0 ? await db.urun.findFirst({ where: { id: Number(p.urun) || -1, aktif: true, tur: { not: "ARAC" } }, include: URUN_VERGILERI }) : null;
   return (
     <>
       <SayfaBaslik baslik="Stok girişi" aciklama="Tedarikçiden gelen parça ve aksesuarlar. Kaydedince stok artar, ortalama maliyet güncellenir." />
-      <GirisFormu depolar={await depoSecimi(k)} tedarikciler={tedarikciler} bugun={bugunTr()} kdvOranlari={await kdvOranlari(db)} efatura={p.efatura} />
+      <GirisFormu depolar={await depoSecimi(k)} tedarikciler={tedarikciler} bugun={bugunTr()} kdvOranlari={await kdvOranlari(db)} efatura={p.efatura} ilkUrun={urun ? { urun: urunBulunan(urun), tedarikciId: urun.tedarikciId } : undefined} />
     </>
   );
 }
