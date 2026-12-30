@@ -8,7 +8,7 @@ import { tarih, tl, yuzde } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { kayitIzi } from "@/lib/duzeltme";
-import { cariyeYazilan, TALEP_DURUM, talepIslemleri } from "@/lib/garantiHesap";
+import { cariyeYazilan, GARANTI_TALEP_DURUM, talepIslemleri } from "@/lib/garantiHesap";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { kdvOranlari } from "@/lib/vergi";
@@ -25,7 +25,7 @@ export default async function GarantiTalebi({ params }: { params: Promise<{ id: 
   const kayit = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await db.garantiTalebi.findUnique({ where: { id }, include: { cari: { select: { id: true, unvan: true, telefon: true } }, servis: { select: { id: true, belgeNo: true, servisNo: true, marka: true, model: true, cihaz: true, seriNo: true } }, cariHareketler: { select: { borc: true, alacak: true } } } }) : null;
   if (!kayit) notFound();
   const { cari, servis: s, cariHareketler, ...t } = kayit;
-  const izin = talepIslemleri(t), d = TALEP_DURUM[t.durum], cariye = cariyeYazilan(cariHareketler);
+  const izin = talepIslemleri(t), d = GARANTI_TALEP_DURUM[t.durum], cariye = cariyeYazilan(cariHareketler);
   const oranlar = [...(await kdvOranlari(db)).map(Number)].sort((a, b) => b - a);
   const bilgi: [string, React.ReactNode][] = [
     ["Servis kaydı", <Link key="s" href={`/servis/${s.id}`} className="text-blue-700 hover:underline">{belgeNoGoster(s.belgeNo, s.servisNo)}</Link>],

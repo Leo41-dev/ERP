@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Kart } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
-import type { satisOzeti, servisOzetiBul } from "@/lib/ozet";
+import type { depoOzeti, satisOzeti, servisOzetiBul } from "@/lib/ozet";
 import { gunYazisi, YAKIN_GUN } from "@/lib/ozetHesap";
 import { SERVIS_DURUM_AD } from "@/lib/servisHesap";
 import { Yapilacaklar } from "./Yapilacaklar";
@@ -61,14 +61,15 @@ function Asamalar({ satirlar }: { satirlar: { ad: string; adet: number; href?: s
   );
 }
 
-function GunListesi({ satirlar, yol, bos }: { satirlar: Satir[]; yol: string; bos: string }) {
+/** adres: satırın açacağı sayfa; yol listenin kendisidir */
+function GunListesi({ satirlar, yol, bos, adres = (id) => `${yol}/${id}` }: { satirlar: Satir[]; yol: string; bos: string; adres?: (id: number) => string }) {
   if (!satirlar.length) return <p className="text-sm text-zinc-500">{bos}</p>;
   return (
     <>
       <ul className="-mx-1 divide-y divide-zinc-100 text-sm">
         {satirlar.slice(0, LISTE).map((x) => (
           <li key={x.id}>
-            <Link href={`${yol}/${x.id}`} className="flex items-center justify-between gap-3 rounded px-1 py-1.5 hover:bg-zinc-50">
+            <Link href={adres(x.id)} className="flex items-center justify-between gap-3 rounded px-1 py-1.5 hover:bg-zinc-50">
               <span className="min-w-0"><span className="block truncate font-medium">{x.ad}</span><span className="block truncate text-xs text-zinc-500">{x.not}</span></span>
               <span className="shrink-0 text-right">
                 <span className={`block text-xs ${x.kalan < 0 ? "font-medium text-red-700" : x.kalan === 0 ? "font-medium text-amber-700" : "text-zinc-600"}`} title={tarih(x.gun)}>{gunYazisi(x.kalan)}</span>
@@ -145,6 +146,23 @@ export function ServisOzeti({ v, tek }: { v: NonNullable<Awaited<ReturnType<type
           </Bolum>
         </div>
         <div className="md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["Teknik servis", ...(tek ? ["Satış", "Araçlar"] : [])]} /></Bolum></div>
+      </div>
+    </Kart>
+  );
+}
+
+/** Satış ve servisle işi olmayan depocunun ilk göreceği kutu: yapılacaklar ve kapıya gelecek mal. Satıra basınca o siparişten mal kabul açılır. */
+export function DepoOzeti({ v }: { v: NonNullable<Awaited<ReturnType<typeof depoOzeti>>> }) {
+  return (
+    <Kart baslik="Depo" sag={v.beklenen && <Link href="/stok/kabul/yeni" className={bag}>Mal kabul</Link>}>
+      <div className={`grid grid-cols-1 gap-x-8 gap-y-5 ${v.beklenen ? "md:grid-cols-2" : ""}`}>
+        <Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["Stok", "Satış", "Araçlar"]} /></Bolum>
+        {v.beklenen && (
+          <Bolum baslik="Gelecek mal" sag={sayilar(v.beklenen)}>
+            <GunListesi satirlar={v.beklenen.satirlar} yol="/stok/kabul/yeni" adres={(id) => `/stok/kabul/yeni?siparis=${id}`} bos={`Önümüzdeki ${YAKIN_GUN} günde beklenen mal yok.`} />
+            {v.tarihsiz.length > 0 && <p className="mt-2 text-xs text-zinc-500">Günü yazılmamış {v.tarihsiz.length} sipariş daha: {v.tarihsiz.slice(0, LISTE).map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/stok/kabul/yeni?siparis=${x.id}`} className="text-blue-700 hover:underline">{x.ad}</Link></span>)}</p>}
+          </Bolum>
+        )}
       </div>
     </Kart>
   );

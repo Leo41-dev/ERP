@@ -2,7 +2,7 @@ import "server-only";
 import { telefonGoster } from "../../bicim";
 import { belgeNoGoster } from "../../belgeSeriHesap";
 import { db } from "../../db";
-import { TALEP_DURUM } from "../../garantiHesap";
+import { GARANTI_TALEP_DURUM } from "../../garantiHesap";
 import { para } from "../../normalize";
 import { gunFarki, trKunye } from "../../panoHesap";
 import { RANDEVU_DURUM_AD } from "../../randevuHesap";
@@ -182,12 +182,12 @@ const garantiler: Rapor = {
     { a: "belgeNo", ad: "Fatura / dekont no", tur: "metin", gizli: true },
     { a: "not", ad: "Yanıt notu", tur: "metin", gizli: true },
   ],
-  hazir: [{ ad: "Talep listesi", sorgu: "" }, { ad: "Firmaya göre", sorgu: "g1=firma&gor=ozet" }, { ad: "Yanıt bekleyenler", sorgu: `donem=tumu&s_durum=${TALEP_DURUM.GONDERILDI.ad}&sirala=tarih` }, { ad: "Modele göre", sorgu: "g1=cihaz&gor=ozet" }],
+  hazir: [{ ad: "Talep listesi", sorgu: "" }, { ad: "Firmaya göre", sorgu: "g1=firma&gor=ozet" }, { ad: "Yanıt bekleyenler", sorgu: `donem=tumu&s_durum=${GARANTI_TALEP_DURUM.GONDERILDI.ad}&sirala=tarih` }, { ad: "Modele göre", sorgu: "g1=cihaz&gor=ozet" }],
   veri: async (b) => {
     const l = await db.garantiTalebi.findMany({ where: { iptalZamani: null, tarih: gunAraligi(b) }, include: { cari: { select: { unvan: true } }, servis: { include: { cari: { select: { unvan: true } }, kalemler: { where: { garanti: true }, select: { id: true } } } } } });
     const mal = await kalemMaliyetleri({ servisIdler: [...new Set(l.map((t) => t.servisId))] });
     return l.map((t): Satir => ({
-      _yol: `/servis/garanti/${t.id}`, belge: belgeNoGoster(t.servis.belgeNo, t.servis.servisNo), tarih: t.tarih, firma: t.cari?.unvan ?? null, talepNo: t.talepNo, musteri: t.servis.cari.unvan, cihaz: cihaz(t.servis), seri: t.servis.seriNo, durum: TALEP_DURUM[t.durum].ad,
+      _yol: `/servis/garanti/${t.id}`, belge: belgeNoGoster(t.servis.belgeNo, t.servis.servisNo), tarih: t.tarih, firma: t.cari?.unvan ?? null, talepNo: t.talepNo, musteri: t.servis.cari.unvan, cihaz: cihaz(t.servis), seri: t.servis.seriNo, durum: GARANTI_TALEP_DURUM[t.durum].ad,
       sonuc: t.sonucTarihi, sure: t.sonucTarihi ? gunFarki(t.tarih, t.sonucTarihi) : null, istenen: s0(t.tutar), kabul: s0(t.kabulTutar), maliyet: topla(t.servis.kalemler, (k) => mal.get(`servis:${k.id}`)), belgeNo: t.belgeNo, not: t.sonucNotu ?? t.not,
     }));
   },

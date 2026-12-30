@@ -109,7 +109,7 @@ const KONULAR: Konu[] = [
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
       <>Dünkü satışı giriyorsanız <b>Satış tarihi</b>&apos;ni seçin. Kutu yoksa bu yetki sizde değildir.</>,
       <>Pazarlık yaptıysanız <b>İndirim</b>&apos;e basıp anlaşılan toplamı ya da yüzdeyi yazın; satır fiyatları aynı oranda değişir.</>,
-      <>Aynı parçaları yeniden alan müşteri için eski satışın sayfasında <b>Tekrarla</b>&apos;ya basın; ürünler bugünkü fiyatla gelir.</>,
+      <>Aynı parçaları yeniden alan müşteri için eski satışın sayfasında <b>Tekrarla</b>&apos;ya basın (görünmüyorsa <b>Diğer işlemler</b>&apos;de); ürünler bugünkü fiyatla gelir.</>,
     ],
   },
   {
@@ -132,7 +132,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Tedarikçiye ödeme, çek ve senet", yetki: ["finans.islem"],
     adimlar: [
-      <>Tedarikçinin kartında <b>Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
+      <>Tedarikçinin kartında <b>Diğer işlemler → Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
       <>Çek verilince borcunuz düşer, banka değişmez. Vadesi gelince <b>Banka → Çek ve senet</b> ekranında <b>Ödendi</b>&apos;ye basın; para o zaman hesaptan çıkar.</>,
       <>Ciro ettiğiniz çek karşılıksız çıkarsa aynı ekranda <b>İptal</b>&apos;e basın: borcunuz geri gelir, çek yeniden portföyünüze girer.</>,
     ],
@@ -215,7 +215,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Sevk irsaliyesi hazırlama", yetki: ["irsaliye"],
     adimlar: [
-      <>Satışı girilmiş mal için satışı açıp <b>İrsaliye hazırla</b>&apos;ya basın. Mal parça parça gidecekse miktarı değiştirin, kalan için sonra yeni irsaliye hazırlayın.</>,
+      <>Satışı girilmiş mal için satışı açıp <b>İrsaliye hazırla</b>&apos;ya basın; düğme görünmüyorsa <b>Diğer işlemler</b>&apos;dedir. Mal parça parça gidecekse miktarı değiştirin, kalan için sonra yeni irsaliye hazırlayın.</>,
       <>Faturası sonra kesilecek mal için <b>Satış → Sevk irsaliyeleri → Yeni irsaliye</b>. Mal stoktan hemen düşer.</>,
       <>Teslim adresini, aracın plakasını ve şoförü ya da kargo firmasını yazıp <b>İrsaliyeyi kaydet</b>, sonra <b>Yazdır / PDF</b>&apos;e basın. Matbu irsaliye kullanıyorsanız üzerindeki numarayı da yazın.</>,
       <>Faturası için irsaliyeyi açıp <b>Satışa çevir</b>&apos;e basın; stok ikinci kez düşmez. Fatura, mal teslim edildikten sonra en geç 7 gün içinde kesilir.</>,
@@ -268,7 +268,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Aracı tedarikçiye iade etme", yetki: ["arac.iade"],
     adimlar: [
-      <><b>Araçlar</b>&apos;dan aracı açıp <b>Tedarikçiye iade</b>&apos;ye basın. Aynı faturadaki birkaç aracı birlikte iade edecekseniz araç alış faturasını açıp oradan başlayın.</>,
+      <><b>Araçlar</b>&apos;dan aracı açıp <b>Diğer işlemler → Tedarikçiye iade</b>&apos;ye basın. Aynı faturadaki birkaç aracı birlikte iade edecekseniz araç alış faturasını açıp oradan başlayın.</>,
       <>Nedeni ve tarihi yazıp <b>İadeyi kaydet</b>&apos;e basın. Araç stoktan çıkar, kartı ve geçmişi kalır; tedarikçiye borcunuz aracın vergiler dahil payı kadar düşer.</>,
       <>Program iade faturasını göndermez. Faturayı ayrıca kesip numarasını iade kaydına yazın.</>,
       <>Satılmış, serviste kaydı olan ya da tescil edilmiş sıfır araç iade edilemez. Yanlış olduysa iadeyi açıp nedenini yazarak iptal edin.</>,
@@ -286,7 +286,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Müşteri kişisel verisini isterse ya da sildirmek isterse", yetki: ["kvkk.dokum"],
     adimlar: [
-      <>Müşterinin kartında <b>Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
+      <>Müşterinin kartında <b>Diğer işlemler → Kişisel veriler</b>&apos;e basın. <b>Yazdır / PDF</b> ya da <b>Excel indir</b>, onunla ilgili kayıtlı her şeyi tek belgede verir.</>,
       <>Silmek için aynı ekranda nelerin silinip nelerin kalacağını okuyun, müşterinin adını yazıp <b>Kalıcı olarak sil</b>&apos;e basın. Geri alınamaz.</>,
       <>Sonra <b>Müşteriye yanıt yazısı</b>&apos;nı yazdırıp verin. Yanıt en geç 30 gün içinde yazılı ya da elektronik verilmelidir.</>,
     ],

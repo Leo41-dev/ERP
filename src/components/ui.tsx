@@ -19,11 +19,15 @@ export function Buton({ tur = "ana", className, ...p }: ComponentProps<"button">
   );
 }
 
-export function BaglantiButon({ className, ...p }: ComponentProps<typeof Link>) {
+export function BaglantiButon({ tur = "ana", className, ...p }: ComponentProps<typeof Link> & { tur?: "ana" | "ikincil" }) {
   return (
     <Link
       {...p}
-      className={cx("inline-flex items-center rounded-md bg-marka px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-marka-koyu", className)}
+      className={cx(
+        "inline-flex items-center rounded-md px-3.5 py-2 text-sm font-medium transition-colors",
+        tur === "ana" ? "bg-marka text-white shadow-sm hover:bg-marka-koyu" : "border border-zinc-300 bg-white text-zinc-800 shadow-xs hover:border-zinc-400 hover:bg-zinc-50",
+        className,
+      )}
     />
   );
 }

@@ -8,7 +8,7 @@ import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { tarih, tl } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { TALEPSIZ } from "@/lib/garanti";
-import { TALEP_DURUM, YANIT_GUNU } from "@/lib/garantiHesap";
+import { GARANTI_TALEP_DURUM, YANIT_GUNU } from "@/lib/garantiHesap";
 import { belgeNoAra, dilimle, listeAdresi, tarihKosulu, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { gunFarki } from "@/lib/panoHesap";
@@ -79,7 +79,7 @@ export default async function GarantiTalepleri({ searchParams }: { searchParams:
                 <Hucre>{cihaz(t.servis)}</Hucre>
                 <Hucre className="text-right tabular-nums">{t.durum === "EDILMEYECEK" ? "-" : tl(t.tutar)}</Hucre>
                 {sekme === "sonuc" && <Hucre className="text-right tabular-nums">{t.kabulTutar === null ? "-" : tl(t.kabulTutar)}</Hucre>}
-                <Hucre>{sekme === "bekleyen" ? <span className={bekledi >= YANIT_GUNU ? "font-medium text-red-700" : "text-zinc-600"}>{bekledi ? `${bekledi} gündür yanıt yok` : "Bugün gönderildi"}</span> : <Etiket renk={TALEP_DURUM[t.durum].renk}>{TALEP_DURUM[t.durum].ad}</Etiket>}</Hucre>
+                <Hucre>{sekme === "bekleyen" ? <span className={bekledi >= YANIT_GUNU ? "font-medium text-red-700" : "text-zinc-600"}>{bekledi ? `${bekledi} gündür yanıt yok` : "Bugün gönderildi"}</span> : <Etiket renk={GARANTI_TALEP_DURUM[t.durum].renk}>{GARANTI_TALEP_DURUM[t.durum].ad}</Etiket>}</Hucre>
                 <Hucre><Link href={`/servis/garanti/${t.id}`} className={KISA}>{sekme === "bekleyen" ? "Yanıtı işle" : "Aç"}</Link></Hucre>
               </tr>
             );

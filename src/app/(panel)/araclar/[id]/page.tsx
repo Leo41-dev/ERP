@@ -16,6 +16,7 @@ import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { kendiDisi, yetkiVar } from "@/lib/yetki";
 import { konumDegistir } from "../eylem";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
+import { DigerIslemler } from "@/components/DigerIslemler";
 
 const MALIYET_AD = Object.fromEntries(MALIYET_TURLERI);
 
@@ -49,6 +50,7 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
   const sahibi = sonSatis && (yetkiVar(k, "servis.islem") || satislar?.some((x) => x.satisId === sonSatis.id)) ? sonSatis.cari : null;
   const toplamMaliyet = a.maliyetler.reduce((t, m) => t + Number(m.tutar), 0);
   const borc = a.alisKalemi && !a.alisKalemi.fatura.iptalZamani ? a.alisKalemi : null;
+  const satilir = a.durum === "STOKTA" && yetkiVar(k, "satis.arac"), serviseAlinir = a.durum !== "IADE" && yetkiVar(k, "servis.islem");
   const bilgi: [string, ReactNode][] = [
     ...(sahibi ? [["Sahibi", <CariBagi key="sahibi" id={sahibi.id} unvan={sahibi.unvan} className="font-medium" />], ["Sahibinin telefonu", telefonGoster(sahibi.telefon)]] as [string, ReactNode][] : []),
     ["Marka / model", a.model ? `${a.model.marka.ad} ${[a.model.model, a.model.altModel].filter(Boolean).join(" ")}` : "-"],
@@ -69,13 +71,17 @@ export default async function AracDetay({ params, searchParams }: { params: Prom
         aciklama={`${ARAC_DURUM_AD[a.durum]} · ${a.konum?.ad ?? "konum yok"}`}
         sag={
           <div className="flex flex-wrap justify-end gap-2">
-            <BaglantiButon href={`/yazdir/etiket?id=${a.id}`} target="_blank" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">QR etiket</BaglantiButon>
-            {a.durum !== "IADE" && yetkiVar(k, "servis.randevu") && <BaglantiButon href={`/servis/randevu/yeni?arac=${a.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Randevu ver</BaglantiButon>}
-            {a.durum !== "IADE" && yetkiVar(k, "servis.islem") && <BaglantiButon href={`/servis/yeni?arac=${a.id}`} className={a.durum === "STOKTA" ? "!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50" : ""}>Servise al</BaglantiButon>}
-            {a.durum === "STOKTA" && yetkiVar(k, "satis.arac") && <BaglantiButon href={`/satislar/yeni?arac=${a.id}`}>Satış yap</BaglantiButon>}
-            {a.durum === "STOKTA" && a.tedarikciId && yetkiVar(k, "arac.iade") && <BaglantiButon href={`/araclar/alis-iade/yeni?arac=${a.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Tedarikçiye iade</BaglantiButon>}
-            {yetkiVar(k, "kayit.sil") && <SilButonu tur="arac" id={a.id} ad={a.sase} />}
-            {yetkiVar(k, "arac.yonet") && <BaglantiButon href={`/araclar/${a.id}/duzenle`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Düzenle</BaglantiButon>}
+            {satilir && <BaglantiButon href={`/satislar/yeni?arac=${a.id}`}>Satış yap</BaglantiButon>}
+            {serviseAlinir && !satilir && <BaglantiButon href={`/servis/yeni?arac=${a.id}`}>Servise al</BaglantiButon>}
+            {yetkiVar(k, "arac.yonet") && <BaglantiButon tur="ikincil" href={`/araclar/${a.id}/duzenle`}>Düzenle</BaglantiButon>}
+            <DigerIslemler islemler={[
+              serviseAlinir && satilir && { ad: "Servise al", href: `/servis/yeni?arac=${a.id}` },
+              a.durum !== "IADE" && yetkiVar(k, "servis.randevu") && { ad: "Randevu ver", href: `/servis/randevu/yeni?arac=${a.id}` },
+              { ad: "QR etiket", href: `/yazdir/etiket?id=${a.id}`, yeniSekme: true },
+              a.durum === "STOKTA" && !!a.tedarikciId && yetkiVar(k, "arac.iade") && { ad: "Tedarikçiye iade", href: `/araclar/alis-iade/yeni?arac=${a.id}` },
+            ]}>
+              {yetkiVar(k, "kayit.sil") && <SilButonu liste tur="arac" id={a.id} ad={a.sase} />}
+            </DigerIslemler>
           </div>
         }
       />

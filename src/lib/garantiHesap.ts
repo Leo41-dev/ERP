@@ -3,7 +3,7 @@ import { icindekiKdv } from "./masrafKdv";
 import { para } from "./normalize";
 
 /** Garanti bedeli talebi: ortak adlar ve hesap (istemcide de kullanılır) */
-export const TALEP_DURUM: Record<GarantiTalepDurum, { ad: string; renk: "gri" | "sari" | "yesil" | "kirmizi" }> = {
+export const GARANTI_TALEP_DURUM: Record<GarantiTalepDurum, { ad: string; renk: "gri" | "sari" | "yesil" | "kirmizi" }> = {
   GONDERILDI: { ad: "Yanıt bekleniyor", renk: "sari" },
   KABUL: { ad: "Kabul edildi", renk: "yesil" },
   RET: { ad: "Reddedildi", renk: "kirmizi" },
