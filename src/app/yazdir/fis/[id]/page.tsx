@@ -1,28 +1,35 @@
 import { notFound } from "next/navigation";
 import { islemZamani, tarih, telefonGoster, tl, yuzde } from "@/lib/bicim";
-import { BelgeLogosu } from "@/components/BelgeKimligi";
+import { DuzenleBagi } from "@/app/yazdir/BelgeSayfasi";
+import { RuloGovdesi, deger } from "@/components/BelgeGovdesi";
+import { RuloKimligi } from "@/components/KimlikGorunumu";
+import { belgeDuzeni } from "@/lib/belgeDuzeni";
+import { cariBakiye } from "@/lib/cari";
 import { belgeAyarlari } from "@/lib/belgeAyarlari";
 import { belgeKimligi } from "@/lib/belgeKimligi";
 import { db } from "@/lib/db";
-import { yetkiIste } from "@/lib/oturum";
+import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { satisKalani } from "@/lib/satis/iade";
 import { kendiDisi } from "@/lib/yetki";
 import { FisSecenek } from "./FisSecenek";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Satış fişi" };
 
-const cizgi = "border-t border-dashed border-zinc-500 my-1.5";
-
 export default async function Fis({ params }: { params: Promise<{ id: string }> }) {
   const k = await yetkiIste("satis.gor");
   const id = Number((await params).id);
   const s = Number.isInteger(id)
-    ? await db.satis.findUnique({ where: { id }, include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } } } })
+    ? await db.satis.findUnique({ where: { id }, include: { cari: true, satici: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true, kesintiToplam: true, geriOdemeler: { select: { tutar: true } } } }, kalemler: { orderBy: { id: "asc" }, include: { arac: { select: { sase: true } }, urun: { select: { kod: true } }, vergiler: { orderBy: { id: "asc" } } } }, tahsilatlar: { where: { iptalZamani: null }, orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } } } })
     : null;
   if (!s || (kendiDisi(k, s.saticiId))) notFound();
-  const [ayar, kimlik] = await Promise.all([belgeAyarlari(), belgeKimligi(s.firmaId)]);
-  const firma = kimlik.firma;
-  const borcta = Number(s.genelToplam) - Number(s.kesintiToplam) - s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0) >= 0.01;
+  const [ayar, kimlik, duzen, bakiye] = await Promise.all([belgeAyarlari(), belgeKimligi(s.firmaId), belgeDuzeni("fis", k), cariBakiyeGorur(k) ? cariBakiye(s.cariId) : null]);
+  const odenen = s.tahsilatlar.reduce((t, x) => t + Number(x.tutar) - Number(x.kurFarki), 0);
+  const borc = satisKalani({
+    genelToplam: Number(s.genelToplam), kesinti: Number(s.kesintiToplam), tahsil: odenen,
+    iade: s.iadeler.reduce((t, i) => t + Number(i.tutar), 0), iadeKesinti: s.iadeler.reduce((t, i) => t + Number(i.kesintiToplam), 0),
+    geriOdeme: s.iadeler.flatMap((i) => i.geriOdemeler).reduce((t, g) => t + Number(g.tutar), 0),
+  });
   const perakende = !s.cari.tckn && !s.cari.vkn && !s.cari.telefon;
 
   // KDV oranına göre özet
@@ -46,67 +53,35 @@ export default async function Fis({ params }: { params: Promise<{ id: string }> 
   }
   const ekListe = [...ekler.values()];
 
+  const ekSatirlari = (kesinti: boolean) => ekListe.filter((v) => v.kesinti === kesinti).map((v): [string, string] => [v.ad, `${kesinti ? "−" : ""}${tl(v.tutar)}`]);
+
   return (
     <main className="min-h-screen bg-zinc-100 font-mono print:bg-white">
+      <div className="flex justify-center bg-white pt-3 font-sans print:hidden"><DuzenleBagi k={k} belge="fis" /></div>
       <FisSecenek>
-        <div className="text-center">
-          <BelgeLogosu kimlik={kimlik} className="mx-auto mb-1 max-h-[18mm] max-w-[50mm] grayscale" />
-          <p className="text-[1.15em] font-bold">{kimlik.baslik}</p>
-          {kimlik.unvan && <p>{kimlik.unvan}</p>}
-          {firma?.adres && <p>{firma.adres}</p>}
-          {firma?.telefon && <p>Tel: {firma.telefon}</p>}
-          {firma && <p>{[firma.vergiDairesi, firma.vkn].filter(Boolean).join(" / ")}</p>}
-        </div>
-        <div className={cizgi} />
-        <p className="text-center font-bold">{ayar["belge.fisBaslik"]}{s.durum === "IPTAL" ? " · İPTAL" : ""}</p>
-        <div className="flex justify-between"><span>No: {belgeNoGoster(s.belgeNo, s.formNo)}</span><span>{islemZamani(s.tarih)}</span></div>
-        {!perakende && (
-          <>
-            <p>Müşteri: {s.cari.unvan}</p>
-            {s.cari.telefon && <p>Tel: {telefonGoster(s.cari.telefon)}</p>}
-          </>
-        )}
-        <div className={cizgi} />
-        <table className="w-full">
-          <tbody>
-            {s.kalemler.map((x) => (
-              <tr key={x.id} className="align-top">
-                <td className="pb-1">
-                  <div>{x.aciklama}</div>
-                  {x.arac && <div>Şase: {x.arac.sase}</div>}
-                  <div className="text-zinc-600">{Number(x.miktar).toLocaleString("tr-TR")} x {tl(Number(x.tutar) / Number(x.miktar))} · KDV {yuzde(x.kdvOrani)}</div>
-                </td>
-                <td className="whitespace-nowrap pb-1 pl-2 text-right">{tl(x.tutar)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className={cizgi} />
-        {Number(s.otvToplam) > 0 && <div className="flex justify-between text-zinc-700"><span>ÖTV</span><span>{tl(s.otvToplam)}</span></div>}
-        {ekListe.filter((v) => !v.kesinti).map((v) => <div key={v.ad} className="flex justify-between text-zinc-700"><span>{v.ad}</span><span>{tl(v.tutar)}</span></div>)}
-        {[...kdvOzet.entries()].map(([o, v]) => (
-          <div key={o} className="flex justify-between text-zinc-700"><span>KDV {o} (matrah {tl(v.matrah)})</span><span>{tl(v.kdv)}</span></div>
-        ))}
-        <div className="mt-1 flex justify-between text-[1.2em] font-bold"><span>TOPLAM</span><span>{tl(s.genelToplam)}</span></div>
-        {Number(s.kesintiToplam) > 0 && (
-          <>
-            {ekListe.filter((v) => v.kesinti).map((v) => <div key={v.ad} className="flex justify-between text-zinc-700"><span>{v.ad}</span><span>−{tl(v.tutar)}</span></div>)}
-            <div className="flex justify-between font-bold"><span>TAHSİL EDİLECEK</span><span>{tl(Number(s.genelToplam) - Number(s.kesintiToplam))}</span></div>
-          </>
-        )}
-        <div className={cizgi} />
-        {s.tahsilatlar.map((t) => (
-          <div key={t.id} className="flex justify-between">
-            <span>{t.tanim.ad}{t.taksit ? ` · ${t.taksit} taksit` : ""}{t.aciklama ? ` · ${t.aciklama}` : ""}</span>
-            <span>{tl(t.tutar)}</span>
-          </div>
-        ))}
-        {borcta && s.vade && <div className="flex justify-between"><span>Kalan borcun vadesi</span><span>{tarih(s.vade)}</span></div>}
-        {s.not && <p className="mt-1 whitespace-pre-line">{s.not}</p>}
-        <div className={cizgi} />
-        <p>Satış: {s.satici?.adSoyad ?? "-"}</p>
-        {s.tahsilatlar.some((t) => t.yontem === "KART") && <p className="mt-6 border-t border-zinc-500 pt-0.5 text-center">Müşteri imzası</p>}
-        <p className="mt-2 whitespace-pre-line text-center text-[0.9em]">{ayar[s.fisTarihi ? "belge.fisliNotu" : "belge.fisNotu"]}</p>
+        <RuloGovdesi
+          duzen={duzen}
+          kimlik={<RuloKimligi kimlik={kimlik} logo={duzen.logo} />}
+          baslikEk={s.durum === "IPTAL" ? " · İPTAL" : ""}
+          degerler={{
+            ust: { alanlar: { no: belgeNoGoster(s.belgeNo, s.formNo), tarih: islemZamani(s.tarih) } },
+            musteri: perakende ? undefined : { alanlar: { ad: s.cari.unvan, telefon: s.cari.telefon ? telefonGoster(s.cari.telefon) : undefined, bakiye: bakiye ? `${tl(Math.abs(bakiye.bakiye))}${bakiye.bakiye > 0.004 ? " (borç)" : bakiye.bakiye < -0.004 ? " (alacak)" : ""}` : undefined } },
+            kalemler: { satirlar: s.kalemler.map((x) => ({ h: { aciklama: x.aciklama, kod: x.urun?.kod, sase: x.arac?.sase, ayrinti: `${Number(x.miktar).toLocaleString("tr-TR")} x ${tl(Number(x.tutar) / Number(x.miktar))} · KDV ${yuzde(x.kdvOrani)}`, tutar: tl(x.tutar) } })) },
+            vergiler: { alanlar: {
+              otv: Number(s.otvToplam) > 0 ? tl(s.otvToplam) : undefined, ekler: deger({ ciftler: ekSatirlari(false) }),
+              kdv: deger({ ciftler: [...kdvOzet.entries()].map(([o, v]) => [`KDV ${o} (matrah ${tl(v.matrah)})`, tl(v.kdv)]) }),
+            } },
+            toplam: { alanlar: { genel: tl(s.genelToplam), ...(Number(s.kesintiToplam) > 0 ? { kesinti: deger({ ciftler: ekSatirlari(true) }), tahsil: tl(Number(s.genelToplam) - Number(s.kesintiToplam)) } : {}) } },
+            odemeler: { alanlar: {
+              liste: deger({ ciftler: s.tahsilatlar.map((t) => [`${t.tanim.ad}${t.taksit ? ` · ${t.taksit} taksit` : ""}${t.aciklama ? ` · ${t.aciklama}` : ""}`, tl(t.tutar)]) }),
+              vade: borc >= 0.01 && s.vade ? tarih(s.vade) : undefined, kalan: borc >= 0.01 ? tl(borc) : undefined,
+            } },
+            not: { metin: s.not },
+            satici: { alanlar: { satici: s.satici?.adSoyad ?? "-" } },
+            imza: s.tahsilatlar.some((t) => t.yontem === "KART") ? { alanlar: { musteri: null } } : undefined,
+            altmetin: { metin: ayar[s.fisTarihi ? "belge.fisliNotu" : "belge.fisNotu"] },
+          }}
+        />
       </FisSecenek>
     </main>
   );
