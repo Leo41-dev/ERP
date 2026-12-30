@@ -444,12 +444,68 @@ model Cari {
   musteriSiparisleri MusteriSiparisi[]
   personel         Personel? // çalışanımızsa personel kartı (src/lib/personelCari.ts)
   gorevler Gorev[]
+  yetkililer       CariYetkili[]
+  birlestigiId     Int? // doluysa kart kapalıdır, kayıtları bu karta taşındı (src/lib/cariBirles.ts)
+  birlestigi       Cari?              @relation("Birlestigi", fields: [birlestigiId], references: [id], onDelete: Restrict)
+  eskiKartlar      Cari[]             @relation("Birlestigi")
+  birlesmeler      CariBirlestirme[]  @relation("BirlesmeHedef")
+  kapanislar       CariBirlestirme[]  @relation("BirlesmeKaynak")
+  farkliA          CariFarkli[]       @relation("FarkliA")
+  farkliB          CariFarkli[]       @relation("FarkliB")
 
+  @@index([birlestigiId])
   @@index([tckn])
   @@index([vkn])
   @@index([telefon])
   @@index([unvan])
   @@index([yuklemeId])
+}
+
+/// Firma müşterisinde aranacak kişiler
+model CariYetkili {
+  id        Int      @id @default(autoincrement())
+  cariId    Int
+  cari      Cari     @relation(fields: [cariId], references: [id], onDelete: Cascade)
+  ad        String
+  gorev     String?
+  telefon   String? // 10 hane, başında 0 olmadan
+  eposta    String?
+  olusturma DateTime @default(now())
+
+  @@index([cariId])
+  @@index([telefon])
+}
+
+/// Aynı müşteriye açılmış iki kartın birleştirilmesi. Kayıt silinmez; geri alma bilgisi burada durur, kişisel bilgi yazılmaz.
+model CariBirlestirme {
+  id         Int       @id @default(autoincrement())
+  kaynakId   Int // kapanan kart
+  kaynak     Cari      @relation("BirlesmeKaynak", fields: [kaynakId], references: [id], onDelete: Restrict)
+  hedefId    Int // kalan kart
+  hedef      Cari      @relation("BirlesmeHedef", fields: [hedefId], references: [id], onDelete: Restrict)
+  tasinan    Json // { "Satis.cariId": [kayıt no] }
+  iz         Json // geri almada bakılan: son para hareketi numaraları, önceden var olan bağlar, kartta değişen alanlar
+  zaman      DateTime  @default(now())
+  yapan      String
+  geriZamani DateTime?
+  geriAlan   String?
+  geriNedeni String?
+
+  @@index([hedefId])
+  @@index([kaynakId])
+}
+
+/// Benzer görünen ama ayrı müşteri olduğu işaretlenen iki kart; yeniden önerilmez. aId < bId
+model CariFarkli {
+  aId   Int
+  a     Cari     @relation("FarkliA", fields: [aId], references: [id], onDelete: Cascade)
+  bId   Int
+  b     Cari     @relation("FarkliB", fields: [bId], references: [id], onDelete: Cascade)
+  kim   String
+  zaman DateTime @default(now())
+
+  @@id([aId, bId])
+  @@index([bId])
 }
 
 model CariHareket {

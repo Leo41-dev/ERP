@@ -1,5 +1,6 @@
 "use server";
 import type { Prisma } from "@prisma/client";
+import { BIRLESMEMIS } from "@/lib/cari";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { DovizHatasi, dovizSecimiOku, islemDovizi } from "@/lib/doviz";
@@ -39,7 +40,7 @@ export async function xmlOku(form: FormData): Promise<XmlSonuc> {
   if (!s.ok) return { hata: s.hata };
   const uyarilar = [...s.uyarilar];
 
-  const tedarikci = s.saticiVkn ? await db.cari.findFirst({ where: s.saticiVkn.length === 11 ? { tckn: s.saticiVkn } : { vkn: s.saticiVkn }, select: { id: true, unvan: true, rol: true } }) : null;
+  const tedarikci = s.saticiVkn ? await db.cari.findFirst({ where: { ...BIRLESMEMIS, ...(s.saticiVkn.length === 11 ? { tckn: s.saticiVkn } : { vkn: s.saticiVkn }) }, select: { id: true, unvan: true, rol: true } }) : null;
   if (tedarikci && s.faturaNo) {
     const once = await db.stokGiris.findFirst({ where: { tedarikciId: tedarikci.id, faturaNo: s.faturaNo, iptalZamani: null }, select: { girisNo: true } });
     if (once) uyarilar.unshift(`Bu fatura daha önce ${once.girisNo} numaralı girişle kaydedilmiş.`);
@@ -89,7 +90,7 @@ export async function girisKaydet(_: GirisDurum, form: FormData): Promise<GirisD
   const kabuller = kabulIdler.length ? await faturalanacakKabuller(db, kabulIdler) : null;
   if (kabuller?.hata) return { genel: kabuller.hata };
   let tedarikciId = kabuller ? kabuller.kabuller[0].tedarikciId : v.tedarikciId;
-  if (!tedarikciId && v.tedarikciVkn) tedarikciId = (await db.cari.findFirst({ where: v.tedarikciVkn.length === 11 ? { tckn: v.tedarikciVkn } : { vkn: v.tedarikciVkn }, select: { id: true } }))?.id ?? null;
+  if (!tedarikciId && v.tedarikciVkn) tedarikciId = (await db.cari.findFirst({ where: { ...BIRLESMEMIS, ...(v.tedarikciVkn.length === 11 ? { tckn: v.tedarikciVkn } : { vkn: v.tedarikciVkn }) }, select: { id: true } }))?.id ?? null;
   if (form.get("tekrarOnay") !== "1") {
     const uyarilar: string[] = [];
     if (tedarikciId && v.faturaNo) {

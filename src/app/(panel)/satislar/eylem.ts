@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma, type Cari } from "@prisma/client";
-import { KULLANILABILIR } from "@/lib/cari";
+import { BIRLESMEMIS, KULLANILABILIR } from "@/lib/cari";
 import { db } from "@/lib/db";
 import { formNesne, type Hatalar } from "@/lib/dogrulama/cari";
 import { satisDogrula, type SatisKalemVeri, type SatisVeri } from "@/lib/dogrulama/satis";
@@ -68,7 +68,7 @@ export async function musteriBul(p: { id?: number; kimlik?: string }): Promise<F
   }
   const n = String(p.kimlik ?? "").replace(/\D/g, "");
   if (n.length !== 10 && n.length !== 11) return null;
-  const c = await db.cari.findFirst({ where: n.length === 11 ? { tckn: n } : { vkn: n } });
+  const c = await db.cari.findFirst({ where: { ...BIRLESMEMIS, ...(n.length === 11 ? { tckn: n } : { vkn: n }) } });
   return c && alacakli(k, formMusterisi(k, c));
 }
 
@@ -80,7 +80,7 @@ export async function satirBilgisi(p: { cariId: number | null; urunler: number[]
   const urunIdler = idler(p.urunler), cariId = Number.isInteger(p.cariId) ? p.cariId : null, maliyet = yetkiVar(k, "maliyet");
   const [son, urunler, araclar] = await Promise.all([
     cariId && urunIdler.length
-      ? db.satisKalemi.findMany({ where: { urunId: { in: urunIdler }, miktar: { gt: 0 }, satis: { cariId, cari: { NOT: { unvan: PERAKENDE, tckn: null, vkn: null } }, durum: { in: ["KAYITLI", "FATURALANDI"] }, ...yalnizKendi(k) } }, orderBy: [{ satis: { tarih: "desc" } }, { id: "desc" }], distinct: ["urunId"], select: { urunId: true, tutar: true, miktar: true, satis: { select: { tarih: true } } } })
+      ? db.satisKalemi.findMany({ where: { urunId: { in: urunIdler }, miktar: { gt: 0 }, satis: { cariId, cari: { NOT: { ...BIRLESMEMIS, unvan: PERAKENDE, tckn: null, vkn: null } }, durum: { in: ["KAYITLI", "FATURALANDI"] }, ...yalnizKendi(k) } }, orderBy: [{ satis: { tarih: "desc" } }, { id: "desc" }], distinct: ["urunId"], select: { urunId: true, tutar: true, miktar: true, satis: { select: { tarih: true } } } })
       : [],
     maliyet && urunIdler.length ? db.urun.findMany({ where: { id: { in: urunIdler } }, select: { id: true, ortMaliyet: true, alisFiyati: true } }) : [],
     maliyet && idler(p.araclar).length ? db.aracMaliyet.findMany({ where: { aracId: { in: idler(p.araclar) } }, select: { aracId: true, tur: true, tutar: true } }) : [],
@@ -198,14 +198,15 @@ type Kayit = {
   islem: { tarih: Date; gecmis: boolean }; vade: Date | null; limitOnay: string; eksiyeDusme: boolean; doviz: DovizSecimi;
 };
 
+const hata = (m: string): never => { throw new SatisHatasi(m); };
 /** Seçilen müşteri, yoksa kimlik no, o da yoksa telefonu ve adı tutan müşteri; bulunamazsa yeni kart (aynı telefonu aileden biri de kullanabilir). Dolu bilgilerin üzerine yazılmaz, yalnız boşlar tamamlanır. */
 async function satisCarisi(tx: Prisma.TransactionClient, { veri: m }: SatisMusterisi, cariId: number | null): Promise<number> {
-  if (!m) return ((await tx.cari.findFirst({ where: { unvan: PERAKENDE, tckn: null, vkn: null } })) ?? (await tx.cari.create({ data: { unvan: PERAKENDE } }))).id;
-  const kimlikli = m.tckn ? await tx.cari.findFirst({ where: { tckn: m.tckn } }) : m.vkn ? await tx.cari.findFirst({ where: { vkn: m.vkn } }) : null;
+  if (!m) return ((await tx.cari.findFirst({ where: { ...BIRLESMEMIS, unvan: PERAKENDE, tckn: null, vkn: null } })) ?? (await tx.cari.create({ data: { unvan: PERAKENDE } }))).id;
+  const kimlikli = m.tckn ? await tx.cari.findFirst({ where: { ...BIRLESMEMIS, tckn: m.tckn } }) : m.vkn ? await tx.cari.findFirst({ where: { ...BIRLESMEMIS, vkn: m.vkn } }) : null;
   if (cariId && kimlikli && kimlikli.id !== cariId) throw new SatisHatasi(`Yazılan TCKN / VKN başka bir müşteriye kayıtlı: ${kimlikli.unvan}. Müşteriyi yeniden seçin.`);
   const c = cariId
-    ? await tx.cari.findUniqueOrThrow({ where: { id: cariId } })
-    : kimlikli ?? (!m.tckn && !m.vkn && m.telefon ? (await tx.cari.findMany({ where: { telefon: m.telefon }, orderBy: { id: "asc" } })).find((x) => anahtar(x.unvan) === anahtar(m.unvan)) ?? null : null);
+    ? ((await tx.cari.findUnique({ where: { id: cariId, ...BIRLESMEMIS } })) ?? hata("Müşteri kartı bu sırada başka bir kartla birleştirildi. Müşteriyi yeniden seçin."))
+    : kimlikli ?? (!m.tckn && !m.vkn && m.telefon ? (await tx.cari.findMany({ where: { ...BIRLESMEMIS, telefon: m.telefon }, orderBy: { id: "asc" } })).find((x) => anahtar(x.unvan) === anahtar(m.unvan)) ?? null : null);
   if (!c) return (await tx.cari.create({ data: m })).id;
   const bos = Object.fromEntries(Object.entries(m).filter(([a, d]) => d !== null && d !== false && ((c as Record<string, unknown>)[a] === null || (c as Record<string, unknown>)[a] === false)));
   if (bos.vkn && !c.tckn) bos.tip = "KURUMSAL";

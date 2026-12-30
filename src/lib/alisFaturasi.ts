@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { BIRLESMEMIS } from "./cariSql";
 import { girisToplam, type GirisSatiri } from "./dogrulama/stokGiris";
 import { dovizAlani, type IslemDovizi } from "./doviz";
 import { yeniUrunKodu } from "./stok";
@@ -50,7 +51,7 @@ export async function alisFiyatiGeriAl(tx: Tx, urunId: number, iptalFiyati: numb
 export async function tedarikciBul(tx: Tx, v: { tedarikciId: number | null; tedarikciUnvan: string; tedarikciVkn: string }): Promise<number | null> {
   let id = v.tedarikciId;
   const kimlik = v.tedarikciVkn.length === 11 ? { tckn: v.tedarikciVkn } : v.tedarikciVkn ? { vkn: v.tedarikciVkn } : null;
-  if (!id && kimlik) id = (await tx.cari.findFirst({ where: kimlik, select: { id: true } }))?.id ?? null;
+  if (!id && kimlik) id = (await tx.cari.findFirst({ where: { ...BIRLESMEMIS, ...kimlik }, select: { id: true } }))?.id ?? null;
   if (!id && (kimlik || v.tedarikciUnvan)) {
     id = (await tx.cari.create({ data: { ...kimlik, tip: "KURUMSAL", rol: "TEDARIKCI", unvan: v.tedarikciUnvan || "TEDARİKÇİ" } })).id;
   }

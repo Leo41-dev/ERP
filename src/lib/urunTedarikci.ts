@@ -1,13 +1,12 @@
 // Parçanın tedarikçileri: okuma ve yazma. alisFaturasi.ts örnek veri betiklerinden de çağrılabildiği için "server-only" değildir.
 import { Prisma } from "@prisma/client";
+import { KULLANILABILIR } from "./cariSql";
 import { bugunTr, gunTr } from "./dogrulama/teklif";
 import { DOVIZLER, KUR_GUN_SINIRI, dovizMi } from "./doviz/hesap";
 import { tedarikcileriKarsilastir, type HamTedarikci, type Kurlar, type TedarikciFiyati, type TedarikciSatiri } from "./tedarikciHesap";
 import { kodAramaMetni, kodListesi } from "./urunDetay";
 
 type Tx = Prisma.TransactionClient;
-/** cari.ts KULLANILABILIR ile aynı: kişisel verisi silinen kart kapalıdır, ona sipariş verilmez */
-const ACIK_CARI = { OR: [{ kisiselKapsam: null }, { kisiselKapsam: "KISMI" }] } satisfies Prisma.CariWhereInput;
 
 /** Bugün geçerli kayıtlı kurlar (en çok bir hafta geriden); doviz/index.ts kayitliKur ile aynı kural */
 async function gunKurlari(tx: Tx): Promise<Kurlar> {
@@ -21,7 +20,7 @@ export async function tedarikciFiyatlari(tx: Tx, urunIdler: number[]): Promise<M
   const idler = [...new Set(urunIdler)];
   if (!idler.length) return new Map();
   const [satirlar, alislar, kurlar] = await Promise.all([
-    tx.urunTedarikci.findMany({ where: { urunId: { in: idler }, tedarikci: ACIK_CARI }, include: { tedarikci: { select: { unvan: true } }, urun: { select: { tedarikciId: true } } } }),
+    tx.urunTedarikci.findMany({ where: { urunId: { in: idler }, tedarikci: KULLANILABILIR }, include: { tedarikci: { select: { unvan: true } }, urun: { select: { tedarikciId: true } } } }),
     tx.$queryRaw<{ urunId: number; tedarikciId: number; id: number; tl: number; tarih: Date; olusturma: Date }[]>`
       SELECT DISTINCT ON (k."id", g."tedarikciId") k."id" AS "urunId", g."tedarikciId", g."id", x."birimFiyat"::float AS tl, g."tarih", g."olusturma"
       FROM (SELECT u."id", u."id" AS kart FROM "Urun" u WHERE u."id" = ANY(${idler}::int[])
@@ -64,7 +63,7 @@ export async function alisTedarikcisiYaz(tx: Tx, urunId: number, tedarikciId: nu
 /** Ürün formundaki tedarikçi satırlarını yazar. Elle fiyatın zamanı yalnız fiyat değişince yenilenir: eski teklif, yeni faturanın önüne geçmesin. */
 export async function urunTedarikcileriYaz(tx: Tx, urunId: number, satirlar: TedarikciSatiri[], zaman = new Date()) {
   const eskiler = new Map((await tx.urunTedarikci.findMany({ where: { urunId } })).map((x) => [x.tedarikciId, x]));
-  await tx.urunTedarikci.deleteMany({ where: { urunId, tedarikciId: { notIn: satirlar.map((x) => x.tedarikciId) } } });
+  await tx.urunTedarikci.deleteMany({ where: { urunId, tedarikci: { birlestigiId: null }, tedarikciId: { notIn: satirlar.map((x) => x.tedarikciId) } } });
   for (const { tedarikciId, kod, fiyat, birim = "TRY" } of satirlar) {
     const e = eskiler.get(tedarikciId), ayni = e && (e.fiyat === null ? null : Number(e.fiyat)) === fiyat && (fiyat === null || e.paraBirimi === birim);
     const data = { kod, ...(fiyat === undefined || ayni ? {} : { fiyat, paraBirimi: birim, fiyatZamani: fiyat === null ? null : zaman }) };
@@ -76,7 +75,7 @@ export async function urunTedarikcileriYaz(tx: Tx, urunId: number, satirlar: Ted
 
 /** Formun ve düzeltme izinin ortak okuduğu satırlar. Maliyeti göremeyene elle yazılan fiyat verilmez. */
 export async function urunTedarikcileri(tx: Tx, urunId: number, maliyet: boolean) {
-  const l = await tx.urunTedarikci.findMany({ where: { urunId }, orderBy: { id: "asc" } });
+  const l = await tx.urunTedarikci.findMany({ where: { urunId, tedarikci: { birlestigiId: null } }, orderBy: { id: "asc" } });
   return l.map((x) => ({ tedarikciId: x.tedarikciId, kod: x.kod, ...(maliyet ? { fiyat: x.fiyat === null ? null : Number(x.fiyat), birim: x.paraBirimi, fiyatGunu: x.fiyatZamani && gunTr(x.fiyatZamani) } : {}) }));
 }
 export type FormTedarikcisi = Awaited<ReturnType<typeof urunTedarikcileri>>[number];

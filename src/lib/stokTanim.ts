@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { KULLANILABILIR } from "./cariSql";
 import { kodAnahtari } from "./urunDetay";
 import { kdvOranlari, otvOranlariYazi } from "./vergi";
 import type { VergiHesapTuru } from "./vergiHesap";
@@ -16,7 +17,7 @@ export async function urunTanimlari(db: Db, secili: { grupId?: number | null; ma
     kdvOranlari(db),
     otvOranlariYazi(db),
     db.vergiTanimi.findMany({ where: { OR: [{ aktif: true }, { id: { in: secili.vergiIdler ?? [] } }] }, orderBy: { ad: "asc" } }),
-    db.cari.findMany({ where: { OR: [{ rol: { not: "MUSTERI" } }, { id: { in: secili.tedarikciIdler ?? [] } }] }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } }),
+    db.cari.findMany({ where: { OR: [{ ...KULLANILABILIR, rol: { not: "MUSTERI" } }, { id: { in: secili.tedarikciIdler ?? [] } }] }, orderBy: { unvan: "asc" }, select: { id: true, unvan: true } }),
     aracModelleri(db),
     db.urunOzellik.groupBy({ by: ["ad"], _count: { ad: true }, orderBy: { _count: { ad: "desc" } }, take: 40 }),
   ]);

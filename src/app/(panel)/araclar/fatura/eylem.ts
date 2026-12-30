@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { BIRLESMEMIS } from "@/lib/cari";
 import { aracAlisYaz, type AlisSatiri } from "@/lib/aracAlis";
 import { AracIadeHatasi, iadeliAraciYenidenAl } from "@/lib/aracAlisIade";
 import { db } from "@/lib/db";
@@ -124,7 +125,7 @@ export async function stogaAl(f: FormData): Promise<StogaAlSonucu> {
         let tedarikciId: number | null = null;
         if (s.saticiVkn) {
           const alan = s.saticiVkn.length === 11 ? { tckn: s.saticiVkn } : { vkn: s.saticiVkn };
-          const var_ = await tx.cari.findFirst({ where: alan });
+          const var_ = await tx.cari.findFirst({ where: { ...BIRLESMEMIS, ...alan } });
           if (var_) {
             tedarikciId = var_.id;
             if (var_.rol === "MUSTERI") await tx.cari.update({ where: { id: var_.id }, data: { rol: "MUSTERI_TEDARIKCI" } });

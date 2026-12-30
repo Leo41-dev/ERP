@@ -13,7 +13,7 @@ export const ISLEM_AD: Record<string, string> = {
   ARAC_IADE: "Tedarikçiye araç iadesi", ARAC_IADE_IPTAL: "Tedarikçiye araç iadesi iptali",
   IRSALIYE: "Sevk irsaliyesi", IRSALIYE_IPTAL: "İrsaliye iptali", IRSALIYE_DONDU: "Sevk edilen mal geri geldi", IRSALIYE_BAGLA: "İrsaliyeyi satışa bağlama", IRSALIYE_AYIR: "İrsaliyeyi satıştan ayırma", EIRSALIYE: "E-irsaliye gönderimi", EIRSALIYE_GONDERILMEDI: "E-irsaliye gönderilmedi işareti", EIRSALIYE_KAPAT: "E-irsaliyeyi geçersiz sayma",
   ARAC_YENIDEN_ALIS: "İade edilen aracı yeniden alma",
-  CARI_LIMIT: "Risk limiti değişikliği",
+  CARI_LIMIT: "Risk limiti değişikliği", CARI_BIRLESTIR: "Müşteri kartlarını birleştirme", CARI_AYIR: "Birleştirmeyi geri alma", CARI_YETKILI: "Firma yetkilisi değişikliği",
   DOVIZ_CARI: "Cari dövizi değişikliği", DOVIZ_KUR: "Döviz kuru girişi", DOVIZ_AYAR: "Dövizli cari ayarı", KUR_FARKI: "Kur farkı kaydı", KUR_FARKI_IPTAL: "Kur farkı iptali", CARI_FIS: "Cari fişi",
   SAYIM_IPTAL: "Sayım iptali",
   GOREV_BITTI: "Görev yapıldı", GOREV_AC: "Görevi yeniden açma",
