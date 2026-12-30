@@ -65,6 +65,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<Suz
             {yetkiVar(k, "stok.siparis") && <BaglantiButon href="/stok/siparis" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Sipariş</BaglantiButon>}
             {yetkiVar(k, "stok.kabul") && <BaglantiButon href="/stok/kabul" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Mal kabul</BaglantiButon>}
             {yetkiVar(k, "stok.giris") && <BaglantiButon href="/stok/giris" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Stok girişi</BaglantiButon>}
+            {yetkiVar(k, "stok.fiyat") && <BaglantiButon href={`/stok/fiyat${sorgu({ ...(p.grup ? { grup: p.grup } : {}), ...(p.marka ? { marka: p.marka } : {}) })}`} className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Fiyat değiştir</BaglantiButon>}
             {yetkiVar(k, "stok.kart") && <BaglantiButon href="/stok/yukle" className="border border-zinc-300 !bg-white !text-zinc-800 hover:!bg-zinc-50">Excel&apos;den yükle</BaglantiButon>}
             {yetkiVar(k, "stok.kart") && <BaglantiButon href="/stok/yeni">Yeni ürün</BaglantiButon>}
           </div>

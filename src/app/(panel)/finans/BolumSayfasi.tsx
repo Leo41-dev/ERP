@@ -55,6 +55,7 @@ export async function BolumSayfasi({ bolum, p }: { bolum: HesapBolumu; p: Suzgec
             </AcilirPencere>
             {aktif.length > 0 && (
               <>
+                {!banka && <BaglantiButon href="/finans/sayim" className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Kasayı say</BaglantiButon>}
                 <BaglantiButon href={`/finans/hareket?bolum=${bolum}&tur=VIRMAN`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">{m.virman}</BaglantiButon>
                 <BaglantiButon href={`/finans/hareket?bolum=${bolum}`}>Hareket gir</BaglantiButon>
               </>

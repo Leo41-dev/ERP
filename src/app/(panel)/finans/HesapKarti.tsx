@@ -50,6 +50,7 @@ export async function HesapKarti({ bolum, params, searchParams }: HesapKartiProp
           <div className="flex gap-2">
             {duzelt && <HesapDuzelt h={h} firmalar={firmalar} bugun={bugun} />}
             <SilButonu tur="finansHesabi" id={h.id} ad={h.ad} />
+            {h.aktif && h.tur === "KASA" && <BaglantiButon href={`/finans/sayim?hesap=${h.id}`} className="!bg-white !text-zinc-800 border border-zinc-300 hover:!bg-zinc-50">Kasayı say</BaglantiButon>}
             {h.aktif && <BaglantiButon href={`/finans/hareket?bolum=${bolum}&hesap=${h.id}`}>Hareket gir</BaglantiButon>}
           </div>
         }

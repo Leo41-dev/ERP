@@ -529,6 +529,7 @@ model Urun {
   sayimlar        SayimSatiri[]
   vergiler        UrunVergi[]
   servisKalemleri ServisKalemi[]
+  paketKalemleri  ServisPaketKalemi[]
   kabulSatirlari  MalKabulSatiri[]
   siparisler      SiparisSatiri[]
   irsaliyeler     IrsaliyeKalemi[]
@@ -1256,6 +1257,20 @@ model Tahsilat {
   @@index([tarih])
 }
 
+// Toplu fiyat değişikliği: hangi ürünün fiyatı neyden neye gitti; geri alınabilsin diye saklanır
+model TopluFiyat {
+  id          Int       @id @default(autoincrement())
+  tarih       DateTime  @default(now())
+  aciklama    String
+  adet        Int
+  satirlar    Json // [{ id, eski: { f, t, k }, yeni: { f, t, k } }]: satış fiyatı, fiyat tipi, kâr oranı
+  kaydeden    String
+  iptalZamani DateTime?
+  iptalEden   String?
+
+  @@index([tarih])
+}
+
 /// Müşterinin alacağından (kapora, genel tahsilat) satışın ödemesine sayılan kısım. Para hareketi değildir: cari ve kasa değişmez (lib/satis/mahsup.ts).
 model SatisMahsubu {
   id          Int       @id @default(autoincrement())
@@ -1440,6 +1455,7 @@ model FinansHesabi {
   aktif        Boolean         @default(true)
   olusturma    DateTime        @default(now())
   hareketler   HesapHareketi[]
+  sayimlar        KasaSayimi[]
   tahsilatlar  Tahsilat[]
   geriOdemeler GeriOdeme[]
   verilenler   VerilenEvrak[]
@@ -1506,9 +1522,29 @@ model HesapHareketi {
   iptalNedeni    String?
   cariHareket    CariHareket?
   personelHareket PersonelHareket?
+  kasaSayimi      KasaSayimi?
 
   @@unique([hesapId, disReferans])
   @@index([hesapId, tarih])
+}
+
+/// Kasanın sayılması (gün sonu). beklenen: o anda programdaki bakiye. Fark istenirse kasaya giriş ya da çıkış olarak işlenir.
+model KasaSayimi {
+  id          Int            @id @default(autoincrement())
+  hesapId     Int
+  hesap       FinansHesabi   @relation(fields: [hesapId], references: [id])
+  zaman       DateTime       @default(now())
+  beklenen    Decimal        @db.Decimal(14, 2)
+  sayilan     Decimal        @db.Decimal(14, 2)
+  kupurler    Json? // { "200": 5, ... }: adetle sayıldıysa
+  aciklama    String?
+  hareketId   Int?           @unique
+  hareket     HesapHareketi? @relation(fields: [hareketId], references: [id])
+  kaydeden    String
+  iptalZamani DateTime?
+  iptalEden   String?
+
+  @@index([hesapId, zaman])
 }
 
 // ---------------------------------------------------------------- teknik servis
@@ -1590,6 +1626,31 @@ model ServisKalemi {
   olusturma  DateTime    @default(now())
 
   @@index([servisId])
+}
+
+/// Hazır servis işi: birlikte eklenen parça ve işçilikler ("10.000 km bakımı"). Servis kaydına eklenince satırları kopyalanır.
+model ServisPaketi {
+  id         Int                 @id @default(autoincrement())
+  ad         String              @unique
+  aktif      Boolean             @default(true)
+  kalemler   ServisPaketKalemi[]
+  guncelleme DateTime            @updatedAt
+}
+
+model ServisPaketKalemi {
+  id         Int          @id @default(autoincrement())
+  paketId    Int
+  paket      ServisPaketi @relation(fields: [paketId], references: [id], onDelete: Cascade)
+  sira       Int
+  urunId     Int?
+  urun       Urun?        @relation(fields: [urunId], references: [id])
+  aciklama   String
+  miktar     Decimal      @db.Decimal(14, 3)
+  birimFiyat Decimal?     @db.Decimal(14, 2) // vergiler dahil; boşsa stok kartının o günkü fiyatı
+  kdvOrani   Decimal      @db.Decimal(6, 4)
+
+  @@index([paketId])
+  @@index([urunId])
 }
 
 /// Kabulde ve onarım sırasında çekilen fotoğraflar; tarayıcıda küçültülür, yedeğe girer
