@@ -7,7 +7,7 @@ import { yetkiVar, type Yetki, type Yetkili } from "./yetki";
  * sayfaların kendi yetki kontrolü ayrıca geçerlidir, buradaki yetki onunla aynı tutulur.
  */
 export type Baglanti = { href: string; ad: string; yetki?: Yetki[]; cokluDepo?: true /* yalnız "Birden fazla depo" ayarı açıkken görünür */ };
-export type Modul = { ad: string; aciklama: string; ana: Baglanti; islemler: Baglanti[]; yakinda?: boolean; menuAd?: string /* üst menüde kısa ad */ };
+export type Modul = { ad: string; aciklama: string; ana: Baglanti; islemler: Baglanti[]; yakinda?: boolean; menuAd?: string /* üst menüde kısa ad */; ustteYok?: true /* üst menüde yer tutmaz; İş takibi listesinden ve ana ekrandaki kutulardan açılır */ };
 
 export const MODULLER: Modul[] = [
   {
@@ -144,6 +144,16 @@ export const MODULLER: Modul[] = [
     ],
   },
   {
+    ad: "Görevler",
+    ustteYok: true,
+    aciklama: "Kişilere verilen işler, son günü ve sonucu",
+    ana: { href: "/gorevler", ad: "Görevler" },
+    islemler: [
+      { href: "/gorevler/yeni", ad: "Yeni görev" },
+      { href: "/raporlar?modul=gorev", ad: "Raporlar", yetki: ["gorev.ver"] },
+    ],
+  },
+  {
     ad: "E-fatura",
     aciklama: "Kesilen faturalar ve durumları, tedarikçilerden gelen faturalar",
     ana: { href: "/efatura", ad: "Gelen e-faturalar", yetki: ["efatura.gelen"] },
@@ -155,7 +165,7 @@ export const MODULLER: Modul[] = [
   {
     ad: "Raporlar",
     aciklama: "Her modülün ayrıntılı raporları, Excel ve yazdırma",
-    ana: { href: "/raporlar", ad: "Raporlar", yetki: ["akis", "izin.yonet", "satis.gor", "teklif", "servis.islem", "tahsilat.al", "cari.gor", "finans.gor", "arac.gor", "stok.gor", "kullanici.yonet", "personel.gor"] },
+    ana: { href: "/raporlar", ad: "Raporlar", yetki: ["akis", "izin.yonet", "satis.gor", "teklif", "servis.islem", "tahsilat.al", "cari.gor", "finans.gor", "arac.gor", "stok.gor", "kullanici.yonet", "personel.gor", "gorev.ver"] },
     islemler: [],
   },
   {
@@ -211,24 +221,26 @@ export function modulleri(k: Kisi, tercih?: MenuTercihi) {
  * Kişinin şu an göremediği modüllerin eski tercihi korunur. Varsayılan sıra boş saklanır; varsayılan ileride değişirse kişi onu görür.
  */
 export function menuTercihi(k: Kisi, eski: MenuTercihi, sira: string[], gosterilen: string[]): MenuTercihi {
-  const acik = menuOgeleri(k).flatMap((o) => o.modul ?? []);
+  const acik = menuOgeleri(k).flatMap((o) => (o.ustteYok ? [] : o.modul ?? []));
   const yeni = sirala(modulleri(k).filter((m) => acik.includes(m.ad)), sira).map((m) => m.ad);
-  const tam = sirala(MODULLER, eski.sira).map((m) => (acik.includes(m.ad) ? yeni.shift()! : m.ad));
+  // üst menüde yer tutmayan modülün sırası olmaz, kayda da yazılmaz
+  const sirali = MODULLER.filter((m) => !m.ustteYok);
+  const tam = sirala(sirali, eski.sira).map((m) => (acik.includes(m.ad) ? yeni.shift()! : m.ad));
   return {
-    sira: tam.every((ad, i) => ad === MODULLER[i].ad) ? [] : tam,
-    gizli: MODULLER.map((m) => m.ad).filter((ad) => (acik.includes(ad) ? !gosterilen.includes(ad) : eski.gizli.includes(ad))),
+    sira: tam.every((ad, i) => ad === sirali[i].ad) ? [] : tam,
+    gizli: sirali.map((m) => m.ad).filter((ad) => (acik.includes(ad) ? !gosterilen.includes(ad) : eski.gizli.includes(ad))),
   };
 }
 
 /** Üst çubuktaki düğme: araç, parça ve hizmet aynı ekranda; fatura kesebilen kişi faturasını da oradan işler */
 export const YENI_SATIS: Baglanti = { href: "/satislar/yeni", ad: "Yeni satış", yetki: ["satis.arac", "satis.hizli"] };
 
-export type MenuOgesi = { ad: string; modul?: string; href: string; islemler: Baglanti[]; gizli?: boolean };
+export type MenuOgesi = { ad: string; modul?: string; href: string; islemler: Baglanti[]; gizli?: boolean; ustteYok?: true };
 
 /** Üst menü: ana ekran + modüller; her modülün işlemleri açılan listede. gizli olanlar menünün sonundaki "Diğer" altında durur. */
 export function menuOgeleri(k: Kisi, tercih?: MenuTercihi): MenuOgesi[] {
   return [
     { ad: "Ana ekran", href: "/", islemler: [] },
-    ...modulleri(k, tercih).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, modul: m.ad, href: m.ana.href, islemler: m.islemler, gizli: tercih?.gizli.includes(m.ad) })),
+    ...modulleri(k, tercih).filter((m) => !m.yakinda).map((m) => ({ ad: m.menuAd ?? m.ad, modul: m.ad, href: m.ana.href, islemler: m.islemler, gizli: tercih?.gizli.includes(m.ad), ...(m.ustteYok ? { ustteYok: m.ustteYok } : {}) })),
   ];
 }

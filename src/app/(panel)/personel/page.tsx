@@ -30,7 +30,10 @@ export default async function PersonelListesi({ searchParams }: { searchParams: 
   const l = await db.personel.findMany({ where, orderBy: [{ adSoyad: "asc" }, { id: "asc" }], skip: d.skip, take: d.take, include: { ucretler: maas, izinler: { where: { iptalZamani: null, baslangic: { lte: bugun }, bitis: { gte: bugun } }, take: 1, select: { bitis: true } } } });
   const [izin, bakiye] = await Promise.all([izinDurumlari(l), maas ? personelBakiyeleri() : null]);
   // toplam, süzülen bütün kişiler içindir
-  const odenecek = bakiye ? (await db.personel.findMany({ where, select: { id: true } })).reduce((t, x) => t + Math.max(0, bakiye.get(x.id) ?? 0), 0) : 0;
+  const hepsi = bakiye ? await db.personel.findMany({ where, select: { id: true, ucretler: true } }) : [];
+  const topla = (f: (x: (typeof hepsi)[number]) => number) => hepsi.reduce((t, x) => t + f(x), 0);
+  const odenecek = topla((x) => Math.max(0, bakiye?.get(x.id) ?? 0)), avans = topla((x) => Math.max(0, -(bakiye?.get(x.id) ?? 0))), maaslar = topla((x) => Number(gecerliUcret(x.ucretler, ayYaz(bugun))?.tutar ?? 0));
+  const izinGir = yetkiVar(k, "personel.izin");
   // cari kartı seçilmeyi bekleyenler: çalışanlar ve benzer müşterisi olan ayrılanlar
   const kartsiz = yetkiVar(k, "personel.duzenle") ? await db.personel.findMany({ where: { cariId: null }, orderBy: { adSoyad: "asc" }, select: { id: true, adSoyad: true, tckn: true, telefon: true, istenCikis: true } }) : [];
   const secilecek = (await Promise.all(kartsiz.map(async (x) => (!x.istenCikis || x.istenCikis >= bugun || (await cariAdaylari(db, x)).length ? x : null)))).filter((x) => x !== null);
@@ -59,8 +62,8 @@ export default async function PersonelListesi({ searchParams }: { searchParams: 
         <Secim name="durum" defaultValue={p.durum ?? ""} className="!w-40" aria-label="Durum"><option value="">Çalışanlar</option><option value="ayrilan">Ayrılanlar</option><option value="hepsi">Hepsi</option></Secim>
         {bolumler.length > 0 && <Secim name="bolum" defaultValue={p.bolum ?? ""} className="!w-44" aria-label="Bölüm"><option value="">Bütün bölümler</option>{bolumler.map((b) => <option key={b.bolum} value={b.bolum!}>{b.bolum}</option>)}</Secim>}
       </SuzgecFormu>
-      <ListeOzeti d={d} birim="kişi" toplamlar={[maas && `Ödenecek ${tl(odenecek)}`]} />
-      <Tablo basliklar={["Ad soyad", "Görev", "Bölüm", "İşe giriş", ...(ozel ? ["Telefon"] : []), "Kalan izin", ...(maas ? ["Aylık maaş", "Bakiye"] : []), ""]} sagaYasli={["Kalan izin", "Aylık maaş", "Bakiye"]} bos={!l.length}>
+      <ListeOzeti d={d} birim="kişi" toplamlar={maas ? [`Aylık maaş ${tl(maaslar)}`, `Ödenecek ${tl(odenecek)}`, avans > 0 && `Avans ${tl(avans)}`] : []} />
+      <Tablo basliklar={["Ad soyad", "Görev", "Bölüm", "İşe giriş", ...(ozel ? ["Telefon"] : []), "Kalan izin", ...(maas ? ["Aylık maaş", "Bakiye"] : []), "Durum", ...(izinGir || islem ? [""] : [])]} sagaYasli={["Kalan izin", "Aylık maaş", "Bakiye"]} bos={!l.length}>
         {l.map((x) => {
           const b = bakiye?.get(x.id) ?? 0;
           return (
@@ -74,6 +77,7 @@ export default async function PersonelListesi({ searchParams }: { searchParams: 
               {maas && <Hucre className="text-right tabular-nums">{tl(gecerliUcret(x.ucretler, ayYaz(bugun))?.tutar)}</Hucre>}
               {maas && <Hucre className={`text-right tabular-nums ${b < 0 ? "text-amber-700" : ""}`}>{b < 0 ? `${tl(-b)} avans` : tl(b)}</Hucre>}
               <Hucre>{x.izinler[0] ? <Etiket renk="sari">İzinli, son gün {tarih(x.izinler[0].bitis)}</Etiket> : x.istenCikis && <Etiket>{x.istenCikis < bugun ? "Ayrıldı" : "Ayrılacak"} {tarih(x.istenCikis)}</Etiket>}</Hucre>
+              {(izinGir || islem) && <Hucre>{!(x.istenCikis && x.istenCikis < bugun && b <= 0) && <span className="flex justify-end gap-3 text-xs">{izinGir && !(x.istenCikis && x.istenCikis < bugun) && <Link href={`/personel/izin/yeni?personel=${x.id}`} className="text-blue-700 hover:underline">İzin gir</Link>}{islem && <Link href={`/personel/hareket?personel=${x.id}&tur=${b > 0 ? "ODEME" : "AVANS"}`} className="text-blue-700 hover:underline">{b > 0 ? "Öde" : "Avans"}</Link>}</span>}</Hucre>}
             </tr>
           );
         })}

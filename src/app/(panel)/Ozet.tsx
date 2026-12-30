@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Kart } from "@/components/ui";
 import { tarih, tl } from "@/lib/bicim";
-import type { depoOzeti, satisOzeti, servisOzetiBul } from "@/lib/ozet";
+import type { BugunKutusu, depoOzeti, satisOzeti, servisOzetiBul } from "@/lib/ozet";
 import { gunYazisi, YAKIN_GUN } from "@/lib/ozetHesap";
 import { SERVIS_DURUM_AD } from "@/lib/servisHesap";
 import { Yapilacaklar } from "./Yapilacaklar";
@@ -111,7 +111,7 @@ export function SatisOzeti({ v, hedefler, hedefDuzenler, gorusmeAcar }: { v: Awa
             </Bolum>
           </div>
         )}
-        <div className="son md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["İş akışı", "Satış", "Teklif", "Tahsilat ve cari", "Araçlar"]} /></Bolum></div>
+        <div className="son md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["Görevler", "İş akışı", "Satış", "Teklif", "Tahsilat ve cari", "Araçlar"]} /></Bolum></div>
       </div>
     </Kart>
   );
@@ -119,10 +119,19 @@ export function SatisOzeti({ v, hedefler, hedefDuzenler, gorusmeAcar }: { v: Awa
 
 /** tek: satış kutusu görünmüyor; araç hazırlama gibi işler de burada gösterilir */
 export function ServisOzeti({ v, tek }: { v: NonNullable<Awaited<ReturnType<typeof servisOzetiBul>>>; tek: boolean }) {
-  const satirlar = v.teslimler.satirlar.map((x) => ({ ...x, ek: x.durum === "HAZIR" ? "teslime hazır" : x.yasal ? "yasal süre" : undefined }));
+  // teknisyenin kendi işleri üstte ayrı durur, altta yinelenmez
+  const benim = tek ? v.benim : [], kendim = new Set(benim.map((x) => x.id));
+  const satirlar = v.teslimler.satirlar.filter((x) => !kendim.has(x.id)).map((x) => ({ ...x, ek: x.durum === "HAZIR" ? "teslime hazır" : x.yasal ? "yasal süre" : undefined }));
   return (
     <Kart baslik="Teknik servis" sag={<Link href="/servis/yeni" className={bag}>Servis kabul</Link>}>
       <div className="ozet grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
+        {benim.length > 0 && (
+          <div className="md:col-span-2">
+            <Bolum baslik="Bendeki işler" sag={<span className="text-xs text-zinc-500">{benim.length} iş</span>}>
+              <GunListesi satirlar={benim.map((x) => ({ ...x, ek: SERVIS_DURUM_AD[x.durum].toLocaleLowerCase("tr-TR") }))} yol="/servis?durum=ACIK" adres={(id) => `/servis/${id}`} bos="" />
+            </Bolum>
+          </div>
+        )}
         <Bolum baslik="Atölyedeki işler" sag={<Link href="/servis?durum=ACIK" className={bag}>{v.acik} açık</Link>}>
           <Asamalar satirlar={v.durumlar.map((d) => ({ ad: SERVIS_DURUM_AD[d.durum], adet: d.adet, href: `/servis?durum=${d.durum}` }))} />
         </Bolum>
@@ -141,13 +150,29 @@ export function ServisOzeti({ v, tek }: { v: NonNullable<Awaited<ReturnType<type
           )}
         </div>
         <div className="md:col-span-2">
-          <Bolum baslik="Teslim günleri" sag={sayilar(v.teslimler)}>
+          <Bolum baslik={benim.length ? "Diğer teslim günleri" : "Teslim günleri"} sag={!benim.length && sayilar(v.teslimler)}>
             <GunListesi satirlar={satirlar} yol="/servis" bos={`Önümüzdeki ${YAKIN_GUN} günde teslim günü gelen iş yok.`} />
           </Bolum>
         </div>
-        <div className="son md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["Teknik servis", ...(tek ? ["Satış", "Araçlar"] : [])]} /></Bolum></div>
+        <div className="son md:col-span-2"><Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={[...(tek ? ["Görevler"] : []), "Teknik servis", ...(tek ? ["Satış", "Araçlar"] : [])]} /></Bolum></div>
       </div>
     </Kart>
+  );
+}
+
+/** İşletmenin bugünkü durumu; her kutu ilgili listeyi açar */
+export function Bugun({ l }: { l: BugunKutusu[] }) {
+  if (!l.length) return null;
+  return (
+    <section aria-label="Bugün" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:flex">
+      {l.map((x) => (
+        <Link key={x.ad} href={x.href} className="min-w-0 rounded-lg border border-zinc-200 bg-white px-4 py-3 transition-colors hover:border-marka-cizgi hover:shadow-md xl:flex-1">
+          <p className="truncate text-xs text-zinc-500">{x.ad}</p>
+          <p className={`mt-0.5 truncate text-lg font-semibold tabular-nums ${x.uyar && x.deger < 0 ? "text-red-700" : ""}`} title={x.para ? tl(x.deger) : undefined}>{x.para ? kisa(x.deger) : x.deger}</p>
+          {x.alt && <p className={`truncate text-xs ${x.uyar ? "text-red-700" : "text-zinc-500"}`}>{x.alt}</p>}
+        </Link>
+      ))}
+    </section>
   );
 }
 
@@ -156,7 +181,7 @@ export function DepoOzeti({ v }: { v: NonNullable<Awaited<ReturnType<typeof depo
   return (
     <Kart baslik="Depo" sag={v.beklenen && <Link href="/stok/kabul/yeni" className={bag}>Mal kabul</Link>}>
       <div className={`grid grid-cols-1 gap-x-8 gap-y-5 ${v.beklenen ? "md:grid-cols-2" : ""}`}>
-        <Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["Stok", "Satış", "Araçlar"]} /></Bolum>
+        <Bolum baslik="Yapılacaklar"><Yapilacaklar moduller={["Görevler", "Stok", "Satış", "Araçlar"]} /></Bolum>
         {v.beklenen && (
           <Bolum baslik="Gelecek mal" sag={sayilar(v.beklenen)}>
             <GunListesi satirlar={v.beklenen.satirlar} yol="/stok/kabul/yeni" adres={(id) => `/stok/kabul/yeni?siparis=${id}`} bos={`Önümüzdeki ${YAKIN_GUN} günde beklenen mal yok.`} />

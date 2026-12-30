@@ -407,12 +407,22 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Birine görev verme ve kendi görevini bitirme", yetki: [],
+    adimlar: [
+      <>Üstteki <b>İş takibi</b>&apos;ni açıp <b>Görev ekle</b>&apos;ye basın. İşi ve son gününü yazın. Müşteriyle ilgiliyse müşteri kartındaki ya da servis kaydındaki <b>Görev ekle</b>&apos;yi kullanın.</>,
+      <>Herkes kendine görev yazar. Başkasına vermek için <b>Başkasına görev verme</b> yetkisi gerekir (Ayarlar → Kullanıcılar).</>,
+      <>Görev, verdiğiniz kişinin İş takibi listesine düşer. Bitince <b>Yapıldı</b>&apos;ya basar, isterse sonucu yazar; size haber gelir.</>,
+      <>Yanlış yazılan görevi açıp <b>Düzelt</b>, gerek kalmayanı <b>İptal</b> edin. Hepsi <b>İş takibi → Görevler</b>&apos;de durur.</>,
+    ],
+  },
+  {
     ad: "Personel: kart açma ve izin", yetki: ["personel.duzenle"],
     adimlar: [
       <>Bölüm kapalı gelir; yönetici <b>Ayarlar → Personel</b>&apos;den <b>Bölümü aç</b>&apos;a basar.</>,
       <><b>Personel → Yeni personel</b>&apos;e basın, ad ve işe giriş gününü yazın. Eskiden beri çalışıyorsa <b>Kalan izin</b>&apos;i ve hangi güne ait olduğunu da yazın.</>,
       <>Personelin <b>Müşteriler</b>&apos;de cari kartı kendiliğinden açılır. Zaten müşterinizse program sorar, kartını seçin; ikinci kart açılmaz. Maaş ve avans cari bakiyeye karışmaz.</>,
       <>İzin için kartta <b>İzin gir</b>&apos;e basın. Hafta tatili ve resmî tatiller düşülerek gün önerilir. Kayıttan sonra <b>İzin formunu yazdır</b>.</>,
+      <>Sözleşme, ehliyet gibi belgeleri karttaki <b>Belge ekle</b> ile yükleyin. Son geçerlilik gününü yazarsanız dolmadan 30 gün önce İş takibi&apos;nde görünür.</>,
       <>İşten ayrılanda <b>Düzenle</b>&apos;ye basıp son çalıştığı günü yazın; kart ayrılanlar listesine geçer, kayıtları durur.</>,
     ],
   },

@@ -60,6 +60,10 @@ export const SILINEBILIR = {
   },
   servisPaketi: { model: "ServisPaketi", ad: "hazır servis işi", yetki: "servis.paket", liste: "/servis/isler" },
   tekrarlayan: { model: "TekrarlayanGider", ad: "tekrarlayan gider", yetki: "finans.islem", liste: "/finans/tekrar" },
+  personelBelge: {
+    model: "PersonelBelge", ad: "personel belgesi", yetki: "personel.duzenle",
+    engel: async (_, k) => (yetkiVar(k, "personel.ozel") ? null : "Belgeleri yalnız personelin kişisel bilgilerini görebilen siler."),
+  },
   personel: { model: "Personel", ad: "personel kartı", yetki: "personel.duzenle", liste: "/personel" },
   siparis: { model: "SatinalmaSiparisi", ad: "satın alma siparişi", yetki: "stok.siparis", liste: "/stok/siparis" },
   musteriSiparisi: {
@@ -133,6 +137,7 @@ export type SilinebilirTur = keyof typeof SILINEBILIR;
 
 const MODEL_AD: Partial<Record<Prisma.ModelName, string>> = {
   StokHareketi: "stok hareketi",
+  Gorev: "görev",
   ServisKaydi: "servis kaydı",
   ServisKalemi: "servis satırı",
   ServisPaketKalemi: "hazır servis işi",

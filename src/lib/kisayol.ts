@@ -42,7 +42,7 @@ export const VARSAYILAN: TusHaritasi = {
 /** Alttaki ekranın üstünde pencerede açılan adresler (@pencere); açılırken yarım kalan iş kaybolmaz, sorulmaz */
 export const PENCEREDE: ReadonlySet<string> = new Set([
   "/akis/yeni", "/servis/yeni", "/teklifler/yeni", "/tahsilat/yeni", "/finans/hareket", "/finans/sayim", "/musteriler/yeni",
-  "/araclar/yeni", "/araclar/yukle", "/stok/giris/yeni", "/stok/yeni", "/stok/etiket", "/personel/yeni",
+  "/araclar/yeni", "/araclar/yukle", "/stok/giris/yeni", "/stok/yeni", "/stok/etiket", "/personel/yeni", "/gorevler/yeni",
 ]);
 
 /** Kısayol verilebilen yer. ad: tek başına okununca da anlaşılan ad */

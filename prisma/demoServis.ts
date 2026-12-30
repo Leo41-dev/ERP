@@ -94,7 +94,10 @@ async function main() {
         marka: arac?.model?.marka.ad ?? o.marka ?? null, model: arac?.model ? [arac.model.model, arac.model.altModel].filter(Boolean).join(" ") : o.model ?? null,
         seriNo: arac?.sase ?? null, plaka: arac?.plaka ?? o.plaka ?? null, sayac: o.sayac ?? null, sayacBirim: o.birim ?? "km",
         sikayet: o.sikayet, onTespit: o.tespit ?? null, yapilanIslem: o.islem ?? null, garanti: !!o.garanti, tahminiTutar: o.tahmini ? dec(o.tahmini) : null,
-        teknisyenId: o.teknisyen ? teknisyen.id : null, teslimAlinanlar: o.teslimAlinanlar ?? "1 anahtar", gorselDurum: o.gorsel ?? null,
+        teknisyenId: o.teknisyen ? teknisyen.id : null,
+        // bakım işlerinde teknisyenin doldurduğu kontrol listesi
+        ...(/bakım/i.test(o.sikayet) && o.teknisyen ? { kontrol: [["Motor yağı ve filtresi", "DEGISTI"], ["Hava filtresi", "DEGISTI"], ["Fren balataları ve hidroliği", "IYI"], ["Lastikler ve jantlar", "DIKKAT", "Arka lastik aşınmış"], ["Akü ve şarj", "IYI"]].map(([ad, sonuc, not]) => ({ ad, sonuc, not: not ?? null })) } : {}),
+        teslimAlinanlar: o.teslimAlinanlar ?? "1 anahtar", gorselDurum: o.gorsel ?? null,
         onayZamani: o.onay ? new Date(kabul.getTime() + 86_400_000) : null, onayNotu: o.onay ?? null,
         kabulTarihi: kabul, sozTarihi: new Date(kabul.getTime() + 5 * 86_400_000), kabulEden: kabulEden.adSoyad, durum: "KABUL",
         gecmis: { create: { zaman: kabul, durum: "KABUL", aciklama: "Servis kabulü", kullanici: kabulEden.adSoyad } },

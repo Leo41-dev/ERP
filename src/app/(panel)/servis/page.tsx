@@ -1,19 +1,19 @@
 import Link from "next/link";
-import type { Prisma, ServisDurum } from "@prisma/client";
+import type { ServisDurum } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo } from "@/components/ui";
 import { CariBagi } from "@/components/CariBagi";
-import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { Tus } from "@/components/Tus";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { ONAY_AD } from "@/lib/odemeOnayHesap";
 import { odemeDokumu, SATIS_ODEMESI } from "@/lib/satis/odemeDokumu";
 import { db } from "@/lib/db";
-import { belgeNoAra, dilimle, kes, siraOku, tarihKosulu, type Suzgecler } from "@/lib/liste";
+import { dilimle, kes, type Suzgecler } from "@/lib/liste";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
-import { bakimiGelenler, servisAyarlari } from "@/lib/servis";
+import { bakimiGelenler } from "@/lib/servis";
 import { uygulamaAdi } from "@/lib/belgeAyarlari";
-import { trKunye } from "@/lib/panoHesap";
+import { HESAPLANAN, servisListesi, SIRALANIR, TARIHLER } from "@/lib/listeler/servis";
 import { smsAyarlari } from "@/lib/sms/ayar";
 import { servisAlanlari } from "@/lib/sms/kuyruk";
 import { adYaz, durumOlayi, sablonDoldur, SMS_ALANLARI, type SmsAlanlari } from "@/lib/sms/metin";
@@ -23,71 +23,17 @@ import { BakimSonucu } from "./BakimSonucu";
 import { ACIK_DURUMLAR, SERVIS_DURUM_AD, SERVIS_DURUM_RENK, gecilebilir, servisToplam, sonrakiDurum, sureDurumu, whatsappBaglanti, odemeIslenecek } from "@/lib/servisHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-/** Kaydın kendi durumu olmayan, süreye ve teknisyene bakılarak bulunan süzgeçler */
-const HESAPLANAN = { ONARIM: "Bende onarılacaklar", GECIKEN: "Süresi geçenler", YAKIN: "Süresi yaklaşanlar" } as const;
-
-/** Tarih aralığının hangi güne uygulanacağı */
-const TARIHLER = { kabul: "Kabul tarihi", teslim: "Teslim tarihi", soz: "Söz verilen gün" } as const;
-
-/** Başlığa basınca sıralanan sütunlar */
-const SIRALANIR = { "No / kabul": "kabul", "Müşteri": "musteri", "Araç / cihaz": "cihaz", "Durum": "durum", "Teknisyen": "teknisyen", "Teslim günü": "soz" };
-const siraKosulu = (sira: string): Prisma.ServisKaydiOrderByWithRelationInput[] => {
-  const yon = sira.startsWith("-") ? "desc" : "asc", bos = { sort: yon, nulls: "last" } as const;
-  const sutun: Record<string, Prisma.ServisKaydiOrderByWithRelationInput[]> = {
-    kabul: [{ kabulTarihi: yon }], musteri: [{ cari: { unvan: yon } }], cihaz: [{ marka: bos }, { model: bos }], durum: [{ durum: yon }], teknisyen: [{ teknisyen: { adSoyad: yon } }], soz: [{ sozTarihi: bos }],
-  };
-  return [...sutun[sira.replace("-", "")], { id: yon }];
-};
-
 export const metadata = { title: "Teknik servis" };
 
 export default async function ServisListesi({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("servis.islem");
   const p = await searchParams;
-  const durum = p.durum && (p.durum in SERVIS_DURUM_AD || p.durum in HESAPLANAN || p.durum === "ACIK") ? p.durum : "HEPSI"; // teslim edilenler de listede; atölyedekiler üstteki kutudan ve süzgeçten
-  const q = (p.q ?? "").trim();
-  const teknisyenId = Number(p.teknisyen) || null;
-  const rakam = q.replace(/\D/g, "");
-  const servisNo = belgeNoAra(q), buyuk = q.toLocaleUpperCase("tr-TR");
-  const tarihTuru = p.tarih && p.tarih in TARIHLER ? (p.tarih as keyof typeof TARIHLER) : "kabul";
-  const garanti = p.garanti === "1" ? true : p.garanti === "0" ? false : null;
-  const bugun = new Date(), gun = trKunye(bugun);
-  const [ayar, acikTum] = await Promise.all([
-    servisAyarlari(),
-    db.servisKaydi.findMany({ where: { durum: { in: ACIK_DURUMLAR } }, select: { id: true, durum: true, kabulTarihi: true, sozTarihi: true } }),
-  ]);
-  // yasal süresi dolan ya da müşteriye söylenen günü geçen kayıt; teslime hazır olanda süre müşteridedir
-  const seviye = (x: (typeof acikTum)[number]) => (x.durum !== "HAZIR" && x.sozTarihi && x.sozTarihi < gun ? "gecikti" : sureDurumu(x, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller)?.seviye);
-  const geciken = acikTum.filter((x) => seviye(x) === "gecikti").map((x) => x.id), yakin = acikTum.filter((x) => seviye(x) === "yakin").map((x) => x.id);
-  const atolye = k.rol === "SERVIS" || k.rol === "YONETICI"; // sahipsiz iş atölyede çalışanın listesindedir (lib/islerHesap.ts servisGrubu)
-  const where: Prisma.ServisKaydiWhereInput = {
-    ...(tarihTuru === "teslim" ? { teslimTarihi: tarihKosulu(p) } : tarihTuru === "soz" ? { sozTarihi: tarihKosulu(p, true) } : { kabulTarihi: tarihKosulu(p) }),
-    ...(garanti === null ? {} : { garanti }),
-    ...(p.cihaz ? { cihaz: p.cihaz } : {}),
-    ...(durum === "ACIK" ? { durum: { in: ACIK_DURUMLAR } } : durum === "HEPSI" ? {} : durum === "GECIKEN" ? { id: { in: geciken } } : durum === "YAKIN" ? { id: { in: yakin } } : durum === "ONARIM" ? { durum: { in: ["KABUL", "INCELEME", "ONARIMDA"] }, AND: [{ OR: [{ teknisyenId: k.id }, ...(atolye ? [{ teknisyenId: null }] : [])] }] } : { durum: durum as ServisDurum }),
-    ...(teknisyenId ? { teknisyenId } : {}),
-    ...(q
-      ? {
-          OR: [
-            ...(servisNo !== null ? [{ servisNo }] : []),
-            { belgeNo: { contains: q.toLocaleUpperCase("tr-TR") } },
-            { cari: { unvan: { contains: q.toLocaleUpperCase("tr-TR") } } },
-            ...(rakam.length >= 4 ? [{ cari: { telefon: { contains: rakam.replace(/^0/, "") } } }] : []),
-            { seriNo: { contains: q.toLocaleUpperCase("tr-TR") } },
-            { plaka: { contains: buyuk.replace(/\s/g, "") } },
-            { marka: { contains: buyuk, mode: "insensitive" } },
-            { model: { contains: buyuk, mode: "insensitive" } },
-            { sikayet: { contains: q, mode: "insensitive" } },
-          ],
-        }
-      : {}),
-  };
-  const sira = siraOku(p.sira, Object.values(SIRALANIR), durum === "ACIK" ? "kabul" : "-kabul");
+  const { where, sira, orderBy, durum, q, teknisyenId, tarihTuru, garanti, bugun, gun, ayar, acikTum, geciken, yakin } = await servisListesi(k, p);
   const [adet, teslimAdet, bakimi, firma] = await Promise.all([db.servisKaydi.count({ where }), db.servisKaydi.count({ where: { durum: "TESLIM" } }), bakimiGelenler(gun), uygulamaAdi()]);
   const bakimAdet = bakimi.length;
   const d = dilimle(adet, p.sayfa), bakimSayfasi = dilimle(bakimAdet, p.bakim, 10);
   const [kayitlar, gruplar, teknisyenler] = await Promise.all([
-    db.servisKaydi.findMany({ where, orderBy: siraKosulu(sira.secili), skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } }, kalemler: { select: { miktar: true, birimFiyat: true, garanti: true } }, satis: { include: { ...SATIS_ODEMESI, tahsilatlar: { ...SATIS_ODEMESI.tahsilatlar, select: { ...SATIS_ODEMESI.tahsilatlar.select, onay: true } } } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 } } }),
+    db.servisKaydi.findMany({ where, orderBy, skip: d.skip, take: d.take, include: { cari: { select: { id: true, unvan: true, telefon: true } }, teknisyen: { select: { adSoyad: true } }, kalemler: { select: { miktar: true, birimFiyat: true, garanti: true } }, satis: { include: { ...SATIS_ODEMESI, tahsilatlar: { ...SATIS_ODEMESI.tahsilatlar, select: { ...SATIS_ODEMESI.tahsilatlar.select, onay: true } } } }, odemeNotlari: { where: { gorulme: null, soru: false }, select: { id: true }, take: 1 } } }),
     db.servisKaydi.groupBy({ by: ["durum"], where: { durum: { in: ACIK_DURUMLAR } }, _count: true }),
     db.kullanici.findMany({ where: { aktif: true, rol: { in: ["SERVIS", "YONETICI"] } }, select: { id: true, adSoyad: true }, orderBy: { adSoyad: "asc" } }),
   ]);
@@ -158,7 +104,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
           <Link key={o.ad} href={o.href}><Kart className="h-full hover:border-zinc-400"><p className="text-xs text-zinc-500">{o.ad}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${o.renk ?? ""}`}>{o.deger}</p></Kart></Link>
         ))}
       </div>
-      <SuzgecFormu yol="/servis" p={p} suz={["q", "durum", "teknisyen", "garanti", "cihaz", "tarih"]} tarih={TARIHLER[tarihTuru]}>
+      <SuzgecFormu yol="/servis" p={p} suz={["q", "durum", "teknisyen", "garanti", "cihaz", "tarih"]} koru={["sira"]} tarih={TARIHLER[tarihTuru]}>
         <Girdi name="q" defaultValue={q} placeholder="Servis no, müşteri, telefon, şase, plaka, model, arıza" className="!w-auto min-w-64 flex-1" />
         <Secim name="durum" defaultValue={durum} className="!w-48" aria-label="Durum">
           <option value="HEPSI">Bütün kayıtlar</option>
@@ -176,7 +122,7 @@ export default async function ServisListesi({ searchParams }: { searchParams: Pr
         {turler.length > 1 && <Secim name="cihaz" defaultValue={p.cihaz ?? ""} className="!w-40" aria-label="Cihaz türü"><option value="">Bütün cihazlar</option>{turler.map((t) => <option key={t.cihaz}>{t.cihaz}</option>)}</Secim>}
         <Secim name="tarih" defaultValue={tarihTuru} className="!w-40" aria-label="Hangi tarih">{Object.entries(TARIHLER).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
       </SuzgecFormu>
-      <ListeOzeti d={d} birim="servis kaydı" toplamlar={[toplam && <>ücretli iş toplamı <b className="text-zinc-800">{tl(toplam._sum.tutar ?? 0)}</b></>]} />
+      <ListeOzeti d={d} birim="servis kaydı" toplamlar={[toplam && <>ücretli iş toplamı <b className="text-zinc-800">{tl(toplam._sum.tutar ?? 0)}</b></>]}><ExcelBagi ad="servis" k={k} p={p} /></ListeOzeti>
       <Tablo basliklar={["No / kabul", "Müşteri", "Araç / cihaz", "Arıza", "Durum", ...(ucret ? ["Tutar"] : []), "Teknisyen", "Teslim günü", ""]} sirala={{ yol: "/servis", p, sutunlar: SIRALANIR, secili: sira.secili }} bos={!kayitlar.length}>
         {kayitlar.map((s) => {
           const sure = sureDurumu(s, bugun, ayar.azamiGun, ayar.uyariGun, ayar.tatiller);

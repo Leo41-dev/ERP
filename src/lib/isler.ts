@@ -26,6 +26,7 @@ import { talepEksigi } from "./musteriSiparisHesap";
 import { incelenecekNot, soruYolu } from "./odemeOnay";
 import { maasBekleyenler } from "./personel";
 import { ayAdi } from "./personelHesap";
+import { ACIK_GOREV } from "./gorev";
 import { bekleyenSiparisler, siparisOnerileri } from "./siparis";
 import { kritikStoklar } from "./stok";
 import { satisSuzgeci, yalnizKendi, yetkiVar, type Yetkili } from "./yetki";
@@ -286,6 +287,14 @@ async function iys(k: Kisi, simdi: Date): Gruplar {
   })];
 }
 
+/** Süresi dolan ya da 30 gün içinde dolacak personel belgesi (ehliyet, sağlık raporu) */
+async function personelBelgeleri(k: Kisi, simdi: Date): Gruplar {
+  if (!yetkiVar(k, "personel.ozel") || !yetkiVar(k, "personel.duzenle")) return [];
+  const bugun = trKunye(simdi);
+  const l = await db.personelBelge.findMany({ where: { bitis: { lte: new Date(bugun.getTime() + 30 * 86_400_000) }, personel: { OR: [{ istenCikis: null }, { istenCikis: { gte: bugun } }] } }, orderBy: { bitis: "asc" }, select: { id: true, ad: true, bitis: true, personel: { select: { id: true, adSoyad: true } } } });
+  return [isGrubu({ kod: "personelBelge", modul: "Personel", ad: "Personel belgesi yenilenecek", isler: l.map((b) => ({ id: b.id, ad: b.personel.adSoyad, href: `/personel/${b.personel.id}`, gec: b.bitis! < bugun, not: yaz(b.ad, tarih(b.bitis)) })) })];
+}
+
 /** Biten ayın yazılmamış maaşları ve ödenmemiş hak edişler */
 async function personel(k: Kisi, simdi: Date): Gruplar {
   if (!yetkiVar(k, "personel.maasIslem")) return [];
@@ -296,19 +305,31 @@ async function personel(k: Kisi, simdi: Date): Gruplar {
   ];
 }
 
+/** Kişiye verilen görevler; başkasına verdikleri "beklediklerim" altında durur */
+async function gorevler(k: Kisi, simdi: Date): Promise<{ bana: IsGrubu | null; verdigim: IsGrubu | null }> {
+  const bugun = trKunye(simdi);
+  const l = await db.gorev.findMany({ where: { ...ACIK_GOREV, OR: [{ kisiId: k.id }, { verenId: k.id }] }, orderBy: [{ sonGun: { sort: "asc", nulls: "last" } }, { id: "asc" }], select: { id: true, konu: true, sonGun: true, kisiId: true, kisi: { select: { adSoyad: true } }, veren: { select: { adSoyad: true, id: true } }, cari: { select: { unvan: true } } } });
+  const is = (g: (typeof l)[number], kim: string | false): Is => ({ id: g.id, ad: g.konu, href: `/gorevler/${g.id}`, gec: !!g.sonGun && g.sonGun < bugun, not: yaz(g.sonGun && (g.sonGun.getTime() === bugun.getTime() ? "bugün" : `son gün ${tarih(g.sonGun)}`), kim, g.cari?.unvan) });
+  return {
+    bana: isGrubu({ kod: "gorev", modul: "Görevler", ad: "Görevlerim", href: `/gorevler?kisi=${k.id}`, isler: l.filter((g) => g.kisiId === k.id).map((g) => is(g, g.veren.id !== k.id && `veren ${g.veren.adSoyad}`)) }),
+    verdigim: isGrubu({ kod: "gorevVerdigim", modul: "Görevler", ad: "Verdiğim görevler", href: "/gorevler", isler: l.filter((g) => g.kisiId !== k.id).map((g) => is(g, g.kisi.adSoyad)) }),
+  };
+}
+
 const dolu = (l: (IsGrubu | null)[]) => l.filter((g): g is IsGrubu => g !== null);
 
 /** Kullanıcının yapacağı işler, başkasından bekledikleri ve okumadığı haberler */
 export async function isleriBul(k: Kisi): Promise<IsVerisi> {
   const simdi = new Date();
-  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, tekrar, garanti, istek, onay, haberler] = await Promise.all([
+  const [musteri, fatura, arac, teklif, para, srv, mal, izin, evrak, calisan, beklenen, sevk, tekrar, garanti, istek, onay, gorev, belge, haberler] = await Promise.all([
     musteriTakibi(k, simdi), faturaKesilecek(k, simdi), aracHazirligi(k, simdi), teklifler(k, simdi), tahsilat(k, simdi), servis(k, simdi), stok(k, simdi), iys(k, simdi), odenecekEvrak(k, simdi), personel(k, simdi), faturaBeklenen(k, simdi), irsaliyeler(k, simdi), tekrarlayanGider(k, simdi), garantiBedeli(k, simdi), musteriSiparisleri(k, simdi), odemeOnayi(k, simdi),
+    gorevler(k, simdi), personelBelgeleri(k, simdi),
     db.bildirim.findMany({ where: { kullaniciId: k.id, okundu: null }, orderBy: { id: "desc" }, take: 20, select: { id: true, mesaj: true, href: true, zaman: true } }),
   ]);
   return {
     // satışla ilgisi olmayan servis personelinde servis işleri başta durur
-    gruplar: dolu([...(yetkiVar(k, "satis.gor") ? [...istek, ...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...istek, ...musteri, ...arac]), ...onay, ...para, ...evrak, ...tekrar, ...garanti, ...calisan, ...teklif, ...sevk, ...mal, ...izin]),
-    bekleyenler: dolu([...beklenen, srv.bekleyen]),
+    gruplar: dolu([gorev.bana, ...(yetkiVar(k, "satis.gor") ? [...istek, ...musteri, ...fatura, ...arac, ...srv.gruplar] : [...srv.gruplar, ...istek, ...musteri, ...arac]), ...onay, ...para, ...evrak, ...tekrar, ...garanti, ...calisan, ...belge, ...teklif, ...sevk, ...mal, ...izin]),
+    bekleyenler: dolu([gorev.verdigim, ...beklenen, srv.bekleyen]),
     haberler: haberler.map((h) => ({ ...h, zaman: h.zaman.toISOString() })),
   };
 }

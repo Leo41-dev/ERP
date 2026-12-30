@@ -137,6 +137,7 @@ export function IsTakibi() {
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2.5">
         <h2 className="text-sm font-semibold">İş takibi</h2>
+        <span className="ml-auto mr-2 flex gap-3 text-xs"><Link href="/gorevler" className="text-blue-700 hover:underline">Görevler</Link><Link href="/gorevler/yeni" className="text-blue-700 hover:underline">Görev ekle</Link></span>
         <button type="button" onClick={kapat} aria-label="İş takibini kapat" className="rounded px-1.5 text-lg leading-none text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900">×</button>
       </div>
       {haberler.length > 0 && (

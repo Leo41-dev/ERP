@@ -2,7 +2,9 @@ import "server-only";
 import { gunler, type Suzgecler } from "../liste";
 import type { OturumKullanici } from "../oturum";
 import type { Deger, Kolon } from "../rapor/tur";
+import { gorevExcel } from "./gorev";
 import { satisExcel } from "./satis";
+import { servisExcel } from "./servis";
 
 /**
  * Excel'e aktarılan listeler. Anahtar, components/Liste.tsx ExcelBagi'nin "ad"ıdır (/liste-excel/<ad>).
@@ -14,6 +16,8 @@ export type ListeKaynagi = (k: OturumKullanici, p: Suzgecler) => Promise<ListeVe
 
 export const LISTELER: Record<string, ListeKaynagi> = {
   satislar: satisExcel,
+  servis: servisExcel,
+  gorevler: gorevExcel,
 };
 
 const gun = (g: string) => g.split("-").reverse().join(".");

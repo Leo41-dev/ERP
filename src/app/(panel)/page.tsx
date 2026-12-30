@@ -5,13 +5,13 @@ import { KONDISYON_AD, tl } from "@/lib/bicim";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 import { db } from "@/lib/db";
-import { depoOzeti, satisOzeti, servisOzetiBul } from "@/lib/ozet";
+import { bugunOzeti, depoOzeti, satisOzeti, servisOzetiBul } from "@/lib/ozet";
 import { panoVerisi } from "@/lib/pano";
 import { kritikStoklar } from "@/lib/stok";
 import { DONEM_AD, donemAraligi, trKunye, type Donem } from "@/lib/panoHesap";
 import { KurulumAdimlari } from "./KurulumAdimlari";
 import { ModulKartlari } from "./ModulKartlari";
-import { DepoOzeti, SatisOzeti, ServisOzeti } from "./Ozet";
+import { Bugun, DepoOzeti, SatisOzeti, ServisOzeti } from "./Ozet";
 import { Trend } from "./Trend";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
@@ -44,8 +44,10 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
   const stokGorur = yetkiVar(k, "stok.gor");
   const teklifGorur = yetkiVar(k, "teklif");
   const tahsilatYol = yetkiVar(k, "tahsilat.al") ? "/tahsilat" : undefined;
-  const [satis, servis, depo, v, parca] = await Promise.all([satisOzeti(k), servisOzetiBul(k), depoOzeti(k), panoVerisi({ bas, bit, saticiId: satisRolu ? k.id : undefined, maliyet, oluEsik, dusukMarj: 5 }), kritikStoklar(db, 10)]);
+  const [satis, servis, depo, bugun, v, parca] = await Promise.all([satisOzeti(k), servisOzetiBul(k), depoOzeti(k), bugunOzeti(k), panoVerisi({ bas, bit, saticiId: satisRolu ? k.id : undefined, maliyet, oluEsik, dusukMarj: 5 }), kritikStoklar(db, 10)]);
   const o = v.ozet;
+  // kutular dönemin ayrıntısını raporda açar; adresteki dönem panodakiyle aynıdır
+  const raporda = (ad: string, ek = "") => `/raporlar/${ad}?donem=${donem}${donem === "ozel" ? `&bas=${p.bas ?? ""}&bit=${p.bit ?? ""}` : ""}${ek}`;
 
   // grafik: 62 günden kısa dönemde günlük, uzunda aylık sütun
   const basGun = trKunye(new Date(bas.getTime() + 1));
@@ -71,7 +73,8 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
       {[60, 90, 120, 180].map((g) => <option key={g} value={g}>{g} gün</option>)}
     </Secim>
   );
-  const aracStogu = aracGorur && <>
+  // teknisyen araç konumunu görür ama stokla ilgilenmez; ana ekranında kendi işleri kalır
+  const aracStogu = aracGorur && (satisGorur || !servis) && <>
       <div className="mb-2 mt-6 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Araç stoğu · bugün</h2>
         {!satisGorur && (
@@ -131,6 +134,7 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
     <>
       <SayfaBaslik baslik={`Merhaba, ${k.adSoyad}`} aciklama="Yapılacaklar ve işletmenin özeti" />
       <KurulumAdimlari k={k} />
+      <Bugun l={bugun} />
       {(satisGorur || satis || servis) && (
         <div className={`mb-6 grid grid-cols-1 gap-4 ${(satisGorur || satis) && servis ? "ozet-ikili xl:grid-cols-2" : ""}`}>
           {(satisGorur || satis) && <SatisOzeti v={satis} hedefler={satisGorur ? v.hedefler : null} hedefDuzenler={yetkiVar(k, "ayarlar") && !satisRolu} gorusmeAcar={!!satis} />}
@@ -160,18 +164,18 @@ export default async function Pano({ searchParams }: { searchParams: Promise<{ d
       {satisGorur && (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Gosterge ad={satisRolu ? "Cirom" : "Ciro"} deger={kisa(o.ciro)} alt={`Araç ${kisa(o.aracCiro)} · parça ve hizmet ${kisa(o.hizliCiro)}`} href="/satislar" />
-            <Gosterge ad="Satılan araç" deger={sayi(o.aracAdet)} alt={`${sayi(o.hizliAdet)} parça / hizmet satışı`} />
+            <Gosterge ad={satisRolu ? "Cirom" : "Ciro"} deger={kisa(o.ciro)} alt={`Araç ${kisa(o.aracCiro)} · parça ve hizmet ${kisa(o.hizliCiro)}`} href={raporda("satislar")} />
+            <Gosterge ad="Satılan araç" deger={sayi(o.aracAdet)} alt={`${sayi(o.hizliAdet)} parça / hizmet satışı`} href={raporda("arac-satislari")} />
             {maliyet ? (
-              <Gosterge ad="Kâr (araç)" deger={kisa(o.kar ?? 0)} alt={`KDV hariç · kârlılık ${yuzde(o.marj)} · maliyeti girilmiş araçlar`} />
+              <Gosterge ad="Kâr (araç)" deger={kisa(o.kar ?? 0)} alt={`KDV hariç · kârlılık ${yuzde(o.marj)} · maliyeti girilmiş araçlar`} href={raporda("arac-satislari", "&g1=model&gor=ozet")} />
             ) : teklifGorur && (
               <Gosterge ad="Açık teklif" deger={sayi(o.teklifAcikAdet)} alt={kisa(o.teklifAcikTutar)} href="/teklifler?durum=ACIK" />
             )}
-            <Gosterge ad="Tahsilat" deger={kisa(o.tahsilat)} alt="İade ödemeleri düşülmüş" href={tahsilatYol} />
-            <Gosterge ad="Açık alacak" deger={kisa(o.acikAlacak)} alt={`${sayi(o.acikAlacakAdet)} satış · bugün itibarıyla`} href={tahsilatYol} />
+            <Gosterge ad="Tahsilat" deger={kisa(o.tahsilat)} alt="İade ödemeleri düşülmüş" href={tahsilatYol && raporda("tahsilatlar")} />
+            <Gosterge ad="Açık alacak" deger={kisa(o.acikAlacak)} alt={`${sayi(o.acikAlacakAdet)} satış · bugün itibarıyla`} href={tahsilatYol && "/raporlar/acik-alacaklar"} />
             <Gosterge ad="Vadesi geçen senet/çek" deger={o.vadesiGecenAdet ? <span className="text-red-700">{kisa(o.vadesiGecen)}</span> : "-"} alt={`${sayi(o.vadesiGecenAdet)} adet`} href={tahsilatYol} />
             {maliyet && teklifGorur && <Gosterge ad="Açık teklif" deger={sayi(o.teklifAcikAdet)} alt={kisa(o.teklifAcikTutar)} href="/teklifler?durum=ACIK" />}
-            {teklifGorur && <Gosterge ad="Teklif dönüşümü" deger={yuzde(o.teklifDonusum)} alt={`Dönemde ${sayi(o.teklifDonem)} teklif · sonuçlananlar içinde`} />}
+            {teklifGorur && <Gosterge ad="Teklif dönüşümü" deger={yuzde(o.teklifDonusum)} alt={`Dönemde ${sayi(o.teklifDonem)} teklif · sonuçlananlar içinde`} href={raporda("teklifler")} />}
           </div>
 
           <div className="mt-4 esit grid gap-4 xl:grid-cols-2">

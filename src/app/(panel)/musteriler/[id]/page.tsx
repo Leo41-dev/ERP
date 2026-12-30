@@ -98,6 +98,7 @@ export default async function MusteriDetay({ params, searchParams }: { params: P
     !kapali && yetkiVar(k, "tahsilat.al") && { ad: "Tahsilat al", href: `/tahsilat/yeni?cari=${c.id}` },
     !kapali && yetkiVar(k, "finans.islem") && { ad: "Ödeme yap", href: `/finans/hareket?tur=CIKIS&cari=${c.id}${bakiye < -0.004 ? `&tutar=${Math.abs(bakiye).toFixed(2)}` : ""}` },
     !kapali && yetkiVar(k, "cari.duzenle") && { ad: "Düzenle", href: `/musteriler/${c.id}/duzenle` },
+    !kapali && !perakende && { ad: "Görev ekle", href: `/gorevler/yeni?cari=${c.id}` },
     yetkiVar(k, "kvkk.dokum") && { ad: "Kişisel veriler", href: `/musteriler/${c.id}/kisisel-veri` },
   ].filter((x) => !!x);
   const silinir = yetkiVar(k, "kayit.sil"), islemVar = islemler.length > 0 || silinir;

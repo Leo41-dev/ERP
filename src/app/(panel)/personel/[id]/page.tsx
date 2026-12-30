@@ -20,7 +20,7 @@ import { cariAdaylari } from "@/lib/personelCari";
 import { HAREKET_AD, IZIN_AD, ayAdi, ayYaz, gecerliUcret, tamYil } from "@/lib/personelHesap";
 import { yetkiVar } from "@/lib/yetki";
 import { ucretSil } from "../eylem";
-import { CariKartiFormu, HareketDuzelt, HareketIptali, IzinDuzelt, IzinIptali, UcretFormu } from "../Formlar";
+import { BelgeDuzelt, BelgeFormu, CariKartiFormu, HareketDuzelt, HareketIptali, IzinDuzelt, IzinIptali, UcretFormu } from "../Formlar";
 import { numara } from "../secenek";
 
 export const metadata = { title: "Personel kartı" };
@@ -51,6 +51,8 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
   const hesaplar = islem ? await db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true } }) : [];
   const cariGor = yetkiVar(k, "cari.gor");
   const [cariHesap, adaylar] = await Promise.all([x.cariId && cariBakiyeGorur(k) ? cariBakiye(x.cariId) : null, duzenle ? cariAdaylari(db, x).then((l) => l.filter((c) => c.id !== x.cariId).map((c) => (cariGor ? c : { ...c, telefon: null, il: null, ilce: null }))) : []]);
+  // yalnız kişisel bilgileri görebilen; dosyanın kendisi okunmaz
+  const belgeler = ozel ? await db.personelBelge.findMany({ where: { personelId: id }, orderBy: { id: "asc" }, select: { id: true, ad: true, bitis: true, ekleyen: true, zaman: true } }) : null;
   const izin = durumlar.get(id)!;
   const ucretler = maas ? x.ucretler : [];
   const simdiki = gecerliUcret(ucretler, ayYaz(bugun));
@@ -128,6 +130,19 @@ export default async function PersonelKarti({ params, searchParams }: { params: 
             {x.cari ? <Bilgi l={[["Müşteri", cariGor ? <Link href={`/musteriler/${x.cariId}`} className="font-medium hover:underline">{x.cari.unvan}</Link> : x.cari.unvan], ...(cariHesap ? [["Bakiye", `${tl(Math.abs(cariHesap.bakiye))}${cariHesap.bakiye > 0.004 ? " borçlu" : cariHesap.bakiye < -0.004 ? " alacaklı" : ""}`] as [string, ReactNode]] : [])]} />
               : <p className="text-sm text-amber-800">{adaylar.length ? "Aynı adlı ya da telefonlu müşteri var. Bu kişi olup olmadığını seçin." : "Cari kartı yok."}</p>}
           </Kart>
+          {belgeler && (
+            <Kart baslik="Belgeler" sag={duzenle && <AcilirPencere dugme="Belge ekle" tur="ikincil" genislik="dar" baslik={`${x.adSoyad}, belge`}><BelgeFormu personelId={id} /></AcilirPencere>}>
+              {!belgeler.length && <p className="text-sm text-zinc-500">Sözleşme, kimlik, ehliyet gibi belgeler burada saklanır.</p>}
+              <ul className="divide-y divide-zinc-100 text-sm">
+                {belgeler.map((b) => (
+                  <li key={b.id} className="flex items-center justify-between gap-2 py-1.5">
+                    <span className="min-w-0"><a href={`/personel/belge/${b.id}`} target="_blank" className="block truncate font-medium text-blue-700 hover:underline">{b.ad}</a><span className={`text-xs ${b.bitis && b.bitis < bugun ? "font-medium text-red-700" : "text-zinc-500"}`}>{b.bitis ? `${tarih(b.bitis)} ${b.bitis < bugun ? "günü süresi doldu" : "gününe kadar geçerli"}` : `${tarih(b.zaman)} eklendi`}</span></span>
+                    {duzenle && <span className="flex shrink-0 gap-3"><BelgeDuzelt personelId={id} b={{ id: b.id, ad: b.ad, bitis: b.bitis ? gunYazi(b.bitis) : "" }} /><SilButonu tur="personelBelge" id={b.id} ad={b.ad} kucuk /></span>}
+                  </li>
+                ))}
+              </ul>
+            </Kart>
+          )}
           {ozel && <Kart baslik="Kişisel bilgiler"><Bilgi l={[["TC kimlik no", x.tckn], ["Doğum tarihi", x.dogumTarihi && tarih(x.dogumTarihi)], ["Telefon", x.telefon && telefonGoster(x.telefon)], ["E-posta", x.eposta], ["Adres", x.adres], ["IBAN", x.iban], ["Acil durumda", [x.acilKisi, x.acilTelefon && telefonGoster(x.acilTelefon)].filter(Boolean).join(" · ")], ...(x.cikisNedeni ? [["Ayrılış nedeni", x.cikisNedeni] as [string, ReactNode]] : []), ["Not", x.not]]} /></Kart>}
           {maas && (
             <Kart baslik="Maaş geçmişi" sag={islem && <AcilirPencere dugme="Maaş değiştir" tur="ikincil" genislik="dar" baslik={`${x.adSoyad}, maaş`}><UcretFormu personelId={id} ay={ucretler.length ? ayYaz(bugun) : ayYaz(x.iseGiris)} maas={simdiki ? Number(simdiki.tutar) : null} /></AcilirPencere>}>
