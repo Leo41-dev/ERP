@@ -16,7 +16,7 @@ export default async function RaporYazdir({ params, searchParams }: { params: Pr
   const k = await yetkiIste("rapor.aktar");
   const [v, kimlik] = await Promise.all([raporCalistir((await params).rapor, aramaParametreleri(await searchParams), k), belgeKimligi(null)]);
   if (!v) notFound();
-  const yatay = (v.istek.ozet ? ozetKolonlari(v.sonuc).length + 3 : v.sonuc.gorunen.length) > 6;
+  const yatay = v.istek.yon ? v.istek.yon === "yatay" : (v.istek.ozet ? ozetKolonlari(v.sonuc).length + 3 : v.sonuc.gorunen.length) > 6;
   const satir = tabloSatirlari(v.sonuc, v.istek.ozet).length;
   return (
     <main className={`mx-auto bg-white p-6 text-zinc-900 print:max-w-none print:p-0 ${yatay ? "max-w-[297mm]" : "max-w-[210mm]"}`}>
@@ -27,10 +27,11 @@ export default async function RaporYazdir({ params, searchParams }: { params: Pr
       </div>
       <header className="mb-3 flex items-end justify-between gap-4 border-b-2 border-zinc-800 pb-2">
         <div className="flex items-center gap-3">
-          <BelgeLogosu kimlik={kimlik} className="max-h-[11mm] max-w-[36mm]" />
+          {!v.istek.logosuz && <BelgeLogosu kimlik={kimlik} className="max-h-[11mm] max-w-[36mm]" />}
           <div>
           <p className="text-[10px] text-zinc-600">{kimlik.baslik}</p>
-          <h1 className="text-[15px] font-bold">{v.rapor.ad}</h1>
+          <h1 className="text-[15px] font-bold">{v.baslik}</h1>
+          {v.istek.altyazi && <p className="text-[11px]">{v.istek.altyazi}</p>}
           <p className="text-[10px]">{[...v.ozet, `${v.sonuc.satirlar.length.toLocaleString("tr-TR")} kayıt`].join(" · ")}</p>
           </div>
         </div>

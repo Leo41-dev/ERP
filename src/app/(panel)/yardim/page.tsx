@@ -250,6 +250,23 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Raporu kendinize göre düzenleme", yetki: [],
+    adimlar: [
+      <><b>Raporlar</b>&apos;dan raporu açıp <b>Raporu düzenle</b>&apos;ye basın. Sütunu ✕ ile çıkarın, + ile ekleyin; sürükleyerek yerini, üstüne yazarak adını değiştirin.</>,
+      <><b>Hesaplanan sütun ekle</b> ile iki sütundan fark, toplam ya da yüzde gibi yeni bir sütun yaparsınız.</>,
+      <>Ad verip <b>Kaydet</b>&apos;e basın; rapor Raporlar ekranının üstünde durur. <b>Bu rapor açılınca hep böyle gelsin</b> işaretlenirse ilk açılış hep o düzenle olur. Excel ve yazdırma da aynı düzenle çıkar.</>,
+    ],
+  },
+  {
+    ad: "Yazdırılan belgeyi düzenleme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Yazdırılan belgeler</b>&apos;de belgeyi seçin; belgenin yazdırma ekranındaki <b>Bu belgeyi düzenle</b> de buraya getirir.</>,
+      <>Bölümün adına basınca alanları açılır. İşareti kaldırılan alan basılmaz; sürükleyerek ya da oklarla yeri, üstüne yazarak adı değişir.</>,
+      <><b>Kendi alanımı ekle</b> ve <b>Kendi bölümümü ekle</b> ile banka hesabı, garanti koşulu gibi bilgiler eklenir. Sağdaki önizlemeye bakıp <b>Kaydet</b>&apos;e basın.</>,
+      <>Kilitli alan yasal olarak ya da belge anlaşılsın diye gereklidir, çıkarılamaz. <b>Program düzenine dön</b> ilk hali getirir.</>,
+    ],
+  },
+  {
     ad: "Lisans anahtarı girme", yetki: ["ayarlar"],
     adimlar: [
       <><b>Ayarlar → Lisans</b>&apos;ta satıcınızın gönderdiği anahtarın tamamını yapıştırıp <b>Kaydet</b>&apos;e basın. İnternet gerekmez.</>,
