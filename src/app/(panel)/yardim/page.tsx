@@ -92,6 +92,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Servis: garanti bedelini üreticiden isteme", yetki: ["servis.garanti"],
+    adimlar: [
+      <><b>Servis → Garanti talepleri</b>&apos;nde garantiden yaptığınız işler <b>Talep açılacak</b> sekmesindedir. <b>Bedelini iste</b>&apos;ye basın, firmayı ve tutarı yazın. Program firmaya bir şey göndermez; talebi firmaya siz iletirsiniz.</>,
+      <>Yanıt gelince <b>Yanıtı işle</b>&apos;ye basın. Kabul edilen tutar firmanın hesabına alacağınız olarak yazılır, para gelince <b>Tahsilat al</b> ile kapatırsınız. Bedel yerine parça geldiyse tutara 0 yazın.</>,
+      <>Bu bedeli Satış ekranından ayrıca fatura edecekseniz <b>Firmanın hesabına alacağımız olarak yaz</b> işaretini kaldırın, yoksa iki kez yazılır.</>,
+      <>Yanlış işlediyseniz talebin sayfasında <b>Yanıtı geri al</b>. Bedel size kalacaksa listede <b>İstenmeyecek</b>&apos;e basın.</>,
+    ],
+  },
+  {
     ad: "Satış yapma", yetki: ["satis.arac", "satis.hizli"],
     adimlar: [
       <>Üstteki mavi satış düğmesine basın.</>,
@@ -174,6 +183,15 @@ const KONULAR: Konu[] = [
       <><b>Kasa</b> ya da <b>Banka</b>&apos;da paranın çıktığı hesabı açıp para çıkışı girin, <b>kategori</b> seçin (kira, elektrik gibi).</>,
       <>Faturası varsa <b>KDV oranı</b>nı seçin; KDV kendiliğinden ayrılır. Boş bırakırsanız tutarın tamamı gider sayılır.</>,
       <>Ne kazandığınızı <b>Raporlar → Gelir gider özeti</b>, önünüzdeki ödemeleri <b>Nakit akışı</b> gösterir.</>,
+    ],
+  },
+  {
+    ad: "Kira gibi tekrarlayan gideri hatırlatma", yetki: ["finans.islem"],
+    adimlar: [
+      <><b>Kasa → Tekrarlayan giderler</b>&apos;de <b>Yeni tekrarlayan gider</b>&apos;e basın; adını, türünü, tutarını, ilk ödeme gününü ve sıklığını yazın. Tutar her seferinde değişiyorsa boş bırakın.</>,
+      <>Günü yaklaşınca İş takibinde görünür. <b>Ödemeyi gir</b>&apos;e basın; form dolu gelir, hesabı seçip kaydedin.</>,
+      <>O dönem ödenmeyecekse <b>Bu dönemi atla</b>&apos;ya basın; giderin sayfasından geri alabilirsiniz. Girilen ödeme iptal edilirse dönem yeniden ödenmemiş görünür.</>,
+      <>Önümüzdeki 3 ayın ödemeleri <b>Raporlar → Nakit akışı</b>nda da sayılır.</>,
     ],
   },
   {

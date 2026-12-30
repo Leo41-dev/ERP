@@ -40,6 +40,7 @@ export const MODULLER: Modul[] = [
       { href: "/servis/yeni", ad: "Servis kabul", yetki: ["servis.islem"] },
       { href: "/servis/randevu", ad: "Randevular", yetki: ["servis.islem"] },
       { href: "/servis/isler", ad: "Hazır işler", yetki: ["servis.paket"] },
+      { href: "/servis/garanti", ad: "Garanti talepleri", yetki: ["servis.garanti"] },
       { href: "/servis?durum=HAZIR", ad: "Teslime hazırlar", yetki: ["servis.islem"] },
       { href: "/raporlar?modul=servis", ad: "Raporlar", yetki: ["servis.islem"] },
     ],
@@ -71,6 +72,7 @@ export const MODULLER: Modul[] = [
     islemler: [
       { href: "/finans/hareket?bolum=kasa&tur=CIKIS", ad: "Masraf / ödeme gir", yetki: ["finans.islem"] },
       { href: "/finans/hareket?bolum=kasa&tur=VIRMAN", ad: "Bankaya yatır", yetki: ["finans.islem"] },
+      { href: "/finans/tekrar", ad: "Tekrarlayan giderler", yetki: ["finans.islem"] },
       { href: "/finans/sayim", ad: "Kasayı say (gün sonu)", yetki: ["finans.islem"] },
       { href: bolumRaporu("kasa"), ad: "Kasa raporu", yetki: ["finans.gor"] },
     ],

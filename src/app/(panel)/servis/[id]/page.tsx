@@ -22,6 +22,7 @@ import { FotoEkle, FotoSil, ImzaAl } from "./FotoVeImza";
 import { SmsKarti } from "./SmsKarti";
 import { DurumFormu, IptalFormu, IslemFormu, KalemDuzelt, KalemFormu, KalemSilButonu, OnayFormu, PaketFormu, TeslimFormu } from "./Formlar";
 import { kayitIzi } from "@/lib/duzeltme";
+import { TALEP_DURUM } from "@/lib/garantiHesap";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export const metadata = { title: "Servis kaydı" };
@@ -44,6 +45,7 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
           gecmis: { orderBy: { zaman: "desc" } },
           smsler: { orderBy: { id: "desc" } },
           fotolar: { orderBy: { id: "asc" }, omit: { veri: true } },
+          garantiTalepleri: { where: { iptalZamani: null }, orderBy: { id: "desc" }, include: { cari: { select: { unvan: true } } } },
           imzalar: { omit: { imza: true, metin: true } },
           satis: { select: { id: true, saticiId: true, formNo: true, belgeNo: true, genelToplam: true, durum: true, faturaNo: true, fisTarihi: true, tahsilatlar: { where: { iptalZamani: null }, select: { tutar: true } }, mahsuplar: ETKIN_MAHSUP } },
         },
@@ -216,6 +218,21 @@ export default async function ServisKaydi({ params, searchParams }: { params: Pr
         {ucret && s.kalemler.length > 0 && <p className="mt-2 text-right text-sm">Müşteriye yansıyan: <b>{tl(t.ucretli)}</b>{t.garanti > 0 && <span className="ml-3 text-zinc-500">garanti kapsamında {tl(t.garanti)}</span>}</p>}
         {acik && <div className="mt-4 border-t border-zinc-100 pt-3">{paketler.length > 0 && <PaketFormu id={s.id} paketler={paketler} garantiVarsayilan={s.garanti} depolar={await depoSecimi(k)} />}<KalemFormu depolar={await depoSecimi(k)} ucret={ucret} id={s.id} kdvOranlari={kdv} garantiVarsayilan={s.garanti} /></div>}
       </Kart>
+
+      {yetkiVar(k, "servis.garanti") && s.durum !== "IPTAL" && (s.garantiTalepleri.length > 0 || s.kalemler.some((x) => x.garanti)) && (
+        <Kart baslik="Garanti bedeli (üreticiden)" className="mt-4" sag={s.garantiTalepleri.every((x) => x.durum === "RET") && s.kalemler.some((x) => x.garanti) && <Link href={`/servis/garanti/yeni?servis=${s.id}`} className="text-sm text-blue-700 hover:underline">{s.garantiTalepleri.length ? "Yeniden iste" : "Bedelini iste"}</Link>}>
+          {s.garantiTalepleri.length === 0 ? <p className="text-sm text-zinc-600">Garantiden yapılan {tl(t.garanti)} değerindeki işin bedeli henüz istenmedi.</p> : (
+            <ul className="divide-y divide-zinc-100 text-sm">
+              {s.garantiTalepleri.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                  <span>{tarih(x.tarih)}{x.cari && <> · {x.cari.unvan}</>}{x.talepNo && ` · talep ${x.talepNo}`}{x.durum !== "EDILMEYECEK" && ` · ${tl(x.kabulTutar ?? x.tutar)}`}</span>
+                  <span className="flex items-center gap-3"><Etiket renk={TALEP_DURUM[x.durum].renk}>{TALEP_DURUM[x.durum].ad}</Etiket><Link href={`/servis/garanti/${x.id}`} className="text-blue-700 hover:underline">{x.durum === "GONDERILDI" ? "Yanıtı işle" : "Aç"}</Link></span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Kart>
+      )}
 
       {acik && (
         <Kart baslik="Teknik bilgiler" className="mt-4">

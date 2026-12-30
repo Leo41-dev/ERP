@@ -75,14 +75,14 @@ type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
 type HesapSecenegi = Secenek & { tur: HesapTur; paraBirimi?: ParaBirimi };
 
 /** bolum: Kasa ya da Banka'dan açıldıysa giriş ve çıkış yalnız o bölümün hesaplarından; virmanda bütün hesaplar */
-export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, kdvOranlari, hesapId, tur: ilkTur, bugun, cari, tutar: ilkTutar }: { doviz?: boolean; bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; kdvOranlari: number[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
+export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, kdvOranlari, hesapId, tur: ilkTur, bugun, cari, tutar: ilkTutar, tekrar }: { tekrar?: { id: number; donem: string; ad: string; kategoriId: string; kdvOrani: string }; doviz?: boolean; bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; kdvOranlari: number[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(hareketKaydet);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(ilkTur && ["GIRIS", "CIKIS", "VIRMAN"].includes(ilkTur) ? ilkTur : "CIKIS");
   const [yontem, setYontem] = useState("");
-  const [kategori, setKategori] = useState("");
+  const [kategori, setKategori] = useState(tekrar?.kategoriId ?? "");
   const [tutar, setTutar] = useState(ilkTutar ?? "");
-  const [oran, setOran] = useState("");
+  const [oran, setOran] = useState(tekrar && kdvOranlari.includes(Number(tekrar.kdvOrani)) ? tekrar.kdvOrani : "");
   const [elleKdv, setElleKdv] = useState<string | null>(null); // elle değiştirilmediyse orandan hesaplanır
   const kdv = elleKdv ?? (oran && sayi(tutar) ? icindekiKdv(sayi(tutar)!, Number(oran)).toFixed(2).replace(".", ",") : "");
   const bolumHesaplari = bolum ? hesaplar.filter((x) => hesapBolumu(x.tur) === bolum) : hesaplar;
@@ -107,13 +107,14 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
   return (
     <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-3">
       <HataKutusu mesaj={d?.genel} />
-      <div className="flex gap-2 md:col-span-3" role="radiogroup" aria-label="İşlem">
+      {tekrar && <><input type="hidden" name="tekrarId" value={tekrar.id} /><input type="hidden" name="tekrarDonem" value={tekrar.donem} /><input type="hidden" name="tur" value="CIKIS" /></>}
+      {!tekrar && <div className="flex gap-2 md:col-span-3" role="radiogroup" aria-label="İşlem">
         {[["CIKIS", "Çıkış (masraf, ödeme)"], ["GIRIS", "Giriş (gelir)"], ["VIRMAN", "Virman (hesaplar arası)"]].map(([k, v]) => (
           <label key={k} className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm ${tur === k ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>
             <input type="radio" name="tur" value={k} checked={tur === k} onChange={() => { setTur(k); setKategori(""); }} className="sr-only" /> {v}
           </label>
         ))}
-      </div>
+      </div>}
       {tur !== "VIRMAN" && (
         <Alan etiket="Ödeme yöntemi" hata={h.tanimId}>
           <Secim name="tanimId" value={yontem} onChange={(e) => setYontem(e.target.value)}>
@@ -166,7 +167,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
       )}
       {tur !== "VIRMAN" && <CariSecici placeholder="Tedarikçi, müşteri, personel..." hata={h.cariId} ilk={cari ?? null} onSec={(c) => setCariId(c?.id ?? null)} />}
       {doviz && tur !== "VIRMAN" && <DovizSecimi cariId={cariId} tutar={!cikanBirim || cikanBirim === "TRY" ? sayi(tutar) : null} className="md:col-span-3" yalnizKur={!!cikanBirim && cikanBirim !== "TRY"} />}
-      <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" /></Alan>
+      <Alan etiket="Açıklama" className="md:col-span-3"><Girdi name="aciklama" defaultValue={tekrar?.ad} /></Alan>
       <p className="text-xs text-zinc-500 md:col-span-3">
         Cari seçilirse cari hesaba da işlenir: giriş cariyi alacaklandırır, çıkış borçlandırır (ör. tedarikçiye ödeme). Müşteriden satış tahsilatı için Tahsilat ekranını kullanın.
       </p>

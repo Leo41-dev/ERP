@@ -18,6 +18,8 @@ import { HESAP_TUR_AD, hesapYolu } from "@/lib/hesapBolum";
 import { masrafKdvOku } from "@/lib/masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "@/lib/personel";
 import { belgeNoAl } from "@/lib/belgeSeri";
+import { donemKilitle } from "@/lib/tekrar";
+import { donemMi } from "@/lib/tekrarHesap";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
 export type FinansDurum = { bitti?: Bitti; hatalar?: Hatalar; genel?: string; tamam?: string } | undefined;
@@ -112,6 +114,8 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
   const tanimId = tur === "VIRMAN" ? null : Number(f.get("tanimId")) || null;
   const aciklama = metin(f, "aciklama") || null;
   const belgeNo = metin(f, "belgeNo") || null;
+  const tekrarId = Number(f.get("tekrarId")) || null, tekrarDonem = metin(f, "tekrarDonem");
+  if (tekrarId && (tur !== "CIKIS" || !donemMi(tekrarDonem))) return { genel: "Ödenen dönem geçersiz; pencereyi kapatıp yeniden açın." };
   if (!["GIRIS", "CIKIS", "VIRMAN"].includes(tur)) h.tur = "İşlem türü seçilmeli.";
   if (!tutar || tutar <= 0) h.tutar = "Tutar sıfırdan büyük olmalı.";
   if (!tarih) h.tarih = "Tarih geçersiz.";
@@ -154,6 +158,9 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
 
   const t = tarih!.toISOString().slice(0, 10) === bugunTr() ? new Date() : new Date(tarih!.getTime() + 12 * 3_600_000);
   const hareketId = await db.$transaction(async (tx) => {
+    // aynı dönem iki kez ödenmesin
+    const engel = tekrarId ? await donemKilitle(tx, tekrarId, tekrarDonem) : null;
+    if (engel) return engel;
     let hareketId: number | null = null;
     if (tur === "VIRMAN") {
       const virmanNo = randomUUID();
@@ -161,7 +168,7 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
       hareketId = (await tx.hesapHareketi.create({ data: { ...ortak, hesapId, cikis: dec(tutar!) } })).id;
       await tx.hesapHareketi.create({ data: { ...ortak, hesapId: hedefId!, giris: dec(hedefTutar ?? tutar!) } });
     } else {
-      const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, kdvOrani: kdv && dec(kdv.kdvOrani), kdvTutar: kdv && dec(kdv.kdvTutar), tanimId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad } });
+      const x = await tx.hesapHareketi.create({ data: { belgeSeriNo: cari && tur === "CIKIS" ? await belgeNoAl(tx, "TEDIYE") : null, hesapId, tarih: t, [tur === "GIRIS" ? "giris" : "cikis"]: dec(tutar!), aciklama, belgeNo, kategoriId, kdvOrani: kdv && dec(kdv.kdvOrani), kdvTutar: kdv && dec(kdv.kdvTutar), tanimId, cariId, kaynak: "MANUEL", kaydeden: k.adSoyad, ...(tekrarId ? { tekrarlayanId: tekrarId, tekrarDonem } : {}) } });
       hareketId = x.id;
       if (cari) {
         // dövizli hesaptan ödemede döviz aynen, TL karşılığı kurla; TL hesaptan ödemede tersi
@@ -177,6 +184,8 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: `HESAP_${tur}`, tablo: "HesapHareketi", kayitId: String(hareketId), detay: { hesapId, tutar, hedefId, cariId, kategoriId, ...(d ? { doviz: d.birim, kur: d.kur } : {}), ...(hedefTutar ? { hedefTutar } : {}), ...(kdv ? { kdv: kdv.kdvTutar } : {}) } } });
     return hareketId;
   });
+  if (typeof hareketId === "string") return { genel: hareketId };
+  if (tekrarId) revalidatePath("/finans/tekrar", "layout");
   revalidatePath("/kasa", "layout");
   revalidatePath("/banka", "layout");
   if (cari) revalidatePath(`/musteriler/${cari.id}`);
@@ -215,5 +224,6 @@ export async function hareketIptal(id: number, neden: string): Promise<{ hata?: 
   revalidatePath("/kasa", "layout");
   revalidatePath("/banka", "layout");
   if (x.cariHareket) revalidatePath(`/musteriler/${x.cariHareket.cariId}`);
+  if (x.tekrarlayanId) revalidatePath("/finans/tekrar", "layout");
   return {};
 }

@@ -10,6 +10,7 @@ import { gunFarki, trKunye } from "../../panoHesap";
 import { gunAraligi } from "../donem";
 import type { Rapor, Satir } from "../tur";
 import { GECERLI, KALEM_VERGI, evet, kalemVergisi, s0, satisBelgeNo, satisBelgesi, topla } from "./ortak";
+import { garantiBedelleri } from "../../garanti";
 import { kurFarkiKayitlari } from "./doviz";
 
 const KAYNAK_AD = { MANUEL: "Elle girilen", TAHSILAT: "Tahsilat", GERI_ODEME: "İade ödemesi", VIRMAN: "Virman", ENTEGRASYON: "Banka entegrasyonu", CEK_SENET: "Çek / senet ödemesi", PERSONEL: "Personel" } as const;
@@ -163,8 +164,9 @@ const kdv: Rapor = {
       for (const k of kalemler) oranlar.set(k.oran, (oranlar.get(k.oran) ?? 0) + k.tutar);
       return [...oranlar].map(([oran, matrah]) => ({ ...ortak, firma: null, oran: yuzde(oran), matrah: yon * para(matrah), otv: 0, ekVergi: 0, hesaplanan: 0, indirilecek: yon * para(matrah * oran), toplam: yon * para(matrah * (1 + oran)) }));
     };
-    const kurFarklari = await kurFarkiKayitlari(b);
+    const [kurFarklari, garantiler] = await Promise.all([kurFarkiKayitlari(b), garantiBedelleri(b)]);
     return [
+      ...garantiler.map(({ t, tutar, oran, kdv: v, matrah }): Satir => ({ _yol: `/servis/${t.servisId}`, tarih: t.sonucTarihi!, tur: "Garanti bedeli", belge: belgeNoGoster(t.servis.belgeNo, t.servis.servisNo), fatura: t.belgeNo, faturali: evet(!!t.belgeNo), cari: t.cari?.unvan ?? null, kimlik: kimlik(t.cari), firma: t.servis.firma?.unvan ?? null, oran: yuzde(oran), matrah, otv: 0, ekVergi: 0, hesaplanan: v, indirilecek: 0, toplam: tutar })),
       ...kurFarklari.map(({ x, lehimize, tutar, kdv: v, matrah }): Satir => ({ _yol: `/musteriler/${x.cariId}`, tarih: x.tarih, tur: "Kur farkı", belge: x.belgeNo, fatura: x.faturaNo, faturali: evet(!!x.faturaNo), cari: x.cari.unvan, kimlik: kimlik(x.cari), firma: null, oran: yuzde(s0(x.kdvOrani)), matrah, otv: 0, ekVergi: 0, hesaplanan: lehimize ? v : 0, indirilecek: lehimize ? 0 : v, toplam: tutar })),
       ...satislar.flatMap((s) => s.kalemler.map((k) => satir({ _yol: `/satislar/${s.id}`, tarih: s.faturaTarihi ?? s.fisTarihi ?? s.tarih, tur: "Satış", belge: belgeNoGoster(s.belgeNo, s.formNo), fatura: satisBelgeNo(s), faturali: satisBelgesi(s), cari: s.cari.unvan, kimlik: kimlik(s.cari), firma: s.firma?.unvan ?? null }, k.kdvOrani, kalemVergisi(k, s0(k.tutar)), s0(k.tutar), 1))),
       ...iadeler.flatMap((i) => {
