@@ -1,41 +1,20 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
 import { BaglantiButon, Etiket, Girdi, Hucre, Kart, SayfaBaslik, Secim, Tablo, ToplamHucre } from "@/components/ui";
-import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
-import { cariBakiyeleri } from "@/lib/cari";
-import { cariAra } from "@/lib/cariAra";
 import { db } from "@/lib/db";
-import { dilimle, kes, listeAdresi, siraOku, sirala, type Suzgecler } from "@/lib/liste";
-import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
+import { dilimle, kes, listeAdresi, type Suzgecler } from "@/lib/liste";
+import { cariListesi } from "@/lib/listeler/cari";
+import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar } from "@/lib/yetki";
 
 // adresteki değer carinin durumu, ekrandaki ad bizim açımızdan: borçlu cari alacağımızdır
 const DURUMLAR = [["", "Tümü"], ["borclu", "Alacaklar"], ["alacakli", "Borçlar"]] as const;
-const ROLLER = { musteri: ["MUSTERI", "MUSTERI_TEDARIKCI"], tedarikci: ["TEDARIKCI", "MUSTERI_TEDARIKCI"] } as const;
 
 export default async function Musteriler({ searchParams }: { searchParams: Promise<Suzgecler> }) {
   const k = await yetkiIste("cari.gor");
-  const bakiyeGorur = cariBakiyeGorur(k);
   const p = await searchParams;
-  const q = (p.q ?? "").trim();
-  const durum = bakiyeGorur && (p.durum === "borclu" || p.durum === "alacakli") ? p.durum : "";
-  const personelGorur = yetkiVar(k, "personel.gor"), yalnizPersonel = personelGorur && p.durum === "personel";
-  const rol = p.rol === "musteri" || p.rol === "tedarikci" ? p.rol : "";
-  const aranan: Prisma.CariWhereInput = {
-    ...(q ? { id: { in: (await cariAra(q, { sinir: 20_000, kapali: true })).map((c) => c.id) } } : {}),
-    ...(rol ? { rol: { in: [...ROLLER[rol]] } } : {}),
-  };
-  const [hepsi, bakiyeler] = await Promise.all([
-    db.cari.findMany({ where: aranan, orderBy: { id: "desc" }, select: { id: true, unvan: true, personel: personelGorur ? { select: { id: true } } : false } }),
-    bakiyeGorur ? cariBakiyeleri(aranan) : null,
-  ]);
-  const bak = (id: number) => bakiyeler?.get(id) ?? { borc: 0, alacak: 0, bakiye: 0, son: null };
-  const gruplar = { "": hepsi, borclu: hepsi.filter((c) => bak(c.id).bakiye > 0.004), alacakli: hepsi.filter((c) => bak(c.id).bakiye < -0.004), personel: hepsi.filter((c) => c.personel) };
-  const secili = yalnizPersonel ? "personel" : durum;
-  // süzülünce en yüksek bakiye üstte, sıralama seçilmemişse en son açılan kart üstte
-  const sira = siraOku(p.sira, bakiyeGorur ? (["yeni", "ad", "son", "borc", "alacak", "bakiye"] as const) : (["yeni", "ad"] as const), durum === "borclu" ? "-bakiye" : durum === "alacakli" ? "bakiye" : "-yeni");
-  const secilen = sirala(gruplar[secili], (c) => (sira.kod === "yeni" ? c.id : sira.kod === "ad" ? c.unvan : bak(c.id)[sira.kod as "son" | "borc"]), sira.yon);
+  const { bakiyeGorur, personelGorur, q, rol, yalnizPersonel, bak, gruplar, secili, sira, secilen } = await cariListesi(k, p);
   const d = dilimle(secilen.length, p.sayfa);
   const sayfa = kes(secilen, d).map((c) => c.id);
   const ayrinti = new Map((await db.cari.findMany({ where: { id: { in: sayfa } }, include: { _count: { select: { satislar: true } }, personel: personelGorur ? { select: { id: true } } : false } })).map((c) => [c.id, c]));
@@ -50,7 +29,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <SayfaBaslik baslik="Müşteriler" aciklama={bakiyeGorur && "Alacaklar carinin bize, borçlar bizim cariye ödeyeceğimiz tutardır. Tablodaki borç ve alacak carinin kendi hesabına göre yazılır."} sag={yetkiVar(k, "cari.duzenle") && (
+      <SayfaBaslik baslik="Müşteriler" aciklama={bakiyeGorur && "Alacaklar carinin bize, borçlar bizim cariye ödeyeceğimiz tutardır. Tablodaki alacak ve borç carinin kendi hesabına göre yazılır."} sag={yetkiVar(k, "cari.duzenle") && (
         <div className="flex gap-2">
           <BaglantiButon href="/musteriler/yukle" tur="ikincil">Excel&apos;den yükle</BaglantiButon>
           <BaglantiButon href="/musteriler/yeni">Yeni müşteri</BaglantiButon>
@@ -76,13 +55,13 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
           </div>
         )}
       </div>
-      <ListeOzeti d={d} />
+      <ListeOzeti d={d}><ExcelBagi ad="cariler" k={k} p={p} /></ListeOzeti>
       <Tablo
-        basliklar={["Ad soyad / ünvan", "TCKN / VKN", "Telefon", "İl / ilçe", ...(bakiyeGorur ? ["Son hareket", "Borç", "Alacak", "Bakiye"] : ["Satış"]), ...(islem ? [""] : [])]}
-        sagaYasli={["Borç", "Alacak", "Bakiye"]}
+        basliklar={["Ad soyad / ünvan", "TCKN / VKN", "Telefon", "İl / ilçe", ...(bakiyeGorur ? ["Son hareket", "Alacak", "Borç", "Bakiye"] : ["Satış"]), ...(islem ? [""] : [])]}
+        sagaYasli={["Alacak", "Borç", "Bakiye"]}
         sirala={{ yol: "/musteriler", p, secili: sira.secili, sutunlar: { "Ad soyad / ünvan": "ad", ...(bakiyeGorur ? { "Son hareket": "son", Borç: "borc", Alacak: "alacak", Bakiye: "bakiye" } : {}) } }}
         bos={!cariler.length}
-        dip={bakiyeGorur && <><ToplamHucre span={5}>Toplam ({d.toplam.toLocaleString("tr-TR")} cari)</ToplamHucre><ToplamHucre sag>{tl(topla(secilen, "borc"))}</ToplamHucre><ToplamHucre sag>{tl(topla(secilen, "alacak"))}</ToplamHucre><ToplamHucre sag>{bakiyeYaz(topla(secilen))}</ToplamHucre>{islem && <ToplamHucre />}</>}
+        dip={bakiyeGorur && <><ToplamHucre span={5}>Toplam ({d.toplam.toLocaleString("tr-TR")} cari)</ToplamHucre><ToplamHucre sag>{tl(topla(secilen, "alacak"))}</ToplamHucre><ToplamHucre sag>{tl(topla(secilen, "borc"))}</ToplamHucre><ToplamHucre sag>{bakiyeYaz(topla(secilen))}</ToplamHucre>{islem && <ToplamHucre />}</>}
       >
         {cariler.map((c) => {
           const b = bak(c.id);
@@ -95,8 +74,8 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
               {bakiyeGorur ? (
                 <>
                   <Hucre>{tarih(b.son)}</Hucre>
-                  <Hucre className="text-right tabular-nums">{b.borc ? tl(b.borc) : "-"}</Hucre>
                   <Hucre className="text-right tabular-nums">{b.alacak ? tl(b.alacak) : "-"}</Hucre>
+                  <Hucre className="text-right tabular-nums">{b.borc ? tl(b.borc) : "-"}</Hucre>
                   <Hucre className={`text-right font-medium tabular-nums ${b.bakiye > 0.004 ? "text-red-600" : b.bakiye < -0.004 ? "text-green-700" : "text-zinc-500"}`}>{bakiyeYaz(b.bakiye)}</Hucre>
                 </>
               ) : <Hucre>{c._count.satislar}</Hucre>}

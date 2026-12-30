@@ -11,6 +11,7 @@ import { bugunTr, gunTr } from "./dogrulama/teklif";
 import { cariDovizi, dovizAcik } from "./doviz";
 import { DuzeltmeHatasi, degismisUyarisi, kayitIzi } from "./duzeltme";
 import { DOVIZLI_CARI, DOVIZLI_ENGEL, evrakEngeli, hareketEngeli, tahsilatEngeli } from "./duzeltmeKural";
+import { odemeAdi } from "./cekSenetHesap";
 import { PORTFOY } from "./finans";
 import type { MasrafKdv } from "./masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "./personel";
@@ -186,7 +187,7 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
 
     const zamani = zaman(t.tarih, y.gun);
     const yeni = await tx.tahsilat.update({ where: { id }, data: { cariId: cari.id, tarih: zamani, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, hesapId: hesap?.id ?? null, aciklama: y.aciklama, ...evrakAlanlari(o), ...(portfoy ? {} : { evrakYeri: null, evrakYerId: null, evrakYerTarihi: null }), ...(t.onay ? { onay: "BEKLIYOR" as const, onayEden: null, onayZamani: null } : {}) } }); // düzeltilen ödeme yeniden onaylanır
-    const metin = `${t.servisId ? "Servis kaporası" : "Tahsilat"} (${o.ad})${t.satis ? `, satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}` : ""}`;
+    const metin = `${t.servisId ? "Servis kaporası" : "Tahsilat"} (${odemeAdi(o)})${t.satis ? `, satış ${belgeNoGoster(t.satis.belgeNo, t.satis.formNo)}` : ""}`;
     if (ch) await tx.cariHareket.update({ where: { id: ch.id }, data: { cariId: cari.id, tarih: zamani, alacak: dec(o.tutar), aciklama: metin } });
 
     if (!dovizli && !t.satisId && !(await kaporaAyrili(tx, t.servisId))) await mahsupDengele(tx, k, t.cariId, Number(t.tutar) - (cari.id === t.cariId ? o.tutar : 0));

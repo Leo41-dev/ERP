@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { tl } from "@/lib/bicim";
 import { KULLANILABILIR } from "@/lib/cari";
+import { odemeAdi } from "@/lib/cekSenetHesap";
 import { db } from "@/lib/db";
 import { DovizHatasi, cariKilitle, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, satisDovizi, tersDoviz, type IslemDovizi } from "@/lib/doviz";
 import { satisOdemesi } from "@/lib/doviz/hesap";
@@ -77,7 +78,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
       const t = await tx.tahsilat.create({
         data: { belgeNo: await belgeNoAl(tx, "TAHSILAT"), cariId, satisId: satis?.id ?? null, servisId: servis?.id ?? null, tarih, yontem: o.yontem, tanimId: o.tanimId, tutar: dec(o.tutar), taksit: o.taksit, vade: o.vade, ...evrakAlanlari(o), aciklama: [o.aciklama, aciklama].filter(Boolean).join(" · ") || null, kaydeden: k.adSoyad, ...onay, ...(d && od ? { doviz: d.birim, kur: dec(d.kur), dovizTutar: dec(od.dovizTutar), kurFarki: dec(od.kurFarki) } : {}) },
       });
-      const metin = servis ? `Servis kaporası (${o.ad}), servis ${servis.belgeNo ?? servis.servisNo}` : `Tahsilat (${o.ad})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
+      const metin = servis ? `Servis kaporası (${odemeAdi(o)}), servis ${servis.belgeNo ?? servis.servisNo}` : `Tahsilat (${odemeAdi(o)})${satis ? `, satış ${satis.belgeNo ?? satis.formNo}` : ""}`;
       await tx.cariHareket.create({ data: { cariId, tarih, alacak: dec(o.tutar), aciklama: metin, satisId: satis?.id ?? null, tahsilatId: t.id, ...dovizAlani(d, { alacak: o.tutar, dovizAlacak: od?.dovizTutar }) } });
       await tahsilatHesabaYaz(tx, t, o.hesapId, k.adSoyad, `${metin} · ${cari.unvan}`);
       idler.push(t.id);

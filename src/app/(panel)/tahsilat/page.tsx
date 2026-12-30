@@ -53,7 +53,7 @@ export default async function Tahsilat({ searchParams }: { searchParams: Promise
         <SayiKutusu ad={`Parası beklenen çek / senet (${evrak._count})`} deger={tl(evrak._sum.tutar ?? 0)} href="/cek-senet?durum=bekleyen" />
       </div>
       <TahsilatSekmeleri k={k} secili={kalan ? "kalan" : "alinan"} />
-      {kalan ? <KalanSatislar acik={acik} p={p} /> : <AlinanOdemeler k={k} p={p} />}
+      {kalan ? <KalanSatislar k={k} acik={acik} p={p} /> : <AlinanOdemeler k={k} p={p} />}
     </>
   );
 }

@@ -142,10 +142,18 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Müşteriden alınan çek ve senet", yetki: ["tahsilat.al"],
+    adimlar: [
+      <>Tahsilatta ya da satışta yöntem olarak çek veya senet seçince vade, numara, banka ve asıl borçlu kutuları açılır. Vade dışındakiler boş kalabilir, sonra tahsilatı düzelterek yazılır.</>,
+      <>Hepsi <b>Tahsilat → Çek ve senet</b> ekranındadır. Bankaya götürdüklerinizi <b>Bankaya ver</b> ile topluca işaretleyip bordrosunu yazdırın; hesaba para bu anda girmez.</>,
+      <>Vadesi gelince satırdaki <b>İşle</b>&apos;ye basıp sonucu seçin: tahsil edildi, karşılıksız çıktı ya da müşteriye iade. Son ikisinde müşterinin borcu geri gelir, hesaba girmiş para geri alınır.</>,
+    ],
+  },
+  {
     ad: "Tedarikçiye ödeme, çek ve senet", yetki: ["finans.islem"],
     adimlar: [
       <>Tedarikçinin kartında sağdaki <b>Ödeme yap</b>&apos;a basın. Üstten nakit ya da havale, kendi çekiniz ya da senediniz, müşteri çekinin cirosu seçilir.</>,
-      <>Çek verilince borcunuz düşer, banka değişmez. Vadesi gelince <b>Banka → Çek ve senet</b> ekranında <b>Ödendi</b>&apos;ye basın; para o zaman hesaptan çıkar.</>,
+      <>Çek verilince borcunuz düşer, banka değişmez. Vadesi gelince <b>Çek ve senet → Verilen</b> ekranında <b>Ödendi</b>&apos;ye basın; para o zaman hesaptan çıkar.</>,
       <>Ciro ettiğiniz çek karşılıksız çıkarsa aynı ekranda <b>İptal</b>&apos;e basın: borcunuz geri gelir, çek yeniden portföyünüze girer.</>,
     ],
   },

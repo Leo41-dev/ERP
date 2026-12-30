@@ -41,6 +41,21 @@ export function tarihKosulu(p: { bas?: string; bit?: string }, saatsiz = false):
   return { ...(g.bas ? { gte: a.gte } : {}), ...(g.bit ? { lt: a.lt } : {}) };
 }
 
+/** Süzgeçteki hazır tarih aralıkları; hafta pazartesi başlar. bugun: Türkiye günü (YYYY-AA-GG) */
+export function hazirTarihler(bugun: string): { ad: string; bas: string; bit: string }[] {
+  const [y, a, g] = bugun.split("-").map(Number);
+  const gun = (yil: number, ay: number, n: number) => new Date(Date.UTC(yil, ay, n)).toISOString().slice(0, 10);
+  const hafta = g - ((new Date(Date.UTC(y, a - 1, g)).getUTCDay() + 6) % 7);
+  return [
+    { ad: "Bugün", bas: bugun, bit: bugun },
+    { ad: "Dün", bas: gun(y, a - 1, g - 1), bit: gun(y, a - 1, g - 1) },
+    { ad: "Bu hafta", bas: gun(y, a - 1, hafta), bit: gun(y, a - 1, hafta + 6) },
+    { ad: "Bu ay", bas: gun(y, a - 1, 1), bit: gun(y, a, 0) },
+    { ad: "Geçen ay", bas: gun(y, a - 2, 1), bit: gun(y, a - 1, 0) },
+    { ad: "Bu yıl", bas: `${y}-01-01`, bit: `${y}-12-31` },
+  ];
+}
+
 /** Kaydetme ve silme sonrasında bir kez gösterilen iletiler; sayfa değiştirince taşınmaz */
 const TEK_SEFERLIK = ["kayit", "makbuz", "silindi"];
 

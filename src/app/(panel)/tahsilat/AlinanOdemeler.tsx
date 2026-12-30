@@ -1,7 +1,6 @@
 import Link from "next/link";
-import type { OdemeOnay, Prisma } from "@prisma/client";
 import { DuzeltBagi } from "@/components/DuzeltBagi";
-import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { ExcelBagi, ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { OdemeNotlari } from "@/components/OdemeNotlari";
 import { Etiket, Girdi, Hucre, Secim, Tablo, ToplamHucre } from "@/components/ui";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
@@ -9,11 +8,11 @@ import { islemZamani, tarih, tl } from "@/lib/bicim";
 import { evrakBilgisi } from "@/lib/cekSenetHesap";
 import { db } from "@/lib/db";
 import { duzeltilenler } from "@/lib/finansDuzelt";
-import { belgeNoAra, dilimle, listeAdresi, siraOku, tarihKosulu, type Suzgecler } from "@/lib/liste";
+import { dilimle, listeAdresi, type Suzgecler } from "@/lib/liste";
+import { alinanOdemeListesi } from "@/lib/listeler/tahsilat";
 import { ONAY_ICIN, odemeninNotlari } from "@/lib/odemeOnay";
 import { ONAY_AD } from "@/lib/odemeOnayHesap";
 import type { OturumKullanici } from "@/lib/oturum";
-import { buyukHarfler } from "@/lib/stokTanim";
 import { yetkiVar } from "@/lib/yetki";
 import { TahsilatIptalButonu } from "./Islemler";
 import { OdemeNotuButonu } from "./onay/Islemler";
@@ -23,15 +22,7 @@ const YOL = "/tahsilat";
 /** Alınan bütün ödemeler, en yeni üstte; üstte süzülenlerin ödeme yöntemine göre toplamları */
 export async function AlinanOdemeler({ k, p }: { k: OturumKullanici; p: Suzgecler }) {
   const q = (p.q ?? "").trim(), yonet = yetkiVar(k, "tahsilat.yonet"), duzelt = yetkiVar(k, "tahsilat.duzelt");
-  const formNo = belgeNoAra(q), yontem = Number(p.yontem) || null;
-  const yontemsiz: Prisma.TahsilatWhereInput = {
-    tarih: tarihKosulu(p),
-    ...(p.onay && p.onay in ONAY_AD ? { onay: p.onay as OdemeOnay, iptalZamani: null } : {}),
-    ...(q ? { OR: [...(formNo !== null ? [{ satis: { formNo } }] : []), ...buyukHarfler(q).flatMap((b) => [{ belgeNo: { contains: b } }, { evrakNo: { contains: b } }, { cari: { unvan: { contains: b } } }, { satis: { belgeNo: { contains: b } } }])] } : {}),
-    ...(yetkiVar(k, "satis.tumu") ? {} : { kaydeden: k.adSoyad }), // en sonda: adresteki süzgeç yetki sınırını aşamaz
-  };
-  const where: Prisma.TahsilatWhereInput = { ...yontemsiz, ...(yontem ? { tanimId: yontem } : {}) };
-  const sira = siraOku(p.sira, ["tarih", "tutar", "cari"] as const, "-tarih");
+  const { yontem, yontemsiz, where, sira, orderBy } = alinanOdemeListesi(k, p);
   const [adet, toplam, gruplar, tanimlar] = await Promise.all([
     db.tahsilat.count({ where }),
     db.tahsilat.aggregate({ where: { ...where, iptalZamani: null }, _sum: { tutar: true } }),
@@ -41,7 +32,7 @@ export async function AlinanOdemeler({ k, p }: { k: OturumKullanici; p: Suzgecle
   const d = dilimle(adet, p.sayfa);
   const l = await db.tahsilat.findMany({
     where, skip: d.skip, take: d.take,
-    orderBy: [sira.kod === "tarih" ? { tarih: sira.yon } : sira.kod === "tutar" ? { tutar: sira.yon } : { cari: { unvan: sira.yon } }, { id: "desc" }],
+    orderBy,
     include: { ...ONAY_ICIN, tanim: { select: { ad: true } }, hesap: { select: { ad: true } }, cari: { select: { id: true, unvan: true } } },
   });
   const duzeltilmis = await duzeltilenler("Tahsilat", l.map((t) => t.id));
@@ -58,7 +49,7 @@ export async function AlinanOdemeler({ k, p }: { k: OturumKullanici; p: Suzgecle
           {yontemler.map((y) => <Link key={y.id} href={listeAdresi(YOL, p, { yontem: y.id === yontem ? "" : String(y.id), sayfa: "" })} aria-current={y.id === yontem ? "true" : undefined} title={y.id === yontem ? "Süzgeci kaldır" : "Yalnız bunları göster"} className={`rounded-md border px-2.5 py-1.5 ${y.id === yontem ? "border-marka bg-marka text-white" : "border-zinc-200 bg-white hover:border-zinc-400"}`}>{y.ad} <b className="tabular-nums">{tl(y.tutar)}</b></Link>)}
         </div>
       )}
-      <ListeOzeti d={d} birim="ödeme" />
+      <ListeOzeti d={d} birim="ödeme"><ExcelBagi ad="tahsilatlar" k={k} p={p} /></ListeOzeti>
       <Tablo
         basliklar={["Tarih", "Makbuz", "Müşteri", "Yöntem", "Satış / servis", "Kaydeden", "Muhasebe", "Tutar", ""]}
         sagaYasli={["Tutar"]}

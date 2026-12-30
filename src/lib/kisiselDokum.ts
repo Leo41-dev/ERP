@@ -118,7 +118,7 @@ export async function kisiselDokum(id: number): Promise<Dokum | null> {
       satirlar: evraklar.map((e) => ({ no: e.belgeNo, tarih: e.tarih, yontem: e.tanim.ad, evrak: e.evrakNo, vade: e.vade, aciklama: e.aciklama, durum: e.iptalZamani ? "İptal" : e.odemeTarihi ? "Ödendi" : e.tahsilatId ? "Ciro" : "Bekliyor", tutar: n(e.tutar) })),
     },
     {
-      ad: "Cari hesap hareketleri", kolonlar: kolon(["tarih", "Tarih", "tarih"], ["aciklama", "Açıklama"], ["borc", "Borç", "tl"], ["alacak", "Alacak", "tl"], ...(hareketler.some((h) => h.doviz) ? [["doviz", "Döviz"] as [string, string]] : [])),
+      ad: "Cari hesap hareketleri", kolonlar: kolon(["tarih", "Tarih", "tarih"], ["aciklama", "Açıklama"], ["alacak", "Alacak", "tl"], ["borc", "Borç", "tl"], ...(hareketler.some((h) => h.doviz) ? [["doviz", "Döviz"] as [string, string]] : [])),
       satirlar: hareketler.map((h) => ({ tarih: h.tarih, aciklama: h.aciklama, borc: n(h.borc) || null, alacak: n(h.alacak) || null, ...(h.doviz ? { doviz: dovizYazi(Number(h.dovizBorc) - Number(h.dovizAlacak), h.doviz, Number(h.kur)) } : {}) })),
     },
     {

@@ -18,7 +18,9 @@ const dugmeSinif = (aktif: boolean) => `relative flex items-center whitespace-no
 /** Üst menü: modüller yan yana; üzerine gelince modülün sık işlemleri açılır (formlar pencerede gelir). Kişinin kaldırdıkları sonda "Diğer" altındadır. Dar ekranda yatay kayar. */
 export function Menu({ ogeler }: { ogeler: MenuOgesi[] }) {
   const yol = usePathname();
-  const aktif = ogeler.find((o) => (o.href === "/" ? yol === "/" : yol === o.href || yol.startsWith(`${o.href}/`)))?.href;
+  const icinde = (href: string) => (href === "/" ? yol === "/" : yol === href || yol.startsWith(`${href}/`));
+  // Çek ve senet gibi kendi menüsü olmayan ekranda, onu listeleyen ilk bölüm işaretlenir
+  const aktif = (ogeler.find((o) => icinde(o.href)) ?? ogeler.find((o) => o.islemler.some((i) => icinde(i.href))))?.href;
   const gizliler = ogeler.filter((o) => o.gizli);
   const digerAktif = gizliler.some((o) => o.href === aktif);
   return (

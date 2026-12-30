@@ -112,3 +112,31 @@ export async function dokumExcel(d: { unvan: string; bolumler: DokumBolumu[] }, 
   }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
+
+/** Ekrandaki listenin Excel'i: üstte süzgeç özeti, sayı sütunlarında ALTTOPLAM (Excel'de süzünce kendini yeniler) */
+export async function listeExcel(l: { baslik: string; ozet?: string; kolonlar: readonly Kolon[]; satirlar: Record<string, Deger>[] }, kim: string, simdi = new Date()): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.created = simdi;
+  const ws = wb.addWorksheet("Liste", { pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const { kolonlar, satirlar } = l, son = 5 + satirlar.length;
+  ws.addRow([l.baslik]).font = { bold: true, size: 14 };
+  ws.addRow([[l.ozet, `${satirlar.length.toLocaleString("tr-TR")} kayıt`].filter(Boolean).join(" · ")]);
+  ws.addRow([`${tarihSaat(simdi)} · ${kim}`]).font = { color: { argb: "FF71717A" } };
+  ws.addRow(kolonlar.map((k, i) => {
+    if (!satirlar.length) return null;
+    if (k.top === "toplam") return { formula: `SUBTOTAL(109,${harf(i + 1)}6:${harf(i + 1)}${son})`, result: satirlar.reduce((t, x) => t + Number(x[k.a] ?? 0), 0) };
+    return i === 0 && kolonlar.some((x) => x.top === "toplam") ? "Toplam (süzülen)" : null;
+  })).font = { bold: true };
+  const h = ws.addRow(kolonlar.map((k) => k.ad));
+  h.font = { bold: true };
+  h.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4E4E7" } }; });
+  for (const x of satirlar) ws.addRow(kolonlar.map((k) => hucre(x[k.a], k)));
+  kolonlar.forEach((k, i) => {
+    const c = ws.getColumn(i + 1);
+    c.numFmt = BICIM[k.tur];
+    c.width = Math.min(48, Math.max(k.tur === "metin" ? 0 : 14, k.ad.length, ...satirlar.slice(0, 200).map((x) => (k.tur === "metin" ? String(x[k.a] ?? "").length : 0))) + 3);
+  });
+  ws.views = [{ state: "frozen", ySplit: 5, xSplit: 1 }];
+  if (kolonlar.length) ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: Math.max(5, son), column: kolonlar.length } };
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}

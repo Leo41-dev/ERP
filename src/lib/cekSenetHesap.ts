@@ -33,6 +33,9 @@ export const alinanBekliyor = (d: AlinanDurum) => d === "PORTFOY" || d === "GECT
 /** Evrakın üzerindeki bilgiler tek satırda: no, banka, asıl borçlu */
 export const evrakBilgisi = (t: { evrakNo?: string | null; evrakBanka?: string | null; kesideci?: string | null }) => [t.evrakNo && `No ${t.evrakNo}`, t.evrakBanka, t.kesideci && `borçlu ${t.kesideci}`].filter(Boolean).join(" · ");
 
+/** Cari ekstrede ödemenin adı: "Çek 123, vade 20.01.2027"; diğer yöntemlerde yalnız adı */
+export const odemeAdi = (o: { ad: string; evrakNo?: string | null; vade?: Date | null }) => `${o.ad}${o.evrakNo ? ` ${o.evrakNo}` : ""}${o.vade ? `, vade ${o.vade.toISOString().slice(0, 10).split("-").reverse().join(".")}` : ""}`;
+
 type Evrak = { tahsilatId: number | null; odemeTarihi: Date | null; vade: Date | null; iptalZamani: Date | null };
 
 export const EVRAK_DURUM = {

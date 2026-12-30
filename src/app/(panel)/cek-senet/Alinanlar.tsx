@@ -1,47 +1,24 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
 import { DuzeltBagi } from "@/components/DuzeltBagi";
-import { ListeOzeti, SayiKutusu, Sayfalar, SuzgecFormu } from "@/components/Liste";
+import { ExcelBagi, ListeOzeti, SayiKutusu, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { Etiket, Girdi, Hucre, Secim, Tablo, ToplamHucre } from "@/components/ui";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { tarih, telefonGoster, tl } from "@/lib/bicim";
 import { ALINAN_DURUM, alinanBekliyor, alinanDurumu } from "@/lib/cekSenetHesap";
 import { db } from "@/lib/db";
-import { bugunTr } from "@/lib/dogrulama/teklif";
-import { ODEME_HESABI, PORTFOY } from "@/lib/finans";
-import { dilimle, kes, listeAdresi, siraOku, sirala, tarihKosulu, type Suzgecler } from "@/lib/liste";
+import { ODEME_HESABI } from "@/lib/finans";
+import { dilimle, kes, listeAdresi, type Suzgecler } from "@/lib/liste";
+import { ALINAN_SUZ, alinanEvrakListesi } from "@/lib/listeler/cekSenet";
 import type { OturumKullanici } from "@/lib/oturum";
-import { buyukHarfler } from "@/lib/stokTanim";
 import { yetkiVar } from "@/lib/yetki";
 import { AlinanIslemButonu, TahsilGeriAlButonu } from "./AlinanFormlar";
 
 const YOL = "/cek-senet";
-const DURUM_SEC = { bekleyen: "Parası beklenenler", gecti: "Vadesi geçenler", PORTFOY: "Elimizde", TAHSILDE: "Bankada tahsilde", TEMINATTA: "Teminatta", TAHSIL: "Tahsil edildi", CIRO: "Ciro edildi", KARSILIKSIZ: "Karşılıksız", IADE: "Müşteriye iade", IPTAL: "İptal" } as const;
 
 /** Müşteriden alınan çek ve senetler. Başta vadesi yaklaşan bekleyenler, sonra kapananlar durur. */
 export async function Alinanlar({ k, p }: { k: OturumKullanici; p: Suzgecler }) {
   const yonet = yetkiVar(k, "tahsilat.yonet"), duzelt = yetkiVar(k, "tahsilat.duzelt"), ciroIzni = yetkiVar(k, "finans.islem");
-  const bugunMetin = bugunTr(), bugun = new Date(bugunMetin), otuzGun = new Date(bugun.getTime() + 30 * 86_400_000);
-  const q = (p.q ?? "").trim();
-  // bütün evraklar yalnız yetkiliye; diğerleri kendi aldıklarını görür
-  const yetkiliKosul: Prisma.TahsilatWhereInput = { yontem: { in: PORTFOY }, ...(yonet ? {} : { kaydeden: k.adSoyad }) };
-  const where: Prisma.TahsilatWhereInput = {
-    ...yetkiliKosul, vade: tarihKosulu(p, true),
-    ...(q ? { OR: buyukHarfler(q).flatMap((b) => [{ evrakNo: { contains: b } }, { evrakBanka: { contains: b } }, { kesideci: { contains: b } }, { belgeNo: { contains: b } }, { cari: { unvan: { contains: b } } }, { satis: { belgeNo: { contains: b } } }]) } : {}),
-  };
-  const SEC = { id: true, vade: true, tarih: true, tutar: true, iptalZamani: true, evrakSonuc: true, tahsilTarihi: true, ciroTarihi: true, evrakYeri: true, cari: { select: { unvan: true } } } as const;
-  const [bulunan, bekleyen] = await Promise.all([
-    db.tahsilat.findMany({ where, orderBy: { id: "desc" }, select: SEC }),
-    db.tahsilat.findMany({ where: { ...yetkiliKosul, iptalZamani: null, tahsilTarihi: null, ciroTarihi: null }, select: SEC }),
-  ]);
-  const durumlu = bulunan.map((t) => ({ ...t, durum: alinanDurumu(t, bugun) }));
-  const secili = p.durum && p.durum in DURUM_SEC ? (p.durum as keyof typeof DURUM_SEC) : "";
-  const gecti = (t: { vade: Date | null }) => !!t.vade && t.vade < bugun;
-  const suzulen = durumlu.filter((t) => !secili || (secili === "bekleyen" ? alinanBekliyor(t.durum) : secili === "gecti" ? alinanBekliyor(t.durum) && gecti(t) : secili === "PORTFOY" ? t.durum === "PORTFOY" || t.durum === "GECTI" : t.durum === secili));
-  const sira = siraOku(p.sira, ["vade", "alindi", "cari", "tutar"] as const, "vade");
-  const sirali = p.sira
-    ? sirala(suzulen, (t) => (sira.kod === "vade" ? t.vade : sira.kod === "alindi" ? t.tarih : sira.kod === "cari" ? t.cari.unvan : Number(t.tutar)), sira.yon)
-    : [...sirala(suzulen.filter((t) => alinanBekliyor(t.durum)), (t) => t.vade, "asc"), ...sirala(suzulen.filter((t) => !alinanBekliyor(t.durum)), (t) => t.vade, "desc")];
+  const { bugunMetin, bugun, otuzGun, q, bekleyen, secili, gecti, sira, sirali } = await alinanEvrakListesi(k, p);
   const d = dilimle(sirali.length, p.sayfa), idler = kes(sirali, d).map((t) => t.id);
   const [ayrinti, hesaplar] = await Promise.all([
     db.tahsilat.findMany({
@@ -51,7 +28,7 @@ export async function Alinanlar({ k, p }: { k: OturumKullanici; p: Suzgecler }) 
     yonet ? db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }) : [],
   ]);
   const satirlar = idler.flatMap((id) => ayrinti.find((t) => t.id === id) ?? []);
-  const topla = (l: { tutar: unknown }[]) => tl(l.reduce((t, x) => t + Number(x.tutar), 0));
+  const topla = (l: { tutar: unknown; iptalZamani: Date | null }[]) => tl(l.reduce((t, x) => t + (x.iptalZamani ? 0 : Number(x.tutar)), 0)); // üstü çizili satırlar toplama girmez
   const bankada = bekleyen.filter((t) => t.evrakYeri), gecen = bekleyen.filter(gecti), yakin = bekleyen.filter((t) => t.vade && t.vade >= bugun && t.vade <= otuzGun);
   const adres = (durum: string, ek: Suzgecler = {}) => listeAdresi(YOL, { durum, ...ek });
   return (
@@ -64,9 +41,9 @@ export async function Alinanlar({ k, p }: { k: OturumKullanici; p: Suzgecler }) 
       </div>
       <SuzgecFormu yol={YOL} p={p} suz={["q", "durum"]} koru={["sira"]} tarih="Vade" className="mb-3">
         <Girdi name="q" defaultValue={q} placeholder="Müşteri, evrak no, banka, borçlu ya da satış no" className="!w-auto min-w-72 flex-1" />
-        <Secim name="durum" defaultValue={secili} className="!w-48" aria-label="Durum"><option value="">Bütün durumlar</option>{Object.entries(DURUM_SEC).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
+        <Secim name="durum" defaultValue={secili} className="!w-48" aria-label="Durum"><option value="">Bütün durumlar</option>{Object.entries(ALINAN_SUZ).map(([a, ad]) => <option key={a} value={a}>{ad}</option>)}</Secim>
       </SuzgecFormu>
-      <ListeOzeti d={d} birim="çek / senet"><Link href="/raporlar/senet-cek" className="text-sm text-zinc-600 hover:underline">Rapor</Link></ListeOzeti>
+      <ListeOzeti d={d} birim="çek / senet"><span className="flex gap-4"><ExcelBagi ad="alinan-evrak" k={k} p={p} /><Link href="/raporlar/senet-cek" className="hover:underline">Rapor</Link></span></ListeOzeti>
       <Tablo
         basliklar={["Vade", "Durum", "Çek / senet", "Banka", "Müşteri", "Alındı", "Satış", "Tutar", ""]}
         sagaYasli={["Tutar"]}
