@@ -1,10 +1,12 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { kisayolBul, type Kisayol } from "@/lib/kisayol";
+import { GENEL_ARAMA, kisayolBul, PENCEREDE, type Kisayol } from "@/lib/kisayol";
 
 /** Kaydedince başka ekrana geçen formlar: gönderildiği halde aynı ekrandaysak kayıt olmamıştır, yazılanlar korunur */
 const KAYIT_SAYFASI = /\/(yeni|fatura|duzenle)$/;
+/** Açılınca imleci listenin arama kutusuna götüren ekranlar */
+const ARAMAYLA = "/musteriler";
 const aramaKutusu = () => document.querySelector<HTMLInputElement>('main form[role="search"] input[name="q"]');
 
 /** F tuşlarını dinler. Açık pencerede çalışmaz; ekranda kaydedilmemiş yazı varsa ayrılmadan sorar. */
@@ -29,6 +31,8 @@ export function KisayolDinleyici({ liste }: { liste: Kisayol[] }) {
     const yazildi = (e: Event) => { yazilan.current = kayitFormu(e) ?? yazilan.current; };
     const gonderildi = (e: Event) => { if (kayitFormu(e) === yazilan.current && !KAYIT_SAYFASI.test(location.pathname)) yazilan.current = null; };
     const tus = (e: KeyboardEvent) => {
+      // basılı tutulan Shift sürekli tuş olayı üretir; okuyucu süresi ona göre ölçülmez
+      if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
       const oncekiTusMs = e.timeStamp - sonTus.current;
       sonTus.current = e.timeStamp;
       const hedef = e.target instanceof Element ? e.target : null;
@@ -37,13 +41,17 @@ export function KisayolDinleyici({ liste }: { liste: Kisayol[] }) {
         secimde: !!hedef?.matches('select, input[type="date"]'),
         oncekiTusMs,
       });
-      // tuş bizimse tarayıcının kendi işi (F1 yardım, F3 bul) pencere açıkken de olmasın
-      if (!k) { if (/^F[137]$/.test(e.key) && !e.altKey && !e.ctrlKey) e.preventDefault(); return; }
+      // tuş bizimse tarayıcının kendi işi (F1 yardım, F3 bul, F6 adres çubuğu, F7 imleç) pencere açıkken de olmasın
+      if (!k) { if (/^F[1367]$/.test(e.key) && !e.altKey && !e.ctrlKey) e.preventDefault(); return; }
       e.preventDefault();
       if (k.href.startsWith("#")) { const kutu = document.getElementById(k.href.slice(1)) as HTMLInputElement | null; kutu?.focus(); kutu?.select(); return; }
-      if (location.pathname === k.href) { if (k.odakla) aramaKutusu()?.select(); return; }
-      if (!k.pencere && yazilan.current?.isConnected && !confirm("Yazdıklarınız kaydedilmedi. Bu ekrandan çıkılsın mı?")) return;
-      if (k.odakla) odakla.current = k.href;
+      const odaklanir = k.href === ARAMAYLA;
+      if (odaklanir && location.pathname === k.href) { aramaKutusu()?.select(); return; }
+      if (location.pathname + location.search === k.href) return;
+      if (!PENCEREDE.has(k.href.split("?")[0]) && yazilan.current?.isConnected && !confirm("Yazdıklarınız kaydedilmedi. Bu ekrandan çıkılsın mı?")) return;
+      if (odaklanir) odakla.current = k.href;
+      // üst çubuk ekranla birlikte yenilenmez; imleç arama kutusunda kalmasın
+      if (hedef?.id === GENEL_ARAMA) (hedef as HTMLInputElement).blur();
       router.push(k.href);
     };
     document.addEventListener("input", yazildi);
