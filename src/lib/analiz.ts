@@ -2,12 +2,16 @@ import "server-only";
 import { aracKari } from "./aracKar";
 import { db } from "./db";
 import { para } from "./normalize";
-import { KALEM_VERGI, iadeEdildi, kalemIadeleri, kalemVergisi } from "./rapor/kaynak/ortak";
+import { GECERLI, KALEM_VERGI, iadeEdildi, kalemIadeleri, kalemVergisi } from "./rapor/kaynak/ortak";
 import { analizHesapla, type AracVeri } from "./analizHesap";
+import { ciroTablosu, servisTablolari } from "./servisAnaliz";
+import { servisVerisi } from "./servisVeri";
+import { gunBasi } from "./randevuHesap";
 
-/** Analiz merkezi: araçlar, satışları ve dönemdeki teklifler veritabanından okunup hesaplanır. */
+/** Analiz merkezi: araçlar, satışlar, dönemdeki teklifler ve servis kayıtları veritabanından okunup hesaplanır. */
 export async function analizVerisi(bas: Date, bit: Date) {
-  const [araclar, teklifler] = await Promise.all([
+  const bugun = new Date(), yil = new Date(gunBasi(bugun).getTime() - 366 * 86_400_000);
+  const [araclar, teklifler, satislar, servisler] = await Promise.all([
     db.arac.findMany({
       include: {
         model: { include: { marka: true } },
@@ -23,6 +27,8 @@ export async function analizVerisi(bas: Date, bit: Date) {
       },
     }),
     db.teklif.findMany({ where: { tarih: { gte: bas, lt: bit } }, select: { durum: true, gecerlilik: true, genelToplam: true, retNedeni: true } }),
+    db.satis.findMany({ where: { durum: { in: [...GECERLI] }, tarih: { gte: yil } }, select: { tarih: true, tur: true, genelToplam: true, iadeler: { where: { iptalZamani: null }, select: { tutar: true } } } }),
+    servisVerisi(),
   ]);
   const veri: AracVeri[] = araclar.map((a) => {
     const k = a.kalemler[0];
@@ -45,5 +51,9 @@ export async function analizVerisi(bas: Date, bit: Date) {
         : null,
     };
   });
-  return analizHesapla(veri, teklifler.map((t) => ({ durum: t.durum, gecerlilik: t.gecerlilik, tutar: Number(t.genelToplam), retNedeni: t.retNedeni })), { bas, bit, bugun: new Date() });
+  return [
+    ciroTablosu(satislar.map((s) => ({ tarih: s.tarih, tur: s.tur, tutar: Number(s.genelToplam) - s.iadeler.reduce((t, i) => t + Number(i.tutar), 0) })), bugun),
+    ...(servisler.length ? servisTablolari(servisler, { bas, bit, bugun }) : []),
+    ...analizHesapla(veri, teklifler.map((t) => ({ durum: t.durum, gecerlilik: t.gecerlilik, tutar: Number(t.genelToplam), retNedeni: t.retNedeni })), { bas, bit, bugun }),
+  ];
 }

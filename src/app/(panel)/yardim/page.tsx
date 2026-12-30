@@ -376,6 +376,14 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Günü kapatma: gün sonu özeti", yetki: ["finans.gor"],
+    adimlar: [
+      <><b>Raporlar</b>&apos;ı açın, <b>Rapor ara</b> kutusuna <b>gün sonu</b> yazın ve <b>Gün sonu özeti</b>&apos;ne tıklayın.</>,
+      <>Satış, alınan ödeme, masraf, her kasa ve bankanın gün başı ile gün sonu tek sayfadadır. Satıra tıklayınca ayrıntısı açılır.</>,
+      <>Başka bir gün için Gün kutusunda <b>Özel aralık</b>&apos;ı seçin. <b>Yazdır / PDF</b> ile dosyalayabilirsiniz.</>,
+    ],
+  },
+  {
     ad: "Raporu kendinize göre düzenleme", yetki: [],
     adimlar: [
       <><b>Raporlar</b>&apos;dan raporu açıp <b>Raporu düzenle</b>&apos;ye basın. Sütunu ✕ ile çıkarın, + ile ekleyin; sürükleyerek yerini, üstüne yazarak adını değiştirin.</>,

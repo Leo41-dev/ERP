@@ -31,7 +31,7 @@ const ORNEKLER: Ornek[] = [
     kalemler: [{ ad: "ÖN DİFERANSİYEL AKTÜATÖRÜ", miktar: 1, fiyat: 11200 }, { kod: "HZ-00003", miktar: 3 }] },
   { gun: 15, durum: "PARCA_BEKLIYOR", arac: 9, cihaz: "UTV", sayac: 1340, sikayet: "Arka sağ amortisörden yağ kaçırıyor.", tespit: "Amortisör garanti kapsamında değişecek, distribütörden sipariş edildi.", garanti: true, teknisyen: true },
   { gun: 9, durum: "ONAY_BEKLIYOR", cari: { unvan: "BARIŞ KILIÇ", telefon: "5051230099" }, cihaz: "ATV", marka: "KYMCO", model: "MXU 700", sayac: 4200, sikayet: "Soğukta geç çalışıyor, rölantide stop ediyor.", tespit: "Enjektör ve buji kirli, yakıt pompası zayıf. Pompa değişimi öneriliyor.", tahmini: 7800, teknisyen: true, teslimAlinanlar: "1 anahtar, ruhsat", gorsel: "Sol ön çamurlukta çatlak" },
-  { gun: 5, durum: "INCELEME", arac: 13, cihaz: "ATV", sayac: 900, sikayet: "Gösterge paneli zaman zaman kapanıyor.", teknisyen: true, teslimAlinanlar: "1 anahtar" },
+  { gun: 5, durum: "INCELEME", arac: 1, cihaz: "ATV", sayac: 1990, sikayet: "Gösterge paneli zaman zaman kapanıyor.", teknisyen: true, teslimAlinanlar: "1 anahtar" },
   { gun: 3, durum: "HAZIR", arac: 16, cihaz: "ATV", sayac: 2950, sikayet: "Fren balataları ve genel bakım.", tespit: "Ön ve arka balata bitmiş.", islem: "Ön ve arka balatalar değişti, fren hidroliği tamamlandı.", teknisyen: true, onay: "Kabulde onay verdi.",
     kalemler: [{ kod: "YP-00007", miktar: 1 }, { kod: "YP-00008", miktar: 1 }, { kod: "HZ-00003", miktar: 1 }] },
   { gun: 1, durum: "KABUL", cari: { unvan: "EMRE YAVUZ", telefon: "5420004455" }, cihaz: "Jet ski", marka: "SEA-DOO", model: "SPARK 90", sayac: 64, birim: "saat", sikayet: "Kışlık bakım ve muhafaza.", tahmini: 6500, teslimAlinanlar: "Römork, kapak" },
