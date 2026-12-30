@@ -4,10 +4,10 @@ import { BaglantiButon, Girdi, Hucre, Kart, SayfaBaslik, Tablo } from "@/compone
 import { ListeOzeti, Sayfalar, SuzgecFormu } from "@/components/Liste";
 import { telefonGoster, tl } from "@/lib/bicim";
 import { cariBakiyeleri } from "@/lib/cari";
+import { cariAra } from "@/lib/cariAra";
 import { db } from "@/lib/db";
 import { dilimle, kes, listeAdresi, type Suzgecler } from "@/lib/liste";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
-import { buyukHarfler } from "@/lib/stokTanim";
 import { yetkiVar } from "@/lib/yetki";
 
 const DURUMLAR = [["", "Tümü"], ["borclu", "Borçlular"], ["alacakli", "Alacaklılar"]] as const;
@@ -18,15 +18,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
   const p = await searchParams;
   const q = (p.q ?? "").trim();
   const durum = bakiyeGorur && (p.durum === "borclu" || p.durum === "alacakli") ? p.durum : "";
-  const rakam = q.replace(/\D/g, "");
-  const where: Prisma.CariWhereInput = q
-    ? {
-        OR: [
-          ...buyukHarfler(q).map((b) => ({ unvan: { contains: b, mode: "insensitive" as const } })),
-          ...(rakam.length >= 4 ? [{ tckn: { startsWith: rakam } }, { vkn: { startsWith: rakam } }, { telefon: { contains: rakam.replace(/^0/, "") } }] : []),
-        ],
-      }
-    : {};
+  const where: Prisma.CariWhereInput = q ? { id: { in: (await cariAra(q, { sinir: 20_000, kapali: true })).map((c) => c.id) } } : {};
 
   const [bakiyeler, toplamKayit] = await Promise.all([bakiyeGorur ? cariBakiyeleri(where) : null, db.cari.count({ where })]);
   const hepsi = [...(bakiyeler ?? [])].map(([id, b]) => ({ id, ...b }));
