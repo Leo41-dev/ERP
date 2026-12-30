@@ -7,6 +7,8 @@ import { degerliFark, degisenler } from "@/lib/denetim";
 import { ODEME_HESABI } from "@/lib/finans";
 import { kullaniciAdiDuzelt } from "@/lib/girisSiniri";
 import { markaRengi, markaRengiYaz } from "@/lib/gorunum";
+import { haritaDogrula, hedefAdi, TUSLAR } from "@/lib/kisayol";
+import { kisayolHaritasi, kisayolHaritasiYaz } from "@/lib/kisayolAyar";
 import { kurulumAtlananYaz } from "@/lib/kurulum";
 import { LOGO_BOYUT, resimTuru } from "@/lib/urunDetay";
 import { eposta as epostaNormalize, metin, sayi } from "@/lib/normalize";
@@ -144,6 +146,20 @@ export async function renkKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> 
   if (renk !== eski) await denetim(k.kullaniciAdi, "GUNCELLE", "Ayar", "gorunum", degerliFark({ renk: eski }, { renk }, { renk: "Program rengi" }));
   revalidatePath("/", "layout");
   return { tamam: "Renk kaydedildi." };
+}
+
+/** Kısayol tuşları (lib/kisayol.ts); bütün kullanıcılarda değişir */
+export async function kisayolKaydet(_: AyarDurum, f: FormData): Promise<AyarDurum> {
+  const k = await yetkiIste("ayarlar");
+  const s = haritaDogrula((tus) => String(f.get(tus) ?? ""));
+  if ("hata" in s) return s;
+  const eski = await kisayolHaritasi();
+  await kisayolHaritasiYaz(s.harita);
+  const adlar = (h: Record<string, string>) => Object.fromEntries(TUSLAR.map((t) => [t, hedefAdi(h[t])]));
+  const fark = degerliFark(adlar(eski), adlar(s.harita), Object.fromEntries(TUSLAR.map((t) => [t, t])));
+  if (fark.degisen) await denetim(k.kullaniciAdi, "GUNCELLE", "Ayar", "kisayol", fark);
+  revalidatePath("/", "layout");
+  return { tamam: "Kısayol tuşları kaydedildi." };
 }
 
 /** Ana ekrandaki ilk kurulum adımları: bir adım, hepsi (KURULUM_HEPSI) ya da geri getirme (null) */

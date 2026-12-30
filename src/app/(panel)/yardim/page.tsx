@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { TusNotu } from "@/components/Tus";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { denemeMi } from "@/lib/deneme";
-import { DIGER_TUSLAR, KISAYOLLAR } from "@/lib/kisayol";
+import { DIGER_TUSLAR, GENEL_ARAMA, kisayollari } from "@/lib/kisayol";
+import { kisayolHaritasi } from "@/lib/kisayolAyar";
 import { dovizAcik } from "@/lib/doviz";
 import { yetkiIste } from "@/lib/oturum";
 import { yetkiVar, type Yetki } from "@/lib/yetki";
@@ -15,7 +17,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Servis: aracı kabul etme", yetki: ["servis.islem"],
     adimlar: [
-      <><b>Servis kabul</b>&apos;e basın.</>,
+      <><b>Servis kabul</b>&apos;e basın<TusNotu href="/servis/yeni" />.</>,
       <>Araç bizden alındıysa şasesini ya da plakasını yazıp listeden seçin; müşteri ve garanti kendiliğinden gelir. Değilse aracı ve müşteriyi elle yazın.</>,
       <>Müşterinin söylediği arızayı, teslim alınanları ve çizik, hasar gibi görünen durumu yazın.</>,
       <><b>Garanti kapsamında</b> kutusunu yalnız iş ücretsiz yapılacaksa işaretleyin.</>,
@@ -27,7 +29,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Her şeyi tek yerden arama", yetki: ["cari.gor", "arac.gor", "stok.gor", "satis.gor", "servis.islem", "teklif"],
     adimlar: [
-      <>Hangi ekranda olursanız olun <b>F7</b>&apos;ye basın ya da üstteki <b>Ara</b> kutusuna tıklayın.</>,
+      <>Hangi ekranda olursanız olun üstteki <b>Ara</b> kutusuna tıklayın<TusNotu href={`#${GENEL_ARAMA}`} />.</>,
       <>Müşterinin adını, telefonunu, plakayı, şaseyi, ürün adını ya da belge numarasını yazın; barkod da okutabilirsiniz. Ekran adı da olur: <b>kasa</b>, <b>sayım</b>.</>,
       <>Ok tuşlarıyla seçip <b>Enter</b>&apos;a basın ya da sonuca tıklayın. Yalnız görmeye yetkiniz olan kayıtlar çıkar.</>,
     ],
@@ -103,7 +105,7 @@ const KONULAR: Konu[] = [
   {
     ad: "Satış yapma", yetki: ["satis.arac", "satis.hizli"],
     adimlar: [
-      <>Sağ üstteki satış düğmesine basın (<b>F2</b>).</>,
+      <>Sağ üstteki satış düğmesine basın<TusNotu href="/satislar/yeni" />.</>,
       <>Barkodu okutun ya da ürünün adını, aracın şasesini yazıp seçin. Araç satışında müşteri bilgileri zorunludur.</>,
       <>Ödemeyi seçip <b>Satışı kaydet</b>&apos;e basın.</>,
       <>Ödeme eksikse kalanı müşterinin borcuna yazılır; altta çıkan <b>vade</b> kutusuna ne zaman ödeyeceğini yazabilirsiniz.</>,
@@ -317,6 +319,15 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Kısayol tuşlarını değiştirme", yetki: ["ayarlar"],
+    adimlar: [
+      <><b>Ayarlar → Kısayol tuşları</b>&apos;nı açın. Her tuşun karşısında tek başına ve <b>Shift</b> ile basılınca açacağı ekran yazar.</>,
+      <>İstediğiniz ekranı ya da işlemi seçin; o tuşu kullanmayacaksanız <b>Boş</b> bırakın. Bir ekranı başka tuşa verince eski tuşu boşalır.</>,
+      <><b>Tuşları kaydet</b>&apos;e basın. Bütün kullanıcılarda değişir; menüde, düğmelerde ve Yardım&apos;da yeni tuşlar yazar. <b>Varsayılana dön</b> ilk düzeni getirir.</>,
+      <>Kişi, yetkisi olmayan ekranın tuşuna basarsa bir şey açılmaz.</>,
+    ],
+  },
+  {
     ad: "Belgelere firma logosu ekleme", yetki: ["ayarlar"],
     adimlar: [
       <><b>Ayarlar → Genel</b>&apos;de firmanın altındaki <b>Logo seç</b>&apos;e basıp dosyayı seçin. Boş kenarlar kendiliğinden kırpılır.</>,
@@ -390,13 +401,13 @@ const Tuslar = ({ liste }: { liste: readonly { tus: string; ad: string }[] }) =>
 
 export default async function Yardim() {
   const k = await yetkiIste();
-  const doviz = await dovizAcik();
+  const [doviz, tuslar] = await Promise.all([dovizAcik(), kisayolHaritasi()]);
   return (
     <>
       <SayfaBaslik baslik="Yardım" aciklama="Klavye kısayolları ve sık yapılan işler. Yalnız sizin yapabildiğiniz işler görünür." />
       <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
         <Kart baslik="Klavye kısayolları">
-          <Tuslar liste={KISAYOLLAR.filter((x) => !x.yetki || yetkiVar(k, ...x.yetki))} />
+          <Tuslar liste={kisayollari(k, tuslar)} />
           <div className="mt-4 border-t border-zinc-100 pt-4"><Tuslar liste={DIGER_TUSLAR} /></div>
         </Kart>
         <div className="grid gap-4 xl:grid-cols-2">
