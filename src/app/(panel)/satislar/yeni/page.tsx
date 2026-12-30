@@ -61,6 +61,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
     id: a.id,
     modelId: a.modelId,
     sase: a.sase,
+    fiyat: a.satisFiyati ? virgul(Number(a.satisFiyati)) : "",
     ad: [a.model ? [a.model.marka.ad, a.model.model, a.model.altModel].filter(Boolean).join(" ") : null, a.renk, a.yil, a.konum?.ad].filter(Boolean).join(" · "),
     kdv: String(a.kdvOrani ? Number(a.kdvOrani) : 0.2),
     otv: a.otvOrani !== null ? String(Number(a.otvOrani)) : a.model?.tip?.varsayilanOtvOrani ? String(Number(a.model.tip.varsayilanOtvOrani)) : "",
@@ -72,7 +73,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
   const gidenToplam = urunToplami(giden);
   const irsaliyeKalemleri = giden.filter((x, i) => !x.urunId || giden.findIndex((y) => y.urunId === x.urunId) === i).map((x): IlkKalem => {
     const a = x.aracId ? formAraclari.find((y) => y.id === x.aracId) : null;
-    if (x.aracId) return { tur: "ARAC", aracId: a ? String(a.id) : "", modelAd: x.aciklama, kdv: a?.kdv, otv: a?.otv };
+    if (x.aracId) return { tur: "ARAC", aracId: a ? String(a.id) : "", modelAd: x.aciklama, kdv: a?.kdv, otv: a?.otv, fiyat: a?.fiyat };
     const u = x.urun && urunBulunan(x.urun), m = x.urunId ? gidenToplam.get(x.urunId)! : x.miktar;
     return { tur: "URUN", aciklama: x.aciklama, miktar: virgul(m, 3), ...(u ? { urun: { ...u, miktar: u.miktar + m }, kdv: String(u.kdvOrani), otv: String(u.otvOrani), fiyat: u.satisFiyati ? virgul(u.satisFiyati) : "" } : {}) };
   });
@@ -91,7 +92,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
         return Number(x.birimFiyat) > 0 ? [{ ...ortak, tur: "URUN", urun: x.urun && urunBulunan(x.urun), aciklama: x.aciklama, miktar: virgul(Number(x.miktar), 3) }] : [];
       })
     : secili
-      ? [{ tur: "ARAC", aracId: String(secili.id), kdv: secili.kdv, otv: secili.otv }]
+      ? [{ tur: "ARAC", aracId: String(secili.id), kdv: secili.kdv, otv: secili.otv, fiyat: secili.fiyat }]
       : tekrar
         ? tekrar.kalemler.map((x): IlkKalem => {
             const u = x.urun?.aktif ? urunBulunan(x.urun) : null;
@@ -164,7 +165,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             key={[kayitId, teklifId, surecId, aracId, urunId, tekrarId, ilkMusteri?.id, msKalemleri.length ? `ms${ms!.id}` : "", ...irsaliyeIdler].join("-")}
             araclar={formAraclari} aracSatar={aracSatar} urunSatar={urunSatar}
             otvOranlari={otvOranlari} kdvOranlari={await kdvOranlari(db)} hesaplar={await odemeHesapSecenekleri()} firmalar={firmalar} fisSiniri={await fisSiniri()}
-            depolar={depolar} gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
+            maliyetGorur={yetkiVar(k, "maliyet")} depolar={depolar} gecmisGirer={yetkiVar(k, "satis.gecmis")} bugun={bugunTr()}
             ilkKalemler={ilkKalemler} ilkMusteri={ilkMusteri} ilkAlanlar={ilkAlanlar}
             teklif={t ? { id: t.id, no: teklifNo! } : undefined}
             irsaliyeler={giden.length ? irsaliyeler.map((x) => ({ id: x.id, no: x.belgeNo })) : undefined}

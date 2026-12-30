@@ -1017,6 +1017,7 @@ model Arac {
   alisSekli    String?
   kdvOrani     Decimal?         @db.Decimal(6, 4)
   otvOrani     Decimal?         @db.Decimal(6, 4)
+  satisFiyati  Decimal?         @db.Decimal(14, 2) // vergiler dahil liste fiyatı; satışa ve teklife kendiliğinden gelir
   // tescil
   tescilDurum  TescilDurum      @default(TESCILSIZ)
   plaka        String?

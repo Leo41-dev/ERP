@@ -27,6 +27,7 @@ export type AracVeri = {
   alisSekli: string | null;
   kdvOrani: number | null;
   otvOrani: number | null;
+  satisFiyati: number | null; // vergiler dahil
   tescilDurum: "TESCILSIZ" | "BASVURUDA" | "TESCILLI";
   plaka: string | null;
   ruhsatSeriNo: string | null;
@@ -71,6 +72,9 @@ export function aracDogrula(g: Record<string, string | undefined>): { veri: Arac
   const plaka = metin(s("plaka")).replace(/\s/g, "");
   if (tescilDurum === "TESCILLI" && !plaka) h.plaka = "Tescilli araç için plaka gerekli.";
 
+  const satis = s("satisFiyati") ? sayi(s("satisFiyati")) : null;
+  if (s("satisFiyati") && (satis === null || satis < 0 || satis >= 1e11)) h.satisFiyati = "Satış fiyatı geçersiz.";
+
   const maliyetler: { tur: MaliyetTurKod; tutar: number }[] = [];
   for (const [tur] of MALIYET_TURLERI) {
     const ham = s(`maliyet_${tur}`);
@@ -96,6 +100,7 @@ export function aracDogrula(g: Record<string, string | undefined>): { veri: Arac
       alisSekli: bos(metin(s("alisSekli"))),
       kdvOrani,
       otvOrani,
+      satisFiyati: satis ? Math.round(satis * 100) / 100 : null,
       tescilDurum,
       plaka: bos(plaka),
       ruhsatSeriNo: bos(metin(s("ruhsatSeriNo"))),

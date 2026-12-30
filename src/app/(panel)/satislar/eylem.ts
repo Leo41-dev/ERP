@@ -71,6 +71,28 @@ export async function musteriBul(p: { id?: number; kimlik?: string }): Promise<F
   return c && alacakli(k, formMusterisi(k, c));
 }
 
+/** Satış satırlarının altındaki yardımcı bilgi: bu müşteriye verilen son fiyat (vergiler dahil) ve yetkisi olana maliyet */
+export type SatirBilgisi = { son: Record<number, { fiyat: number; tarih: string }>; maliyet: Record<number, number>; aracMaliyet: Record<number, { tur: string; tutar: number }[]> };
+export async function satirBilgisi(p: { cariId: number | null; urunler: number[]; araclar: number[] }): Promise<SatirBilgisi> {
+  const k = await yetkiIste("satis.arac", "satis.hizli");
+  const idler = (l: unknown) => (Array.isArray(l) ? l.filter((x): x is number => Number.isInteger(x)).slice(0, 200) : []);
+  const urunIdler = idler(p.urunler), cariId = Number.isInteger(p.cariId) ? p.cariId : null, maliyet = yetkiVar(k, "maliyet");
+  const [son, urunler, araclar] = await Promise.all([
+    cariId && urunIdler.length
+      ? db.satisKalemi.findMany({ where: { urunId: { in: urunIdler }, miktar: { gt: 0 }, satis: { cariId, cari: { NOT: { unvan: PERAKENDE, tckn: null, vkn: null } }, durum: { in: ["KAYITLI", "FATURALANDI"] }, ...yalnizKendi(k) } }, orderBy: [{ satis: { tarih: "desc" } }, { id: "desc" }], distinct: ["urunId"], select: { urunId: true, tutar: true, miktar: true, satis: { select: { tarih: true } } } })
+      : [],
+    maliyet && urunIdler.length ? db.urun.findMany({ where: { id: { in: urunIdler } }, select: { id: true, ortMaliyet: true, alisFiyati: true } }) : [],
+    maliyet && idler(p.araclar).length ? db.aracMaliyet.findMany({ where: { aracId: { in: idler(p.araclar) } }, select: { aracId: true, tur: true, tutar: true } }) : [],
+  ]);
+  const aracMaliyet: SatirBilgisi["aracMaliyet"] = {};
+  for (const m of araclar) (aracMaliyet[m.aracId] ??= []).push({ tur: m.tur, tutar: Number(m.tutar) });
+  return {
+    son: Object.fromEntries(son.map((x) => [x.urunId!, { fiyat: para(Number(x.tutar) / Number(x.miktar)), tarih: tarihYaz(x.satis.tarih) }])),
+    maliyet: Object.fromEntries(urunler.flatMap((u) => { const m = Number(u.ortMaliyet ?? u.alisFiyati ?? 0); return m > 0 ? [[u.id, m]] : []; })),
+    aracMaliyet,
+  };
+}
+
 /** Kullanıcıya gösterilecek kural hatası; işlem geri alınır */
 class SatisHatasi extends Error {}
 /** Ekran fiş gösterdi ama satış fişle kapatılamıyor */
@@ -237,7 +259,7 @@ async function satisOlustur(k: OturumKullanici, { v, h, urunler, musteri, cariId
         not: [musteri.perakendeAd && musteri.perakendeAd !== PERAKENDE ? `Müşteri: ${musteri.perakendeAd}` : null, v.not].filter(Boolean).join("\n") || null,
         kalemler: {
           create: h.satirlar.map((x) => ({
-            aracId: x.aracId, urunId: x.urunId, aciklama: x.aracId ? araclar.get(x.aracId)!.ad : x.aciklama, miktar: dec(x.miktar), birimFiyat: dec(x.birimMatrah), otvOrani: dec(x.otvOrani), kdvOrani: dec(x.kdvOrani), tutar: dec(x.tutar),
+            aracId: x.aracId, urunId: x.urunId, aciklama: x.aracId ? araclar.get(x.aracId)!.ad : x.aciklama, miktar: dec(x.miktar), birimFiyat: dec(x.birimMatrah), iskontoOrani: dec(x.iskontoOrani ?? 0), otvOrani: dec(x.otvOrani), kdvOrani: dec(x.kdvOrani), tutar: dec(x.tutar),
             vergiler: { create: x.vergiler.map((y) => ({ vergiId: y.vergiId ?? null, ad: y.ad, kod: y.kod ?? null, hesap: y.hesap, deger: dec(y.deger), kdvMatrahina: y.kdvMatrahina, kesinti: y.kesinti || y.hesap === "KDV_TEVKIFAT", tutar: dec(y.tutar) })) },
           })),
         },

@@ -38,7 +38,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: KALEM_VERGI, arac: { include: { maliyetler: true } } } }, mahsuplar: { where: { iptalZamani: null }, orderBy: { id: "asc" } }, tahsilatlar: { orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, irsaliyeler: { where: { durum: "GECERLI" }, orderBy: { id: "asc" }, include: { eIrsaliyeler: GECERLI_E_IRSALIYE } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: { include: { tanim: { select: { ad: true } } } }, kalemler: { include: { satisKalemi: true } } } } },
+        include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: KALEM_VERGI, urun: { select: { id: true, kod: true } }, arac: { include: { maliyetler: true } } } }, mahsuplar: { where: { iptalZamani: null }, orderBy: { id: "asc" } }, tahsilatlar: { orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, irsaliyeler: { where: { durum: "GECERLI" }, orderBy: { id: "asc" }, include: { eIrsaliyeler: GECERLI_E_IRSALIYE } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: { include: { tanim: { select: { ad: true } } } }, kalemler: { include: { satisKalemi: true } } } } },
       })
     : null;
   const tutar = yetkiVar(k, "satis.gor");
@@ -102,6 +102,9 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
       })
     : [];
   const bilinen = karlar.filter((x) => x !== null);
+  const iadeAdet = new Map<number, number>();
+  for (const y of iadeler.flatMap((x) => x.kalemler)) iadeAdet.set(y.satisKalemiId, (iadeAdet.get(y.satisKalemiId) ?? 0) + Number(y.miktar));
+  const indirimVar = s.kalemler.some((x) => Number(x.iskontoOrani) > 0), kodVar = s.kalemler.some((x) => x.urun), karSutunu = bilinen.length > 0;
   const kayitli = s.durum === "KAYITLI";
   const eFatura = await db.eBelge.findFirst({ where: { satisId: s.id }, orderBy: { id: "desc" }, select: { id: true, belgeNo: true, kilit: true } });
   const sase = s.kalemler.some((x) => x.arac);
@@ -198,15 +201,20 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
 
       <div className="min-w-0">
       <h2 className="mb-2 text-sm font-semibold">Kalemler</h2>
-      <Tablo basliklar={["Açıklama", ...(sase ? ["Şase"] : []), "Adet", "ÖTV", "KDV", "Tutar"]}>
-        {s.kalemler.map((x) => (
+      <Tablo basliklar={[...(kodVar ? ["Kod"] : []), "Açıklama", ...(sase ? ["Şase"] : []), "Adet", ...(iadeAdet.size ? ["İade edilen"] : []), "Birim fiyat", ...(indirimVar ? ["İndirim"] : []), "ÖTV", "KDV", "Tutar", ...(karSutunu ? ["Kâr"] : [])]} sagaYasli={["Birim fiyat", "Tutar", "Kâr"]}>
+        {s.kalemler.map((x, i) => (
           <tr key={x.id}>
-            <Hucre>{x.aciklama}</Hucre>
+            {kodVar && <Hucre className="max-w-36 truncate" baslik={x.urun?.kod}>{x.urun ? yetkiVar(k, "stok.gor") ? <Link href={`/stok/${x.urun.id}`} className="font-mono text-xs hover:underline">{x.urun.kod}</Link> : <span className="font-mono text-xs">{x.urun.kod}</span> : "-"}</Hucre>}
+            <Hucre className="max-w-64 truncate" baslik={x.aciklama}>{x.aciklama}</Hucre>
             {sase && <Hucre>{x.arac ? <Link href={`/araclar/${x.arac.id}`} className="font-mono hover:underline">{x.arac.sase}</Link> : "-"}</Hucre>}
             <Hucre>{Number(x.miktar).toLocaleString("tr-TR")}</Hucre>
+            {iadeAdet.size > 0 && <Hucre>{iadeAdet.has(x.id) ? <span className="text-amber-700">{iadeAdet.get(x.id)!.toLocaleString("tr-TR")}</span> : "-"}</Hucre>}
+            <Hucre className="text-right tabular-nums">{tl(Number(x.tutar) / (Number(x.miktar) || 1))}</Hucre>
+            {indirimVar && <Hucre>{Number(x.iskontoOrani) ? yuzde(x.iskontoOrani) : "-"}</Hucre>}
             <Hucre>{yuzde(x.otvOrani)}</Hucre>
             <Hucre>{yuzde(x.kdvOrani)}</Hucre>
-            <Hucre>{tl(x.tutar)}</Hucre>
+            <Hucre className="text-right tabular-nums">{tl(x.tutar)}</Hucre>
+            {karSutunu && <Hucre className={`text-right tabular-nums ${(karlar[i] ?? 0) < 0 ? "text-red-700" : ""}`}>{karlar[i] === null ? "-" : tl(karlar[i])}</Hucre>}
           </tr>
         ))}
       </Tablo>

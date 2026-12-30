@@ -124,7 +124,7 @@ async function araclariYaz(tx: Tx, satirlar: AracSatiri[], girisTuru: GirisTuru,
       select: { id: true, sase: true },
       data: l.map((x) => ({
         sase: x.sase, motorNo: x.motorNo, modelId: x.modelId, yil: x.yil, renk: x.renk, euroStandart: x.euroStandart, kondisyon: x.kondisyon, konumId: x.konumId, gelisTarihi: x.gelisTarihi, tedarikciId: x.tedarikciId,
-        alisFaturaNo: x.alisFaturaNo, alisSekli: x.alisSekli, kdvOrani: x.kdvOrani, otvOrani: x.otvOrani, tescilDurum: x.tescilDurum, plaka: x.plaka, ruhsatSeriNo: x.ruhsatSeriNo, tescilTarihi: x.tescilTarihi, not: x.not, yuklemeId,
+        alisFaturaNo: x.alisFaturaNo, alisSekli: x.alisSekli, kdvOrani: x.kdvOrani, otvOrani: x.otvOrani, satisFiyati: x.satisFiyati, tescilDurum: x.tescilDurum, plaka: x.plaka, ruhsatSeriNo: x.ruhsatSeriNo, tescilTarihi: x.tescilTarihi, not: x.not, yuklemeId,
       })),
     });
     for (const a of acilan) no.set(a.sase, a.id);
