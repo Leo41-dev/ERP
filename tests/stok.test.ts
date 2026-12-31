@@ -32,7 +32,7 @@ describe("stok durumu", () => {
   it("sayım farkı ve kod önerisi", () => {
     expect(sayimFarki(7, 9.5)).toBe(-2.5);
     expect(sayimFarki(0.3, 0.1)).toBe(0.2);
-    expect(kodOner("YP", 41)).toBe("YP-00042");
+    expect(kodOner("UR", 41)).toBe("UR-00042");
   });
 });
 
@@ -79,10 +79,10 @@ describe("stok girişi doğrulama", () => {
     return f;
   };
   it("kayıtlı ürün ve yeni kart satırı", () => {
-    const { veri, hatalar } = girisDogrula(form({ s_urun: ["5", ""], s_ad: ["", "zincir yağı"], s_tur: ["", "AKSESUAR"], s_birim: ["", "Adet"], s_barkod: ["", ""], s_faturaAdi: ["", ""], s_anahtar: ["", ""], s_miktar: ["2", "1,5"], s_fiyat: ["100", "1.200,50"], s_kdv: ["0.2", "0.2"], tarih: "2026-10-18" }), "2026-10-19");
+    const { veri, hatalar } = girisDogrula(form({ s_urun: ["5", ""], s_ad: ["", "zincir yağı"], s_birim: ["", "Adet"], s_barkod: ["", ""], s_faturaAdi: ["", ""], s_anahtar: ["", ""], s_miktar: ["2", "1,5"], s_fiyat: ["100", "1.200,50"], s_kdv: ["0.2", "0.2"], tarih: "2026-10-18" }), "2026-10-19");
     expect(hatalar).toEqual({});
     expect(veri.satirlar[0]).toMatchObject({ urunId: 5, miktar: 2, birimFiyat: 100 });
-    expect(veri.satirlar[1]).toMatchObject({ urunId: null, yeniAd: "ZİNCİR YAĞI", yeniTur: "AKSESUAR", miktar: 1.5, birimFiyat: 1200.5 });
+    expect(veri.satirlar[1]).toMatchObject({ urunId: null, yeniAd: "ZİNCİR YAĞI", miktar: 1.5, birimFiyat: 1200.5 });
   });
   it("ileri tarih, boş satır ve hatalı VKN", () => {
     const { hatalar } = girisDogrula(form({ s_urun: [""], s_ad: [""], s_miktar: [""], s_fiyat: [""], tarih: "2026-10-20", tedarikciVkn: "123" }), "2026-10-19");

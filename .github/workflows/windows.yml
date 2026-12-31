@@ -1,0 +1,63 @@
+# Kurulum dosyasını temiz bir Windows makinesinde derler, kurar ve dener. Örnek veri kullanır, gizli bilgi kullanmaz;
+# kurulum dosyası makineyle birlikte silinir, dışarı yüklenmez.
+name: Windows kurulumu
+on:
+  pull_request:
+    paths: ["masaustu/**", "tests/windows/**", ".github/workflows/windows.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kurulum:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        deneme: [temiz, turkce, ustune] # her biri kendi temiz makinesinde
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/checkout@v4
+        with: { ref: f959d19b98f10d329c8b2071b9552c2a51a58cf6, path: eski } # 1.0.5
+        if: matrix.deneme == 'ustune'
+      - name: 1.0.5'i derle
+        if: matrix.deneme == 'ustune'
+        shell: bash
+        # klasör dışarı alınır: Next.js iç içe iki proje görünce kökü yanlış seçer
+        run: |
+          mv eski ../eski && cd ../eski
+          node -e "const f='masaustu/electron-builder.json',j=JSON.parse(fs.readFileSync(f));j.publish=null;fs.writeFileSync(f,JSON.stringify(j))"
+          npm ci --no-audit --no-fund && npm --prefix masaustu ci --omit=dev && npm run masaustu:paket && ls -la dist-masaustu/*.exe
+      - name: Yeni sürümü derle
+        shell: bash
+        run: npm ci --no-audit --no-fund && npm run masaustu:paket && npm install --no-save --no-audit --no-fund playwright@1.66.1 && ls -la dist-masaustu/*.exe
+      - name: Makinedeki PostgreSQL'i kaldır
+        shell: pwsh
+        run: |
+          Get-Service postgresql* | Stop-Service -Force -PassThru | ForEach-Object { sc.exe delete $_.Name }
+          if (Test-Path 'C:\Program Files\PostgreSQL') { Remove-Item -Recurse -Force 'C:\Program Files\PostgreSQL' }
+          $yol = ($env:PATH -split ';' | Where-Object { $_ -and $_ -notmatch 'PostgreSQL' -and -not (Test-Path (Join-Path $_ 'pg_dump.exe')) }) -join ';'
+          "PATH=$yol" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version; Get-WinSystemLocale
+      - name: Temiz kurulum
+        if: matrix.deneme == 'temiz'
+        timeout-minutes: 15
+        shell: bash
+        run: node tests/windows/deneme.cjs "$(cygpath -w "$PWD"/dist-masaustu/*Setup*.exe)" "" temiz
+      - name: Adı Türkçe harfli Windows kullanıcısı
+        if: matrix.deneme == 'turkce'
+        timeout-minutes: 18
+        shell: pwsh
+        run: tests/windows/kullanici.ps1 -Kurulum (Get-Item dist-masaustu/*Setup*.exe).FullName
+      - name: 1.0.5'in üstüne kurulum
+        if: matrix.deneme == 'ustune'
+        timeout-minutes: 15
+        shell: bash
+        run: node tests/windows/deneme.cjs "$(cygpath -w "$PWD"/dist-masaustu/*Setup*.exe)" "$(cygpath -w "$PWD"/../eski/dist-masaustu/*Setup*.exe)" ustune

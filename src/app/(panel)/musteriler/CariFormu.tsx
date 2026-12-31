@@ -1,26 +1,31 @@
 "use client";
+import { FormAlt, useFormEylemi } from "@/components/Pencere";
+import { BenzerMusteriler } from "@/components/BenzerMusteriler";
 import { sifirlamadan } from "@/components/form";
-import { useActionState } from "react";
 import type { Cari } from "@prisma/client";
+import { useState } from "react";
 import { Alan, Buton, Girdi, HataKutusu, Kart, MetinAlani, Secim } from "@/components/ui";
 import type { CariDurum } from "./eylem";
 
 type Eylem = (d: CariDurum, f: FormData) => Promise<CariDurum>;
 
-export function CariFormu({ eylem, cari }: { eylem: Eylem; cari?: Cari }) {
-  const [durum, gonder, bekliyor] = useActionState(eylem, undefined);
+export function CariFormu({ eylem, cari, iz }: { eylem: Eylem; iz?: string; cari?: Omit<Cari, "riskLimiti"> }) {
+  const [durum, gonder, bekliyor] = useFormEylemi(eylem);
+  const [rol, setRol] = useState<string>(cari?.rol ?? "MUSTERI");
   const h = durum?.hatalar ?? {};
   const tarih = cari?.dogumTarihi ? cari.dogumTarihi.toISOString().slice(0, 10) : "";
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
+      {iz && <input type="hidden" name="iz" value={iz} />}
       <HataKutusu mesaj={durum?.genel} />
+      <div className="esit grid gap-4 xl:grid-cols-2">
       <Kart baslik="Kimlik">
         <div className="grid gap-4 md:grid-cols-3">
           <Alan etiket="Ad soyad / ünvan" hata={h.unvan} className="md:col-span-2">
             <Girdi name="unvan" defaultValue={cari?.unvan} required />
           </Alan>
           <Alan etiket="Rol">
-            <Secim name="rol" defaultValue={cari?.rol ?? "MUSTERI"}>
+            <Secim name="rol" value={rol} onChange={(e) => setRol(e.target.value)}>
               <option value="MUSTERI">Müşteri</option>
               <option value="TEDARIKCI">Tedarikçi</option>
               <option value="MUSTERI_TEDARIKCI">Müşteri + tedarikçi</option>
@@ -38,6 +43,11 @@ export function CariFormu({ eylem, cari }: { eylem: Eylem; cari?: Cari }) {
           <Alan etiket="Doğum tarihi" hata={h.dogumTarihi}>
             <Girdi name="dogumTarihi" type="date" defaultValue={tarih} />
           </Alan>
+          {rol !== "MUSTERI" && (
+            <Alan etiket="Faturasını kaç günde ödüyoruz" hata={h.vadeGun}>
+              <Girdi name="vadeGun" inputMode="numeric" placeholder="Ör. 30" defaultValue={cari?.vadeGun ?? ""} title="Bu tedarikçinin yeni alış faturasında ödeme vadesi bu süreyle dolu gelir" />
+            </Alan>
+          )}
         </div>
       </Kart>
       <Kart baslik="İletişim">
@@ -66,10 +76,15 @@ export function CariFormu({ eylem, cari }: { eylem: Eylem; cari?: Cari }) {
           <label className="flex items-center gap-2"><input type="checkbox" name="kvkkOnay" defaultChecked={cari?.kvkkOnay} /> KVKK aydınlatma onayı alındı</label>
         </div>
       </Kart>
-      <Kart baslik="Not">
-        <MetinAlani name="not" defaultValue={cari?.not ?? ""} />
+      </div>
+      <Kart baslik="Not ve uyarı">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Alan etiket="Uyarı (müşteri seçilince satışta ve serviste kırmızı görünür)"><MetinAlani name="uyari" rows={2} maxLength={200} defaultValue={cari?.uyari ?? ""} placeholder="Ör. Eski borcu kapanmadan mal verilmeyecek" /></Alan>
+          <Alan etiket="Not (yalnız müşteri kartında durur)"><MetinAlani name="not" rows={2} defaultValue={cari?.not ?? ""} /></Alan>
+        </div>
       </Kart>
-      <Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Kaydet"}</Buton>
+      {durum?.benzer && <BenzerMusteriler b={durum.benzer} />}
+      <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : durum?.benzer ? "Farklı kişi, yeni kart aç" : "Kaydet"}</Buton></FormAlt>
     </form>
   );
 }

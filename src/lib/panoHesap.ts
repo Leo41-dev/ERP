@@ -34,10 +34,10 @@ export function donemAraligi(donem: Donem, simdi = new Date(), ozel?: { bas?: st
   }
 }
 
-/** Eski panodaki hedef kuralı: son 3 tam ayın ortalaması × 1,10 (adet araç satışından, ciro tüm satışlardan) */
+/** Eski panodaki hedef kuralı: son 3 tam ayın ortalaması × 1,10 (adet satılan araçtan, ciro tüm satışlardan). arac: satıştaki araç sayısı */
 export const HEDEF_BUYUME = 1.1;
-export function hedefHesapla(satislar: { arac: boolean; tutar: number }[]) {
-  const adet = satislar.filter((s) => s.arac).length;
+export function hedefHesapla(satislar: { arac: number; tutar: number }[]) {
+  const adet = satislar.reduce((t, s) => t + s.arac, 0);
   const ciro = satislar.reduce((t, s) => t + s.tutar, 0);
   return { adet: Math.max(1, Math.round((adet / 3) * HEDEF_BUYUME)), ciro: Math.round(((ciro / 3) * HEDEF_BUYUME) / 1000) * 1000 };
 }

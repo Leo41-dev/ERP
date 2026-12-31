@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { alisBorcuOku } from "../src/lib/dogrulama/arac";
 import { esle, eslemeAnahtari, type ModelSatiri } from "../src/lib/fatura/esle";
 import { faturaOku } from "../src/lib/fatura/oku";
 
@@ -11,7 +12,7 @@ const fatura = (govde: string, notlar = "") => `<?xml version="1.0" encoding="UT
   <cac:AccountingSupplierParty><cac:Party>
     <cac:PartyIdentification><cbc:ID schemeID="VKN">1234567890</cbc:ID></cac:PartyIdentification>
     <cac:PartyIdentification><cbc:ID schemeID="MERSISNO">0123</cbc:ID></cac:PartyIdentification>
-    <cac:PartyName><cbc:Name>UĞUR MOTORLU ARAÇLAR A.Ş.</cbc:Name></cac:PartyName>
+    <cac:PartyName><cbc:Name>ÖRNEK MOTORLU ARAÇLAR A.Ş.</cbc:Name></cac:PartyName>
   </cac:Party></cac:AccountingSupplierParty>
   ${govde}
 </Invoice>`;
@@ -31,15 +32,29 @@ const satir = (ic: string, adet = 1, fiyat = 100000, otv = "") => `
   </cac:InvoiceLine>`;
 
 describe("faturaOku", () => {
+  it("ödenecek tutarı araçlara vergileriyle paylaştırır, araç dışı satırın payını katmaz", () => {
+    const seri = (n: number) => Array.from({ length: n }, (_, i) => `<cac:ItemInstance><cbc:SerialID>LSGAT6000000000A${i}</cbc:SerialID></cac:ItemInstance>`).join("");
+    const toplam = (odenecek: number, satirToplami: number) => `<cac:LegalMonetaryTotal><cbc:LineExtensionAmount>${satirToplami}</cbc:LineExtensionAmount><cbc:PayableAmount>${odenecek}</cbc:PayableAmount></cac:LegalMonetaryTotal>`;
+    const oku = (g: string) => { const s = faturaOku(fatura(g)); if (!s.ok) throw new Error(s.hata); return s.araclar.map((a) => a.toplam); };
+    // 3 araç, kuruşu tam bölünmeyen tutar: paylar toplamı ödenecek tutara eşit
+    const uc = oku(toplam(100000, 90000) + satir(`<cbc:Name>SEGWAY</cbc:Name>${seri(3)}`, 3, 30000));
+    expect(uc.reduce((t, x) => t + Math.round(x * 100), 0)).toBe(10000000);
+    // ÖTV'li araç (100.000 × 1,37 × 1,20) + araç dışı satır (10.000 × 1,20)
+    const otv = `<cac:TaxSubtotal><cbc:Percent>37</cbc:Percent><cac:TaxCategory><cac:TaxScheme><cbc:TaxTypeCode>0071</cbc:TaxTypeCode></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal>`;
+    expect(oku(toplam(176400, 110000) + satir(`<cbc:Name>SEGWAY</cbc:Name>${seri(1)}`, 1, 100000, otv) + satir(`<cbc:Name>NAKLİYE</cbc:Name>`, 0, 0).replace(">0</cbc:LineExtensionAmount", ">10000</cbc:LineExtensionAmount"))[0]).toBe(164400);
+    // toplam alanı yoksa satırlardan hesaplanır
+    expect(oku(satir(`<cbc:Name>SEGWAY</cbc:Name>${seri(1)}`, 1, 100000))).toEqual([120000]);
+  });
+
   it("satır notundaki şase, motor, yıl ve rengi okur", () => {
-    const xml = fatura(satir(`<cbc:Note>ACK:RENK:SIYAH-GRI - M.N: 172MM2CRE055022 - S.N: LCEPDNLM4T7003264 - M.Y: 2026</cbc:Note>@@<cbc:Name>CFMOTO CFORCE 625 TOURING</cbc:Name>`));
+    const xml = fatura(satir(`<cbc:Note>ACK:RENK:SIYAH-GRI - M.N: 172MM2CRE000001 - S.N: LCEDEMAM4T7000001 - M.Y: 2026</cbc:Note>@@<cbc:Name>CFMOTO CFORCE 625 TOURING</cbc:Name>`));
     const s = faturaOku(xml, "a.xml");
     expect(s.ok).toBe(true);
     if (!s.ok) return;
     expect(s.faturaNo).toBe("ABC2026000000123");
     expect(s.saticiVkn).toBe("1234567890");
     expect(s.araclar).toHaveLength(1);
-    expect(s.araclar[0]).toMatchObject({ sase: "LCEPDNLM4T7003264", motor: "172MM2CRE055022", yil: "2026", renk: "SIYAH-GRI", birimFiyat: 100000, kdvOrani: 0.2, otvOrani: null });
+    expect(s.araclar[0]).toMatchObject({ sase: "LCEDEMAM4T7000001", motor: "172MM2CRE000001", yil: "2026", renk: "SIYAH-GRI", birimFiyat: 100000, kdvOrani: 0.2, otvOrani: null });
     expect(s.araclar[0].uyarilar).toEqual([]);
   });
 
@@ -77,7 +92,7 @@ describe("esle", () => {
     { id: 3, marka: "BRP", model: "OUTLANDER", alt: "MAX XT-P 1000R T ABS", tip: "ATV" },
     { id: 4, marka: "BRP", model: "OUTLANDER", alt: "MAX XT-P 1000R T ABS SAS", tip: "ATV" },
   ];
-  const arac = (urunAdi: string) => ({ satirNo: "1", sase: "X", motor: "", yil: "", renk: "", markaHam: "", urunAdi, aciklama: "", tipHam: "", birimFiyat: 1, kdvOrani: 0.2, otvOrani: null, kaynak: "", uyarilar: [] });
+  const arac = (urunAdi: string) => ({ satirNo: "1", sase: "X", motor: "", yil: "", renk: "", markaHam: "", urunAdi, aciklama: "", tipHam: "", birimFiyat: 1, toplam: 0, kdvOrani: 0.2, otvOrani: null, kaynak: "", uyarilar: [] });
 
   it("alt model adı geçiyorsa yüksek güvenle eşler", () => {
     const a = arac("CFMOTO CFORCE 625 TOURING");
@@ -97,5 +112,17 @@ describe("esle", () => {
 
   it("marka yoksa öneri yapmaz", () => {
     expect(esle(arac("BILINMEYEN MARKA X"), "k", modeller, new Map())).toMatchObject({ modelId: null, guven: "yok" });
+  });
+});
+
+describe("alisBorcuOku", () => {
+  const v = { tedarikciId: 5, kondisyon: "SIFIR" as const };
+  it("yeni alışta tutarı ister, açılış stoğunda, konsinyede ve tedarikçisiz girişte borç yazmaz", () => {
+    expect(alisBorcuOku({ girisTuru: "YENI", alisTutari: "120.000,50" }, v)).toEqual({ tutar: 120000.5, vade: null, hatalar: {} });
+    expect(alisBorcuOku({ girisTuru: "YENI", alisTutari: "" }, v).hatalar.alisTutari).toBeTruthy();
+    expect(alisBorcuOku({ girisTuru: "ACILIS", alisTutari: "120000" }, v)).toEqual({ tutar: null, hatalar: {} });
+    expect(alisBorcuOku({ girisTuru: "YENI" }, { ...v, kondisyon: "KONSINYE" })).toEqual({ tutar: null, hatalar: {} });
+    expect(alisBorcuOku({ girisTuru: "YENI" }, { ...v, tedarikciId: null })).toEqual({ tutar: null, hatalar: {} });
+    expect(alisBorcuOku({}, v).hatalar.girisTuru).toBeTruthy();
   });
 });

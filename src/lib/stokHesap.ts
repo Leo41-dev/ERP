@@ -22,6 +22,13 @@ export function kritikDurum(miktar: number, kritik: number | null): KritikDurum 
   return "normal";
 }
 
+/** Yerine yenisi geçen parçalarla birlikte stok durumu: eski kart kritik sayılmaz, bitince "değişti" olur; yenisinde eskinin stoğu da eldedir */
+export function parcaDurumu(miktar: number, kritik: number | null, x: { yeni: boolean; eskiStok: number }): KritikDurum | "degisti" {
+  if (x.yeni) return miktar === 0 ? "degisti" : kritikDurum(miktar, null);
+  const d = kritikDurum(miktar, kritik);
+  return d === "kritik" && miktar + x.eskiStok > kritik! ? "normal" : d;
+}
+
 /**
  * Satışta istenen miktarları ürün bazında toplar ve stoğu yetmeyenleri döndürür.
  * Hizmet kartları stok tutmaz, kontrol edilmez.
@@ -43,7 +50,7 @@ export function sayimFarki(sayilan: number, sistem: number) {
   return miktarYuvarla(sayilan - sistem);
 }
 
-/** Ürün kodu önerisi: grup baş harfleri + sıra ("YP-00012") */
+/** Ürün kodu önerisi: ön ek + sıra ("UR-00012") */
 export function kodOner(onEk: string, sonNo: number) {
   return `${onEk}-${String(sonNo + 1).padStart(5, "0")}`;
 }

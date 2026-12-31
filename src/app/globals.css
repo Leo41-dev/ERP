@@ -3,24 +3,210 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* marka rengi: varsayılanı lib/tema.ts ile aynı, firmanın seçtiği components/Tema.tsx ile gelir.
+     Marka dolu zeminde (düğme, seçili menü) kullanılır. Hata, borç ve silme red-* ile yazılır, dolu zemin olmaz; ikisi böyle ayrılır. */
+  --marka: #c1121f;
+  --marka-koyu: #9a0e19;
+  --marka-acik: #fbeeef;
+  --marka-cizgi: #e9acb1;
+  --ust-cubuk: 3.25rem; /* üst menünün yüksekliği, IsTakibi.tsx ölçüp günceller (menü iki satıra inebilir) */
+}
+
+/* tablo hücresi genişleyebilir: geniş ekranda, iş takibi paneli (18rem) açıksa daha da geniş ekranda */
+@custom-variant genis {
+  @media (width >= 100rem) {
+    body:not(:has([data-is-takibi="acik"])) & {
+      @slot;
+    }
+  }
+  @media (width >= 118rem) {
+    & {
+      @slot;
+    }
+  }
+}
+
+/* dar yer: küçük ekran ya da açık iş takibi paneli */
+@custom-variant dar {
+  @media (width < 90rem) {
+    @slot;
+  }
+  @media (96rem <= width < 118rem) {
+    body:has([data-is-takibi="acik"]) & {
+      @slot;
+    }
+  }
+}
+
+/* yalnız iş takibi paneli açık ve ekran ona göre dar */
+@custom-variant panelli {
+  @media (96rem <= width < 118rem) {
+    body:has([data-is-takibi="acik"]) & {
+      @slot;
+    }
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-marka: var(--marka);
+  --color-marka-koyu: var(--marka-koyu);
+  --color-marka-acik: var(--marka-acik);
+  --color-marka-cizgi: var(--marka-cizgi);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-zinc-900);
+    outline-offset: 2px;
+  }
+  #ust-cubuk :focus-visible {
+    outline-color: var(--color-white);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--marka);
+  }
+  ::selection {
+    background: var(--marka-cizgi);
+  }
+}
+
+@layer components {
+  /* satırın kendi rengi varsa (gecikti, seçili) o kalır */
+  .tablo tbody > tr:hover {
+    background: var(--color-zinc-50);
+  }
+  /* satır düğmeleri: tablo ekrana sığmayıp yana kaysa da düğme sütunu sağda durur (ui.tsx Tablo) */
+  .dugmeli tbody > tr {
+    background-color: var(--color-white);
+  }
+  .dugmeli :is(thead, tbody) > tr > :last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: inherit;
+    animation: sag-golge linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+  .dugmeli thead > tr {
+    background-color: var(--color-zinc-100);
+  }
+  /* ana ekranda yan yana iki özet kutusu: karşılıklı bölümler de aynı hizada başlar */
+  @media (width >= 80rem) {
+    .ozet-ikili {
+      grid-template-rows: repeat(4, auto);
+    }
+    .ozet-ikili > section,
+    .ozet-ikili > section > div:last-child,
+    .ozet-ikili .ozet {
+      display: grid;
+      grid-template-rows: subgrid;
+    }
+    .ozet-ikili > section {
+      grid-row: span 4;
+      row-gap: 0;
+    }
+    .ozet-ikili > section > div:last-child,
+    .ozet-ikili .ozet {
+      grid-row: span 3;
+    }
+    .ozet-ikili .ozet > .son {
+      grid-row: 3;
+    }
+  }
+  /* tarih kutuları yalnız "Gün seçin" seçilince görünür */
+  .gun-secimi:not(:has(option[value="ozel"]:checked)) .gunler {
+    display: none !important;
+  }
+  /* yan yana sütunlar aynı hizada biter: kısa sütunun son kutusu (Kart ya da Tablo) aşağı uzar, kayıt geçmişi uzamaz */
+  .esit > * {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+  .esit > :not(section, .tablo) > :is(section, .tablo):not(.gecmis, :has(~ :is(section, .tablo):not(.gecmis))) {
+    flex-grow: 1;
+  }
+}
+
+/* altında yazı kalan sabit düğme sütununun gölgesi; sona kaydırılınca ya da tablo sığınca görünmez */
+@keyframes sag-golge {
+  0%, 99% {
+    box-shadow: -8px 0 8px -8px rgb(0 0 0 / 0.25);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+
+/* hatalı alan: yazısı gibi kutusu da kırmızı */
+[data-hatali] :is(input, select, textarea) {
+  border-color: var(--color-red-500);
+}
+
+/* sayfa başlığının yanındaki marka çizgisi */
+.sayfa-baslik > .yazi,
+.sayfa-baslik > :is(h1, h2) {
+  border-left: 4px solid var(--marka);
+  padding-left: 0.75rem;
+}
+
+/* açılır pencere (components/Pencere.tsx): başlık üstte, kaydet düğmeleri altta sabit; arkadaki sayfa kaymaz */
+html:has(dialog.kilitli[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+/* arkasını kilitlemeyen pencere: üst çubuğun altında durur, menü ve alttaki ekran kullanılabilir */
+dialog.pencere:not(.kilitli) {
+  position: fixed;
+  inset: calc(var(--ust-cubuk, 6rem) + 0.5rem) 0 auto;
+  z-index: 25;
+  max-width: none;
+  margin: 0 auto;
+}
+dialog.pencere[hidden] {
+  display: none;
+}
+dialog.pencere .pencere-ic {
+  max-height: calc(100dvh - var(--ust-cubuk, 6rem) - 1.25rem);
+}
+dialog.pencere:not(.kilitli) .sayfa-baslik {
+  padding-right: 6rem;
+}
+dialog.pencere .sayfa-baslik {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 -1.25rem 1rem;
+  padding: 0.875rem 4rem 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--color-zinc-200);
+  background: var(--color-white);
+}
+dialog.pencere .form-alt {
+  position: sticky;
+  bottom: -1.25rem;
+  z-index: 10;
+  margin-top: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--color-zinc-200);
+  background: var(--color-zinc-50);
+}
+dialog.pencere section .form-alt {
+  padding-bottom: 0;
+  background: var(--color-white);
+}
+
+/* kâğıda basılan belgeler ve ayarlardaki önizlemesi */
+.kagit-yazisi {
   font-family: Arial, Helvetica, sans-serif;
 }

@@ -6,6 +6,8 @@ describe("sayi", () => {
     expect(sayi("62,5")).toBe(62.5);
     expect(sayi("1.234,56")).toBe(1234.56);
     expect(sayi("1.234")).toBe(1234);
+    expect(sayi("0.125")).toBe(0.125); // sıfırla başlayan binlik olmaz
+    expect(sayi("-12.345")).toBe(-12345);
     expect(sayi(935299)).toBe(935299);
     expect(sayi("1.500.000 ₺")).toBe(1500000);
   });
@@ -37,7 +39,7 @@ describe("kimlik", () => {
   });
   it("TCKN / VKN / geçersiz ayrımı yapar", () => {
     expect(kimlikAyir("10000000146")).toEqual({ tckn: "10000000146" });
-    expect(kimlikAyir("1950932354")).toEqual({ vkn: "1950932354" });
+    expect(kimlikAyir("1111111114")).toEqual({ vkn: "1111111114" });
     expect(kimlikAyir("123")).toEqual({ gecersiz: "123" });
     expect(kimlikAyir(null)).toEqual({});
   });
@@ -45,9 +47,9 @@ describe("kimlik", () => {
 
 describe("telefon", () => {
   it("10 haneye indirger", () => {
-    expect(telefon("05467810299")).toBe("5467810299");
-    expect(telefon("+90 546 781 02 99")).toBe("5467810299");
-    expect(telefon("5310297087")).toBe("5310297087");
+    expect(telefon("05320000001")).toBe("5320000001");
+    expect(telefon("+90 532 000 00 01")).toBe("5320000001");
+    expect(telefon("5320000002")).toBe("5320000002");
     expect(telefon("12345")).toBeNull();
   });
 });
@@ -57,7 +59,7 @@ describe("diğer", () => {
     expect(anahtar("Arctic Cat")).toBe(anahtar("ARCTİC CAT"));
   });
   it("VIN biçimini tanır", () => {
-    expect(vinMi("2BXBMDD11SV000242")).toBe(true);
-    expect(vinMi("YDV33483L526")).toBe(false);
+    expect(vinMi("2BXDEMA11SV000001")).toBe(true);
+    expect(vinMi("YDV00000L001")).toBe(false);
   });
 });

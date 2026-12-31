@@ -1,12 +1,12 @@
 import Link from "next/link";
-import type { Rol } from "@prisma/client";
 import { modulleri } from "@/lib/moduller";
+import type { OturumKullanici } from "@/lib/oturum";
 
-/** Ana ekran: kullanıcının erişebildiği bütün modüller ve sık kullanılan işlemleri */
-export function ModulKartlari({ rol }: { rol: Rol }) {
+/** Dar ekran için modül kutuları: üst menünün açılan listeleri orada çıkmaz. Geniş ekranda aynı bağlantılar menüdedir, kutular gösterilmez. Üst menüden kaldırılan modüller de buradadır. */
+export function ModulKartlari({ k }: { k: OturumKullanici }) {
   return (
-    <section aria-label="Modüller" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-      {modulleri(rol).map((m) =>
+    <section id="moduller" aria-label="Modüller" className="mt-6 scroll-mt-28 grid grid-cols-2 gap-3 md:grid-cols-3 lg:hidden">
+      {modulleri(k, k.menu).map((m) =>
         m.yakinda ? (
           <div key={m.ad} className="rounded-lg border border-dashed border-zinc-300 p-3 text-zinc-400">
             <p className="text-sm font-semibold">{m.ad}</p>

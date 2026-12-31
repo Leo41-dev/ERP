@@ -1,14 +1,15 @@
+import { vadeOku } from "../alisVade";
 import { metin, oran, sayi } from "../normalize";
 import type { Hatalar } from "./cari";
 
 export type GirisSatiri = {
   urunId: number | null; // boşsa yeni kart açılır
   yeniAd: string;
-  yeniTur: "YEDEK_PARCA" | "AKSESUAR" | "DIGER";
   birim: string;
   barkod: string | null;
   faturaAdi: string | null;
   anahtar: string | null; // XML eşleme anahtarı
+  saticiKodu?: string | null; // XML'den, tedarikçinin ürün kodu
   miktar: number;
   birimFiyat: number; // KDV hariç
   kdvOrani: number;
@@ -20,19 +21,18 @@ export type GirisVeri = {
   tedarikciVkn: string;
   faturaNo: string | null;
   tarih: Date;
+  vade: Date | null;
   not: string | null;
   kaynak: "ELLE" | "XML";
   satirlar: GirisSatiri[];
 };
 
-const YENI_TUR = ["YEDEK_PARCA", "AKSESUAR", "DIGER"] as const;
-
-/** Satır alanları: s_urun, s_ad, s_tur, s_birim, s_barkod, s_faturaAdi, s_anahtar, s_miktar, s_fiyat (KDV hariç), s_kdv */
+/** Satır alanları: s_urun, s_ad, s_birim, s_barkod, s_faturaAdi, s_anahtar, s_saticiKodu, s_miktar, s_fiyat (KDV hariç), s_kdv */
 export function girisDogrula(f: FormData, bugun: string): { veri: GirisVeri; hatalar: Hatalar } {
   const h: Hatalar = {};
   const s = (k: string) => String(f.get(k) ?? "").trim();
   const hepsi = (k: string) => f.getAll(k).map((x) => String(x).trim());
-  const [urun, ad, tur, birim, barkod, faturaAdi, anahtar, miktar, fiyat, kdv] = ["s_urun", "s_ad", "s_tur", "s_birim", "s_barkod", "s_faturaAdi", "s_anahtar", "s_miktar", "s_fiyat", "s_kdv"].map(hepsi);
+  const [urun, ad, birim, barkod, faturaAdi, anahtar, saticiKodu, miktar, fiyat, kdv] = ["s_urun", "s_ad", "s_birim", "s_barkod", "s_faturaAdi", "s_anahtar", "s_saticiKodu", "s_miktar", "s_fiyat", "s_kdv"].map(hepsi);
   const satirlar: GirisSatiri[] = [];
   ad.forEach((a, i) => {
     const urunId = Number(urun[i]) || null;
@@ -50,11 +50,11 @@ export function girisDogrula(f: FormData, bugun: string): { veri: GirisVeri; hat
       satirlar.push({
         urunId,
         yeniAd,
-        yeniTur: (YENI_TUR as readonly string[]).includes(tur[i]) ? (tur[i] as GirisSatiri["yeniTur"]) : "YEDEK_PARCA",
         birim: birim[i] || "Adet",
         barkod: barkod[i]?.replace(/\s+/g, "") || null,
         faturaAdi: faturaAdi[i] || null,
         anahtar: anahtar[i] || null,
+        ...(saticiKodu[i] ? { saticiKodu: saticiKodu[i] } : {}),
         miktar: m,
         birimFiyat: p,
         kdvOrani: k,
@@ -72,9 +72,11 @@ export function girisDogrula(f: FormData, bugun: string): { veri: GirisVeri; hat
   const tarih = new Date(`${t}T00:00:00.000Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(tarih.getTime())) h.tarih = "Tarih geçersiz.";
   else if (t > bugun) h.tarih = "İleri tarihli giriş yapılamaz.";
+  const v = vadeOku(s("vade"), tarih);
+  if ("hata" in v && !h.tarih) h.vade = v.hata;
 
   return {
-    veri: { tedarikciId, tedarikciUnvan, tedarikciVkn, faturaNo: metin(s("faturaNo")).replace(/\s+/g, "") || null, tarih, not: s("not") || null, kaynak: s("kaynak") === "XML" ? "XML" : "ELLE", satirlar },
+    veri: { tedarikciId, tedarikciUnvan, tedarikciVkn, faturaNo: metin(s("faturaNo")).replace(/\s+/g, "") || null, tarih, vade: "vade" in v ? v.vade : null, not: s("not") || null, kaynak: s("kaynak") === "XML" ? "XML" : "ELLE", satirlar },
     hatalar: h,
   };
 }

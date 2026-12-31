@@ -1,8 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useIsKaydedildi } from "@/components/acikIsBaglami";
+import { DosyaSec } from "@/components/DosyaSec";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
+import { VadeAlani } from "@/components/VadeAlani";
+import { gelenFaturaDosyasi } from "@/lib/efatura/tarayici";
 import type { ModelSatiri } from "@/lib/fatura/esle";
+import { GirisTuru } from "../GirisTuru";
 import { faturaOnizle, hizliModelEkle, stogaAl, type Onizleme, type StogaAlSonucu } from "./eylem";
 
 const GUVEN = {
@@ -15,18 +20,21 @@ const GUVEN = {
 const tl = (v: number) => v.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 const modelAdi = (m: ModelSatiri) => [m.model, m.alt].filter(Boolean).join(" · ");
 
-export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number; ad: string }[]; tipler: { id: number; ad: string }[]; maliyetGorur: boolean }) {
-  const dosyaRef = useRef<HTMLInputElement>(null);
+export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number; ad: string }[]; tipler: { id: number; ad: string }[]; maliyetGorur: boolean; efatura?: string }) {
+  const [dosyaSira, setDosyaSira] = useState(0);
   const [dosyalar, setDosyalar] = useState<File[]>([]);
   const [onizleme, setOnizleme] = useState<Onizleme | null>(null);
   const [modeller, setModeller] = useState(p.modeller);
   const [secim, setSecim] = useState<Record<string, number | null>>({});
   const [alinacak, setAlinacak] = useState<Record<string, boolean>>({});
+  const [vade, setVade] = useState<Record<string, string>>({});
   const [konumId, setKonumId] = useState(p.konumlar[0]?.id ? String(p.konumlar[0].id) : "");
+  const [girisTuru, setGirisTuru] = useState("YENI");
   const [sonuc, setSonuc] = useState<StogaAlSonucu | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [yeniModel, setYeniModel] = useState(false);
   const [bekliyor, basla] = useTransition();
+  const kaydedildi = useIsKaydedildi();
 
   const markalar = useMemo(() => {
     const g = new Map<string, ModelSatiri[]>();
@@ -51,26 +59,36 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
       const o = await faturaOnizle(f);
       setOnizleme(o);
       setHata(o.hata ?? null);
+      setVade(Object.fromEntries(o.faturalar.map((x) => [x.dosya, x.vade])));
       setSecim(Object.fromEntries(o.satirlar.map((x) => [x.sase, x.esleme.modelId])));
       setAlinacak(Object.fromEntries(o.satirlar.map((x) => [x.sase, !x.stoktaVar])));
     });
   };
 
+  // Gelen e-faturalar listesinden gelindiyse fatura kendiliğinden yüklenir
+  useEffect(() => {
+    if (p.efatura) gelenFaturaDosyasi(p.efatura).then((f) => oku([f]), (e: Error) => setHata(e.message));
+  }, [p.efatura]);
+
   const secilenler = onizleme?.satirlar.filter((x) => alinacak[x.sase] && !x.stoktaVar) ?? [];
+  const borc = secilenler.reduce((t, x) => t + (x.borc ?? 0), 0);
   const modelsiz = secilenler.filter((x) => !secim[x.sase]);
 
   const kaydet = () => {
     if (modelsiz.length) return setHata(`${modelsiz.length} araç için model seçilmedi.`);
     const f = formVerisi();
     f.set("secim", JSON.stringify(Object.fromEntries(secilenler.map((x) => [x.sase, secim[x.sase]]))));
+    f.set("vade", JSON.stringify(vade));
     f.set("konumId", konumId);
+    f.set("girisTuru", girisTuru);
     basla(async () => {
       const s = await stogaAl(f);
       if (s.hata) return setHata(s.hata);
       setSonuc(s);
+      kaydedildi();
       setOnizleme(null);
       setDosyalar([]);
-      if (dosyaRef.current) dosyaRef.current.value = "";
+      setDosyaSira((n) => n + 1);
     });
   };
 
@@ -88,7 +106,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
     <div className="space-y-4">
       <Kart>
         <div className="flex flex-wrap items-center gap-3">
-          <input ref={dosyaRef} type="file" accept=".xml,text/xml,application/xml" multiple className="text-sm" onChange={(e) => oku([...(e.target.files ?? [])])} />
+          <DosyaSec key={dosyaSira} yazi="XML dosyalarını seç" accept=".xml,text/xml,application/xml" multiple disabled={bekliyor} onChange={(e) => oku([...(e.target.files ?? [])])} />
           {bekliyor && <span className="text-sm text-zinc-500">İşleniyor...</span>}
         </div>
       </Kart>
@@ -100,7 +118,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
           <p className="text-sm">{sonuc.eklenen?.length ?? 0} araç stoğa eklendi.{sonuc.atlanan?.length ? ` ${sonuc.atlanan.length} şase zaten stokta olduğu için atlandı: ${sonuc.atlanan.join(", ")}` : ""}</p>
           {!!sonuc.eklenen?.length && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link href={`/yazdir/etiket?id=${sonuc.eklenen.map((x) => x.id).join(",")}`} target="_blank" className="rounded-md bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-zinc-700">QR etiketlerini yazdır</Link>
+              <Link href={`/yazdir/etiket?id=${sonuc.eklenen.map((x) => x.id).join(",")}`} target="_blank" className="rounded-md bg-marka px-3.5 py-2 text-sm font-medium text-white hover:bg-marka-koyu">QR etiketlerini yazdır</Link>
               <Link href="/araclar" className="rounded-md border border-zinc-300 px-3.5 py-2 text-sm">Araç listesine git</Link>
             </div>
           )}
@@ -116,6 +134,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
             <Etiket>{onizleme.satirlar.filter((x) => x.dosya === f.dosya).length} araç</Etiket>
             {f.iskontoOrani > 0 && <Etiket renk="mavi">Fatura iskontosu %{(f.iskontoOrani * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}</Etiket>}
           </div>
+          {girisTuru === "YENI" && onizleme.satirlar.some((x) => x.dosya === f.dosya && !x.stoktaVar) && <VadeAlani key={f.dosya} tarih={f.faturaTarihi} belgede={f.vade} degisti={(v) => setVade((l) => ({ ...l, [f.dosya]: v }))} className="mt-3 max-w-56" />}
           {f.uyarilar.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-amber-700">{f.uyarilar.map((u) => <li key={u}>{u}</li>)}</ul>}
         </Kart>
       ))}
@@ -173,6 +192,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
           </div>
 
           <Kart>
+            <div className="mb-4"><GirisTuru deger={girisTuru} degistir={setGirisTuru} yeni={p.maliyetGorur ? `${tl(borc)} tedarikçi borcuna yazılır` : undefined} /></div>
             <div className="flex flex-wrap items-end gap-3">
               <Alan etiket="Konum">
                 <Secim value={konumId} onChange={(e) => setKonumId(e.target.value)} className="w-48">

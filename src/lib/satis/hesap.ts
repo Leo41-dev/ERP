@@ -13,17 +13,21 @@ export function vergiKirilimi(genelToplam: number, kdvOrani: number, otvOrani: n
   return { matrah: para(genelToplam - otv - kdv), otv, kdv };
 }
 
-export type OdemeSatiri = { yontem: "HAVALE" | "KART" | "NAKIT" | "SENET" | "CEK" | "DIGER"; tutar: number; taksit: number | null; vade: Date | null; aciklama: string | null; hesapId?: number | null };
+/** yontem: tanımın türü (davranış); tanimId ve ad: ayarlarda tanımlanan yöntem */
+export type OdemeSatiri = { tanimId: number; ad: string; yontem: "HAVALE" | "KART" | "NAKIT" | "SENET" | "CEK" | "DIGER"; tutar: number; taksit: number | null; vade: Date | null; aciklama: string | null; hesapId?: number | null; hesapsiz?: boolean /* bilerek "Hesaba işlenmesin" seçildi */; evrakNo?: string | null; evrakBanka?: string | null; kesideci?: string | null };
 
-export function odemeFarki(genelToplam: number, odemeler: OdemeSatiri[]) {
+/** Senet ve çekin üzerindeki bilgiler; Tahsilat oluşturan her yer bunu ekler */
+export const evrakAlanlari = (o: OdemeSatiri) => ({ evrakNo: o.evrakNo ?? null, evrakBanka: o.evrakBanka ?? null, kesideci: o.kesideci ?? null });
+
+export function odemeFarki(genelToplam: number, odemeler: Pick<OdemeSatiri, "tutar">[]) {
   const toplam = para(odemeler.reduce((t, o) => t + o.tutar, 0));
   return { toplam, fark: para(genelToplam - toplam) };
 }
 
-export type KalemGirdisi = { aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani?: number; ekler?: EkVergi[]; urunId?: number | null }; // birim fiyat vergiler dahil; ÖTV ve ek vergiler ürün kartından
+export type KalemGirdisi = { aciklama: string; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani?: number; ekler?: EkVergi[]; urunId?: number | null }; // birim fiyat vergiler dahil; ek vergiler ürün kartından; ÖTV araçta elle, stok kartında karttan
 
-/** Hızlı satış kalemleri: KDV dahil birim fiyattan satır tutarı, KDV hariç birim fiyat ve KDV */
-export function kalemHesapla(kalemler: KalemGirdisi[]) {
+/** Satış kalemleri (araç, ürün, hizmet): KDV dahil birim fiyattan satır tutarı, KDV hariç birim fiyat ve KDV */
+export function kalemHesapla<K extends KalemGirdisi>(kalemler: K[]) {
   const satirlar = kalemler.map((k) => {
     const tutar = para(k.miktar * k.birimFiyat);
     const otvOrani = k.otvOrani ?? 0;
@@ -55,14 +59,23 @@ export function kalemHesapla(kalemler: KalemGirdisi[]) {
   return { satirlar, genelToplam, matrah: toplam("matrah"), otv: toplam("otv"), kdv: toplam("kdv"), ekVergi: toplam("ekVergi"), kesinti, tahsilEdilecek: para(genelToplam - kesinti), vergiOzeti: [...vergiOzeti.values()] };
 }
 
-export type TeklifKalemGirdisi = { aciklama: string; modelId: number | null; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani: number }; // birim fiyat vergiler dahil
+export type TeklifKalemGirdisi = { aciklama: string; modelId: number | null; urunId?: number | null; ekler?: EkVergi[]; miktar: number; birimFiyat: number; kdvOrani: number; otvOrani: number }; // birim fiyat vergiler dahil
 
-/** Teklif kalemleri: vergiler dahil birim fiyattan satır tutarı ve satır bazında ÖTV/KDV kırılımı */
+/**
+ * Teklif kalemleri: vergiler dahil birim fiyattan satır tutarı ve satır bazında ÖTV/KDV kırılımı.
+ * Stok kartında ek vergi varsa satıştaki hesapla aynıdır; ek verginin tutarı toplam ile matrah + ÖTV + KDV arasındaki farktır (teklifEkVergi).
+ */
 export function teklifHesapla(kalemler: TeklifKalemGirdisi[]) {
   const satirlar = kalemler.map((k) => {
     const tutar = para(k.miktar * k.birimFiyat);
-    return { ...k, tutar, ...vergiKirilimi(tutar, k.kdvOrani, k.otvOrani) };
+    if (!k.ekler?.length) return { ...k, tutar, ...vergiKirilimi(tutar, k.kdvOrani, k.otvOrani) };
+    const { matrah, otv, kdv } = kalemHesapla([k]).satirlar[0];
+    return { ...k, tutar, matrah, otv, kdv };
   });
   const toplam = (a: "tutar" | "matrah" | "otv" | "kdv") => para(satirlar.reduce((t, s) => t + s[a], 0));
   return { satirlar, genelToplam: toplam("tutar"), matrah: toplam("matrah"), otv: toplam("otv"), kdv: toplam("kdv") };
 }
+
+/** Teklifin ÖTV ve KDV dışındaki vergileri (ürün kartındaki ek vergiler) */
+export const teklifEkVergi = (t: { genelToplam: unknown; araToplam: unknown; otvToplam: unknown; kdvToplam: unknown }) =>
+  para(Number(t.genelToplam) - Number(t.araToplam) - Number(t.otvToplam) - Number(t.kdvToplam));

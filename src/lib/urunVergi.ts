@@ -1,6 +1,7 @@
 import type { Prisma, VergiTanimi } from "@prisma/client";
 import { vergiDegerOku, type EkVergi } from "./vergiHesap";
 import { sayi } from "./normalize";
+import type { UrunBulunan } from "@/app/(panel)/stok/ara/route";
 
 /** Ürün kartındaki ek vergileri de getirmek için include */
 export const URUN_VERGILERI = { vergiler: { include: { vergi: true }, orderBy: { vergi: { ad: "asc" } } } } satisfies Prisma.UrunInclude;
@@ -13,6 +14,13 @@ export const ekVergi = (x: { deger: Prisma.Decimal | number; vergi: Pick<VergiTa
   deger: Number(x.deger),
   kdvMatrahina: x.vergi.kdvMatrahina,
   kesinti: x.vergi.kesinti,
+});
+
+/** Stok kartının satış ve teklif satırındaki hali (URUN_VERGILERI ile okunur). Maliyet içermez. */
+export const urunBulunan = (u: Prisma.UrunGetPayload<{ include: typeof URUN_VERGILERI }>): UrunBulunan => ({
+  id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, tur: u.tur, miktar: Number(u.miktar), barkod: u.barkod, ureticiKodu: u.ureticiKodu, raf: u.raf,
+  satisFiyati: u.satisFiyati === null ? null : Number(u.satisFiyati), kdvOrani: Number(u.kdvOrani), otvOrani: Number(u.otvOrani),
+  ekVergiler: u.vergiler.filter((x) => x.vergi.aktif).map(ekVergi),
 });
 
 /**

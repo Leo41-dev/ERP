@@ -9,7 +9,8 @@ export type HedefDurum = { hata?: string; tamam?: string } | undefined;
 
 /** Satır başına hedef_adet_{id}, hedef_ciro_{id}; ikisi de boşsa kayıt silinir ve panoda öneri kullanılır. */
 export async function hedefleriKaydet(ay: string, _: HedefDurum, f: FormData): Promise<HedefDurum> {
-  const k = await yetkiIste("YONETICI");
+  await yetkiIste("satis.tumu");
+  const k = await yetkiIste("ayarlar");
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ay)) return { hata: "Ay geçersiz." };
   const kullanicilar = await db.kullanici.findMany({ where: { rol: "SATIS" }, select: { id: true, adSoyad: true } });
   const islemler: Prisma.PrismaPromise<unknown>[] = [];

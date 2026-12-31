@@ -26,7 +26,7 @@ describe("gün farkı ve hedef", () => {
     expect(gunFarki(new Date("2026-10-01T20:00:00Z"), new Date("2026-10-01T22:00:00Z"))).toBe(1);
   });
   it("son 3 ay ortalaması × 1,10", () => {
-    const h = hedefHesapla([...Array(9)].map(() => ({ arac: true, tutar: 500000 })).concat([{ arac: false, tutar: 30000 }]));
+    const h = hedefHesapla([...Array(9)].map(() => ({ arac: 1, tutar: 500000 })).concat([{ arac: 0, tutar: 30000 }]));
     expect(h.adet).toBe(3);
     expect(h.ciro).toBe(1661000);
   });

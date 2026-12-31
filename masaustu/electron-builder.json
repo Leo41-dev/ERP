@@ -1,0 +1,78 @@
+{
+  "appId": "tr.kartepe.erp",
+  "electronVersion": "45.8.2",
+  "directories": {
+    "output": "../dist-masaustu",
+    "buildResources": "kaynak"
+  },
+  "files": [
+    "main.cjs",
+    "preload.cjs",
+    "onay.cjs",
+    "urun.cjs",
+    "veritabani.cjs",
+    "yerelpg.cjs",
+    "paketpg.cjs",
+    "yedek.cjs",
+    "deneme.cjs",
+    "denemeAdi.cjs",
+    "kurulum.html",
+    "destek.cjs",
+    "destek.html",
+    "sifreYenile.cjs",
+    "sifre.html",
+    "kaynak/icon.ico",
+    "package.json",
+    "node_modules/**"
+  ],
+  "extraResources": [
+    {
+      "from": "pgsql",
+      "to": "pgsql",
+      "filter": [
+        "**/*"
+      ]
+    },
+    {
+      "from": "sunucu",
+      "to": "sunucu",
+      "filter": [
+        "**/*"
+      ]
+    },
+    {
+      "from": "sunucu/node_modules",
+      "to": "sunucu/node_modules",
+      "filter": [
+        "**/*"
+      ]
+    }
+  ],
+  "asar": true,
+  "publish": null,
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "signAndEditExecutable": false
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "perMachine": false,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "language": "1055"
+  },
+  "linux": {
+    "target": [
+      "dir"
+    ],
+    "category": "Office"
+  }
+}
