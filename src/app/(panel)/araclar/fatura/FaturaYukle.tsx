@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useIsKaydedildi } from "@/components/acikIsBaglami";
 import { DosyaSec } from "@/components/DosyaSec";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Alan, Buton, Etiket, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
@@ -33,6 +34,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
   const [hata, setHata] = useState<string | null>(null);
   const [yeniModel, setYeniModel] = useState(false);
   const [bekliyor, basla] = useTransition();
+  const kaydedildi = useIsKaydedildi();
 
   const markalar = useMemo(() => {
     const g = new Map<string, ModelSatiri[]>();
@@ -83,6 +85,7 @@ export function FaturaYukle(p: { modeller: ModelSatiri[]; konumlar: { id: number
       const s = await stogaAl(f);
       if (s.hata) return setHata(s.hata);
       setSonuc(s);
+      kaydedildi();
       setOnizleme(null);
       setDosyalar([]);
       setDosyaSira((n) => n + 1);

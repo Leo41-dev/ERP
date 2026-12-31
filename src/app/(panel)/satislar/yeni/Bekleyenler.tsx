@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { tl } from "@/lib/bicim";
 import { yarimAnahtari, yarimOku } from "@/lib/satis/bekleyen";
+import { yarimSatisAcikMi } from "./yarimKanal";
 import { bekleyenSil, satisBeklet } from "../bekletEylem";
 
 export type BekleyenOzeti = { id: number; ad: string; tutar: number; zaman: string; kim: string | null };
@@ -37,7 +38,10 @@ export function YarimSatis({ kullaniciId, temizle }: { kullaniciId: number; temi
   useEffect(() => {
     const son = temizle ? null : yarimOku(localStorage.getItem(yer), Date.now());
     if (!son) localStorage.removeItem(yer); // süresi geçen de silinir, müşteri bilgisi bilgisayarda kalmasın
-    setYarim(son);
+    if (!son) return setYarim(null);
+    let gecerli = true;
+    void yarimSatisAcikMi().then((acik) => { if (gecerli && !acik) setYarim(son); });
+    return () => { gecerli = false; };
   }, [yer, temizle]);
   if (!yarim) return null;
   const birak = () => { localStorage.removeItem(yer); setYarim(null); };

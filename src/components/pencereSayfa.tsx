@@ -1,5 +1,5 @@
 import { Suspense, type ComponentType } from "react";
-import { RotaPenceresi, type PencereGenislik } from "./Pencere";
+import { RotaPenceresi, TamSayfaIsi, type PencereGenislik } from "./Pencere";
 
 /**
  * Var olan bir form sayfasını açılır pencereye çevirir. Kullanım: src/app/(panel)/@pencere altındaki
@@ -16,5 +16,13 @@ export function pencereli<P extends object>(Sayfa: ComponentType<P> | ((p: P) =>
         </Suspense>
       </RotaPenceresi>
     );
+  };
+}
+
+/** Pencerede değil tam sayfada açılan uzun form: başka ekrana geçince silinmez, üstteki "Açık işler" satırından geri açılır. */
+export function korunan<P extends object>(Sayfa: (p: P) => Promise<React.ReactNode>) {
+  const S = Sayfa as unknown as ComponentType<P>;
+  return function KorunanSayfa(props: P) {
+    return <TamSayfaIsi><S {...props} /></TamSayfaIsi>;
   };
 }

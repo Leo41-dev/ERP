@@ -72,7 +72,7 @@ export default async function YeniIrsaliye({ searchParams }: { searchParams: Pro
             <Hucre className="max-w-64 truncate" baslik={s.cari.unvan}>{s.cari.unvan}</Hucre>
             <Hucre className="max-w-80 truncate text-zinc-500">{s.kalemler.map((x) => x.aciklama).join(", ")}</Hucre>
             {/* tam sayfa geçişi: pencere içinden açılınca formun yarım kalan hali taşınmasın */}
-            <Hucre><a href={`/irsaliye/yeni?satis=${s.id}`} className="underline">İrsaliye hazırla</a></Hucre>
+            <Hucre><Link replace href={`/irsaliye/yeni?satis=${s.id}`} className="underline">İrsaliye hazırla</Link></Hucre>
           </tr>
         ))}
       </Tablo>

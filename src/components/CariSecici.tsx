@@ -40,7 +40,7 @@ export function CariSecici({ etiket = "Cari (isteğe bağlı)", hata, placeholde
   return (
     <Alan etiket={etiket} hata={hata} className="relative">
       <input type="hidden" name={ad} value={secili?.id ?? ""} />
-      <Girdi value={secili ? secili.unvan : yazi} onChange={(e) => { if (secili) sec(null); setYazi(e.target.value); onYazi?.(e.target.value); }} placeholder={placeholder} autoComplete="off" autoFocus={odakla} onKeyDown={(e) => { if (e.key === "Enter" && araniyor) e.preventDefault(); tus(e); }} />
+      <Girdi data-is-adi={secili ? "" : undefined} value={secili ? secili.unvan : yazi} onChange={(e) => { if (secili) sec(null); setYazi(e.target.value); onYazi?.(e.target.value); }} placeholder={placeholder} autoComplete="off" autoFocus={odakla} onKeyDown={(e) => { if (e.key === "Enter" && araniyor) e.preventDefault(); tus(e); }} />
       {liste.length > 0 && (
         <ul className="absolute z-10 mt-1 w-full rounded-md border border-zinc-200 bg-white text-sm shadow">
           {liste.map((c, i) => (

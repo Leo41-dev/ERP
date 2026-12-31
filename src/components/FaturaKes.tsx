@@ -13,7 +13,7 @@ const Liste = ({ satirlar, sinif }: { satirlar?: string[]; sinif: string }) => (
 /** Gerçek fatura: pencere alıcıyı, belge türünü ve tutarı gösterir; fatura ancak buradaki düğmeyle kesilir */
 export function FaturaKes({ kaynak, dugme }: { kaynak: BelgeKaynagi; dugme: string }) {
   return (
-    <AcilirPencere dugme={dugme} baslik={dugme} genislik="dar">
+    <AcilirPencere dugme={dugme} baslik={dugme} genislik="dar" kilitli>
       <KesimFormu kaynak={kaynak} />
     </AcilirPencere>
   );

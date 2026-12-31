@@ -4,7 +4,7 @@
 //    yerel ağdaki diğer bilgisayarlar da bu bilgisayara bağlanır.
 //  - İstemci: yerel ağdaki sunucu bilgisayara bağlanır; kendisinde sunucu ya da veritabanı çalışmaz.
 // Bağlantı ayarları kullanıcı veri klasöründe baglanti.json'da durur; Dosya → Bağlantı ayarları ile değişir.
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -36,7 +36,8 @@ const PG_PAKETI = app.isPackaged ? path.join(process.resourcesPath, "pgsql") : p
 const PG_PAKETI_VAR = fs.existsSync(path.join(PG_PAKETI, "surum.txt")) && (process.platform === "win32" || (!app.isPackaged && !!process.env.ERP_PG_PAKETI));
 const veriKoku = () => paketpg.kokSec(klasor(app.getPath("home"), " Veri"));
 
-let pencere = null;
+let pencere = null; // ana program penceresi
+const pencereler = new Set(); // ana pencere ve "Yeni pencere" ile açılanlar; hepsi aynı oturumu kullanır
 let kurulum = null;
 let destek = null; // destek dosyası penceresi
 let sifrePenceresi = null; // "Şifremi unuttum"
@@ -178,7 +179,16 @@ const duzenMenusu = () => ({
 const gorunumMenusu = (w, u) => ({
   label: "Görünüm",
   submenu: [
-    { label: "Ana ekran", accelerator: "Alt+Home", click: () => u() && w()?.loadURL(u()) },
+    {
+      label: "Ana ekran", accelerator: "Alt+Home",
+      // sayfa kendisi geçerse yarım kalan formlar durur (AcikIsler.tsx); giriş ya da hata ekranındaysa adres baştan açılır
+      click: async () => {
+        const p = w(), adresi = u();
+        if (!p || !adresi) return;
+        const gecti = await p.webContents.executeJavaScript('!window.dispatchEvent(new CustomEvent("erp:git", { detail: "/", cancelable: true }))').catch(() => false);
+        if (!gecti && !p.isDestroyed()) p.loadURL(adresi);
+      },
+    },
     { label: "Geri", accelerator: "Alt+Left", click: () => w()?.webContents.navigationHistory.goBack() },
     { label: "İleri", accelerator: "Alt+Right", click: () => w()?.webContents.navigationHistory.goForward() },
     { label: "Yenile", accelerator: "F5", role: "reload" },
@@ -196,6 +206,9 @@ function menuKur() {
     {
       label: "Dosya",
       submenu: [
+        { label: "Yeni pencere", accelerator: "CmdOrCtrl+N", enabled: !!adres, click: () => yeniPencere() },
+        { label: "İki pencereyi yan yana diz", enabled: !!adres, click: () => yanYana() },
+        { type: "separator" },
         YAZDIR,
         { type: "separator" },
         ...(a?.mod === "sunucu" ? [{
@@ -219,7 +232,7 @@ function menuKur() {
       ],
     },
     duzenMenusu(),
-    gorunumMenusu(() => pencere, () => adres),
+    gorunumMenusu(odaktaki, () => adres),
     {
       label: "Yardım",
       submenu: [
@@ -359,9 +372,56 @@ async function geriYukle() {
   }
 }
 
+/** Üzerinde çalışılan program penceresi */
+const odaktaki = () => { const w = BrowserWindow.getFocusedWindow(); return w && pencereler.has(w) ? w : pencere; };
+
+// en küçük genişlik, 1366'lık ekranda iki pencere yan yana sığacak kadardır
+const pencereSecenekleri = () => ({ icon: SIMGE, width: 1366, height: 860, minWidth: 640, minHeight: 480, title: AD, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true, additionalArguments: ayarOku()?.mod === "sunucu" ? ["--ana-bilgisayar"] : [] } });
+
+/** Program penceresini izler; ana pencere kapanırsa açık olan öbür pencere onun yerine geçer */
+function pencereIzle(w) {
+  pencereler.add(w);
+  w.on("closed", () => {
+    pencereler.delete(w);
+    if (pencere !== w) return;
+    pencere = [...pencereler].find((x) => !x.isDestroyed()) ?? null;
+    if (!pencere) denemeKapat();
+  });
+}
+
+/** İkinci program penceresi: boş duran bir monitör varsa orada tam ekran, yoksa açık olanın biraz sağında ve altında */
+function yeniPencere(u = adres) {
+  if (!adres) return null;
+  const onceki = odaktaki(), sinir = onceki?.getNormalBounds();
+  const dolu = new Set([...pencereler].map((x) => screen.getDisplayMatching(x.getBounds()).id));
+  const bosEkran = screen.getAllDisplays().find((d) => !dolu.has(d.id))?.workArea;
+  const w = new BrowserWindow({ ...pencereSecenekleri(), ...(bosEkran ? { x: bosEkran.x, y: bosEkran.y } : sinir ? { x: sinir.x + 40, y: sinir.y + 40 } : {}) });
+  if (bosEkran) w.maximize();
+  sayfaKur(w, new URL(adres).origin, { disBaglanti: (x) => { shell.openExternal(x); } });
+  pencereIzle(w);
+  w.loadURL(u);
+  return w;
+}
+
+/** Üzerinde çalışılan pencere sola, öbürü sağa; ikincisi yoksa açılır */
+function yanYana() {
+  const sol = odaktaki();
+  if (!sol) return;
+  const sag = [...pencereler].filter((x) => x !== sol && !x.isDestroyed()).pop() ?? yeniPencere();
+  const { x, y, width, height } = screen.getDisplayMatching(sol.getBounds()).workArea, yari = Math.floor(width / 2);
+  for (const [w, bas] of [[sol, x], [sag, x + yari]]) {
+    if (w.isMinimized()) w.restore();
+    if (w.isFullScreen()) w.setFullScreen(false);
+    if (w.isMaximized()) w.unmaximize();
+    w.setBounds({ x: bas, y, width: yari, height });
+    w.show();
+  }
+}
+
 function anaPencere(url) {
   adres = url;
-  pencere = new BrowserWindow({ icon: SIMGE, width: 1366, height: 860, minWidth: 1024, minHeight: 640, title: AD, show: false, autoHideMenuBar: false, webPreferences: { preload: path.join(__dirname, "onay.cjs"), contextIsolation: true, sandbox: true, additionalArguments: ayarOku()?.mod === "sunucu" ? ["--ana-bilgisayar"] : [] } });
+  menuKur(); // "Yeni pencere" adres belli olunca açılır
+  pencere = new BrowserWindow({ ...pencereSecenekleri(), show: false });
   pencere.once("ready-to-show", () => {
     if (ACILISTA && !ilkGosterildi) pencere.minimize(); else { pencere.maximize(); pencere.show(); }
     ilkGosterildi = true;
@@ -369,20 +429,31 @@ function anaPencere(url) {
   // küçültülmüş açıldıysa ilk büyütmede tam ekran genişliğine gelsin
   if (ACILISTA && !ilkGosterildi) pencere.once("restore", () => pencere?.maximize());
   sayfaKur(pencere, new URL(url).origin, { disBaglanti: (u) => { shell.openExternal(u); } });
-  pencere.on("closed", () => { pencere = null; denemeKapat(); });
+  pencereIzle(pencere);
   pencere.loadURL(url);
 }
+
+/** Yazdırma ve dosya adresleri belge penceresinde açılır; gerisi program ekranıdır */
+const programEkrani = (yol) => !/(^\/yazdir\/|^\/logo\/|\/(pdf|xml|excel|csv|dosya|resim|foto|imza|belge|sablon|liste-excel)(\/|$))/.test(yol);
 
 /** Uygulama penceresinin ortak davranışı. disBaglanti(adres): WhatsApp, e-posta gibi uygulama dışı bağlantıya basılınca */
 function sayfaKur(w, koken, { disBaglanti, bolum }) {
   // aynı uygulamanın sayfaları (yazdırma, belge) yeni pencerede; dış bağlantılar (WhatsApp, e-posta) varsayılan tarayıcıda
   w.webContents.setWindowOpenHandler(({ url: u }) => {
-    if (u.startsWith(koken)) return { action: "allow", overrideBrowserWindowOptions: { width: 1000, height: 900, autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true, ...(bolum ? { partition: bolum } : {}) } } };
+    // Ctrl ile tıklanan ekranlar ve "Yeni pencere": belge değil program penceresi (deneme programı kendi penceresinde kalır)
+    if (!bolum && u.startsWith(koken) && programEkrani(new URL(u).pathname)) { yeniPencere(u); return { action: "deny" }; }
+    if (u.startsWith(koken)) return { action: "allow", overrideBrowserWindowOptions: { width: 1000, height: 900, autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true, ...(bolum ? { partition: bolum, preload: path.join(__dirname, "onay.cjs") } : {}) } } };
     if (/^(https?|mailto|tel):/.test(u)) disBaglanti(u);
     return { action: "deny" };
   });
   // tarayıcının onay kutusu Windows'ta kapanınca metin alanları odak almıyor (Electron hatası); yerine sistem iletişim kutusu
   w.webContents.on("dom-ready", () => { w.webContents.executeJavaScript("window.masaustu && (window.confirm = (m) => window.masaustu.onay(String(m ?? '')))").catch(() => {}); });
+  // kaydedilmemiş form varken pencere kapanır, yenilenir ya da programdan çıkılırsa (AcikIsler.tsx "beforeunload")
+  w.webContents.on("will-prevent-unload", (e) => {
+    if (w.isMinimized()) w.restore();
+    const r = dialog.showMessageBoxSync(w, { type: "warning", title: AD, message: "Kaydedilmemiş işiniz var.", detail: "Devam ederseniz bu penceredeki yarım formlar silinir.", buttons: ["Vazgeç, forma dön", "Kaydetmeden devam et"], defaultId: 0, cancelId: 0, noLink: true });
+    if (r === 1) e.preventDefault();
+  });
   w.webContents.on("will-navigate", (e, u) => {
     if (!u.startsWith(koken)) { e.preventDefault(); if (/^(https?|mailto|tel):/.test(u)) disBaglanti(u); }
   });
@@ -461,8 +532,8 @@ async function denemeAc(bastan = false) {
     kapandiysaDur();
     d.adres = url;
     // örnek müşterilerin telefonları gerçek kişilere ait olabilir
-    sayfaKur(w, url, { bolum: DENEME_BOLUM, disBaglanti: () => { dialog.showMessageBox(w, { type: "info", title: DENEME_BASLIK, message: "Deneme programında WhatsApp, telefon ve e-posta açılmaz.", detail: "Gerçek programda bu düğme mesajı hazır açar, siz gönderirsiniz." }); } });
-    w.webContents.on("did-create-window", (y) => { denemePenceresi(d, y); denemeMenusu(); });
+    const kur = (y) => { sayfaKur(y, url, { bolum: DENEME_BOLUM, disBaglanti: () => { dialog.showMessageBox(w, { type: "info", title: DENEME_BASLIK, message: "Deneme programında WhatsApp, telefon ve e-posta açılmaz.", detail: "Gerçek programda bu düğme mesajı hazır açar, siz gönderirsiniz." }); } }); y.webContents.on("did-create-window", (z) => { denemePenceresi(d, z); denemeMenusu(); kur(z); }); };
+    kur(w);
     w.maximize();
     w.loadURL(url);
   } catch (e) {
@@ -513,7 +584,7 @@ function sifreBaglantisi(e) {
   if (!sifrePenceresi || e.sender !== sifrePenceresi.webContents || a?.mod !== "sunucu") throw new Error("Şifre yalnız ana bilgisayarda yenilenir.");
   return a.veritabani;
 }
-ipcMain.on("sifre:ac", (e) => { if (pencere && e.sender === pencere.webContents) sifreAc(); });
+ipcMain.on("sifre:ac", (e) => { if ([...pencereler].some((w) => w.webContents === e.sender)) sifreAc(); });
 const kurtarma = () => require(path.join(SUNUCU, "sifre.cjs")); // src/lib/kurtarma.ts
 const sifreIste = (is) => async (e, veri) => {
   try { return await is(sifreBaglantisi(e), kurtarma(), veri); } catch (h) {
@@ -610,7 +681,8 @@ async function yenidenBaslat(a) {
       sunucu.kill();
       await Promise.race([kapandi, new Promise((c) => setTimeout(c, 5000))]); // port boşalmadan yenisi açılamaz
     }
-    if (pencere) { pencere.destroy(); pencere = null; }
+    for (const w of [...pencereler]) if (!w.isDestroyed()) w.destroy();
+    pencere = null;
     if (onceki) kurulum?.destroy();
     if (onceki?.veritabani?.paket && onceki.veritabani.paket !== a.veritabani?.paket) await paketpg.durdur(onceki.veritabani.paket).catch((e) => gunluk("Veritabanı durdurulamadı:", e.message));
     const acildi = await basla();
@@ -714,7 +786,8 @@ else {
   });
   app.on("window-all-closed", () => { if (!kurulum && !yenidenBasliyor && !basliyor) app.quit(); });
   let durduruldu = false;
-  app.on("before-quit", (e) => {
+  // pencereler kapandıktan sonra: kaydedilmemiş iş için "forma dön" denirse çıkış durur, sunucu çalışıyor olmalıdır
+  app.on("will-quit", (e) => {
     denemeKapat();
     if (sunucu) sunucu.kill();
     // programla gelen veritabanı programla kapanır; başka PostgreSQL sunucularına dokunulmaz

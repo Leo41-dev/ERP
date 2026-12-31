@@ -1,3 +1,4 @@
+import { korunan } from "@/components/pencereSayfa";
 import Link from "next/link";
 import { Kart, SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -10,7 +11,8 @@ import { TopluOdemeFormu } from "../Formlar";
 
 export const metadata = { title: "Maaş ödeme" };
 
-export default async function MaasOdeme({ searchParams }: { searchParams: Promise<{ makbuz?: string }> }) {
+export default korunan(MaasOdeme);
+async function MaasOdeme({ searchParams }: { searchParams: Promise<{ makbuz?: string }> }) {
   const ozel = yetkiVar(await yetkiIste("personel.maasIslem"), "personel.ozel");
   const makbuz = (await searchParams).makbuz?.match(/^\d+(,\d+)*$/)?.[0];
   const bakiye = await personelBakiyeleri();

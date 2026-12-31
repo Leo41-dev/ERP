@@ -1,3 +1,4 @@
+import { korunan } from "@/components/pencereSayfa";
 import Link from "next/link";
 import { Etiket, Girdi, Buton, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
 import { tl } from "@/lib/bicim";
@@ -11,7 +12,8 @@ import { AylikMaasFormu } from "../Formlar";
 
 export const metadata = { title: "Aylık maaş yazma" };
 
-export default async function AylikMaas({ searchParams }: { searchParams: Promise<{ ay?: string; kayit?: string }> }) {
+export default korunan(AylikMaas);
+async function AylikMaas({ searchParams }: { searchParams: Promise<{ ay?: string; kayit?: string }> }) {
   const k = await yetkiIste("personel.maasIslem");
   const { ay: q, kayit } = await searchParams;
   const bugun = trKunye(new Date()), buAy = ayYaz(bugun);
