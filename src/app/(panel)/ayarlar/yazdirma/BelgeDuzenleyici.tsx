@@ -7,10 +7,12 @@ import { tasi, useSurukle, YukariAsagi } from "@/components/siralama";
 import { Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/ui";
 import { EN_COK_EK, alanEklenir, type Duzen, type DuzenAlani, type DuzenBolumu, type Yazi } from "@/lib/belgeDuzeni/hesap";
 import { ZORUNLU_AD, type Zorunlu } from "@/lib/belgeDuzeni/tanim";
+import { satirDolu, yeniTablo, type BankaHesabi } from "@/lib/belgeDuzeni/tablo";
+import { TabloDuzenleyici } from "./TabloDuzenleyici";
 import { BaslikAraclari, YaziDuzenleyici } from "./YaziDuzenleyici";
 import { belgeDuzeniKaydet, belgeDuzeniSil, type DuzenSonucu } from "./eylem";
 
-type Veri = { belge: string; ad: string; aciklama: string; kagitSabit: boolean; surum: string; duzenli: boolean; duzen: Duzen; baslikAyari: string | null; asilBaslik: string; metinler: Record<string, string>; kimlik: KimlikBilgisi };
+type Veri = { belge: string; ad: string; aciklama: string; kagitSabit: boolean; surum: string; duzenli: boolean; duzen: Duzen; baslikAyari: string | null; asilBaslik: string; hesaplar: BankaHesabi[] | null; metinler: Record<string, string>; kimlik: KimlikBilgisi };
 
 const yeniEk = (l: { a: string }[]) => `ek${Math.max(0, ...l.map((x) => Number(/^ek(\d+)$/.exec(x.a)?.[1] ?? 0))) + 1}`;
 const kucuk = "!px-2 !py-1";
@@ -39,6 +41,35 @@ function Alanlar({ b, degis }: { b: DuzenBolumu; degis: (l: DuzenAlani[]) => voi
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Kullanıcının eklediği bölüm: üstte başlığı, altta içeriği (yazı ya da tablo) ayrı kutularda durur */
+function KendiBolumu({ b, belgePx, hesaplar, degis }: { b: DuzenBolumu; belgePx: number; hesaplar: BankaHesabi[] | null; degis: (y: Partial<DuzenBolumu>) => void }) {
+  const tablo = b.gorunum === "tablo";
+  const bos = tablo ? !b.tablo?.satirlar.some(satirDolu) : !b.metin?.trim();
+  const sec = (t: boolean) => degis(t ? { gorunum: "tablo", tablo: b.tablo ?? yeniTablo() } : { gorunum: undefined });
+  const grup = "rounded-md border border-zinc-200 bg-zinc-50 p-2", ust = "text-xs font-semibold text-zinc-700";
+  return (
+    <>
+      <div className={grup}>
+        <label className="block"><span className={`${ust} mb-1 block`}>Bölümün başlığı</span><Girdi className={kucuk} value={b.baslik ?? ""} maxLength={80} onChange={(e) => degis({ baslik: e.target.value })} placeholder="Başlıksız" /></label>
+        <details className="mt-1.5">
+          <summary className="w-fit cursor-pointer text-xs text-blue-700 hover:underline">Başlığın yazı biçimi</summary>
+          <div className="mt-1.5"><BaslikAraclari v={b.baslikBicim} degis={(baslikBicim) => degis({ baslikBicim })} /></div>
+        </details>
+      </div>
+      <div className={grup}>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span className={ust}>Başlığın altına gelecek</span>
+          <span role="group" aria-label="Bölümün içeriği" className="inline-flex overflow-hidden rounded-md border border-zinc-300">
+            {[false, true].map((t) => <button key={String(t)} type="button" aria-pressed={t === tablo} onClick={() => t !== tablo && sec(t)} className={`px-3 py-1 text-sm ${t === tablo ? "bg-zinc-800 text-white" : "bg-white hover:bg-zinc-100"}`}>{t ? "Tablo" : "Yazı"}</button>)}
+          </span>
+        </div>
+        {tablo ? <TabloDuzenleyici t={b.tablo ?? yeniTablo()} hesaplar={hesaplar} degis={(t) => degis({ tablo: t })} /> : <YaziDuzenleyici metin={b.metin ?? ""} bicim={b.bicim} belgePx={belgePx} degis={degis} />}
+        {bos && <p className="mt-2 text-xs text-amber-700">{tablo ? "Tabloya henüz bir şey yazılmadı." : "Bu bölümün içi boş, belgede yalnız başlığı basılır. Yukarıdaki kutuya yazın ya da Tablo'yu seçin."}</p>}
+      </div>
+    </>
   );
 }
 
@@ -77,17 +108,24 @@ export function BelgeDuzenleyici({ v }: { v: Veri }) {
   const metinYaz = (a: string, y: string) => { setTamam(false); setMetinler({ ...metinler, [a]: y }); };
   const baslik = v.baslikAyari ? metinler[v.baslikAyari] : d.baslik;
 
+  const bolumEkle = (tablo: boolean) => {
+    const a = yeniEk(d.bolumler);
+    bolumleriYaz([...digerleri, { a, ad: "Kendi bölümünüz", tur: "metin", stil: "kutu", acik: true, ek: true, baslik: "YENİ BÖLÜM", metin: "", alanlar: [], ...(tablo ? { gorunum: "tablo", tablo: yeniTablo() } : {}) }]);
+    setAcikBolum(a);
+    requestAnimationFrame(() => document.getElementById(`bolum-${a}`)?.scrollIntoView({ block: "center" }));
+  };
+
   const sonuc = (r: DuzenSonucu) => { if ("hata" in r) setHata(r.hata); else { setTamam(true); router.refresh(); } };
   const kaydet = () => {
     setHata(null);
-    const bolumler = d.bolumler.map((b) => ({ a: b.a, acik: b.acik, ...(b.baslik === undefined ? {} : { baslik: b.baslik }), ...(b.ek ? { metin: b.metin, bicim: b.bicim, baslikBicim: b.baslikBicim } : {}), alanlar: b.alanlar.map((x) => ({ a: x.a, acik: x.acik, ad: x.ad, ...(x.ek ? { metin: x.metin } : {}) })) }));
+    const bolumler = d.bolumler.map((b) => ({ a: b.a, acik: b.acik, ...(b.baslik === undefined ? {} : { baslik: b.baslik }), ...(b.ek ? { metin: b.metin, bicim: b.bicim, baslikBicim: b.baslikBicim, gorunum: b.gorunum, tablo: b.tablo } : {}), alanlar: b.alanlar.map((x) => ({ a: x.a, acik: x.acik, ad: x.ad, ...(x.ek ? { metin: x.metin } : {}) })) }));
     basla(async () => sonuc(await belgeDuzeniKaydet({ belge: v.belge, surum: v.surum, metinler, duzen: { baslik: d.baslik, yazi: d.yazi, kagit: d.kagit, logo: d.logo, bolumler } })));
   };
 
   const bolum = (b: DuzenBolumu, i: number) => {
     const acik = acikBolum === b.a, sabit = b.tur === "ust", icerik = b.alanlar.length > 0 || !!b.ayar || !!b.ek || b.baslik !== undefined || alanEklenir(b.tur);
     return (
-      <li key={b.a} {...(sabit ? {} : surukle.kap(i))} className={`rounded-md border bg-white ${!sabit && surukle.hedef(i) ? "border-blue-500" : "border-zinc-200"}`}>
+      <li key={b.a} id={`bolum-${b.a}`} {...(sabit ? {} : surukle.kap(i))} className={`rounded-md border bg-white ${!sabit && surukle.hedef(i) ? "border-blue-500" : "border-zinc-200"}`}>
         <div className={`flex items-center gap-1.5 px-2 py-1.5 ${b.acik ? "" : "opacity-55"}`}>
           {sabit ? <span className="w-4" /> : <span {...surukle.tutamac(i)}>⠿</span>}
           <Goster acik={b.acik} zorunlu={b.zorunlu} ad={b.ad} degis={(x) => bolumYaz(b.a, { acik: x })} />
@@ -97,9 +135,8 @@ export function BelgeDuzenleyici({ v }: { v: Veri }) {
         </div>
         {acik && icerik && (
           <div className="space-y-2 border-t border-zinc-100 px-2 py-2">
-            {b.baslik !== undefined && <label className="flex items-center gap-2 text-xs text-zinc-600"><span className="shrink-0">Bölüm başlığı</span><Girdi className={kucuk} value={b.baslik} maxLength={80} onChange={(e) => bolumYaz(b.a, { baslik: e.target.value })} placeholder="Başlıksız" /></label>}
-            {b.ek && <BaslikAraclari v={b.baslikBicim} degis={(baslikBicim) => bolumYaz(b.a, { baslikBicim })} />}
-            {b.ek && <YaziDuzenleyici metin={b.metin ?? ""} bicim={b.bicim} belgePx={(d.kagit === "rulo" ? RULO_PX : BELGE_PX)[d.yazi]} degis={(y) => bolumYaz(b.a, y)} />}
+            {b.baslik !== undefined && !b.ek && <label className="flex items-center gap-2 text-xs text-zinc-600"><span className="shrink-0">Bölüm başlığı</span><Girdi className={kucuk} value={b.baslik} maxLength={80} onChange={(e) => bolumYaz(b.a, { baslik: e.target.value })} placeholder="Başlıksız" /></label>}
+            {b.ek && <KendiBolumu b={b} belgePx={(d.kagit === "rulo" ? RULO_PX : BELGE_PX)[d.yazi]} hesaplar={v.hesaplar} degis={(y) => bolumYaz(b.a, y)} />}
             {b.ayar && <MetinAlani value={metinler[b.ayar] ?? ""} rows={4} onChange={(e) => metinYaz(b.ayar!, e.target.value)} aria-label={b.ad} placeholder="Boş bırakılırsa programın metni kullanılır" />}
             {b.alanlar.length > 0 && <Alanlar b={b} degis={(alanlar) => bolumYaz(b.a, { alanlar })} />}
             {alanEklenir(b.tur) && b.alanlar.filter((x) => x.ek).length < EN_COK_EK.alan && (
@@ -147,7 +184,11 @@ export function BelgeDuzenleyici({ v }: { v: Veri }) {
         <ul className="mb-1.5">{bolum(ust, -1)}</ul>
         <ol className="space-y-1.5">{digerleri.map(bolum)}</ol>
         {digerleri.filter((b) => b.ek).length < EN_COK_EK.bolum && (
-          <button type="button" className="mt-2 w-full rounded-md border border-dashed border-zinc-400 py-2 text-sm hover:bg-zinc-50" onClick={() => { const a = yeniEk(d.bolumler); bolumleriYaz([...digerleri, { a, ad: "Kendi bölümünüz", tur: "metin", stil: "kutu", acik: true, ek: true, baslik: "YENİ BÖLÜM", metin: "", alanlar: [] }]); setAcikBolum(a); }}>+ Kendi bölümümü ekle</button>
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-dashed border-zinc-400 p-2 text-sm">
+            <span className="mr-auto px-1">Kendi bölümümü ekle</span>
+            <Buton type="button" tur="ikincil" onClick={() => bolumEkle(false)}>+ Yazı</Buton>
+            <Buton type="button" tur="ikincil" onClick={() => bolumEkle(true)}>+ Tablo</Buton>
+          </div>
         )}
         <p className="mt-2 text-xs text-zinc-500">🔒 işaretli alan yasal olarak ya da belgenin anlaşılması için gereklidir; adı ve yeri değişir, belgeden çıkarılamaz. Kayıtta bilgi yoksa ya da belgeyi basan kişinin yetkisi yetmiyorsa o alan basılmaz.</p>
       </div>

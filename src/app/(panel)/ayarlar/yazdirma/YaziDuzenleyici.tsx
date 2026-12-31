@@ -196,7 +196,7 @@ export function YaziDuzenleyici({ metin, bicim, belgePx, degis }: { metin: strin
           temizle={() => { komut("removeFormat"); uygula("justifyLeft"); }} />
       </div>
       <div className="relative">
-        {!metin && <p aria-hidden className="pointer-events-none absolute inset-x-0 top-0 px-3 py-2 text-sm text-zinc-400">ör. banka hesap numaralarınız, garanti koşullarınız, sosyal medya adresiniz</p>}
+        {!metin && <p aria-hidden className="pointer-events-none absolute inset-x-0 top-0 px-3 py-2 text-sm text-zinc-400">Buraya yazın. Örneğin garanti koşullarınız, çalışma saatleriniz</p>}
         <div ref={alan} contentEditable suppressContentEditableWarning role="textbox" aria-multiline aria-label="Bölümün yazısı" spellCheck={false}
           className="yazi-alani max-h-96 min-h-24 resize-y overflow-auto whitespace-pre-wrap px-3 py-2 leading-snug outline-none [overflow-wrap:anywhere]" style={{ fontSize: EKRAN_PX }}
           onInput={oku}
