@@ -21,7 +21,7 @@ export default async function TahsilatDuzelt({ params }: { params: Promise<{ id:
   const engel = tahsilatEngeli(t);
   const [yontemler, hesaplar] = engel ? [[], []] : await Promise.all([
     db.odemeTanimi.findMany({ where: { OR: [{ aktif: true }, { id: t.tanimId }] }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true, tur: true, hesapId: true } }),
-    db.finansHesabi.findMany({ where: { OR: [{ aktif: true, paraBirimi: "TRY" }, { id: t.hesapId ?? 0 }] }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true } }),
+    db.finansHesabi.findMany({ where: { OR: [{ aktif: true, paraBirimi: "TRY" }, { id: t.hesapId ?? 0 }] }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
   ]);
   return (
     <>

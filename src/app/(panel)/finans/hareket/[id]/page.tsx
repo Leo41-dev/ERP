@@ -23,9 +23,9 @@ export default async function HareketDuzelt({ params }: { params: Promise<{ id: 
   const virman = !!x.virmanNo;
   const kullanilan = [x.hesapId, cikan?.hesapId, giren?.hesapId].filter((n): n is number => !!n);
   const [hesaplar, kategoriler, yontemler, oranlar] = engel ? [[], [], [], []] : await Promise.all([
-    db.finansHesabi.findMany({ where: { OR: [{ aktif: true }, { id: { in: kullanilan } }] }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, paraBirimi: true } }),
+    db.finansHesabi.findMany({ where: { OR: [{ aktif: true }, { id: { in: kullanilan } }] }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true, paraBirimi: true } }),
     db.finansKategori.findMany({ where: { OR: [{ aktif: true }, { id: x.kategoriId ?? 0 }] }, orderBy: { ad: "asc" }, select: { id: true, ad: true, tur: true } }),
-    db.odemeTanimi.findMany({ where: { tur: { notIn: PORTFOY }, OR: [{ aktif: true }, { id: x.tanimId ?? 0 }] }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true } }),
+    db.odemeTanimi.findMany({ where: { tur: { notIn: PORTFOY }, OR: [{ aktif: true }, { id: x.tanimId ?? 0 }] }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true, tur: true } }),
     db.kdvOrani.findMany({ where: { aktif: true, oran: { gt: 0 } }, orderBy: { oran: "desc" }, select: { oran: true } }),
   ]);
   const kapali = engel || virman ? [] : await kapamalar({ hesapHareketiId: id });

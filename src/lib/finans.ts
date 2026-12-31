@@ -2,7 +2,8 @@ import "server-only";
 import { Prisma, type HesapTur, type OdemeYontem } from "@prisma/client";
 import { db } from "./db";
 import { bugunTr } from "./dogrulama/teklif";
-import { bolumTurleri, type HesapBolumu } from "./hesapBolum";
+import { bolumTurleri, hesapUyar, uymazMesaji, type HesapBolumu } from "./hesapBolum";
+import type { Hatalar } from "./dogrulama/cari";
 import { para } from "./normalize";
 
 /**
@@ -34,10 +35,28 @@ export async function odemeHesapSecenekleri() {
     db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
     odemeYontemleri(),
   ]);
-  // varsayılanı pasif ya da dövizli hesap olan yöntem hesapsız gelir
-  return { hesaplar, yontemler: yontemler.map((y) => ({ ...y, hesapId: hesaplar.some((x) => x.id === y.hesapId) ? y.hesapId : null })) };
+  // varsayılanı pasif, dövizli ya da yönteme uymayan hesap olan yöntem hesapsız gelir
+  return { hesaplar, yontemler: yontemler.map((y) => ({ ...y, hesapId: hesaplar.some((x) => x.id === y.hesapId && hesapUyar(y.tur, x.tur)) ? y.hesapId : null })) };
 }
 export type OdemeHesaplari = Awaited<ReturnType<typeof odemeHesapSecenekleri>>;
+
+/**
+ * Ödeme satırlarında seçilen hesap yönteme uymalı (kartla ödeme kasaya işlenmez); uymayanı h.odemeler'e yazar.
+ * Seçim yoksa yöntemin varsayılanı kullanılır; o da uymuyorsa ve uygun hesap varsa seçtirilir, para sessizce hesap dışında kalmaz.
+ */
+export async function odemeHesaplariniDenetle(odemeler: { tanimId: number; ad: string; yontem: OdemeYontem; hesapId?: number | null }[], h: Hatalar) {
+  const satirlar = odemeler.filter((o) => !PORTFOY.includes(o.yontem));
+  if (!satirlar.length || h.odemeler) return;
+  const [hesaplar, tanimlar] = await Promise.all([
+    db.finansHesabi.findMany({ where: ODEME_HESABI, select: { id: true, ad: true, tur: true } }),
+    db.odemeTanimi.findMany({ where: { id: { in: satirlar.map((o) => o.tanimId) } }, select: { id: true, hesapId: true } }),
+  ]);
+  for (const o of satirlar) {
+    const hesap = hesaplar.find((x) => x.id === (o.hesapId || tanimlar.find((t) => t.id === o.tanimId)?.hesapId));
+    if (o.hesapId && !hesap) h.odemeler ??= `${o.ad} ödemesi için seçilen hesap artık kullanılamıyor; sayfayı yenileyip yeniden seçin.`;
+    else if (hesap && !hesapUyar(o.yontem, hesap.tur) && (o.hesapId || hesaplar.some((x) => hesapUyar(o.yontem, x.tur)))) h.odemeler ??= uymazMesaji(o, hesap.ad);
+  }
+}
 
 /** Yeni açılan hesaba kendiliğinden bağlanan ödeme türleri (hesapBolum.ts'teki türlere göre) */
 const HESABIN_YONTEMLERI: Record<HesapTur, OdemeYontem[]> = { KASA: ["NAKIT"], BANKA: ["HAVALE", "SENET", "CEK"], POS: ["KART"], KREDI_KARTI: [] };
@@ -54,11 +73,14 @@ export async function yontemleriBagla(tx: Prisma.TransactionClient, h: { id: num
   return l.map((x) => x.ad);
 }
 
-/** Seçilen hesap aktif bir TL hesabıysa o, değilse yöntemin varsayılanı; senet/çek portföyde bekler (null) */
+/** Seçilen hesap yönteme uyan aktif bir TL hesabıysa o, değilse yöntemin varsayılanı; senet/çek portföyde bekler (null) */
 export async function odemeHesabi(tx: Tx, o: { yontem: OdemeYontem; tanimId: number }, secilen: number | null | undefined, portfoyDahil = false) {
   if (PORTFOY.includes(o.yontem) && !portfoyDahil) return null;
-  if (secilen && (await tx.finansHesabi.findFirst({ where: { id: secilen, ...ODEME_HESABI }, select: { id: true } }))) return secilen;
-  return (await tx.finansHesabi.findFirst({ where: { ...ODEME_HESABI, odemeler: { some: { id: o.tanimId } } }, select: { id: true } }))?.id ?? null;
+  const uyan = async (where: Prisma.FinansHesabiWhereInput) => {
+    const x = await tx.finansHesabi.findFirst({ where: { ...where, ...ODEME_HESABI }, select: { id: true, tur: true } });
+    return x && hesapUyar(o.yontem, x.tur) ? x.id : null;
+  };
+  return (secilen ? await uyan({ id: secilen }) : null) ?? uyan({ odemeler: { some: { id: o.tanimId } } });
 }
 
 /** Tahsilatın hesaba girişi (hesap yoksa yazılmaz; sonradan hesap ekranından bağlanabilir) */

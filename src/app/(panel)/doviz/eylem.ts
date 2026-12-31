@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { bugunTr } from "@/lib/dogrulama/teklif";
 import { DOVIZ_AYARI, DovizHatasi, acikDovizliCari, cariKilitle, dovizAcik, dovizAlani, dovizDurumlari, dovizSecimiOku, islemDovizi, satisDovizi, type IslemDovizi } from "@/lib/doviz";
+import { hesapUyar, uymazMesaji } from "@/lib/hesapBolum";
 import { DOVIZLER, DOVIZ_AD, dovizMi, kurOku, kurYaz, satisOdemesi, tcmbOku } from "@/lib/doviz/hesap";
 import { PORTFOY } from "@/lib/finans";
 import { masrafKdvOku } from "@/lib/masrafKdv";
@@ -176,6 +177,7 @@ export async function dovizTahsilatKaydet(_: DovizDurum, f: FormData): Promise<D
   const tanim = await db.odemeTanimi.findFirst({ where: { id: Number(f.get("tanimId")) || 0, aktif: true } });
   if (!tanim) h.tanimId = "Ödeme yöntemi seçilmeli.";
   else if (PORTFOY.includes(tanim.tur)) h.tanimId = "Dövizle yazılmış çek ve senet desteklenmiyor. TL tutarıyla Tahsilat al ekranından girin.";
+  else if (hesap && !hesapUyar(tanim.tur, hesap.tur)) h.hesapId = uymazMesaji({ ad: tanim.ad, yontem: tanim.tur }, hesap.ad);
   if (Object.keys(h).length) return { hatalar: h };
   const cari = await db.cari.findUnique({ where: { id: cariId, ...KULLANILABILIR }, select: { unvan: true } });
   if (!cari) return { genel: "Müşteri bulunamadı." };

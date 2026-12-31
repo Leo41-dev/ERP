@@ -14,6 +14,7 @@ import { DOVIZLI_CARI, DOVIZLI_ENGEL, evrakEngeli, hareketEngeli, tahsilatEngeli
 import { odemeAdi } from "./cekSenetHesap";
 import { kapamaYenile, kapamalar } from "./faturaKapama";
 import { PORTFOY } from "./finans";
+import { hesapUyar, uymazMesaji } from "./hesapBolum";
 import type { MasrafKdv } from "./masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "./personel";
 import { evrakAlanlari, type OdemeSatiri } from "./satis/hesap";
@@ -116,6 +117,8 @@ async function tekHareket(tx: Tx, k: Kim, x: Okunan["x"], y: HareketBilgisi) {
   if (!y.kategoriId && !y.cariId) return dur("Kategori ya da cari seçilmeli.");
   const tanim = y.tanimId ? await tx.odemeTanimi.findFirst({ where: { id: y.tanimId, tur: { notIn: PORTFOY }, ...(y.tanimId === x.tanimId ? {} : { aktif: true }) } }) : null;
   if (y.tanimId && !tanim) return dur("Bu ödeme yöntemi kullanılamıyor, yeniden seçin.");
+  // eskiden uymayan hesaba yazılmış kaydın öbür bilgileri düzeltilebilsin: yöntem ve hesap aynı kaldıysa sorulmaz
+  if (tanim && (tanim.id !== x.tanimId || hesap.id !== x.hesapId) && !hesapUyar(tanim.tur, hesap.tur, true)) return dur(uymazMesaji({ ad: tanim.ad, yontem: tanim.tur }, hesap.ad));
 
   const c = x.cariHareket, dovizli = !!c?.doviz;
   if (dovizli && (y.tur !== eskiTur || y.tutar !== eskiTutar || y.gun !== gunTr(x.tarih) || y.hesapId !== x.hesapId || y.cariId !== x.cariId)) return dur(DOVIZLI_ENGEL);
@@ -192,6 +195,7 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
     const hesapta = !portfoy || !!tahsil;
     const hesap = hesapta && o.hesapId ? await hesapSec(tx, o.hesapId, t.hesapId) : null;
     if (hesap && hesap.paraBirimi !== "TRY" && hesap.id !== t.hesapId) dur("Tahsilat TL hesaba işlenir.");
+    if (hesap && (o.tanimId !== t.tanimId || hesap.id !== t.hesapId) && !hesapUyar(o.yontem, hesap.tur)) dur(uymazMesaji(o, hesap.ad));
     if (hesapta && !hesap && t.hesapId) dur("Paranın girdiği hesap seçilmeli.");
 
     const zamani = zaman(t.tarih, y.gun);

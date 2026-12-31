@@ -14,7 +14,7 @@ import { degismisUyarisi } from "@/lib/duzeltme";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { SERVIS_FOTO_SINIR, fotolariOku, kabulDuzeltDogrula, servisImzaOku, servisIslemDogrula, servisKabulDogrula, servisKalemDogrula } from "@/lib/dogrulama/servis";
-import { odemeYontemleri, tahsilatHesabaYaz } from "@/lib/finans";
+import { odemeHesaplariniDenetle, odemeYontemleri, tahsilatHesabaYaz } from "@/lib/finans";
 import { odemeNotuYaz, onayAlani } from "@/lib/odemeOnay";
 import { notOku } from "@/lib/odemeOnayHesap";
 import { yetkiIste } from "@/lib/oturum";
@@ -660,6 +660,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
   if (!teslimAlan) h.teslimAlan = "Teslim alan kişinin adı yazılmalı.";
   const [smsAyar, ayar] = await Promise.all([smsAyarlari(), servisAyarlari()]);
   const odemeler = odemeSatirlari(f, h, await odemeYontemleri());
+  await odemeHesaplariniDenetle(odemeler, h);
   const vade = vadeOku(String(f.get("vade") ?? ""), new Date());
   if ("hata" in vade) h.vade = vade.hata;
   const imza = servisImzaOku(f);

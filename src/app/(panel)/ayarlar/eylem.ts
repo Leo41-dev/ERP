@@ -5,6 +5,7 @@ import { BELGE_AYARLARI, belgeAyarlari, uygulamaAdi, type BelgeAyarAnahtari } fr
 import { db } from "@/lib/db";
 import { degerliFark, degisenler } from "@/lib/denetim";
 import { ODEME_HESABI } from "@/lib/finans";
+import { hesapUyar, uymazMesaji } from "@/lib/hesapBolum";
 import { kullaniciAdiDuzelt } from "@/lib/girisSiniri";
 import { markaRengi, markaRengiYaz } from "@/lib/gorunum";
 import { haritaDogrula, hedefAdi, TUSLAR } from "@/lib/kisayol";
@@ -452,7 +453,11 @@ export async function odemeTanimiKaydet(id: number | null, _: AyarDurum, f: Form
   if (!ad) return { hata: "Yöntemin adı yazılmalı." };
   if (!tur) return { hata: "Tür seçilmeli." };
   if (!Number.isInteger(sira) || sira < 1 || sira > 9999) return { hata: "Sıra 1 veya büyük bir tam sayı olmalı." };
-  if (hesapId && hesapId !== once?.hesapId && !(await db.finansHesabi.findFirst({ where: { id: hesapId, ...ODEME_HESABI } }))) return { hata: "Seçilen hesap kullanılamıyor." };
+  if (hesapId && (hesapId !== once?.hesapId || tur !== once.tur)) {
+    const hesap = await db.finansHesabi.findFirst({ where: { id: hesapId, ...(hesapId === once?.hesapId ? {} : ODEME_HESABI) } });
+    if (!hesap) return { hata: "Seçilen hesap kullanılamıyor." };
+    if (!hesapUyar(tur, hesap.tur, true)) return { hata: uymazMesaji({ ad, yontem: tur }, hesap.ad) };
+  }
   if (await db.odemeTanimi.findFirst({ where: { ad: { equals: ad, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } })) return { hata: "Bu adla bir ödeme yöntemi var." };
   if (!aktif && !(await db.odemeTanimi.count({ where: { aktif: true, NOT: { id: id! } } }))) return { hata: "En az bir ödeme yöntemi aktif kalmalı." };
   const data = { ad, tur, hesapId, sira, aktif };

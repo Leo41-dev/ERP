@@ -1,6 +1,7 @@
 "use client";
 import { Buton, Girdi, Secim } from "@/components/ui";
 import type { OdemeHesaplari } from "@/lib/finans";
+import { uygunHesaplar } from "@/lib/hesapBolum";
 
 /** yontem: ödeme tanımının numarası */
 export type Odeme = { anahtar: number; yontem: string; tutar: string; taksit: string; vade: string; aciklama: string; hesap?: string; evrakNo?: string; banka?: string; kesideci?: string };
@@ -13,7 +14,7 @@ const KUTU = "!w-auto min-w-32 flex-1 basis-36";
 /**
  * Satış ve tahsilat formlarındaki ödeme satırları. Yöntem seçilene kadar yalnız yöntem ve tutar görünür; taksit yalnız kartta,
  * vade yalnız senet/çekte çıkar. Görünmeyen alan da gizli gönderilir, yoksa satırlar birbirine kayar.
- * Yöntemler Ayarlar → Finans'ta tanımlanır. Paranın gireceği kasa / banka / POS seçilir (boşsa yöntemin varsayılanı); senet ve çek portföyde bekler.
+ * Yöntemler Ayarlar → Finans'ta tanımlanır. Paranın gireceği hesap, yönteme uyanlar arasından seçilir (boşsa yöntemin varsayılanı; yöntem değişince seçim sıfırlanır); senet ve çek portföyde bekler.
  * kalan: yöntem seçilince, tutarı boş satıra yazılacak tutar.
  */
 export function OdemeSatirlari({ odemeler, guncelle, sil, hesaplar, kalan = 0 }: { kalan?: number; odemeler: Odeme[]; guncelle: (anahtar: number, d: Partial<Odeme>) => void; sil: (anahtar: number) => void; hesaplar: OdemeHesaplari }) {
@@ -24,10 +25,12 @@ export function OdemeSatirlari({ odemeler, guncelle, sil, hesaplar, kalan = 0 }:
         const yontem = hesaplar.yontemler.find((y) => String(y.id) === o.yontem);
         const kart = yontem?.tur === "KART";
         const vadeli = yontem?.tur === "SENET" || yontem?.tur === "CEK";
+        const uygun = uygunHesaplar(hesaplar.hesaplar, yontem?.tur);
+        const hesap = uygun.some((h) => String(h.id) === o.hesap) ? o.hesap : String(yontem?.hesapId ?? "");
         return (
           <div key={o.anahtar} className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            <Secim name="odeme_yontem" value={o.yontem} onChange={(e) => guncelle(o.anahtar, { yontem: e.target.value, ...(e.target.value && !o.tutar.trim() && kalan >= 0.01 ? { tutar: String(Math.round(kalan * 100) / 100).replace(".", ",") } : {}) })} aria-label="Ödeme yöntemi" className={`${KUTU} ${!yontem && o.tutar.trim() ? "!border-amber-500" : ""}`}>
+            <Secim name="odeme_yontem" value={o.yontem} onChange={(e) => guncelle(o.anahtar, { yontem: e.target.value, hesap: "", ...(e.target.value && !o.tutar.trim() && kalan >= 0.01 ? { tutar: String(Math.round(kalan * 100) / 100).replace(".", ",") } : {}) })} aria-label="Ödeme yöntemi" className={`${KUTU} ${!yontem && o.tutar.trim() ? "!border-amber-500" : ""}`}>
               <option value="">Yöntem seçin</option>
               {hesaplar.yontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
             </Secim>
@@ -35,11 +38,11 @@ export function OdemeSatirlari({ odemeler, guncelle, sil, hesaplar, kalan = 0 }:
             {kart ? <Girdi name="odeme_taksit" inputMode="numeric" placeholder="Taksit (tekse boş)" value={o.taksit} onChange={(e) => guncelle(o.anahtar, { taksit: e.target.value })} aria-label="Taksit" className={KUTU} /> : <input type="hidden" name="odeme_taksit" value="" />}
             {vadeli ? <Girdi name="odeme_vade" type="date" value={o.vade} onChange={(e) => guncelle(o.anahtar, { vade: e.target.value })} aria-label="Vade" title="Senet / çek vadesi" className={KUTU} /> : <input type="hidden" name="odeme_vade" value="" />}
             {hesapli && (yontem && !vadeli ? (
-              <Secim name="odeme_hesap" value={o.hesap || String(yontem.hesapId ?? "")} onChange={(e) => guncelle(o.anahtar, { hesap: e.target.value })} aria-label="Paranın girdiği hesap" title="Paranın girdiği hesap" className={KUTU}>
-                <option value="">Hesap seçilmedi</option>
-                {hesaplar.hesaplar.map((h) => <option key={h.id} value={h.id}>{h.ad}</option>)}
+              <Secim name="odeme_hesap" value={hesap} onChange={(e) => guncelle(o.anahtar, { hesap: e.target.value })} aria-label="Paranın girdiği hesap" title="Paranın girdiği hesap" className={KUTU}>
+                <option value="">{uygun.length ? "Hesap seçilmedi" : "Bu yönteme uygun hesap yok"}</option>
+                {uygun.map((h) => <option key={h.id} value={h.id}>{h.ad}</option>)}
               </Secim>
-            ) : <input type="hidden" name="odeme_hesap" value={vadeli ? "" : o.hesap ?? ""} />)}
+            ) : <input type="hidden" name="odeme_hesap" value="" />)}
             {yontem ? <Girdi name="odeme_aciklama" placeholder={vadeli ? "Açıklama (tahsil edilene kadar portföyde bekler)" : "Açıklama (isteğe bağlı)"} value={o.aciklama} onChange={(e) => guncelle(o.anahtar, { aciklama: e.target.value })} aria-label="Açıklama" className={KUTU} /> : <input type="hidden" name="odeme_aciklama" value={o.aciklama} />}
             {odemeler.length > 1 && <Buton type="button" tur="ikincil" onClick={() => sil(o.anahtar)}>Sil</Buton>}
           </div>
