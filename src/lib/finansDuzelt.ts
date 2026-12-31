@@ -18,7 +18,7 @@ import { hesapUyar, uymazMesaji } from "./hesapBolum";
 import type { MasrafKdv } from "./masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "./personel";
 import { evrakAlanlari, type OdemeSatiri } from "./satis/hesap";
-import { satisKilitle } from "./satis/fatura";
+import { odemeyleFisiKaldir, satisKilitle } from "./satis/fatura";
 import { mahsupDengele } from "./satis/mahsup";
 import { kaporaAyrili } from "./servisKapora";
 
@@ -217,7 +217,10 @@ export function tahsilatDuzelt(k: Kim, id: number, f: FormData, y: { o: OdemeSat
       Tutar: tl(z.tutar), Tarih: tarihYaz(z.tarih), "Ödeme yöntemi": tanim, Hesap: hesapAd ?? "", Taksit: z.taksit ? String(z.taksit) : "", Vade: z.vade ? tarihYaz(z.vade) : "", "Çek / senet no": z.evrakNo ?? "", Banka: z.evrakBanka ?? "", "Asıl borçlu": z.kesideci ?? "", "Müşteri no": String(z.cariId), Açıklama: z.aciklama ?? "",
     });
     await duzeltmeDenetimi(tx, k, "Tahsilat", id, yaziliFark(yazi(t, t.tanim.ad, t.hesap?.ad), yazi(yeni, o.ad, hesap?.ad), ["Açıklama"]));
-    return { cari, cariler: [t.cariId, cari.id], satisId: t.satisId };
+    // yazar kasa sanılan ödeme başka yöntemle alınmışsa fişi de yoktur: satış yeniden belge bekler
+    const fisKalkti = !!t.satisId && t.tanim.yazarKasa && o.tanimId !== t.tanimId && !(await tx.odemeTanimi.findUnique({ where: { id: o.tanimId }, select: { yazarKasa: true } }))?.yazarKasa
+      && (await odemeyleFisiKaldir(tx, t.satisId, k.kullaniciAdi, `Tahsilat ${o.ad} olarak düzeltildi`));
+    return { cari, cariler: [t.cariId, cari.id], satisId: t.satisId, fisKalkti };
   });
 }
 

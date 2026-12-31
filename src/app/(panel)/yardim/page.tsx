@@ -265,6 +265,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Satış → Fatura kesilecekler</b>&apos;i açın. Teslim edilen ücretli servis işleri, personelin ödeme notuyla burada bekler.</>,
       <><b>Ödemeyi işle</b>&apos;ye basın; notu okuyup yöntemi ve tutarı girin. Para o anda kasaya ya da bankaya işlenir, ayrıca onay beklemez.</>,
+      <>Para yazar kasa POS&apos;tan alındıysa fişi satışın belgesidir: <b>E-arşiv / e-fatura kesilecek</b> tikini kapatıp kaydedin, iş listeden düşer. <b>Ayarlar → Finans</b>&apos;ta yöntemin <b>Yazar kasadan geçer</b> kutusu işaretliyse tik kapalı gelir. Ödemesi önceden işlenmiş satışı kartındaki <b>KDV&apos;li fişi verildi</b> düğmesiyle kapatın.</>,
       <><b>Fatura kes</b> ile faturasını kesin. Faturası kesilen iş listeden çıkar; ödemesi işlenmediyse notu <b>Tahsilat → Ödeme onayı</b>&apos;nda kalır.</>,
     ],
   },
@@ -514,7 +515,8 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Ayarlar → Yazdırılan belgeler</b>&apos;de belgeyi seçin; belgenin yazdırma ekranındaki <b>Bu belgeyi düzenle</b> de buraya getirir.</>,
       <>Bölümün adına basınca alanları açılır. İşareti kaldırılan alan basılmaz; sürükleyerek ya da oklarla yeri, üstüne yazarak adı değişir.</>,
-      <><b>Kendi alanımı ekle</b> ve <b>Kendi bölümümü ekle</b> ile banka hesabı, garanti koşulu gibi bilgiler eklenir. Eklediğiniz bölümün başlığı ve yazısı Word&apos;deki gibi biçimlenir: yazıyı seçip boyutunu, kalın, italik ya da altı çizili olmasını, sola, ortaya, sağa ya da iki yana yaslanmasını seçin. Sağdaki önizlemeye bakıp <b>Kaydet</b>&apos;e basın.</>,
+      <><b>Kendi alanımı ekle</b> ve <b>Kendi bölümümü ekle</b> ile banka hesabı, garanti koşulu gibi bilgiler eklenir. Bölüm <b>Yazı</b> ya da <b>Tablo</b> olur. Yazı Word&apos;deki gibi biçimlenir: yazıyı seçip boyutunu, kalın, italik ya da altı çizili olmasını, sola, ortaya, sağa ya da iki yana yaslanmasını seçin.</>,
+      <>Tabloda sütun adlarını ve satırları siz yazarsınız; <b>+ Satır ekle</b> ve <b>+ Sütun ekle</b> ile büyütün. <b>Banka hesaplarımı getir</b>, Banka bölümünde IBAN&apos;ı girilmiş hesapları satır satır ekler; hesap sonradan değişirse tabloyu da düzeltin. Sağdaki önizlemeye bakıp <b>Kaydet</b>&apos;e basın.</>,
       <>Kilitli alan yasal olarak ya da belge anlaşılsın diye gereklidir, çıkarılamaz. <b>Program düzenine dön</b> ilk hali getirir.</>,
     ],
   },

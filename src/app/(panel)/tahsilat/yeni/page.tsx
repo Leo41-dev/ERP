@@ -16,6 +16,8 @@ import { TahsilatFormu } from "./TahsilatFormu";
 import { OdemeNotlari } from "@/components/OdemeNotlari";
 import { satisinServisNotlari } from "@/lib/odemeOnay";
 import { odemeHesapSecenekleri } from "@/lib/finans";
+import { FATURA_BEKLEYEN_SATIS, fisEngeli } from "@/lib/satis/belge";
+import { fisSiniri } from "@/lib/satis/fatura";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
 export default async function YeniTahsilat({ searchParams }: { searchParams: Promise<{ cari?: string; satis?: string; servis?: string; kapora?: string }> }) {
@@ -60,6 +62,12 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
   const acik = await acikSatislar({ cariId: cari.id, ...yalnizKendi(k) });
   const servisNotlari = await satisinServisNotlari(k, satisId);
   const kalemler = await db.satisKalemi.findMany({ where: { satisId: { in: acik.map((s) => s.id) } }, select: { satisId: true, aciklama: true } });
+  // faturası bekleyen satışta ödemeyle birlikte belgesi de seçilir (yazar kasa POS fişi satışın belgesidir)
+  const sinir = await fisSiniri();
+  const belgeler = new Map((await db.satis.findMany({
+    where: { id: { in: acik.map((s) => s.id) }, ...FATURA_BEKLEYEN_SATIS, eBelgeler: { none: { kilit: { not: null } } } },
+    select: { id: true, genelToplam: true, kalemler: { where: { aracId: { not: null } }, select: { id: true } }, mahsuplar: { where: { iptalZamani: null }, select: { id: true } }, tahsilatlar: { where: { iptalZamani: null }, select: { tanim: { select: { yazarKasa: true } } } } },
+  })).map((s) => [s.id, { engel: fisEngeli({ aracli: s.kalemler.length > 0, vkn: cari.vkn, tutar: Number(s.genelToplam), sinir }), eskiler: !s.mahsuplar.length && s.tahsilatlar.every((t) => t.tanim.yazarKasa) }]));
   const alacak = acik.length ? await satistanDusulebilir(cari.id) : 0;
   const birim = await cariDovizi(db, cari.id);
   const dovizler = new Map(birim ? await Promise.all(acik.map(async (s) => [s.id, await satisDovizi(db, s.id)] as const)) : []);
@@ -84,7 +92,7 @@ export default async function YeniTahsilat({ searchParams }: { searchParams: Pro
             secili={satisId}
             kapora={p.kapora === "1" || !!servis}
             bugun={bugunTr()}
-            satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, kalan: s.kalan, doviz: dovizler.get(s.id) ? { kur: dovizler.get(s.id)!.kur, acik: dovizler.get(s.id)!.acikDoviz } : null, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
+            satislar={acik.map((s) => ({ id: s.id, formNo: s.formNo, belgeNo: s.belgeNo, kalan: s.kalan, belge: belgeler.get(s.id) ?? null, doviz: dovizler.get(s.id) ? { kur: dovizler.get(s.id)!.kur, acik: dovizler.get(s.id)!.acikDoviz } : null, aciklama: kalemler.filter((k) => k.satisId === s.id).map((k) => k.aciklama).join(", ").slice(0, 60) }))}
           />
         </div>
       </div>

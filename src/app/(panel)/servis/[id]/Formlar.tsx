@@ -14,7 +14,7 @@ import { DepoAlani } from "@/components/DepoAlani";
 import type { DepoSecimi } from "@/lib/depo";
 import { depodaki } from "@/lib/depoHesap";
 import { yuzde } from "@/lib/bicim";
-import { fisEngeli } from "@/lib/satis/belge";
+import { fisEngeli, fisOnerilir } from "@/lib/satis/belge";
 import type { OdemeHesaplari } from "@/lib/finans";
 import { NOT_SINIRI } from "@/lib/odemeOnayHesap";
 import { para, sayi } from "@/lib/normalize";
@@ -322,7 +322,7 @@ export function KalemSilButonu({ id, kalemId }: { id: number; kalemId: number })
 
 /** Teslim: ödeme alınır (bölünebilir); tahsil edilmeyen kısım müşterinin hesabına yazılır */
 /** kapora: bu servis için alınan para, ücretten kendiliğinden düşer. alacak: müşterinin satışa sayılmamış başka parası; ödeme onu düşerek önerilir, kasiyer tamamını alırsa kapora müşterinin hesabında kalır */
-export function TeslimFormu({ kapora, muhasebede, sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { kapora: number; muhasebede: boolean; sorumluluk: string | null; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
+export function TeslimFormu({ kapora, kaporaYazarKasa, muhasebede, sorumluluk, id, tutar, alacak, vkn, fisSiniri, hesaplar, musteri }: { kapora: number; kaporaYazarKasa: boolean; muhasebede: boolean; sorumluluk: string | null; id: number; vkn: string | null; fisSiniri: number | null; tutar: number; alacak: number; hesaplar: OdemeHesaplari; musteri: string }) {
   const [d, gonder, bekliyor] = useActionState(servisTeslimEt.bind(null, id) as Eylem, undefined);
   const h = d?.hatalar ?? {}, borc = para(Math.max(0, tutar - kapora));
   const [odemeler, setOdemeler] = useState<Odeme[]>(() => (!muhasebede && borc - alacak >= 0.01 ? [yeniOdeme()] : []));
@@ -346,7 +346,7 @@ export function TeslimFormu({ kapora, muhasebede, sorumluluk, id, tutar, alacak,
           {!muhasebede && kalan >= 0.01 && <Alan etiket={`Borca kalan ${tl(kalan)} için vade`} hata={h.vade} className="max-w-60"><Girdi name="vade" type="date" /></Alan>}
           <Alan etiket={muhasebede ? "Ödeme notu (muhasebe görür)" : "Ödeme notu (muhasebe görür, isteğe bağlı)"}><Girdi name="odemeNotu" maxLength={NOT_SINIRI} placeholder={muhasebede ? "Ör. 3.300 TL nakit alındı, kasada" : "Ör. Kalanı cuma günü havale edecek"} /></Alan>
           {muhasebede && <p className="text-xs text-zinc-500">Parayı aldıysanız tutarını ve nasıl alındığını yazın, almadıysanız onu yazın. Kayıt muhasebenin Fatura kesilecekler listesine düşer; faturayı ve ödemeyi muhasebe işler.</p>}
-          {!muhasebede && <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} />}
+          {!muhasebede && <SatisBelgesi engel={fisEngeli({ aracli: false, vkn, tutar, sinir: fisSiniri })} fisOner={fisOnerilir({ eskiler: kaporaYazarKasa && dusulen < 0.01, kalan: borc, odemeler: odemeler.map((o) => ({ tutar: sayi(o.tutar) ?? 0, yazarKasa: !!hesaplar.yontemler.find((y) => String(y.id) === o.yontem)?.yazarKasa })) })} />}
         </>
       ) : (
         <p className="text-sm text-zinc-600">Ücretli kalem yok; satış ve tahsilat oluşmaz.</p>

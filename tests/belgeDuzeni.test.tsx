@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BelgeGovdesi, RuloGovdesi, deger, ornekDegerler } from "../src/components/BelgeGovdesi";
 import { BELGE_AYARLARI } from "../src/lib/belgeAyarlari";
 import { duzenOku, duzenUygula, type DuzenKaydi } from "../src/lib/belgeDuzeni/hesap";
+import { bankaGetir, tabloYapistir, type OzelTablo } from "../src/lib/belgeDuzeni/tablo";
 import { BELGE_TANIMLARI, belgeTanimi } from "../src/lib/belgeDuzeni/tanim";
 import { ROL_YETKILERI, TUM_YETKILER } from "../src/lib/yetki";
 
@@ -103,6 +104,40 @@ describe("belge düzeni", () => {
     const eski = duzenUygula(teklif, { bolumler: [duz as DuzenKaydi["bolumler"][number]] }, yonetici);
     expect(eski.bolumler.find((x) => x.a === "ek1")).not.toHaveProperty("bicim");
     expect(renderToStaticMarkup(<BelgeGovdesi duzen={eski} degerler={{}} kimlik="" />)).toMatch(/<td class="[^"]*whitespace-pre-line[^"]*">eski<\/td>/);
+  });
+  it("kendi bölümüne kurulan tablo saklanır ve bütün belgelerde basılır; bozuk tablo düşer, yazı kaybolmaz", () => {
+    const tablo: OzelTablo = { kolonlar: [{ ad: "BANKA" }, { ad: "ŞUBE", h: "orta" }, { ad: "IBAN", h: "sag" }], satirlar: [["ÖRNEK BANK", "KARTEPE", "TR01"], ["", "", ""]] };
+    const oku = (x: object) => duzenOku(teklif, { bolumler: [{ a: "ek1", acik: true, baslik: "HESAPLAR", metin: "eski yazı", ...x }] }, null, yonetici).bolumler[0];
+    expect(oku({ gorunum: "tablo", tablo })).toEqual({ a: "ek1", acik: true, ek: true, baslik: "HESAPLAR", metin: "eski yazı", gorunum: "tablo", tablo });
+    expect(oku({ gorunum: "x", tablo: { kolonlar: "x" } })).toEqual({ a: "ek1", acik: true, ek: true, baslik: "HESAPLAR", metin: "eski yazı" });
+    expect(oku({ gorunum: "tablo", tablo: { kolonlar: [null, { ad: " A  B ", h: "kötü" }], satirlar: [["1", 5, "fazla"], null] } }).tablo).toEqual({ kolonlar: [{ ad: "" }, { ad: "A B" }], satirlar: [["1", ""], ["", ""]] });
+    for (const t of BELGE_TANIMLARI) {
+      const d = duzenUygula(t, { bolumler: [oku({ gorunum: "tablo", tablo })] }, yonetici), C = t.kagit === "rulo" ? RuloGovdesi : BelgeGovdesi;
+      const h = renderToStaticMarkup(<C duzen={d} degerler={{}} kimlik="" />);
+      for (const x of ["HESAPLAR", "ÖRNEK BANK", "KARTEPE", "TR01", "IBAN"]) expect(h, t.a).toContain(x);
+      expect(h).not.toContain("eski yazı");
+      if (C === BelgeGovdesi) expect(h).toMatch(/<th colSpan="3"[^>]*>HESAPLAR.*<th class="[^"]*text-right[^"]*">IBAN.*<td class="[^"]*text-center[^"]*">KARTEPE/i);
+    }
+  });
+  it("içi boş kendi bölümünün altına boş kutu çizilmez, yalnız başlığı basılır", () => {
+    const d = duzenUygula(teklif, { bolumler: [{ a: "ek1", acik: true, ek: true, baslik: "BANKA", metin: "" }] }, yonetici);
+    const h = renderToStaticMarkup(<BelgeGovdesi duzen={d} degerler={{}} kimlik="" />);
+    expect(h).toContain("BANKA");
+    expect(h).not.toContain("<td");
+  });
+  it("banka hesapları boş tabloyu kurar, dolu tabloda yazılanı silmeden eksikleri ekler", () => {
+    const l = [{ banka: "A BANK", sahip: "FİRMA", iban: "TR010000000000000000000001" }, { banka: "B BANK", sahip: "FİRMA", iban: "TR020000000000000000000002" }];
+    const t = bankaGetir({ kolonlar: [{ ad: "AÇIKLAMA" }], satirlar: [[""]] }, l);
+    expect(t).toEqual({ kolonlar: [{ ad: "BANKA" }, { ad: "HESAP SAHİBİ" }, { ad: "IBAN" }], satirlar: [["A BANK", "FİRMA", "TR01 0000 0000 0000 0000 0000 01"], ["B BANK", "FİRMA", "TR02 0000 0000 0000 0000 0000 02"]] });
+    expect(bankaGetir(t, l)).toEqual(t);
+    expect(bankaGetir({ kolonlar: [{ ad: "IBAN", h: "sag" }, { ad: "ŞUBE" }], satirlar: [["", ""]] }, l).kolonlar.map((k) => k.ad)).toEqual(["IBAN", "ŞUBE", "BANKA", "HESAP SAHİBİ"]);
+    expect(bankaGetir({ kolonlar: [{ ad: "Iban" }, { ad: "NOT" }], satirlar: [["TR010000000000000000000001", "ana hesap"]] }, l)).toEqual({
+      kolonlar: [{ ad: "Iban" }, { ad: "NOT" }, { ad: "BANKA" }, { ad: "HESAP SAHİBİ" }],
+      satirlar: [["TR010000000000000000000001", "ana hesap", "", ""], ["TR02 0000 0000 0000 0000 0000 02", "", "B BANK", "FİRMA"]],
+    });
+  });
+  it("Excel'den yapıştırılan hücreler için satır ve sütun açılır", () => {
+    expect(tabloYapistir({ kolonlar: [{ ad: "A" }], satirlar: [["x"], ["y"]] }, "1\t2\r\n3\t4\r\n", 1, 0)).toEqual({ kolonlar: [{ ad: "A" }, { ad: "" }], satirlar: [["x", ""], ["1", "2"], ["3", "4"]] });
   });
   it("yetkisiz alan gösterilmez, basılmaz; o kişi kaydedince önceki ayarı korunur", () => {
     const once = duzenOku(makbuz, { bolumler: [{ a: "bakiye", acik: true, alanlar: [{ a: "satisKalan", acik: true }, { a: "cariBakiye", acik: false, ad: "BORCUNUZ" }] }] }, null, yonetici);

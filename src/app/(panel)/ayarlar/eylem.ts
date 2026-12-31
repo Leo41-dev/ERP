@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { degerliFark, degisenler } from "@/lib/denetim";
 import { ODEME_HESABI } from "@/lib/finans";
 import { hesapUyar, uymazMesaji } from "@/lib/hesapBolum";
+import { YAZAR_KASA_TURLERI } from "@/lib/satis/belge";
 import { kullaniciAdiDuzelt } from "@/lib/girisSiniri";
 import { markaRengi, markaRengiYaz } from "@/lib/gorunum";
 import { haritaDogrula, hedefAdi, TUSLAR } from "@/lib/kisayol";
@@ -460,10 +461,10 @@ export async function odemeTanimiKaydet(id: number | null, _: AyarDurum, f: Form
   }
   if (await db.odemeTanimi.findFirst({ where: { ad: { equals: ad, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } })) return { hata: "Bu adla bir ödeme yöntemi var." };
   if (!aktif && !(await db.odemeTanimi.count({ where: { aktif: true, NOT: { id: id! } } }))) return { hata: "En az bir ödeme yöntemi aktif kalmalı." };
-  const data = { ad, tur, hesapId, sira, aktif };
+  const data = { ad, tur, hesapId, sira, aktif, yazarKasa: YAZAR_KASA_TURLERI.includes(tur) && f.get("yazarKasa") === "on" };
   try {
     const x = id ? await db.odemeTanimi.update({ where: { id }, data }) : await db.odemeTanimi.create({ data });
-    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "OdemeTanimi", x.id, degerliFark(once, data, { ad: "Ad", tur: "Tür", hesapId: "Hesap", sira: "Sıra", aktif: "Aktiflik" }));
+    await denetim(k.kullaniciAdi, id ? "GUNCELLE" : "EKLE", "OdemeTanimi", x.id, degerliFark(once, data, { ad: "Ad", tur: "Tür", hesapId: "Hesap", sira: "Sıra", aktif: "Aktiflik", yazarKasa: "Yazar kasa" }));
   } catch (e) {
     return benzersiz(e, "Bu adla bir ödeme yöntemi var.");
   }
