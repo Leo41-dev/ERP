@@ -1,7 +1,7 @@
 "use client";
 import { Buton, Girdi, Secim } from "@/components/ui";
 import type { OdemeHesaplari } from "@/lib/finans";
-import { uygunHesaplar } from "@/lib/hesapBolum";
+import { HESAPSIZ, uygunHesaplar } from "@/lib/hesapBolum";
 
 /** yontem: ödeme tanımının numarası */
 export type Odeme = { anahtar: number; yontem: string; tutar: string; taksit: string; vade: string; aciklama: string; hesap?: string; evrakNo?: string; banka?: string; kesideci?: string };
@@ -26,7 +26,9 @@ export function OdemeSatirlari({ odemeler, guncelle, sil, hesaplar, kalan = 0 }:
         const kart = yontem?.tur === "KART";
         const vadeli = yontem?.tur === "SENET" || yontem?.tur === "CEK";
         const uygun = uygunHesaplar(hesaplar.hesaplar, yontem?.tur);
-        const hesap = uygun.some((h) => String(h.id) === o.hesap) ? o.hesap : String(yontem?.hesapId ?? "");
+        const hesap = uygun.some((h) => String(h.id) === o.hesap) || (o.hesap === HESAPSIZ && !yontem?.hesapId) ? o.hesap : String(yontem?.hesapId ?? "");
+        // hesabı olmayan ödeme kasa ve bankada görünmez: uygun hesap varsa sunucu seçtirir, yoksa yalnız uyarılır
+        const hesapsiz = !!yontem && !vadeli && !hesap;
         return (
           <div key={o.anahtar} className="space-y-2">
           <div className="flex flex-wrap gap-2">
@@ -38,14 +40,16 @@ export function OdemeSatirlari({ odemeler, guncelle, sil, hesaplar, kalan = 0 }:
             {kart ? <Girdi name="odeme_taksit" inputMode="numeric" placeholder="Taksit (tekse boş)" value={o.taksit} onChange={(e) => guncelle(o.anahtar, { taksit: e.target.value })} aria-label="Taksit" className={KUTU} /> : <input type="hidden" name="odeme_taksit" value="" />}
             {vadeli ? <Girdi name="odeme_vade" type="date" value={o.vade} onChange={(e) => guncelle(o.anahtar, { vade: e.target.value })} aria-label="Vade" title="Senet / çek vadesi" className={KUTU} /> : <input type="hidden" name="odeme_vade" value="" />}
             {hesapli && (yontem && !vadeli ? (
-              <Secim name="odeme_hesap" value={hesap} onChange={(e) => guncelle(o.anahtar, { hesap: e.target.value })} aria-label="Paranın girdiği hesap" title="Paranın girdiği hesap" className={KUTU}>
-                <option value="">{uygun.length ? "Hesap seçilmedi" : "Bu yönteme uygun hesap yok"}</option>
+              <Secim name="odeme_hesap" value={hesap} onChange={(e) => guncelle(o.anahtar, { hesap: e.target.value })} aria-label="Paranın girdiği hesap" title="Paranın girdiği hesap" className={`${KUTU} ${hesapsiz ? "!border-amber-500" : ""}`}>
+                {!yontem.hesapId && <option value="">{uygun.length ? "Hesap seçin" : "Bu yönteme uygun hesap yok"}</option>}
                 {uygun.map((h) => <option key={h.id} value={h.id}>{h.ad}</option>)}
+                {!yontem.hesapId && uygun.length > 0 && <option value={HESAPSIZ}>Hesaba işlenmesin</option>}
               </Secim>
             ) : <input type="hidden" name="odeme_hesap" value="" />)}
             {yontem ? <Girdi name="odeme_aciklama" placeholder={vadeli ? "Açıklama (tahsil edilene kadar portföyde bekler)" : "Açıklama (isteğe bağlı)"} value={o.aciklama} onChange={(e) => guncelle(o.anahtar, { aciklama: e.target.value })} aria-label="Açıklama" className={KUTU} /> : <input type="hidden" name="odeme_aciklama" value={o.aciklama} />}
             {odemeler.length > 1 && <Buton type="button" tur="ikincil" onClick={() => sil(o.anahtar)}>Sil</Buton>}
           </div>
+          {yontem && !vadeli && ((hesapsiz && !uygun.length) || hesap === HESAPSIZ) && <p className="text-xs text-amber-700">Bu ödeme müşterinin hesabına yazılır ama hiçbir kasa ya da banka hesabında görünmez.</p>}
           {vadeli ? (
             <div className="grid grid-cols-1 gap-2 border-l-2 border-zinc-200 pl-3 @md:grid-cols-3">
               <Girdi name="odeme_evrakno" placeholder={yontem.tur === "CEK" ? "Çek no" : "Senet no"} value={o.evrakNo ?? ""} onChange={(e) => guncelle(o.anahtar, { evrakNo: e.target.value })} aria-label="Çek / senet no" maxLength={100} />

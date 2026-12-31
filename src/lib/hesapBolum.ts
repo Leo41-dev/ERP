@@ -33,6 +33,8 @@ export function hesapUyar(yontem: OdemeYontem | undefined, tur: HesapTur, elle =
   const y = yontem && YONTEM_HESABI[yontem];
   return !y || y.turler.includes(tur) || (elle && yontem === "KART" && tur === "KREDI_KARTI");
 }
+/** Ödeme satırında bilerek hesapsız kayıt; boş seçimden ayrılır */
+export const HESAPSIZ = "yok";
 export const uymazMesaji = (o: { ad: string; yontem: OdemeYontem }, hesapAd: string) => `${o.ad} ödemesi ${hesapAd} hesabına işlenemez; ${YONTEM_HESABI[o.yontem]?.ad ?? "başka bir hesap"} seçin.`;
 
 /** Formdaki hesap listesi: yönteme uyanlar. Düzeltilen eski kaydın kendi hesabı (koru) uymasa da listede kalır. */

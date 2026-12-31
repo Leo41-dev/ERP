@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { odemeSatirlari } from "../src/lib/dogrulama/satis";
 import { hesapUyar, uygunHesaplar, uymazMesaji } from "../src/lib/hesapBolum";
 
 const HESAPLAR = [
@@ -29,5 +30,16 @@ describe("ödeme yöntemine uyan hesaplar", () => {
   });
   it("mesaj hangi hesabın seçileceğini söyler", () => {
     expect(uymazMesaji({ ad: "Kredi kartı", yontem: "KART" }, "BAŞİSKELE KASA")).toBe("Kredi kartı ödemesi BAŞİSKELE KASA hesabına işlenemez; banka ya da POS hesabı seçin.");
+  });
+  it("boş hesap ile bilerek seçilen \"Hesaba işlenmesin\" ayrılır", () => {
+    const oku = (hesap: string) => {
+      const f = new FormData();
+      for (const [a, v] of [["yontem", "2"], ["tutar", "10"], ["hesap", hesap]]) f.append(`odeme_${a}`, v);
+      return odemeSatirlari(f, {}, [{ id: 2, ad: "Kredi kartı", tur: "KART" }])[0];
+    };
+    expect(oku("5")).toMatchObject({ hesapId: 5 });
+    expect(oku("")).toMatchObject({ hesapId: null });
+    expect(oku("").hesapsiz).toBeUndefined();
+    expect(oku("yok")).toMatchObject({ hesapId: null, hesapsiz: true });
   });
 });
