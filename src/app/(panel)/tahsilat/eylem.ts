@@ -7,7 +7,7 @@ import { odemeAdi } from "@/lib/cekSenetHesap";
 import { db } from "@/lib/db";
 import { DovizHatasi, cariKilitle, dovizAlani, dovizSecimiOku, islemDovizi, odemeDovizi, satisDovizi, tersDoviz, type IslemDovizi } from "@/lib/doviz";
 import { satisOdemesi } from "@/lib/doviz/hesap";
-import { bugunTr } from "@/lib/dogrulama/teklif";
+import { bugunTr, gunTr } from "@/lib/dogrulama/teklif";
 import type { Hatalar } from "@/lib/dogrulama/cari";
 import { odemeSatirlari } from "@/lib/dogrulama/satis";
 import { satisOdemeOnayi } from "@/lib/odemeOnay";
@@ -17,7 +17,8 @@ import { mahsupDengele, mahsupEt, mahsupGeriAl } from "@/lib/satis/mahsup";
 import { servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR } from "@/lib/servisHesap";
 import { kaporaAyrili } from "@/lib/servisKapora";
-import { satisKilitle } from "@/lib/satis/fatura";
+import { fisSecimi } from "@/lib/satis/belge";
+import { fisSiniri, odemeyleFisiKaldir, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { yalnizKendi } from "@/lib/yetki";
 import { odemeHesaplariniDenetle, odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
@@ -62,10 +63,17 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   }
   const dagit = !satis && !servis && !d && f.get("dagit") === "1";
   let dusulen = 0;
+  const fisli = !!satis && fisSecimi(f), sinir = fisli ? await fisSiniri() : null; // form yalnız belgesi bekleyen satışta sorar
   const idler = await db.$transaction(async (tx) => {
     const idler: number[] = [];
     // satış bu sırada iptal edildiyse ödeme iptal edilmiş satışa yazılıp geri alınamaz hale gelmesin
     if (satis && (await satisKilitle(tx, satis.id)).durum === "IPTAL") return "Satış bu sırada iptal edildi; sayfayı yenileyin.";
+    if (satis && fisli) {
+      const gun = [gunTr(satis.tarih), gunTr(tarih)].sort()[1];
+      const engel = await satisFislendi(tx, satis.id, { tarih: new Date(`${gun}T00:00:00.000Z`), sinir, odemeyle: true });
+      if (engel) return `Tahsilat kaydedilmedi, satış fişle kapatılamıyor: ${engel} Sayfayı yenileyip yeniden deneyin.`;
+      await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS", tablo: "Satis", kayitId: String(satis.id), detay: { tarih: gun, odemeyle: true } } });
+    }
     if (servis) {
       const s = await servisKilitle(tx, servis.id);
       if (!s || !ACIK_DURUMLAR.includes(s.durum) || s.cariId !== cariId) return "Servis teslim ya da iptal edilmiş; kapora alınamaz. Sayfayı yenileyin.";
@@ -93,9 +101,10 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   revalidatePath("/tahsilat");
   revalidatePath(`/musteriler/${cariId}`);
   if (satis) revalidatePath(`/satislar/${satis.id}`);
+  if (fisli) for (const y of ["/satislar", "/akis"]) revalidatePath(y, "layout");
   const toplam = odemeler.reduce((t, o) => t + o.tutar, 0);
   return tamamla(f, `/tahsilat?makbuz=${idler.join(",")}`, {
-    mesaj: `${cari.unvan}: ${tl(toplam)} ${servis ? "kapora" : "tahsilat"} kaydedildi.${dusulen ? ` ${tl(dusulen)} açık satışlardan düşüldü.` : ""}`,
+    mesaj: `${cari.unvan}: ${tl(toplam)} ${servis ? "kapora" : "tahsilat"} kaydedildi.${dusulen ? ` ${tl(dusulen)} açık satışlardan düşüldü.` : ""}${fisli ? " KDV'li fişi verildi, fatura beklemiyor." : ""}`,
     baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/makbuz?id=${idler.join(",")}`, yeniSekme: true }],
   });
 }
@@ -111,12 +120,15 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
   // iptal edilen satışın cari kayıtları satış iptalinde zaten ters çevrildi
   if (t.satis?.durum === "IPTAL") return { hata: "Satış iptal edildiği için tahsilatı da kapatıldı." };
   if (t.ciroTarihi) return { hata: CIRO_ENGELI };
+  let fisKalkti = false;
   const iptal = await db.$transaction(async (tx) => {
+    if (t.satisId) await satisKilitle(tx, t.satisId); // satış iptaliyle aynı sıra: önce satış, sonra tahsilat
     const g = await tx.tahsilat.updateMany({ where: { id, satisId: t.satisId, iptalZamani: null, ciroTarihi: null }, data: { iptalZamani: new Date(), iptalEden: k.adSoyad, iptalNedeni: neden } });
     if (g.count !== 1) return false; // henüz bir şey yazılmadı
     await tahsilatHareketleriniIptalEt(tx, [id], k.adSoyad, neden);
     await tx.cariHareket.create({ data: { cariId: t.cariId, tarih: new Date(), borc: t.tutar, aciklama: `Tahsilat iptali (${t.tanim.ad}): ${neden}`, satisId: t.satisId, ...tersDoviz(t.cariHareket) } });
     if (!t.satisId && !(await kaporaAyrili(tx, t.servisId))) await mahsupDengele(tx, k, t.cariId, Number(t.tutar));
+    if (t.satisId) fisKalkti = await odemeyleFisiKaldir(tx, t.satisId, k.kullaniciAdi, `Tahsilat iptali: ${neden}`);
     await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "IPTAL", tablo: "Tahsilat", kayitId: String(id), detay: { neden } } });
     return true;
   });
@@ -125,6 +137,7 @@ export async function tahsilatIptal(id: number, neden: string): Promise<{ hata?:
   revalidatePath(`/musteriler/${t.cariId}`);
   if (t.satisId) revalidatePath(`/satislar/${t.satisId}`);
   if (t.servisId) revalidatePath(`/servis/${t.servisId}`);
+  if (fisKalkti) for (const y of ["/satislar", "/akis"]) revalidatePath(y, "layout");
   return {};
 }
 

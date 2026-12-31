@@ -7,10 +7,12 @@ import type { OdemeHesaplari } from "@/lib/finans";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
 import { para, sayi } from "@/lib/normalize";
+import { SatisBelgesi } from "@/components/SatisBelgesi";
+import { fisOnerilir } from "@/lib/satis/belge";
 import { tahsilatKaydet } from "../eylem";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string; doviz?: { kur: number; acik: number } | null };
+type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string; /** faturası bekleyen satışta dolu; engel: fatura şartsa nedeni, eskiler: önceki ödemelerin hepsi yazar kasadan mı */ belge: { engel: string | null; eskiler: boolean } | null; doviz?: { kur: number; acik: number } | null };
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
 /** servis: kapora bu servis kaydına ayrılır, satış seçilmez. kapora: siparişten gelindi; para eski borca sayılmasın diye dağıtma işaretsiz açılır */
@@ -67,6 +69,7 @@ export function TahsilatFormu({ cariId, satislar, secili, servis = null, kapora 
         />
         {h.odemeler && <p className="mt-2 text-xs text-red-600">{h.odemeler}</p>}
         <Buton type="button" tur="ikincil" className="mt-3" onClick={() => setOdemeler((l) => [...l, yeniOdeme()])}>Ödeme satırı ekle</Buton>
+        {secilen?.belge && <div key={secilen.id} className="mt-4"><SatisBelgesi engel={secilen.belge.engel} fisOner={fisOnerilir({ eskiler: secilen.belge.eskiler, kalan: kalan ?? 0, odemeler: odemeler.map((o) => ({ tutar: sayi(o.tutar) ?? 0, yazarKasa: !!hesaplar.yontemler.find((y) => String(y.id) === o.yontem)?.yazarKasa })) })} /></div>}
         <Alan etiket="Açıklama" className="mt-4"><Girdi name="aciklama" defaultValue={kapora ? "Kapora" : undefined} placeholder="Kapora, kalan ödeme, taksit..." /></Alan>
       </Kart>
       <FormAlt><Buton type="submit" disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : `${servis ? "Kaporayı" : "Tahsilatı"} kaydet · ${tl(toplam)}`}</Buton></FormAlt>

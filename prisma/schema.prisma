@@ -1274,6 +1274,7 @@ model Satis {
   faturaTarihi    DateTime?      @db.Date
   eFaturaUuid     String?        @unique
   fisTarihi       DateTime?      @db.Date // doluysa satışın belgesi KDV'li fiştir, fatura kesilmez (lib/satis/belge.ts)
+  fisOdemeyle     Boolean        @default(false) // fiş, ödeme kaydedilirken işlendi: o ödeme iptal edilirse fiş kaydı da kalkar
   iptalNedeni     String?
   iptalEden       String?
   iptalZamani     DateTime?
@@ -1739,6 +1740,7 @@ model OdemeTanimi {
   tur          OdemeYontem // kullanıldıktan sonra değişmez: kayıtlar türü kendi üzerinde de taşır
   hesapId      Int? // paranın işleneceği varsayılan hesap; boşsa hesaba işlenmez
   hesap        FinansHesabi?   @relation(fields: [hesapId], references: [id])
+  yazarKasa    Boolean         @default(false) // ödeme yazar kasadan (yazar kasa POS) geçer, KDV'li fişi cihaz keser (lib/satis/belge.ts)
   sira         Int             @default(0)
   aktif        Boolean         @default(true)
   tahsilatlar  Tahsilat[]
