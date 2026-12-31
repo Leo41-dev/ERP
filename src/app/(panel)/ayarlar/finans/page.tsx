@@ -4,7 +4,7 @@ import { Alan, Etiket, Girdi, Hucre, Kart, Secim, Tablo } from "@/components/ui"
 import { ODEME_AD } from "@/lib/bicim";
 import { db } from "@/lib/db";
 import { ODEME_HESABI, PORTFOY } from "@/lib/finans";
-import { HESAP_TUR_AD } from "@/lib/hesapBolum";
+import { HESAP_TUR_AD, hesapUyar } from "@/lib/hesapBolum";
 import { aktiflikDegistir, finansKategoriEkle, odemeTanimiKaydet } from "../eylem";
 import { AktiflikButonu, AyarFormu } from "../Formlar";
 import { BelgeAyarKarti, Liste } from "../ortak";
@@ -25,11 +25,11 @@ export default async function FinansAyarlari() {
   await yetkiIste("ayarlar");
   const [hesaplar, yontemler, kategoriler] = await Promise.all([
     db.finansHesabi.findMany({ where: ODEME_HESABI, orderBy: [{ tur: "asc" }, { ad: "asc" }] }),
-    db.odemeTanimi.findMany({ orderBy: [{ aktif: "desc" }, { sira: "asc" }, { id: "asc" }], include: { hesap: { select: { id: true, ad: true, aktif: true } }, _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true } } } }),
+    db.odemeTanimi.findMany({ orderBy: [{ aktif: "desc" }, { sira: "asc" }, { id: "asc" }], include: { hesap: { select: { id: true, ad: true, tur: true, aktif: true } }, _count: { select: { tahsilatlar: true, geriOdemeler: true, hareketler: true } } } }),
     db.finansKategori.findMany({ orderBy: { ad: "asc" } }),
   ]);
   const [doviz, kapsam] = await Promise.all([dovizAcik(), onayKapsami()]);
-  const aktifHesaplar = hesaplar.map((h) => ({ id: h.id, ad: `${h.ad} (${HESAP_TUR_AD[h.tur]})` }));
+  const aktifHesaplar = hesaplar.map((h) => ({ id: h.id, tur: h.tur, ad: `${h.ad} (${HESAP_TUR_AD[h.tur]})` }));
   return (
     <>
       <p className="mb-4 text-sm text-zinc-500">Kasalar Kasa, banka ve POS hesapları Banka sayfasında açılır. Burada ödeme yöntemleri, paranın işleneceği hesap ve gelir/gider kategorileri tanımlanır.</p>
@@ -40,12 +40,12 @@ export default async function FinansAyarlari() {
               <tr key={y.id} className={y.aktif ? "" : "text-zinc-400"}>
                 <Hucre className="font-medium">{y.ad} {!y.aktif && <Etiket>Pasif</Etiket>}</Hucre>
                 <Hucre>{ODEME_AD[y.tur]}</Hucre>
-                <Hucre>{y.hesap ? `${y.hesap.ad}${y.hesap.aktif ? "" : " (pasif hesap)"}` : "Hesaba işlenmez"}{y.hesap && PORTFOY.includes(y.tur) ? ", tahsil edilince" : ""}</Hucre>
+                <Hucre>{y.hesap ? `${y.hesap.ad}${y.hesap.aktif ? "" : " (pasif hesap)"}` : "Hesaba işlenmez"}{y.hesap && PORTFOY.includes(y.tur) ? ", tahsil edilince" : ""}{y.hesap && !hesapUyar(y.tur, y.hesap.tur, true) && <span className="block text-xs text-amber-700">Bu hesap yöntemin türüne uymuyor, ödemeler buraya işlenmez. Düzenle&apos;den değiştirin.</span>}</Hucre>
                 <Hucre>{y.sira}</Hucre>
                 <Hucre>
                   <span className="flex justify-end gap-3">
                     <AcilirPencere dugme="Düzenle" tur="yazi" dugmeSinif="text-xs text-zinc-500 hover:text-zinc-900" genislik="dar" baslik={y.ad}>
-                      <OdemeTanimiFormu eylem={odemeTanimiKaydet.bind(null, y.id)} hesaplar={y.hesap && !y.hesap.aktif ? [...aktifHesaplar, { id: y.hesap.id, ad: `${y.hesap.ad} (pasif)` }] : aktifHesaplar} tanim={{ ad: y.ad, tur: y.tur, hesapId: y.hesapId, sira: y.sira, aktif: y.aktif }} kullanilmis={y._count.tahsilatlar + y._count.geriOdemeler + y._count.hareketler > 0} />
+                      <OdemeTanimiFormu eylem={odemeTanimiKaydet.bind(null, y.id)} hesaplar={y.hesap && !y.hesap.aktif ? [...aktifHesaplar, { id: y.hesap.id, tur: y.hesap.tur, ad: `${y.hesap.ad} (pasif)` }] : aktifHesaplar} tanim={{ ad: y.ad, tur: y.tur, hesapId: y.hesapId, sira: y.sira, aktif: y.aktif }} kullanilmis={y._count.tahsilatlar + y._count.geriOdemeler + y._count.hareketler > 0} />
                     </AcilirPencere>
                     <SilButonu kucuk tur="odemeTanimi" id={y.id} ad={y.ad} />
                   </span>

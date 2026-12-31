@@ -29,7 +29,7 @@ import { verileniIsle } from "@/lib/musteriSiparis";
 import { satisStoguGeriAl, stokHareketYaz, StokYetmedi } from "@/lib/stok";
 import { stokYetersiz } from "@/lib/stokHesap";
 import { URUN_VERGILERI, ekVergi } from "@/lib/urunVergi";
-import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { odemeHesaplariniDenetle, odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { akisAyarlari, satisiSureceBagla, surecNotu } from "@/lib/akis";
 import { depoMiktarlari, formDepo } from "@/lib/depo";
 import { belgeNoAl } from "@/lib/belgeSeri";
@@ -103,6 +103,7 @@ class FisHatasi extends Error {}
 export async function satisKaydet(_: SatisDurum, form: FormData): Promise<SatisDurum> {
   const k = await yetkiIste("satis.arac", "satis.hizli");
   const { veri: v, hatalar } = satisDogrula(form, await odemeYontemleri());
+  await odemeHesaplariniDenetle(v.odemeler, hatalar);
   const secilenId = Number(form.get("cariId")) || null;
   const secilen = secilenId ? await db.cari.findUnique({ where: { id: secilenId, ...KULLANILABILIR } }) : null;
   if (secilenId && !secilen) return { genel: "Seçilen müşteri bulunamadı, yeniden seçin." };

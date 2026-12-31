@@ -11,9 +11,9 @@ import { Alan, Buton, Girdi, HataKutusu, MetinAlani, Secim } from "@/components/
 import { tl } from "@/lib/bicim";
 import { icindekiKdv } from "@/lib/masrafKdv";
 import { sayi } from "@/lib/normalize";
-import { HESAP_BOLUMLERI, HESAP_TUR_AD, bolumTurleri, hesapBolumu, type HesapBolumu } from "@/lib/hesapBolum";
+import { HESAP_BOLUMLERI, HESAP_TUR_AD, bolumTurleri, hesapBolumu, hesapUyar, uygunHesaplar, type HesapBolumu } from "@/lib/hesapBolum";
 import { kurYaz } from "@/lib/doviz/hesap";
-import type { HesapTur, ParaBirimi } from "@prisma/client";
+import type { HesapTur, OdemeYontem, ParaBirimi } from "@prisma/client";
 import { hareketIptal, hareketKaydet, type FinansDurum } from "./eylem";
 
 export type HesapVerisi = {
@@ -78,7 +78,7 @@ type Kategori = Secenek & { tur: "GELIR" | "GIDER" };
 type HesapSecenegi = Secenek & { tur: HesapTur; paraBirimi?: ParaBirimi };
 
 /** bolum: Kasa ya da Banka'dan açıldıysa giriş ve çıkış yalnız o bölümün hesaplarından; virmanda bütün hesaplar */
-export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, kdvOranlari, hesapId, tur: ilkTur, bugun, cari, tutar: ilkTutar, tekrar, fatura }: { fatura?: string; tekrar?: { id: number; donem: string; ad: string; kategoriId: string; kdvOrani: string }; doviz?: boolean; bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { hesapId: number | null })[]; kategoriler: Kategori[]; kdvOranlari: number[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
+export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, kdvOranlari, hesapId, tur: ilkTur, bugun, cari, tutar: ilkTutar, tekrar, fatura }: { fatura?: string; tekrar?: { id: number; donem: string; ad: string; kategoriId: string; kdvOrani: string }; doviz?: boolean; bolum?: HesapBolumu | null; hesaplar: HesapSecenegi[]; yontemler: (Secenek & { tur: OdemeYontem; hesapId: number | null })[]; kategoriler: Kategori[]; kdvOranlari: number[]; hesapId?: number; tur?: string; bugun: string; cari?: CariBulunan | null; tutar?: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(hareketKaydet);
   const h = d?.hatalar ?? {};
   const [tur, setTur] = useState(ilkTur && ["GIRIS", "CIKIS", "VIRMAN"].includes(ilkTur) ? ilkTur : "CIKIS");
@@ -90,13 +90,20 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
   const kdv = elleKdv ?? (oran && sayi(tutar) ? icindekiKdv(sayi(tutar)!, Number(oran)).toFixed(2).replace(".", ",") : "");
   const bolumHesaplari = bolum ? hesaplar.filter((x) => hesapBolumu(x.tur) === bolum) : hesaplar;
   const [hesap, setHesap] = useState(String(hesapId ?? (bolum ? tekHesap(bolumHesaplari) : "")));
-  const cikanlar = tur === "VIRMAN" ? hesaplar : bolumHesaplari;
-  // varsayılan hesabı öbür bölümde olan yöntem bu bölümde seçilmez
-  const uygunYontemler = yontemler.filter((y) => !bolum || !y.hesapId || bolumHesaplari.some((x) => x.id === y.hesapId) || !hesaplar.some((x) => x.id === y.hesapId));
+  const secilenYontem = tur === "VIRMAN" ? undefined : yontemler.find((y) => String(y.id) === yontem);
+  const yonteminHesaplari = (y?: { tur: OdemeYontem }) => uygunHesaplar(bolumHesaplari, y?.tur, { elle: true });
+  const cikanlar = tur === "VIRMAN" ? hesaplar : yonteminHesaplari(secilenYontem);
+  // bu bölümde uyan hesabı olmayan (kasada kart gibi) ya da varsayılan hesabı öbür bölümde olan yöntem seçilmez
+  const uygunYontemler = yontemler.filter((y) => {
+    if (!bolum) return true;
+    const varsayilan = hesaplar.find((x) => x.id === y.hesapId && hesapUyar(y.tur, x.tur, true));
+    return yonteminHesaplari(y).length > 0 && (!varsayilan || hesapBolumu(varsayilan.tur) === bolum);
+  });
   // elle hesap seçilmediyse yöntemin varsayılan hesabı gelir
-  const yontemHesabi = tur === "VIRMAN" ? null : yontemler.find((y) => String(y.id) === yontem)?.hesapId;
-  const aday = hesap || String(yontemHesabi ?? "");
+  const aday = hesap || String(secilenYontem?.hesapId ?? "");
   const secili = cikanlar.some((x) => String(x.id) === aday) ? aday : "";
+  // yöntem değişince ona uymayan hesap seçimi temizlenir
+  const yontemSec = (id: string) => { setYontem(id); if (!yonteminHesaplari(yontemler.find((y) => String(y.id) === id)).some((x) => String(x.id) === hesap)) setHesap(""); };
   const [cariId, setCariId] = useState<number | null>(cari?.id ?? null);
   const [ilkFatura] = useState(fatura ? [fatura] : []);
   // carinin gideri yazılmış açık masraf faturası varsa ödeme yeniden gider yazamaz
@@ -127,7 +134,7 @@ export function HareketFormu({ doviz, bolum, hesaplar, yontemler, kategoriler, k
       </div>}
       {tur !== "VIRMAN" && (
         <Alan etiket="Ödeme yöntemi" hata={h.tanimId}>
-          <Secim name="tanimId" value={yontem} onChange={(e) => setYontem(e.target.value)}>
+          <Secim name="tanimId" value={yontem} onChange={(e) => yontemSec(e.target.value)}>
             <option value="">Belirtilmedi</option>
             {uygunYontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
           </Secim>

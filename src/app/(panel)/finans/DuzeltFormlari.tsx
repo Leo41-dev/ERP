@@ -1,17 +1,19 @@
 "use client";
-import type { OdemeYontem } from "@prisma/client";
+import type { HesapTur, OdemeYontem } from "@prisma/client";
 import { useState } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
 import { KapanacakFaturalar } from "@/components/KapanacakFaturalar";
 import { sifirlamadan } from "@/components/form";
 import { FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Secim } from "@/components/ui";
+import { uygunHesaplar } from "@/lib/hesapBolum";
 import { icindekiKdv } from "@/lib/masrafKdv";
 import { sayi } from "@/lib/normalize";
 import { evrakDuzeltKaydet, hareketDuzeltKaydet, tahsilatDuzeltKaydet } from "./duzeltEylem";
 
 type Secenek = { id: number; ad: string };
-type Hesap = Secenek & { paraBirimi: string };
+type HesapSecenegi = Secenek & { tur: HesapTur };
+type Hesap = HesapSecenegi & { paraBirimi: string };
 type Yontem = Secenek & { tur: OdemeYontem };
 const virgul = (n: number) => n.toFixed(2).replace(".", ",");
 const Kaydet = ({ bekliyor }: { bekliyor: boolean }) => <FormAlt><Buton disabled={bekliyor}>{bekliyor ? "Kaydediliyor..." : "Düzeltmeyi kaydet"}</Buton></FormAlt>;
@@ -23,7 +25,7 @@ export type HareketKaydi = {
   kategoriId: number | null; tanimId: number | null; kdvOrani: number | null; kdvTutar: number | null; belgeNo: string | null; aciklama: string | null; cari: CariBulunan | null; kapat: string[];
 };
 
-export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOranlari, bugun }: { x: HareketKaydi; hesaplar: Hesap[]; kategoriler: (Secenek & { tur: "GELIR" | "GIDER" })[]; yontemler: Secenek[]; kdvOranlari: number[]; bugun: string }) {
+export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOranlari, bugun }: { x: HareketKaydi; hesaplar: Hesap[]; kategoriler: (Secenek & { tur: "GELIR" | "GIDER" })[]; yontemler: Yontem[]; kdvOranlari: number[]; bugun: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(hareketDuzeltKaydet.bind(null, x.id));
   const h = d?.hatalar ?? {};
   const virman = x.tur === "VIRMAN";
@@ -31,10 +33,14 @@ export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOra
   const [kategori, setKategori] = useState(String(x.kategoriId ?? "")), [tutar, setTutar] = useState(virgul(x.tutar));
   const [oran, setOran] = useState(x.kdvOrani ? String(x.kdvOrani) : ""), [kdv, setKdv] = useState<string | null>(x.kdvTutar ? virgul(x.kdvTutar) : null);
   const [cariId, setCariId] = useState(x.cari?.id ?? null);
+  const [tanim, setTanim] = useState(String(x.tanimId ?? ""));
+  // kaydın yöntemi değişmedikçe kendi hesabı, yönteme uymasa da listede kalır
+  const yontemHesaplari = (id: string) => (virman ? hesaplar : uygunHesaplar(hesaplar, yontemler.find((y) => String(y.id) === id)?.tur, { elle: true, koru: id === String(x.tanimId ?? "") ? x.hesapId : null }));
+  const yontemSec = (id: string) => { setTanim(id); if (!yontemHesaplari(id).some((y) => String(y.id) === hesap)) setHesap(""); };
   const birim = (id: string) => hesaplar.find((y) => String(y.id) === id)?.paraBirimi;
   const isaret = (id: string) => (birim(id) === "USD" ? " ($)" : birim(id) === "EUR" ? " (€)" : "");
   const cevirme = virman && birim(hesap) !== birim(hedef);
-  const secenekler = hesaplar.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>);
+  const secenek = (y: Hesap) => <option key={y.id} value={y.id}>{y.ad}</option>;
   return (
     <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-3">
       <HataKutusu mesaj={d?.genel} />
@@ -43,8 +49,8 @@ export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOra
       {virman ? <input type="hidden" name="tur" value="VIRMAN" /> : (
         <Alan etiket="İşlem"><Secim name="tur" value={tur} onChange={(e) => { setTur(e.target.value as "GIRIS" | "CIKIS"); setKategori(""); }}><option value="CIKIS">Çıkış (masraf, ödeme)</option><option value="GIRIS">Giriş (gelir)</option></Secim></Alan>
       )}
-      <Alan etiket={virman ? "Çıkan hesap" : "Hesap"} hata={h.hesapId}><Secim name="hesapId" value={hesap} onChange={(e) => setHesap(e.target.value)}>{secenekler}</Secim></Alan>
-      {virman && <Alan etiket="Giren hesap" hata={h.hedefId}><Secim name="hedefId" value={hedef} onChange={(e) => setHedef(e.target.value)}>{secenekler}</Secim></Alan>}
+      <Alan etiket={virman ? "Çıkan hesap" : "Hesap"} hata={h.hesapId}><Secim name="hesapId" value={hesap} onChange={(e) => setHesap(e.target.value)} required><option value="" disabled>Seçin</option>{yontemHesaplari(tanim).map(secenek)}</Secim></Alan>
+      {virman && <Alan etiket="Giren hesap" hata={h.hedefId}><Secim name="hedefId" value={hedef} onChange={(e) => setHedef(e.target.value)}>{hesaplar.map(secenek)}</Secim></Alan>}
       <Alan etiket={`${cevirme ? "Çıkan tutar" : "Tutar"}${isaret(hesap)}`} hata={h.tutar}><Girdi name="tutar" inputMode="decimal" value={tutar} onChange={(e) => { setTutar(e.target.value); setKdv(null); }} required /></Alan>
       {cevirme && <Alan etiket={`Giren tutar${isaret(hedef)}`}><Girdi name="hedefTutar" inputMode="decimal" defaultValue={x.hedefTutar ? virgul(x.hedefTutar) : ""} required /></Alan>}
       <Alan etiket="Tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={x.gun} max={bugun} required /></Alan>
@@ -56,7 +62,7 @@ export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOra
               {kategoriler.filter((y) => y.tur === (tur === "GIRIS" ? "GELIR" : "GIDER")).map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
             </Secim>
           </Alan>
-          <Alan etiket="Ödeme yöntemi"><Secim name="tanimId" defaultValue={String(x.tanimId ?? "")}><option value="">Belirtilmedi</option>{yontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}</Secim></Alan>
+          <Alan etiket="Ödeme yöntemi"><Secim name="tanimId" value={tanim} onChange={(e) => yontemSec(e.target.value)}><option value="">Belirtilmedi</option>{yontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}</Secim></Alan>
           {tur === "CIKIS" && kategori && (
             <Alan etiket="KDV oranı (isteğe bağlı)">
               <Secim name="kdvOrani" value={oran} onChange={(e) => { setOran(e.target.value); setKdv(null); }}>
@@ -80,14 +86,16 @@ export function HareketDuzeltFormu({ x, hesaplar, kategoriler, yontemler, kdvOra
 
 export type TahsilatKaydi = { id: number; iz: string; cari: CariBulunan; satisli: boolean; dovizli: boolean; tahsilEdildi: boolean; tanimId: number; tutar: number; taksit: number | null; vade: string; hesapId: number | null; gun: string; aciklama: string | null; evrakNo: string | null; evrakBanka: string | null; kesideci: string | null };
 
-export function TahsilatDuzeltFormu({ x, yontemler, hesaplar, bugun }: { x: TahsilatKaydi; yontemler: (Yontem & { hesapId: number | null })[]; hesaplar: Secenek[]; bugun: string }) {
+export function TahsilatDuzeltFormu({ x, yontemler, hesaplar, bugun }: { x: TahsilatKaydi; yontemler: (Yontem & { hesapId: number | null })[]; hesaplar: HesapSecenegi[]; bugun: string }) {
   const [d, gonder, bekliyor] = useFormEylemi(tahsilatDuzeltKaydet.bind(null, x.id));
   const h = d?.hatalar ?? {};
   const [tanim, setTanim] = useState(String(x.tanimId)), [hesap, setHesap] = useState(String(x.hesapId ?? ""));
   const y = yontemler.find((o) => String(o.id) === tanim);
   const vadeli = y?.tur === "SENET" || y?.tur === "CEK";
-  // yöntem değişince paranın gireceği hesap da o yöntemin hesabına geçer
-  const yontemSec = (id: string) => { setTanim(id); const v = yontemler.find((o) => String(o.id) === id)?.hesapId; if (v && !x.tahsilEdildi) setHesap(String(v)); };
+  // kaydın yöntemi değişmedikçe kendi hesabı, yönteme uymasa da listede kalır
+  const yontemHesaplari = (id: string) => uygunHesaplar(hesaplar, yontemler.find((o) => String(o.id) === id)?.tur, { koru: id === String(x.tanimId) ? x.hesapId : null });
+  // yöntem değişince paranın gireceği hesap da o yöntemin hesabına geçer; varsayılanı yoksa uymayan seçim temizlenir
+  const yontemSec = (id: string) => { setTanim(id); if (x.tahsilEdildi) return; const l = yontemHesaplari(id).map((o) => String(o.id)), v = String(yontemler.find((o) => String(o.id) === id)?.hesapId ?? ""); if (l.includes(v)) setHesap(v); else if (!l.includes(hesap)) setHesap(""); };
   return (
     <form onSubmit={sifirlamadan(gonder)} className="grid gap-3 md:grid-cols-2">
       <HataKutusu mesaj={d?.genel ?? h.odemeler} />
@@ -103,7 +111,7 @@ export function TahsilatDuzeltFormu({ x, yontemler, hesaplar, bugun }: { x: Tahs
       {vadeli ? <Alan etiket="Vade"><Girdi name="odeme_vade" type="date" defaultValue={x.vade} required /></Alan> : <input type="hidden" name="odeme_vade" value="" />}
       {vadeli && !x.tahsilEdildi
         ? <p className="self-end pb-2 text-sm text-zinc-500"><input type="hidden" name="odeme_hesap" value="" />Tahsil edilene kadar portföyde bekler, hesaba girmez.</p>
-        : <Alan etiket="Paranın girdiği hesap"><Secim name="odeme_hesap" value={hesap} onChange={(e) => setHesap(e.target.value)}><option value="">Hesap seçilmedi</option>{hesaplar.map((o) => <option key={o.id} value={o.id}>{o.ad}</option>)}</Secim></Alan>}
+        : <Alan etiket="Paranın girdiği hesap"><Secim name="odeme_hesap" value={hesap} onChange={(e) => setHesap(e.target.value)}><option value="">Hesap seçilmedi</option>{yontemHesaplari(tanim).map((o) => <option key={o.id} value={o.id}>{o.ad}</option>)}</Secim></Alan>}
       {vadeli && (
         <>
           <Alan etiket="Çek / senet no"><Girdi name="odeme_evrakno" defaultValue={x.evrakNo ?? ""} maxLength={100} /></Alan>

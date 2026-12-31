@@ -19,7 +19,7 @@ import { ACIK_DURUMLAR } from "@/lib/servisHesap";
 import { kaporaAyrili } from "@/lib/servisKapora";
 import { satisKilitle } from "@/lib/satis/fatura";
 import { yalnizKendi } from "@/lib/yetki";
-import { odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
+import { odemeHesaplariniDenetle, odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { tamamla, type Bitti } from "@/lib/pencere";
 
@@ -37,6 +37,7 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
   const servisId = Number(f.get("servisId")) || null; // servis kaydından alınan kapora
   const aciklama = String(f.get("aciklama") ?? "").trim() || null;
   const odemeler = odemeSatirlari(f, h, await odemeYontemleri());
+  await odemeHesaplariniDenetle(odemeler, h);
   if (!odemeler.length && !h.odemeler) h.odemeler = "Tahsil edilen tutarı girin.";
   if (Object.keys(h).length) return { hatalar: h };
 

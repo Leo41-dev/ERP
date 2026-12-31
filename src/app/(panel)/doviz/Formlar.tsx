@@ -5,7 +5,9 @@ import { sifirlamadan } from "@/components/form";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu, Kart, Secim } from "@/components/ui";
+import type { HesapTur, OdemeYontem } from "@prisma/client";
 import { DOVIZLER, DOVIZ_AD, type Birim } from "@/lib/doviz/hesap";
+import { uygunHesaplar } from "@/lib/hesapBolum";
 import { icindekiKdv } from "@/lib/masrafKdv";
 import { para, sayi } from "@/lib/normalize";
 import { cariDovizKaydet, dovizTahsilatKaydet, kurFarkiIptal, kurFarkiKaydet, kurKaydet, tcmbKurAl } from "./eylem";
@@ -109,7 +111,7 @@ export function KurFarkiIptalButonu({ id }: { id: number }) {
 
 type Secenek = { id: number; ad: string };
 export function DovizTahsilatFormu({ cariId, birim, bakiye, satislar, secili, hesaplar, yontemler, bugun }: {
-  cariId: number; birim: Birim; bakiye: number | null; satislar: { id: number; ad: string; kalan: number }[]; secili: number | null; hesaplar: Secenek[]; yontemler: (Secenek & { tur: string })[]; bugun: string;
+  cariId: number; birim: Birim; bakiye: number | null; satislar: { id: number; ad: string; kalan: number }[]; secili: number | null; hesaplar: (Secenek & { tur: HesapTur })[]; yontemler: (Secenek & { tur: OdemeYontem })[]; bugun: string;
 }) {
   const [d, gonder, bekliyor] = useFormEylemi(dovizTahsilatKaydet);
   const h = d?.hatalar ?? {};
@@ -118,6 +120,11 @@ export function DovizTahsilatFormu({ cariId, birim, bakiye, satislar, secili, he
   const [satis, setSatis] = useState(secili && satislar.some((s) => s.id === secili) ? String(secili) : "");
   const [tutar, setTutar] = useState(yaz(satis ? kalani(satis) : bakiye));
   const [kur, setKur] = useState<number | null>(null);
+  const [yontem, setYontem] = useState(""), [hesap, setHesap] = useState(hesaplar.length === 1 ? String(hesaplar[0].id) : "");
+  const yonteminHesaplari = (id: string) => uygunHesaplar(hesaplar, yontemler.find((y) => String(y.id) === id)?.tur);
+  const uygun = yonteminHesaplari(yontem);
+  // uymayan seçim temizlenir; uyan tek hesap baştan seçilidir
+  const yontemSec = (id: string) => { const l = yonteminHesaplari(id); setYontem(id); if (!l.some((x) => String(x.id) === hesap)) setHesap(l.length === 1 ? String(l[0].id) : ""); };
   const t = sayi(tutar);
   const say = (n: number) => `${n.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ${simge(birim)}`;
   return (
@@ -134,16 +141,16 @@ export function DovizTahsilatFormu({ cariId, birim, bakiye, satislar, secili, he
           </Alan>
           <Alan etiket={`Alınan döviz (${simge(birim)})`} hata={h.tutar}><Girdi name="tutar" inputMode="decimal" value={tutar} onChange={(e) => setTutar(e.target.value)} required /></Alan>
           <Alan etiket="Tarih" hata={h.tarih}><Girdi name="tarih" type="date" defaultValue={bugun} max={bugun} required /></Alan>
-          <Alan etiket="Girdiği döviz hesabı" hata={h.hesapId}>
-            <Secim name="hesapId" defaultValue={hesaplar.length === 1 ? hesaplar[0].id : ""} required>
-              <option value="" disabled>Seçin</option>
-              {hesaplar.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
-            </Secim>
-          </Alan>
           <Alan etiket="Ödeme yöntemi" hata={h.tanimId}>
-            <Secim name="tanimId" defaultValue="" required>
+            <Secim name="tanimId" value={yontem} onChange={(e) => yontemSec(e.target.value)} required>
               <option value="" disabled>Yöntem seçin</option>
               {yontemler.map((y) => <option key={y.id} value={y.id}>{y.ad}</option>)}
+            </Secim>
+          </Alan>
+          <Alan etiket="Girdiği döviz hesabı" hata={h.hesapId}>
+            <Secim name="hesapId" value={hesap} onChange={(e) => setHesap(e.target.value)} required>
+              <option value="" disabled>{uygun.length ? "Seçin" : "Bu yönteme uygun döviz hesabı yok"}</option>
+              {uygun.map((x) => <option key={x.id} value={x.id}>{x.ad}</option>)}
             </Secim>
           </Alan>
           <DovizSecimi cariId={cariId} satisId={satis || null} yalnizKur className="md:col-span-2" onDegis={(x) => setKur(x?.kur ?? null)} />

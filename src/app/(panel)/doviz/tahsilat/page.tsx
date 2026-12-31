@@ -24,7 +24,7 @@ export default async function DovizTahsilat({ searchParams }: { searchParams: Pr
   const birim = await cariDovizi(db, cari?.id);
   if (!cari || !birim) notFound();
   const [hesaplar, yontemler, acik, bakiye] = await Promise.all([
-    db.finansHesabi.findMany({ where: { aktif: true, paraBirimi: birim }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true } }),
+    db.finansHesabi.findMany({ where: { aktif: true, paraBirimi: birim }, orderBy: [{ tur: "asc" }, { ad: "asc" }], select: { id: true, ad: true, tur: true } }),
     odemeYontemleri(),
     acikSatislar({ cariId: cari.id, ...yalnizKendi(k) }),
     cariBakiyeGorur(k) ? dovizBakiyesi(db, cari.id, birim) : null,

@@ -15,7 +15,7 @@ import { para, sayi } from "@/lib/normalize";
 import { yetkiIste } from "@/lib/oturum";
 import { mahsupDengele } from "@/lib/satis/mahsup";
 import { PORTFOY, yontemleriBagla } from "@/lib/finans";
-import { HESAP_TUR_AD, hesapYolu } from "@/lib/hesapBolum";
+import { HESAP_TUR_AD, hesapUyar, hesapYolu, uymazMesaji } from "@/lib/hesapBolum";
 import { masrafKdvOku } from "@/lib/masrafKdv";
 import { MAAS_KATEGORI_UYARISI, elleGirilmeyenKategori } from "@/lib/personel";
 import { belgeNoAl } from "@/lib/belgeSeri";
@@ -136,7 +136,9 @@ export async function hareketKaydet(_: FinansDurum, f: FormData): Promise<Finans
     }
   } else if (!kategoriId && !cariId) h.kategoriId = "Kategori ya da cari seçilmeli.";
   if (kategoriId && !(await db.finansKategori.findFirst({ where: { id: kategoriId, tur: tur === "GIRIS" ? "GELIR" : "GIDER" } }))) h.kategoriId = "Kategori bu işleme uymuyor.";
-  if (tanimId && !(await db.odemeTanimi.findFirst({ where: { id: tanimId, aktif: true, tur: { notIn: PORTFOY } } }))) h.tanimId = "Bu ödeme yöntemi kullanılamıyor, yeniden seçin.";
+  const tanim = tanimId ? await db.odemeTanimi.findFirst({ where: { id: tanimId, aktif: true, tur: { notIn: PORTFOY } } }) : null;
+  if (tanimId && !tanim) h.tanimId = "Bu ödeme yöntemi kullanılamıyor, yeniden seçin.";
+  else if (tanim && hesap && !hesapUyar(tanim.tur, hesap.tur, true)) h.hesapId = uymazMesaji({ ad: tanim.ad, yontem: tanim.tur }, hesap.ad);
   if (tur === "CIKIS" && kategoriId && !h.kategoriId && (await elleGirilmeyenKategori()) === kategoriId) h.kategoriId = MAAS_KATEGORI_UYARISI;
   // POS'tan bankaya geçişte kesilen: çıkan tutarın içindedir, çıkan hesaptan ayrı masraf olarak yazılır
   const komisyon = tur === "VIRMAN" && metin(f, "komisyon") ? sayi(f.get("komisyon")) : 0, komisyonKategori = Number(f.get("komisyonKategori")) || null;

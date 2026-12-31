@@ -17,7 +17,7 @@ import { KALEM_VERGI, kalemVergisi } from "@/lib/rapor/kaynak/ortak";
 import { GONDERIM_SURUYOR, satisKilitle } from "@/lib/satis/fatura";
 import { KALEM_SIRASI, servisKalemEsleri } from "@/lib/servisHesap";
 import { stokHareketYaz } from "@/lib/stok";
-import { geriOdemeHesabaYaz, odemeYontemleri } from "@/lib/finans";
+import { geriOdemeHesabaYaz, odemeHesaplariniDenetle, odemeYontemleri } from "@/lib/finans";
 import { formDepo } from "@/lib/depo";
 import { belgeNoAl } from "@/lib/belgeSeri";
 import { dovizAlani, satisDovizi } from "@/lib/doviz";
@@ -56,6 +56,7 @@ export async function iadeKaydet(satisId: number, _: IadeDurumu, form: FormData)
     else tutar = para(t);
   }
   const geriOdemeler = odemeSatirlari(form, h, await odemeYontemleri());
+  await odemeHesaplariniDenetle(geriOdemeler, h);
   const { eldeki, bekleyen, toplam: tahsil } = alinanOdemeler(s.tahsilatlar, mahsupToplami(s.mahsuplar));
   const oncekiGeri = s.iadeler.reduce((a, i) => a + i.geriOdemeler.reduce((b, g) => b + Number(g.tutar), 0), 0);
   const geriToplam = para(geriOdemeler.reduce((a, g) => a + g.tutar, 0));
