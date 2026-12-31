@@ -14,7 +14,7 @@ import { kendiDisi, yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { evrakAlanlari, kalemHesapla, odemeFarki, type KalemGirdisi } from "@/lib/satis/hesap";
 import { fisSecimi } from "@/lib/satis/belge";
 import { bekleyenSuzgeci } from "@/lib/yetki";
-import { fisSiniri, GONDERIM_SURUYOR, satisFaturalandi, satisFaturasiniGeriAl, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
+import { fisGunu, fisSiniri, GONDERIM_SURUYOR, satisFaturalandi, satisFaturasiniGeriAl, satisFisiGeriAl, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { anahtar, para } from "@/lib/normalize";
 import { gunTr } from "@/lib/dogrulama/teklif";
 import { tamamla, type Bitti } from "@/lib/pencere";
@@ -407,7 +407,24 @@ export async function vadeKaydet(id: number, _: SatisDurum, form: FormData): Pro
   return tamamla(form, `/satislar/${id}`, { mesaj: v.vade ? `Vade ${tarihYaz(v.vade)} olarak kaydedildi.` : "Vade kaldırıldı." });
 }
 
-/** "Fatura kesilecekler" listesinde seçilen satışlar; fiş tarihi satışın günüdür. Uymayanlar atlanır ve nedeni yazılır. */
+const fisIsle = (k: OturumKullanici, s: { id: number; tarih: Date }, sinir: number | null, toplu: boolean) =>
+  db.$transaction(async (tx) => {
+    const tarih = await fisGunu(tx, s);
+    const e = await satisFislendi(tx, s.id, { tarih, sinir });
+    if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS", tablo: "Satis", kayitId: String(s.id), detay: { tarih: tarih.toISOString().slice(0, 10), ...(toplu ? { toplu } : {}) } } });
+    return e;
+  });
+
+/** Satış kartındaki "KDV'li fişi verildi" düğmesi */
+export async function fisVerildi(id: number): Promise<{ hata?: string }> {
+  const k = await yetkiIste("satis.fatura");
+  const engel = await fisIsle(k, await satisGetir(k, id), await fisSiniri(), false);
+  if (engel) return { hata: engel };
+  belgeYenile();
+  return {};
+}
+
+/** "Fatura kesilecekler" listesinde seçilen satışlar; fiş tarihi satışın ya da yazar kasadan alınan ödemenin günüdür. Uymayanlar atlanır ve nedeni yazılır. */
 export async function topluFisIsle(_: SatisDurum, form: FormData): Promise<SatisDurum> {
   const k = await yetkiIste("satis.fatura");
   const idler = [...new Set(form.getAll("satis").map(Number))].filter(Number.isInteger).slice(0, 200);
@@ -415,12 +432,7 @@ export async function topluFisIsle(_: SatisDurum, form: FormData): Promise<Satis
   const [satislar, sinir] = await Promise.all([db.satis.findMany({ where: { id: { in: idler }, ...yalnizKendi(k) }, select: { id: true, belgeNo: true, formNo: true, tarih: true } }), fisSiniri()]);
   const atlanan: string[] = [];
   for (const s of satislar) {
-    const tarih = new Date(s.tarih.getTime() + 3 * 3_600_000).toISOString().slice(0, 10); // Türkiye günü
-    const engel = await db.$transaction(async (tx) => {
-      const e = await satisFislendi(tx, s.id, { tarih: gun(tarih), sinir });
-      if (!e) await tx.denetimKaydi.create({ data: { kullanici: k.kullaniciAdi, islem: "FIS", tablo: "Satis", kayitId: String(s.id), detay: { tarih, toplu: true } } });
-      return e;
-    });
+    const engel = await fisIsle(k, s, sinir, true);
     if (engel) atlanan.push(`${s.belgeNo ?? s.formNo}: ${engel}`);
   }
   belgeYenile();

@@ -39,13 +39,13 @@ export default async function FinansAyarlari() {
             {yontemler.map((y) => (
               <tr key={y.id} className={y.aktif ? "" : "text-zinc-400"}>
                 <Hucre className="font-medium">{y.ad} {!y.aktif && <Etiket>Pasif</Etiket>}</Hucre>
-                <Hucre>{ODEME_AD[y.tur]}</Hucre>
+                <Hucre>{ODEME_AD[y.tur]}{y.yazarKasa && <span className="ml-2"><Etiket renk="mavi">Yazar kasa</Etiket></span>}</Hucre>
                 <Hucre>{y.hesap ? `${y.hesap.ad}${y.hesap.aktif ? "" : " (pasif hesap)"}` : "Hesaba işlenmez"}{y.hesap && PORTFOY.includes(y.tur) ? ", tahsil edilince" : ""}{y.hesap && !hesapUyar(y.tur, y.hesap.tur, true) && <span className="block text-xs text-amber-700">Bu hesap yöntemin türüne uymuyor, ödemeler buraya işlenmez. Düzenle&apos;den değiştirin.</span>}</Hucre>
                 <Hucre>{y.sira}</Hucre>
                 <Hucre>
                   <span className="flex justify-end gap-3">
                     <AcilirPencere dugme="Düzenle" tur="yazi" dugmeSinif="text-xs text-zinc-500 hover:text-zinc-900" genislik="dar" baslik={y.ad}>
-                      <OdemeTanimiFormu eylem={odemeTanimiKaydet.bind(null, y.id)} hesaplar={y.hesap && !y.hesap.aktif ? [...aktifHesaplar, { id: y.hesap.id, tur: y.hesap.tur, ad: `${y.hesap.ad} (pasif)` }] : aktifHesaplar} tanim={{ ad: y.ad, tur: y.tur, hesapId: y.hesapId, sira: y.sira, aktif: y.aktif }} kullanilmis={y._count.tahsilatlar + y._count.geriOdemeler + y._count.hareketler > 0} />
+                      <OdemeTanimiFormu eylem={odemeTanimiKaydet.bind(null, y.id)} hesaplar={y.hesap && !y.hesap.aktif ? [...aktifHesaplar, { id: y.hesap.id, tur: y.hesap.tur, ad: `${y.hesap.ad} (pasif)` }] : aktifHesaplar} tanim={{ ad: y.ad, tur: y.tur, hesapId: y.hesapId, sira: y.sira, aktif: y.aktif, yazarKasa: y.yazarKasa }} kullanilmis={y._count.tahsilatlar + y._count.geriOdemeler + y._count.hareketler > 0} />
                     </AcilirPencere>
                     <SilButonu kucuk tur="odemeTanimi" id={y.id} ad={y.ad} />
                   </span>

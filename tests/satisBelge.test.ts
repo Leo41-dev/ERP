@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { adimSonucu } from "../src/lib/akisHesap";
 import { satisDurumAd } from "../src/lib/bicim";
-import { fisEngeli, fisSecimi, fisSiniriOku } from "../src/lib/satis/belge";
+import { fisEngeli, fisOnerilir, fisSecimi, fisSiniriOku } from "../src/lib/satis/belge";
 
 const SATIS = { aracli: false, vkn: null, tutar: 12_000, sinir: 12_000 };
 
@@ -24,6 +24,15 @@ describe("KDV'li fişle kapatılan satış", () => {
     expect(fisSecimi(f)).toBe(false);
     f.set("belge", "FIS");
     expect(fisSecimi(f)).toBe(true);
+  });
+  it("ödeme girilirken tik yalnız satışın tamamı yazar kasadan ödenince fişli gelir", () => {
+    const pos = (tutar: number) => ({ tutar, yazarKasa: true }), havale = (tutar: number) => ({ tutar, yazarKasa: false });
+    expect(fisOnerilir({ odemeler: [pos(4754)], eskiler: true, kalan: 4754 })).toBe(true);
+    expect(fisOnerilir({ odemeler: [pos(4000), pos(754), havale(0)], eskiler: true, kalan: 4754 })).toBe(true);
+    expect(fisOnerilir({ odemeler: [pos(4000)], eskiler: true, kalan: 4754 })).toBe(false); // eksik ödeme
+    expect(fisOnerilir({ odemeler: [pos(4000), havale(754)], eskiler: true, kalan: 4754 })).toBe(false); // karışık
+    expect(fisOnerilir({ odemeler: [pos(754)], eskiler: false, kalan: 754 })).toBe(false); // öncekisi havaleydi
+    expect(fisOnerilir({ odemeler: [], eskiler: true, kalan: 0 })).toBe(false);
   });
   it("iş akışında fatura adımını kapatır ve durumu fiş diye yazar", () => {
     const adim = { id: 1, ad: "Fatura", tur: "FATURA" as const, izinMetniId: null, zorunlu: true };

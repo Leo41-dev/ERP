@@ -24,7 +24,7 @@ export const PORTFOYDE = { yontem: { in: PORTFOY }, tahsilTarihi: null, ciroTari
 export const CIRO_EDILEBILIR = { ...PORTFOYDE, evrakYeri: null } satisfies Prisma.TahsilatWhereInput;
 
 /** Ödeme ekranlarında seçilebilen yöntemler, ayarlardaki sırayla */
-export const odemeYontemleri = () => db.odemeTanimi.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true, tur: true, hesapId: true } });
+export const odemeYontemleri = () => db.odemeTanimi.findMany({ where: { aktif: true }, orderBy: [{ sira: "asc" }, { id: "asc" }], select: { id: true, ad: true, tur: true, hesapId: true, yazarKasa: true } });
 
 /** Ödeme alınan / yapılan hesap: cari hesap TL tutulduğundan yalnız TL hesaplar */
 export const ODEME_HESABI = { aktif: true, paraBirimi: "TRY" } as const;

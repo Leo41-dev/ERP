@@ -3,6 +3,7 @@ import type { Prisma, SatisDurum } from "@prisma/client";
 import { belgeAyarlari } from "../belgeAyarlari";
 import { faturaKesildiBildir } from "../bildirim";
 import { SONUCSUZ } from "../efatura/durum";
+import { gunTr } from "../dogrulama/teklif";
 import { fisEngeli, fisSiniriOku } from "./belge";
 
 type Tx = Prisma.TransactionClient;
@@ -29,7 +30,7 @@ export async function satisFaturalandi(tx: Tx, id: number, f: { no: string | nul
 export const fisSiniri = async () => fisSiniriOku((await belgeAyarlari())["belge.fisSiniri"]);
 
 /** Satışın KDV'li fişi verilmiş: fatura beklemez, yalnız kaydı durur. İşlenemezse nedenini verir. */
-export async function satisFislendi(tx: Tx, id: number, f: { tarih: Date; sinir: number | null }): Promise<string | null> {
+export async function satisFislendi(tx: Tx, id: number, f: { tarih: Date; sinir: number | null; odemeyle?: boolean }): Promise<string | null> {
   const son = await satisKilitle(tx, id);
   if (son.gonderimSuruyor) return GONDERIM_SURUYOR;
   if (son.durum !== "KAYITLI") return "Bu satışın belgesi zaten işlenmiş ya da satış iptal edilmiş.";
@@ -38,15 +39,30 @@ export async function satisFislendi(tx: Tx, id: number, f: { tarih: Date; sinir:
   } });
   const engel = fisEngeli({ aracli: s.kalemler.length > 0, vkn: s.cari.vkn, tutar: son.genelToplam, sinir: f.sinir });
   if (engel) return engel;
-  await tx.satis.update({ where: { id }, data: { durum: "FATURALANDI", fisTarihi: f.tarih } });
+  await tx.satis.update({ where: { id }, data: { durum: "FATURALANDI", fisTarihi: f.tarih, fisOdemeyle: !!f.odemeyle } });
   return null;
+}
+
+/** Sonradan işlenen fişin günü: satışın günü; ödemesi yazar kasadan sonraki bir gün geçtiyse fiş o gün kesilmiştir */
+export async function fisGunu(tx: Tx, s: { id: number; tarih: Date }): Promise<Date> {
+  const t = await tx.tahsilat.findFirst({ where: { satisId: s.id, iptalZamani: null, servisId: null, tanim: { yazarKasa: true } }, orderBy: { tarih: "desc" }, select: { tarih: true } });
+  const gun = [gunTr(s.tarih), ...(t ? [gunTr(t.tarih)] : [])].sort().pop()!;
+  return new Date(`${gun}T00:00:00.000Z`);
+}
+
+/** Fişi ödemeyle birlikte işlenmiş satışta o ödeme iptal edildi ya da yazar kasa dışına alındı: satış yeniden belge bekler. İade alınmışsa dokunulmaz. */
+export async function odemeyleFisiKaldir(tx: Tx, id: number, kullanici: string, neden: string): Promise<boolean> {
+  const s = await tx.satis.findUniqueOrThrow({ where: { id }, select: { fisOdemeyle: true, fisTarihi: true } });
+  if (!s.fisOdemeyle || (await satisFisiGeriAl(tx, id))) return false;
+  await tx.denetimKaydi.create({ data: { kullanici, islem: "FIS_GERI", tablo: "Satis", kayitId: String(id), detay: { fisTarihi: s.fisTarihi, neden } } });
+  return true;
 }
 
 /** Yanlış işlenen ya da sonradan faturası istenen satış yeniden fatura bekler */
 export async function satisFisiGeriAl(tx: Tx, id: number): Promise<string | null> {
   await satisKilitle(tx, id);
   if (await tx.iade.count({ where: { satisId: id, iptalZamani: null } })) return "Bu satıştan iade alınmış; fiş kaydı kaldırılamaz.";
-  const r = await tx.satis.updateMany({ where: { id, durum: "FATURALANDI", fisTarihi: { not: null } }, data: { durum: "KAYITLI", fisTarihi: null } });
+  const r = await tx.satis.updateMany({ where: { id, durum: "FATURALANDI", fisTarihi: { not: null } }, data: { durum: "KAYITLI", fisTarihi: null, fisOdemeyle: false } });
   return r.count ? null : "Bu satışta fiş kaydı yok; sayfayı yenileyin.";
 }
 

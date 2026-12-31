@@ -21,8 +21,9 @@ import { mahsupToplami, satistanDusulebilir } from "@/lib/satis/mahsup";
 import { satisKalani } from "@/lib/satis/iade";
 import { NedenPenceresi } from "@/components/NedenPenceresi";
 import { iadeIptal } from "./iade/eylem";
-import { faturaGeriAl, faturaIsle, fisGeriAl, satisIptal, teslimKontrolKaydet } from "../eylem";
-import { FaturaFormu, IptalFormu, TeslimKontrolFormu, VadeDegistir } from "./Islemler";
+import { fisEngeli, fisSiniriOku } from "@/lib/satis/belge";
+import { faturaGeriAl, faturaIsle, fisGeriAl, fisVerildi, satisIptal, teslimKontrolKaydet } from "../eylem";
+import { FaturaFormu, FisVerildi, IptalFormu, TeslimKontrolFormu, VadeDegistir } from "./Islemler";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 import { gunTr } from "@/lib/dogrulama/teklif";
 import { vadeDurumu } from "@/lib/satis/vade";
@@ -38,7 +39,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   const s = Number.isInteger(id)
     ? await db.satis.findUnique({
         where: { id },
-        include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: KALEM_VERGI, urun: { select: { id: true, kod: true } }, arac: { include: { maliyetler: true } } } }, mahsuplar: { where: { iptalZamani: null }, orderBy: { id: "asc" } }, tahsilatlar: { orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true } } } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, irsaliyeler: { where: { durum: "GECERLI" }, orderBy: { id: "asc" }, include: { eIrsaliyeler: GECERLI_E_IRSALIYE } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: { include: { tanim: { select: { ad: true } } } }, kalemler: { include: { satisKalemi: true } } } } },
+        include: { cari: true, satici: true, kalemler: { orderBy: { id: "asc" }, include: { vergiler: KALEM_VERGI, urun: { select: { id: true, kod: true } }, arac: { include: { maliyetler: true } } } }, mahsuplar: { where: { iptalZamani: null }, orderBy: { id: "asc" } }, tahsilatlar: { orderBy: { tarih: "asc" }, include: { tanim: { select: { ad: true, yazarKasa: true } } } }, teslimKontrol: true, surec: { select: { saticiId: true } }, teklif: { select: { id: true, teklifNo: true, belgeNo: true } }, servis: { select: { id: true, servisNo: true, belgeNo: true } }, irsaliyeler: { where: { durum: "GECERLI" }, orderBy: { id: "asc" }, include: { eIrsaliyeler: GECERLI_E_IRSALIYE } }, iadeler: { orderBy: { tarih: "asc" }, include: { geriOdemeler: { include: { tanim: { select: { ad: true } } } }, kalemler: { include: { satisKalemi: true } } } } },
       })
     : null;
   const tutar = yetkiVar(k, "satis.gor");
@@ -106,6 +107,8 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
   for (const y of iadeler.flatMap((x) => x.kalemler)) iadeAdet.set(y.satisKalemiId, (iadeAdet.get(y.satisKalemiId) ?? 0) + Number(y.miktar));
   const indirimVar = s.kalemler.some((x) => Number(x.iskontoOrani) > 0), kodVar = s.kalemler.some((x) => x.urun), karSutunu = bilinen.length > 0;
   const kayitli = s.durum === "KAYITLI";
+  const fisNedeni = kayitli ? fisEngeli({ aracli: s.kalemler.some((x) => x.aracId), vkn: s.cari.vkn, tutar: Number(s.genelToplam), sinir: fisSiniriOku(belge["belge.fisSiniri"]) }) : null;
+  const yazarKasali = s.tahsilatlar.some((t) => !t.iptalZamani && t.tanim.yazarKasa);
   const eFatura = await db.eBelge.findFirst({ where: { satisId: s.id }, orderBy: { id: "desc" }, select: { id: true, belgeNo: true, kilit: true } });
   const sase = s.kalemler.some((x) => x.arac);
   const sevkEder = yetkiVar(k, "irsaliye") && (kayitli || s.durum === "FATURALANDI") && !perakendeMi(s.cari) && !!(await sevkEdilebilir(db, s.id))?.kalemler.some((x) => x.kalan > 0);
@@ -186,6 +189,7 @@ export default async function SatisDetay({ params, searchParams }: { params: Pro
         {yetkiVar(k, "satis.fatura") && (kayitli || eFatura) && (
           <Kart baslik="Fatura" sag={kayitli && <Link href={`/satislar/${s.id}/efatura`} className="text-sm text-zinc-600 hover:underline">E-fatura önizleme</Link>}>
             <FaturaBolumu kaynak={{ tur: "SATIS", id: s.id }} kesilebilir={kayitli} dugme="Fatura kes"><FaturaFormu eylem={faturaIsle.bind(null, s.id)} /></FaturaBolumu>
+            {kayitli && !eFatura?.kilit && (!fisNedeni ? <FisVerildi eylem={fisVerildi.bind(null, s.id)} /> : yazarKasali && <p className="mt-3 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">Ödeme yazar kasadan alınmış ama bu satışa fiş yetmiyor. {fisNedeni}</p>)}
           </Kart>
         )}
         {s.fisTarihi && (

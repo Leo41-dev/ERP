@@ -79,8 +79,8 @@ export async function tahsilatDuzeltKaydet(id: number, _: DuzeltDurum, f: FormDa
   if (Object.keys(h).length) return { hatalar: h };
   const r = await dene(() => tahsilatDuzelt(k, id, f, { o, gun, cariId: cariId!, aciklama: o.aciklama }));
   if ("hata" in r) return { genel: r.hata };
-  yenile(r.sonuc.cariler, r.sonuc.satisId ? [`/satislar/${r.sonuc.satisId}`] : []);
-  return tamamla(f, "/tahsilat", { mesaj: `${r.sonuc.cari.unvan}: tahsilat düzeltildi, ${tl(o.tutar)}.`, baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/makbuz?id=${id}`, yeniSekme: true }] });
+  yenile(r.sonuc.cariler, r.sonuc.satisId ? [`/satislar/${r.sonuc.satisId}`, "/satislar"] : []);
+  return tamamla(f, "/tahsilat", { mesaj: `${r.sonuc.cari.unvan}: tahsilat düzeltildi, ${tl(o.tutar)}.${r.sonuc.fisKalkti ? " Satışın fiş kaydı kalktı, yeniden fatura bekliyor." : ""}`, baglantilar: [{ ad: "Makbuzu yazdır", href: `/yazdir/makbuz?id=${id}`, yeniSekme: true }] });
 }
 
 export async function evrakDuzeltKaydet(id: number, _: DuzeltDurum, f: FormData): Promise<DuzeltDurum> {

@@ -255,6 +255,7 @@ const KONULAR: Konu[] = [
     adimlar: [
       <><b>Satış → Fatura kesilecekler</b>&apos;i açın. Teslim edilen ücretli servis işleri, personelin ödeme notuyla burada bekler.</>,
       <><b>Ödemeyi işle</b>&apos;ye basın; notu okuyup yöntemi ve tutarı girin. Para o anda kasaya ya da bankaya işlenir, ayrıca onay beklemez.</>,
+      <>Para yazar kasa POS&apos;tan alındıysa fişi satışın belgesidir: <b>E-arşiv / e-fatura kesilecek</b> tikini kapatıp kaydedin, iş listeden düşer. <b>Ayarlar → Finans</b>&apos;ta yöntemin <b>Yazar kasadan geçer</b> kutusu işaretliyse tik kapalı gelir. Ödemesi önceden işlenmiş satışı kartındaki <b>KDV&apos;li fişi verildi</b> düğmesiyle kapatın.</>,
       <><b>Fatura kes</b> ile faturasını kesin. Faturası kesilen iş listeden çıkar; ödemesi işlenmediyse notu <b>Tahsilat → Ödeme onayı</b>&apos;nda kalır.</>,
     ],
   },

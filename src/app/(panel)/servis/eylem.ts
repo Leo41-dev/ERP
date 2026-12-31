@@ -739,7 +739,7 @@ export async function servisTeslimEt(id: number, _: ServisDurumu, f: FormData): 
       }
       if (mahsup >= 0.01 && Math.abs((await mahsupEt(tx, k, kayit.cariId, { satisId: s.id, enCok: mahsup })) - mahsup) > 0.005) throw new TeslimHatasi("Müşterinin bizdeki parası bu sırada değişti. Sayfayı yenileyip yeniden deneyin.");
       if (fisli) {
-        const engel = await satisFislendi(tx, s.id, { tarih: new Date(`${bugunTr()}T00:00:00.000Z`), sinir });
+        const engel = await satisFislendi(tx, s.id, { tarih: new Date(`${bugunTr()}T00:00:00.000Z`), sinir, odemeyle: odemeler.length > 0 });
         if (engel) throw new TeslimHatasi(engel);
       }
     }

@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { sifirlamadan } from "@/components/form";
 import { AcilirPencere, FormAlt, useFormEylemi } from "@/components/Pencere";
 import { Alan, Buton, Girdi, HataKutusu } from "@/components/ui";
@@ -27,6 +27,18 @@ export function FaturaFormu({ eylem }: { eylem: Eylem }) {
       <Alan etiket="Fatura tarihi (boşsa bugün)"><Girdi name="faturaTarihi" type="date" /></Alan>
       <Buton disabled={bekliyor}>Faturalandı olarak işaretle</Buton>
     </form>
+  );
+}
+
+/** Satışın KDV'li fişi (yazar kasa / POS) verilmişse fatura beklemesin diye tek düğmeyle kapatır; yanlışsa karttan geri alınır */
+export function FisVerildi({ eylem }: { eylem: () => Promise<{ hata?: string }> }) {
+  const [bekliyor, baslat] = useTransition();
+  const [hata, setHata] = useState<string>();
+  return (
+    <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3">
+      <HataKutusu mesaj={hata} />
+      <Buton type="button" tur="ikincil" disabled={bekliyor} onClick={() => confirm("Bu satışa KDV'li fiş verildiği işaretlensin mi? Fatura kesilmez, satış listeden çıkar.") && baslat(async () => setHata((await eylem()).hata))}>{bekliyor ? "İşleniyor..." : "KDV'li fişi verildi"}</Buton>
+    </div>
   );
 }
 
