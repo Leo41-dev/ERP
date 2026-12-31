@@ -42,9 +42,10 @@ export type OdemeHesaplari = Awaited<ReturnType<typeof odemeHesapSecenekleri>>;
 
 /**
  * Ödeme satırlarında seçilen hesap yönteme uymalı (kartla ödeme kasaya işlenmez); uymayanı h.odemeler'e yazar.
- * Seçim yoksa yöntemin varsayılanı kullanılır; o da uymuyorsa ve uygun hesap varsa seçtirilir, para sessizce hesap dışında kalmaz.
+ * Seçim yoksa yöntemin varsayılanı kullanılır; o da yoksa ya da uymuyorsa ve uygun hesap varsa seçtirilir, para sessizce hesap
+ * dışında kalmaz. Bilerek "Hesaba işlenmesin" seçilebilir; uygun hesap hiç yoksa kayıt engellenmez, form uyarır.
  */
-export async function odemeHesaplariniDenetle(odemeler: { tanimId: number; ad: string; yontem: OdemeYontem; hesapId?: number | null }[], h: Hatalar) {
+export async function odemeHesaplariniDenetle(odemeler: { tanimId: number; ad: string; yontem: OdemeYontem; hesapId?: number | null; hesapsiz?: boolean }[], h: Hatalar) {
   const satirlar = odemeler.filter((o) => !PORTFOY.includes(o.yontem));
   if (!satirlar.length || h.odemeler) return;
   const [hesaplar, tanimlar] = await Promise.all([
@@ -54,7 +55,9 @@ export async function odemeHesaplariniDenetle(odemeler: { tanimId: number; ad: s
   for (const o of satirlar) {
     const hesap = hesaplar.find((x) => x.id === (o.hesapId || tanimlar.find((t) => t.id === o.tanimId)?.hesapId));
     if (o.hesapId && !hesap) h.odemeler ??= `${o.ad} ödemesi için seçilen hesap artık kullanılamıyor; sayfayı yenileyip yeniden seçin.`;
-    else if (hesap && !hesapUyar(o.yontem, hesap.tur) && (o.hesapId || hesaplar.some((x) => hesapUyar(o.yontem, x.tur)))) h.odemeler ??= uymazMesaji(o, hesap.ad);
+    else if (o.hesapsiz) continue;
+    else if (o.hesapId && hesap && !hesapUyar(o.yontem, hesap.tur)) h.odemeler ??= uymazMesaji(o, hesap.ad);
+    else if (!(hesap && hesapUyar(o.yontem, hesap.tur)) && hesaplar.some((x) => hesapUyar(o.yontem, x.tur))) h.odemeler ??= `${o.ad} ödemesinin hangi hesaba işleneceğini seçin; seçilmezse para kasa ve bankada görünmez.`;
   }
 }
 

@@ -111,7 +111,7 @@ export function TahsilatDuzeltFormu({ x, yontemler, hesaplar, bugun }: { x: Tahs
       {vadeli ? <Alan etiket="Vade"><Girdi name="odeme_vade" type="date" defaultValue={x.vade} required /></Alan> : <input type="hidden" name="odeme_vade" value="" />}
       {vadeli && !x.tahsilEdildi
         ? <p className="self-end pb-2 text-sm text-zinc-500"><input type="hidden" name="odeme_hesap" value="" />Tahsil edilene kadar portföyde bekler, hesaba girmez.</p>
-        : <Alan etiket="Paranın girdiği hesap"><Secim name="odeme_hesap" value={hesap} onChange={(e) => setHesap(e.target.value)}><option value="">Hesap seçilmedi</option>{yontemHesaplari(tanim).map((o) => <option key={o.id} value={o.id}>{o.ad}</option>)}</Secim></Alan>}
+        : <Alan etiket="Paranın girdiği hesap"><Secim name="odeme_hesap" value={hesap} onChange={(e) => setHesap(e.target.value)}><option value="">Hesap seçilmedi</option>{yontemHesaplari(tanim).map((o) => <option key={o.id} value={o.id}>{o.ad}</option>)}</Secim>{!hesap && <span className="mt-1 block text-xs text-amber-700">Bu ödeme hiçbir kasa ya da banka hesabında görünmüyor; hesabı seçin.</span>}</Alan>}
       {vadeli && (
         <>
           <Alan etiket="Çek / senet no"><Girdi name="odeme_evrakno" defaultValue={x.evrakNo ?? ""} maxLength={100} /></Alan>
