@@ -12,11 +12,11 @@ import { fisOnerilir } from "@/lib/satis/belge";
 import { tahsilatKaydet } from "../eylem";
 import { belgeNoGoster } from "@/lib/belgeSeriHesap";
 
-type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string; /** faturası bekleyen satışta dolu; engel: fatura şartsa nedeni, eskiler: önceki ödemelerin hepsi yazar kasadan mı */ belge: { engel: string | null; eskiler: boolean } | null; doviz?: { kur: number; acik: number } | null };
+type AcikSatis = { id: number; formNo: number; belgeNo: string | null; kalan: number; aciklama: string; odemeIzi?: string; /** faturası bekleyen satışta dolu; engel: fatura şartsa nedeni, eskiler: önceki ödemelerin hepsi yazar kasadan mı */ belge: { engel: string | null; eskiler: boolean } | null; doviz?: { kur: number; acik: number } | null };
 const tl = (n: number) => n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
 
 /** servis: kapora bu servis kaydına ayrılır, satış seçilmez. kapora: siparişten gelindi; para eski borca sayılmasın diye dağıtma işaretsiz açılır */
-export function TahsilatFormu({ cariId, satislar, secili, servis = null, kapora = false, bugun, hesaplar }: { servis?: { id: number; no: string } | null; kapora?: boolean; hesaplar: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
+export function TahsilatFormu({ cariId, satislar, secili, servis = null, kapora = false, bugun, hesaplar }: { servis?: { id: number; no: string; odemeIzi: string } | null; kapora?: boolean; hesaplar: OdemeHesaplari; cariId: number; satislar: AcikSatis[]; secili: number | null; bugun: string }) {
   const [durum, gonder, bekliyor] = useFormEylemi(tahsilatKaydet);
   const h = durum?.hatalar ?? {};
   const ilk = satislar.find((s) => s.id === secili);
@@ -44,6 +44,7 @@ export function TahsilatFormu({ cariId, satislar, secili, servis = null, kapora 
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <input type="hidden" name="cariId" value={cariId} />
+      <input type="hidden" name="odemeIzi" value={servis?.odemeIzi ?? secilen?.odemeIzi ?? ""} />
       <HataKutusu mesaj={durum?.genel} />
       <Kart>
         <div className="grid gap-3 md:grid-cols-3">

@@ -9,6 +9,7 @@ import { bugunTr } from "@/lib/dogrulama/teklif";
 import { cariDovizi, dovizBakiyesi, satisDovizi } from "@/lib/doviz";
 import { DOVIZ_AD } from "@/lib/doviz/hesap";
 import { PORTFOY, odemeYontemleri } from "@/lib/finans";
+import { satisOdemeIzleri } from "@/lib/satis/odemeIzi";
 import { cariBakiyeGorur, yetkiIste } from "@/lib/oturum";
 import { yalnizKendi, yetkiVar } from "@/lib/yetki";
 import { DovizTahsilatFormu } from "../Formlar";
@@ -29,7 +30,8 @@ export default async function DovizTahsilat({ searchParams }: { searchParams: Pr
     acikSatislar({ cariId: cari.id, ...yalnizKendi(k) }),
     cariBakiyeGorur(k) ? dovizBakiyesi(db, cari.id, birim) : null,
   ]);
-  const satislar = (await Promise.all(acik.map(async (s) => ({ id: s.id, ad: belgeNoGoster(s.belgeNo, s.formNo), d: await satisDovizi(db, s.id) })))).flatMap((s) => (s.d?.birim === birim ? [{ id: s.id, ad: s.ad, kalan: s.d.acikDoviz }] : []));
+  const izler = await satisOdemeIzleri(db, acik.map((s) => s.id));
+  const satislar = (await Promise.all(acik.map(async (s) => ({ id: s.id, ad: belgeNoGoster(s.belgeNo, s.formNo), d: await satisDovizi(db, s.id) })))).flatMap((s) => (s.d?.birim === birim ? [{ id: s.id, ad: s.ad, kalan: s.d.acikDoviz, odemeIzi: izler.get(s.id) }] : []));
   return (
     <>
       <SayfaBaslik baslik={`Döviz al · ${DOVIZ_AD[birim]}`} aciklama={cari.unvan} />
