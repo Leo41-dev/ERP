@@ -32,7 +32,9 @@ describe("KDV'li fişle kapatılan satış", () => {
     expect(fisOnerilir({ odemeler: [pos(4000)], eskiler: true, kalan: 4754 })).toBe(false); // eksik ödeme
     expect(fisOnerilir({ odemeler: [pos(4000), havale(754)], eskiler: true, kalan: 4754 })).toBe(false); // karışık
     expect(fisOnerilir({ odemeler: [pos(754)], eskiler: false, kalan: 754 })).toBe(false); // öncekisi havaleydi
-    expect(fisOnerilir({ odemeler: [], eskiler: true, kalan: 0 })).toBe(false);
+    expect(fisOnerilir({ odemeler: [], eskiler: true, kalan: 754 })).toBe(false); // ödeme yok
+    expect(fisOnerilir({ odemeler: [], eskiler: true, kalan: 0 })).toBe(true); // yazar kasadan alınan kapora ücretin tamamı
+    expect(fisOnerilir({ odemeler: [], eskiler: false, kalan: 0 })).toBe(false);
   });
   it("iş akışında fatura adımını kapatır ve durumu fiş diye yazar", () => {
     const adim = { id: 1, ad: "Fatura", tur: "FATURA" as const, izinMetniId: null, zorunlu: true };

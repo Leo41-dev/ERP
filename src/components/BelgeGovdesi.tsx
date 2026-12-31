@@ -127,7 +127,7 @@ const kolonHizasi = (k: TabloKolonu) => (k.h === "sag" ? "text-right" : k.h === 
 /** Kullanıcının kurduğu tablo; görünüşü yukarıdaki program tablolarıyla aynıdır */
 function KendiTablosu({ b, t }: { b: DuzenBolumu; t: OzelTablo }) {
   return (
-    <table className="mb-2 w-full border-collapse">
+    <table className="mb-2 w-full break-inside-avoid border-collapse">
       <thead>
         <Baslik b={b} kolon={t.kolonlar.length} />
         {t.kolonlar.some((k) => k.ad.trim()) && <tr className={b.baslik ? "bg-zinc-50" : "bg-zinc-200"}>{t.kolonlar.map((k, i) => <th key={i} className={cx(kenar, "font-semibold", kolonHizasi(k))}>{bosluk(k.ad)}</th>)}</tr>}
@@ -152,7 +152,7 @@ function Metin({ b, v }: { b: DuzenBolumu; v: BolumDegeri }) {
   // içi boş kendi bölümünün yalnız başlığı basılır, altına boş kutu çizilmez
   if (b.ek && (b.gorunum === "tablo" || !b.metin?.trim())) return b.baslik ? <table className="mb-2 w-full border-collapse"><tbody><Baslik b={b} kolon={1} /></tbody></table> : null;
   const metin = b.bicim ? <Bicimli l={b.bicim} /> : b.ek ? b.metin : v.metin;
-  if (b.stil === "kutu") return <table className="mb-2 w-full border-collapse"><tbody><Baslik b={b} kolon={1} /><tr><td className={cx(kenar, "whitespace-pre-line align-top", !b.ek && "h-12")}>{bosluk(metin)}</td></tr></tbody></table>;
+  if (b.stil === "kutu") return <table className="mb-2 w-full break-inside-avoid border-collapse"><tbody><Baslik b={b} kolon={1} /><tr><td className={cx(kenar, "whitespace-pre-line align-top", !b.ek && "h-12")}>{bosluk(metin)}</td></tr></tbody></table>;
   if (!metin) return null;
   return <p className={cx("mb-2 whitespace-pre-line text-[0.91em]", b.stil === "italik" && "italic", b.stil === "kalin" && "font-bold italic", b.stil === "sag" && "text-right italic", b.stil === "orta" && "text-center")}>{metin}</p>;
 }
@@ -161,7 +161,7 @@ function Imza({ b, v, kisa }: { b: DuzenBolumu; v: BolumDegeri; kisa: boolean })
   const l = basilacak(b, tekli(v.alanlar));
   if (!l.length) return null;
   return (
-    <table className="mb-2 w-full table-fixed border-collapse">
+    <table className="mb-2 w-full break-inside-avoid table-fixed border-collapse">
       <tbody>
         <tr>{l.map((o, i) => <th key={i} className={`${kenar} bg-zinc-200`}>{o.ad}</th>)}</tr>
         <tr>{l.map((o, i) => <td key={i} className={cx(kenar, "text-center align-bottom", kisa ? "h-16" : "h-20")}>{bosluk(o.v)}</td>)}</tr>

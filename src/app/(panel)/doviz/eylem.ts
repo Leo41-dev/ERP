@@ -17,6 +17,7 @@ import { satisOdemeOnayi } from "@/lib/odemeOnay";
 import { yetkiIste } from "@/lib/oturum";
 import { tamamla, type Bitti } from "@/lib/pencere";
 import { satisKilitle } from "@/lib/satis/fatura";
+import { odemeDegistiMi } from "@/lib/satis/odemeIzi";
 import { perakendeMi } from "@/lib/satis/perakende";
 import { yalnizKendi } from "@/lib/yetki";
 import type { AyarDurum } from "../ayarlar/eylem";
@@ -195,6 +196,8 @@ export async function dovizTahsilatKaydet(_: DovizDurum, f: FormData): Promise<D
   const doviz = d, karsilik = para(tutar! * d.kur);
   const id = await db.$transaction(async (tx) => {
     if (satis && (await satisKilitle(tx, satis.id)).durum === "IPTAL") return "IPTAL" as const;
+    const degisti = satis && (await odemeDegistiMi(tx, f, { satisId: satis.id }));
+    if (degisti) return { degisti };
     await cariKilitle(tx, cariId);
     const sd = satis && (await satisDovizi(tx, satis.id));
     if (satis && sd?.birim !== doviz.birim) return null;
@@ -209,6 +212,7 @@ export async function dovizTahsilatKaydet(_: DovizDurum, f: FormData): Promise<D
     return t.id;
   });
   if (id === "IPTAL") return { genel: "Satış bu sırada iptal edildi; sayfayı yenileyin." };
+  if (id && typeof id === "object") return { genel: id.degisti };
   if (!id) return { genel: "Bu satış TL kaydedilmiş; ödemesi Tahsilat al ekranından TL girilir." };
   for (const y of ["/tahsilat", `/musteriler/${cariId}`, ...(satis ? [`/satislar/${satis.id}`] : [])]) revalidatePath(y);
   revalidatePath("/kasa", "layout");

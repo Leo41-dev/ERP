@@ -18,6 +18,7 @@ import { servisKilitle } from "@/lib/servis";
 import { ACIK_DURUMLAR } from "@/lib/servisHesap";
 import { kaporaAyrili } from "@/lib/servisKapora";
 import { fisSecimi } from "@/lib/satis/belge";
+import { odemeDegistiMi } from "@/lib/satis/odemeIzi";
 import { fisSiniri, odemeyleFisiKaldir, satisFislendi, satisKilitle } from "@/lib/satis/fatura";
 import { yalnizKendi } from "@/lib/yetki";
 import { odemeHesaplariniDenetle, odemeYontemleri, tahsilatHareketleriniIptalEt, tahsilatHesabaYaz } from "@/lib/finans";
@@ -68,6 +69,8 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
     const idler: number[] = [];
     // satış bu sırada iptal edildiyse ödeme iptal edilmiş satışa yazılıp geri alınamaz hale gelmesin
     if (satis && (await satisKilitle(tx, satis.id)).durum === "IPTAL") return "Satış bu sırada iptal edildi; sayfayı yenileyin.";
+    const degisti = satis && (await odemeDegistiMi(tx, f, { satisId: satis.id }));
+    if (degisti) return degisti;
     if (satis && fisli) {
       const gun = [gunTr(satis.tarih), gunTr(tarih)].sort()[1];
       const engel = await satisFislendi(tx, satis.id, { tarih: new Date(`${gun}T00:00:00.000Z`), sinir, odemeyle: true });
@@ -77,6 +80,8 @@ export async function tahsilatKaydet(_: TahsilatDurum, f: FormData): Promise<Tah
     if (servis) {
       const s = await servisKilitle(tx, servis.id);
       if (!s || !ACIK_DURUMLAR.includes(s.durum) || s.cariId !== cariId) return "Servis teslim ya da iptal edilmiş; kapora alınamaz. Sayfayı yenileyin.";
+      const degisti = await odemeDegistiMi(tx, f, { servisId: servis.id });
+      if (degisti) return degisti;
     }
     if (d) await cariKilitle(tx, cariId);
     const onay = await satisOdemeOnayi(tx, k, satis?.id ?? null);

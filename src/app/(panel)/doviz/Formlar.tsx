@@ -111,7 +111,7 @@ export function KurFarkiIptalButonu({ id }: { id: number }) {
 
 type Secenek = { id: number; ad: string };
 export function DovizTahsilatFormu({ cariId, birim, bakiye, satislar, secili, hesaplar, yontemler, bugun }: {
-  cariId: number; birim: Birim; bakiye: number | null; satislar: { id: number; ad: string; kalan: number }[]; secili: number | null; hesaplar: (Secenek & { tur: HesapTur })[]; yontemler: (Secenek & { tur: OdemeYontem })[]; bugun: string;
+  cariId: number; birim: Birim; bakiye: number | null; satislar: { id: number; ad: string; kalan: number; odemeIzi?: string }[]; secili: number | null; hesaplar: (Secenek & { tur: HesapTur })[]; yontemler: (Secenek & { tur: OdemeYontem })[]; bugun: string;
 }) {
   const [d, gonder, bekliyor] = useFormEylemi(dovizTahsilatKaydet);
   const h = d?.hatalar ?? {};
@@ -130,6 +130,7 @@ export function DovizTahsilatFormu({ cariId, birim, bakiye, satislar, secili, he
   return (
     <form onSubmit={sifirlamadan(gonder)} className="space-y-4">
       <input type="hidden" name="cariId" value={cariId} />
+      <input type="hidden" name="odemeIzi" value={satislar.find((x) => String(x.id) === satis)?.odemeIzi ?? ""} />
       <HataKutusu mesaj={d?.genel} />
       <Kart>
         <div className="grid gap-3 md:grid-cols-2">
