@@ -36,6 +36,16 @@ const KONULAR: Konu[] = [
     ],
   },
   {
+    ad: "Aynı anda iki iş yapma", yetki: ["cari.gor", "arac.gor", "stok.gor", "satis.gor", "servis.islem", "teklif"],
+    adimlar: [
+      <>Bir form açıkken üst menüyü, aramayı ve kısayolları kullanabilirsiniz. Yazdıklarınız silinmez, form üstteki <b>Açık işler</b> satırına geçer.</>,
+      <>Forma dönmek için <b>Açık işler</b> satırındaki adına basın; kaldığı yerden açılır. Formun sağ üstündeki <b>_</b> düğmesi onu küçültür, <b>×</b> kapatır.</>,
+      <>Aynı formu menüden yeniden açarsanız yarım kalan gelir. Boşunu isterseniz <b>Bu dursun, yeni boş form aç</b>&apos;a basın.</>,
+      <>İki ekranı yan yana görmek için sağ üstteki <b>Yeni pencere</b>&apos;ye basın. Masaüstü programında <b>Dosya → İki pencereyi yan yana diz</b> ikisini ekrana böler.</>,
+      <>Yarım formlar yalnız bu pencerede durur. Çıkış yapınca ya da programı kapatınca silinir; program önce sorar.</>,
+    ],
+  },
+  {
     ad: "Bakımı gelen müşteriyi çağırma", yetki: ["servis.islem"],
     adimlar: [
       <><b>Servis</b> ekranının altındaki <b>Bakımı gelen müşteriler</b> bölümünde günü yaklaşanlar ve günü geçtiği halde gelmeyenler durur.</>,

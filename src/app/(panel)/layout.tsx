@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { AcikIsCubugu, AcikIslerSaglayici, AcikPencereler, CikisDugmesi, TamSayfalar } from "@/components/AcikIsler";
 import { BildirimSaglayici } from "@/components/Pencere";
 import { Tema } from "@/components/Tema";
 import { KisayolSaglayici, Tus } from "@/components/Tus";
@@ -20,9 +21,10 @@ import { GenelArama } from "./GenelArama";
 import { IsSaglayici, IsTakibi, IsTakibiDugmesi } from "./IsTakibi";
 import { KisayolDinleyici } from "./KisayolDinleyici";
 import { Menu } from "./Menu";
+import { YeniPencere } from "./YeniPencere";
 import { SilindiBildirimi } from "./SilindiBildirimi";
 
-/** pencere: @pencere yuvası; form sayfaları uygulama içinden açılınca burada, alttaki ekranın üstünde görünür */
+/** pencere: @pencere yuvası; form sayfaları uygulama içinden açılınca buradan AcikPencereler'e geçer, alttaki ekranın üstünde görünür */
 export default async function PanelDuzeni({ children, pencere }: { children: ReactNode; pencere: ReactNode }) {
   const k = await yetkiIste();
   const [isler, cerez, lisans, ad, tuslar] = await Promise.all([isleriBul(k), cookies(), lisansDurumu(), uygulamaAdi(), kisayolHaritasi()]);
@@ -31,6 +33,7 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
   const uyari = lisansUyarisi(lisans, ayarYetkisi);
   return (
     <KisayolSaglayici liste={kisayollar}>
+    <AcikIslerSaglayici key={k.id} kullaniciId={k.id}>
     <BildirimSaglayici>
       <IsSaglayici ilk={isler} sabitAcik={cerez.get("is_takibi")?.value !== "kapali"}>
       <div className="min-h-screen bg-zinc-50">
@@ -52,28 +55,33 @@ export default async function PanelDuzeni({ children, pencere }: { children: Rea
               <div className="text-right text-xs leading-tight">
                 <Link href="/hesabim" className="block whitespace-nowrap text-zinc-100 hover:text-white hover:underline" title={`${ROL_AD[k.rol]} · Hesabım, şifre değiştirme`}>{k.adSoyad}</Link>
                 <div className="flex flex-wrap justify-end gap-x-2 whitespace-nowrap text-zinc-400 sm:flex-nowrap">
+                  <YeniPencere className="hover:text-white" />
                   <Link href="/menu" title="Üst menünün sırasını değiştir, kullanmadıklarını kaldır" aria-label="Menüyü düzenle" className="hover:text-white">Menü<span className="max-sm:hidden">yü düzenle</span></Link>
                   <Link href="/yardim" title="Kısayollar ve kullanım" className="hover:text-white">Yardım</Link>
-                  <form action={cikisEylemi}><button className="hover:text-white">Çıkış yap</button></form>
+                  <form action={cikisEylemi}><CikisDugmesi className="hover:text-white" /></form>
                 </div>
               </div>
             </div>
           </div>
+          <AcikIsCubugu />
         </header>
         <div className="flex">
         <main className="mx-auto w-full min-w-0 max-w-[120rem] flex-1 p-4 lg:px-6 lg:py-5">
           <Suspense>
             <SilindiBildirimi />
           </Suspense>
+          <TamSayfalar />
           {children}
         </main>
         <IsTakibi />
         </div>
       </div>
       <KisayolDinleyici liste={kisayollar} />
+      <AcikPencereler />
       {pencere}
       </IsSaglayici>
     </BildirimSaglayici>
+    </AcikIslerSaglayici>
     </KisayolSaglayici>
   );
 }

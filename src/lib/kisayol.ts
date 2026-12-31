@@ -110,6 +110,7 @@ export function secilebilir(k: Pick<Yetkili, "kapali"> & { cokluDepo?: boolean }
 /** Programın kendi menüsünde olan tuşlar (masaustu/main.cjs) ve ekranlarda çalışanlar; Yardım sayfasında listelenir, değişmez */
 export const DIGER_TUSLAR = [
   { tus: "Esc", ad: "Açık pencereyi kapatır" },
+  { tus: "Ctrl + N", ad: "İkinci program penceresi açar" },
   { tus: "↑ ↓ Enter", ad: "Ürün aramasında satır seçer" },
   { tus: "Ctrl + P", ad: "Yazdırır" },
   { tus: "F5", ad: "Ekranı yeniler" },

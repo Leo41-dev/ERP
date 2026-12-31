@@ -36,7 +36,7 @@ export async function CariOzet({ cariId, sag, satisId }: { cariId: number; sag?:
     <Kart>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold"><Link href={`/musteriler/${c.id}`} className="hover:underline" title="Cari kartını aç">{c.unvan}</Link></p>
+          <p className="font-semibold"><Link data-is-adi href={`/musteriler/${c.id}`} className="hover:underline" title="Cari kartını aç">{c.unvan}</Link></p>
           <p className="text-sm text-zinc-600">{telefonGoster(c.telefon)}{(c.tckn ?? c.vkn) && ` · ${c.tckn ?? c.vkn}`}</p>
           {adres && <p className="mt-0.5 text-xs text-zinc-500">{adres}</p>}
         </div>

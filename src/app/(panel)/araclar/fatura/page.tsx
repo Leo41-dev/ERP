@@ -1,9 +1,11 @@
+import { korunan } from "@/components/pencereSayfa";
 import { SayfaBaslik } from "@/components/ui";
 import { db } from "@/lib/db";
 import { maliyetGorur, yetkiIste } from "@/lib/oturum";
 import { FaturaYukle } from "./FaturaYukle";
 
-export default async function FaturaIleGiris({ searchParams }: { searchParams: Promise<{ efatura?: string }> }) {
+export default korunan(FaturaIleGiris);
+async function FaturaIleGiris({ searchParams }: { searchParams: Promise<{ efatura?: string }> }) {
   const k = await yetkiIste("arac.yonet");
   const [modeller, konumlar, tipler] = await Promise.all([
     db.aracModeli.findMany({ include: { marka: true, tip: true }, orderBy: [{ marka: { ad: "asc" } }, { model: "asc" }, { altModel: "asc" }] }),

@@ -9,7 +9,7 @@ const KAYIT_SAYFASI = /\/(yeni|fatura|duzenle)$/;
 const ARAMAYLA = "/musteriler";
 const aramaKutusu = () => document.querySelector<HTMLInputElement>('main form[role="search"] input[name="q"]');
 
-/** F tuşlarını dinler. Açık pencerede çalışmaz; ekranda kaydedilmemiş yazı varsa ayrılmadan sorar. */
+/** F tuşlarını dinler. Arkası kilitli pencerede çalışmaz; ekranda, açık iş olarak korunmayan kaydedilmemiş yazı varsa ayrılmadan sorar. */
 export function KisayolDinleyici({ liste }: { liste: Kisayol[] }) {
   const router = useRouter();
   const yol = usePathname();
@@ -43,7 +43,7 @@ export function KisayolDinleyici({ liste }: { liste: Kisayol[] }) {
         return;
       }
       const k = kisayolBul(liste, e, {
-        pencereAcik: !!document.querySelector("dialog[open]"),
+        pencereAcik: !!document.querySelector("dialog.kilitli[open]"),
         secimde: !!hedef?.matches('select, input[type="date"]'),
         oncekiTusMs,
       });
@@ -54,7 +54,7 @@ export function KisayolDinleyici({ liste }: { liste: Kisayol[] }) {
       const odaklanir = k.href === ARAMAYLA;
       if (odaklanir && location.pathname === k.href) { aramaKutusu()?.select(); return; }
       if (location.pathname + location.search === k.href) return;
-      if (!PENCEREDE.has(k.href.split("?")[0]) && yazilan.current?.isConnected && !confirm("Yazdıklarınız kaydedilmedi. Bu ekrandan çıkılsın mı?")) return;
+      if (!PENCEREDE.has(k.href.split("?")[0]) && yazilan.current?.isConnected && !yazilan.current.closest("[data-is]") && !confirm("Yazdıklarınız kaydedilmedi. Bu ekrandan çıkılsın mı?")) return;
       if (odaklanir) odakla.current = k.href;
       // üst çubuk ekranla birlikte yenilenmez; imleç arama kutusunda kalmasın
       if (hedef?.id === GENEL_ARAMA) (hedef as HTMLInputElement).blur();

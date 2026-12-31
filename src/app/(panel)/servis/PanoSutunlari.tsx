@@ -49,7 +49,7 @@ export function PanoSutunlari({ sutunlar, teslimEder }: { sutunlar: PanoSutunu[]
   const mesgul = useRef(false);
   mesgul.current = !!suruklenen;
   useEffect(() => {
-    const t = setInterval(() => { if (!mesgul.current && document.visibilityState === "visible" && !document.querySelector("dialog[open]")) router.refresh(); }, TAZELEME);
+    const t = setInterval(() => { if (!mesgul.current && document.visibilityState === "visible" && !document.querySelector("dialog[open]:not([hidden])")) router.refresh(); }, TAZELEME);
     return () => clearInterval(t);
   }, [router]);
   return (

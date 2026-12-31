@@ -1,3 +1,4 @@
+import { korunan } from "@/components/pencereSayfa";
 import Link from "next/link";
 import { FaturaBolumu } from "@/components/FaturaBolumu";
 import { BaglantiButon, Etiket, Hucre, Kart, SayfaBaslik, Tablo } from "@/components/ui";
@@ -27,7 +28,8 @@ import { Bekleyenler, YarimSatis } from "./Bekleyenler";
 const virgul = (n: number, hane = 2) => n.toLocaleString("tr-TR", { maximumFractionDigits: hane, useGrouping: false });
 
 /** Tek satış ekranı: araç, parça ve hizmet aynı satışta. Kaydedince aynı ekranda belge bağlantıları ve yetkisi olana fatura adımı görünür. */
-export default async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; urun?: string; irsaliye?: string; cari?: string; tekrar?: string; musteriSiparis?: string; bekleyen?: string; bekletildi?: string }> }) {
+export default korunan(YeniSatis);
+async function YeniSatis({ searchParams }: { searchParams: Promise<{ arac?: string; teklif?: string; surec?: string; kayit?: string; urun?: string; irsaliye?: string; cari?: string; tekrar?: string; musteriSiparis?: string; bekleyen?: string; bekletildi?: string }> }) {
   const k = await yetkiIste("satis.arac", "satis.hizli");
   const p = await searchParams;
   const aracSatar = yetkiVar(k, "satis.arac"), urunSatar = yetkiVar(k, "satis.hizli");
@@ -148,6 +150,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
         sag={faturaKeser && <BaglantiButon href="/satislar?durum=KAYITLI" tur="ikincil">Fatura kesilecekler</BaglantiButon>}
       />
       {kayit && (
+        <div data-is-disi>
         <Kart className="mb-4 border-green-300 !bg-green-50">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -172,6 +175,7 @@ export default async function YeniSatis({ searchParams }: { searchParams: Promis
             )}
           </div>
         </Kart>
+        </div>
       )}
       <Bekleyenler acik={bekleyen?.id ?? null} yeni={Number(p.bekletildi) || null} liste={bekleyenler.map((b) => ({ id: b.id, ad: b.ad, tutar: Number(b.tutar), zaman: gunTr(b.olusturma) === bugunTr() ? tarihSaat(b.olusturma).split(" ").pop()! : tarih(b.olusturma), kim: b.kullaniciId === k.id ? null : b.kullanici.adSoyad }))} />
       {!bekleyen && <YarimSatis key={`${kayitId}-${p.bekletildi}`} kullaniciId={k.id} temizle={!!kayit || !!p.bekletildi} />}

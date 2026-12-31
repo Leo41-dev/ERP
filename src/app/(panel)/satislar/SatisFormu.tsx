@@ -4,6 +4,7 @@ import { DovizSecimi } from "@/components/DovizSecimi";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { CariSecici, type CariBulunan } from "@/components/CariSecici";
+import { useIsKaydedildi } from "@/components/acikIsBaglami";
 import { sifirlamadan } from "@/components/form";
 import { OdemeSatirlari, yeniOdeme, type Odeme } from "@/components/OdemeSatirlari";
 import { SatisBelgesi } from "@/components/SatisBelgesi";
@@ -22,6 +23,7 @@ import { TASLAK_KUTULARI, taslakDolu, yarimAnahtari, type SatisTaslagi } from "@
 import { secenekli } from "@/lib/vergi";
 import { vergiEtiketi } from "@/lib/vergiHesap";
 import { satisBeklet } from "./bekletEylem";
+import { yarimSatisSahibi } from "./yeni/yarimKanal";
 import { musteriBul, satirBilgisi, satisKaydet, type FormMusterisi, type SatirBilgisi } from "./eylem";
 
 export type SatisAraci = { id: number; modelId: number | null; sase: string; ad: string; kdv: string; otv: string; fiyat: string };
@@ -226,6 +228,9 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
     const t = setInterval(yaz, 2000);
     return () => clearInterval(t);
   }, [bekler, kullaniciId, bekleyen?.id]);
+  const kaydedildi = useIsKaydedildi();
+  // bu satış açıkken başka satış ekranı "yarım kalan satış" diye aynısını önermesin
+  useEffect(() => yarimSatisSahibi(() => degisti.current && taslakDolu(sonTaslak.current())), []);
   const [bekletiliyor, bekletBasla] = useTransition();
   const [bekletHata, setBekletHata] = useState("");
   const beklet = () => bekletBasla(async () => {
@@ -233,6 +238,7 @@ export function SatisFormu({ araclar, aracSatar, urunSatar, otvOranlari, kdvOran
     if ("hata" in son) return setBekletHata(son.hata);
     degisti.current = false;
     localStorage.removeItem(yarimAnahtari(kullaniciId));
+    kaydedildi();
     router.push(`/satislar/yeni?bekletildi=${son.id}`);
   });
 
